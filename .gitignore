@@ -1,0 +1,22 @@
+﻿# Dependencies
+node_modules/
+
+# Production build
+dist/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Operating system
+.DS_Store
+Thumbs.db
+
+# Android generated files
+android/.gradle/
+android/**/build/
+
+# iOS generated files
+ios/App/Pods/
+ios/App/DerivedData/

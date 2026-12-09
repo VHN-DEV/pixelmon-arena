@@ -1,0 +1,21 @@
+{
+  "name": "pixelmon",
+  "version": "1.0.0",
+  "description": "A browser game for personal use with real-time battles. It runs on a laptop or a phone, needs no build step, and has no dependencies.",
+  "main": "index.js",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "vite": "^8.4.2"
+  }
+}
