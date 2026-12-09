@@ -1,3 +1,4 @@
+
 <!doctype html>
 <html lang="en">
 
@@ -5,44 +6,33 @@
   <meta charset="utf-8">
   <meta name="viewport"
     content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#1b2a1b">
+
   <title>Pokémon Open World</title>
-  <link rel="stylesheet" href="src/styles/main.css?v=legend7">
+
+  <link rel="icon" href="public/favicon.ico" type="image/x-icon">
+  <link rel="stylesheet" href="./src/styles/main.css?v=legend7">
 </head>
 
 <body>
   <canvas id="game"></canvas>
+
   <div id="joyzone"></div>
+
   <div id="joy-base">
     <div id="joy-knob"></div>
   </div>
+
   <div id="hud" class="hidden"></div>
   <div id="battle-hud" class="hidden"></div>
   <div id="toasts"></div>
   <div id="modal-root"></div>
 
-  <script src="src/data/base/game-data.js?v=legend7"></script>
-  <script src="src/platform/audio/audio-manager.js?v=legend7"></script>
-  <script src="src/data/pokemon/species-extra.js?v=legend7"></script>
-  <script src="src/data/regions/johto.js?v=legend7"></script>
-  <script src="src/data/pokemon/learnsets.js?v=legend7"></script>
-  <script src="src/features/pokemon/pokemon.js?v=legend7"></script>
-  <script src="src/platform/input/input-manager.js?v=legend7"></script>
-  <script src="src/features/world/world.js?v=legend7"></script>
-  <script src="src/rendering/battle/battle-fx.js?v=legend7"></script>
-  <script src="src/rendering/battle/stadium-renderer.js?v=legend7"></script>
-  <script src="src/rendering/battle/ultimate-effects.js?v=legend7"></script>
-  <script src="src/rendering/battle/move-effects.js?v=legend7"></script>
-  <script src="src/features/battle/battle-engine.js?v=legend7"></script>
-  <script src="src/features/world/interior.js?v=legend7"></script>
-  <script src="src/features/gyms/gym-system.js?v=legend7"></script>
-  <script src="src/data/gyms/johto-gyms.js?v=legend7"></script>
-  <script src="src/features/league/tournament-system.js?v=legend7"></script>
-  <script src="src/features/world/map-view.js?v=legend7"></script>
-  <script src="src/ui/ui.js?v=legend7"></script>
-  <script src="src/app/bootstrap.js?v=legend7"></script>
+  <!-- Main application entry point -->
+  <script type="module" src="./src/app/entry.js"></script>
 </body>
 
 </html>
