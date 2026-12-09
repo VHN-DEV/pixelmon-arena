@@ -179,40 +179,45 @@
 
   function moveInfo(id) { return MOVES[id]; }
 
-  // Sprites ship with the game in sprites/<dex>.png (front sprites), so they work offline.
-  // If a local file is missing, fall back to the same PokeAPI sprite on the jsDelivr CDN.
-  const CDN = 'https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/';
-  function cdnUrl(speciesId, back) { return `${CDN}${back ? 'back/' : ''}${SPECIES[speciesId].dex}.png`; }
+  const LOCAL_SPRITE_BASE =
+    `${import.meta.env.BASE_URL}assets/sprites/pokemon/`;
+
+  // Get local sprite URL.
+  // Front and back currently use the same bundled sprite.
   function spriteUrl(speciesId, back) {
-    return back ? cdnUrl(speciesId, true) : `sprites/${SPECIES[speciesId].dex}.png`;
+    const dex = SPECIES[speciesId].dex;
+    return `${LOCAL_SPRITE_BASE}${dex}.png`;
   }
 
-  // Any <img> pointing at a local sprite that fails to load retries once from the CDN.
-  document.addEventListener('error', (ev) => {
-    const img = ev.target;
-    if (!(img instanceof HTMLImageElement) || img.dataset.cdnTried) return;
-    const m = /sprites\/(\d+)\.png$/.exec(img.getAttribute('src') || '');
-    if (!m) return;
-    img.dataset.cdnTried = '1';
-    img.addEventListener('load', () => { img.style.visibility = ''; }, { once: true }); // undo the inline onerror hide
-    img.src = CDN + m[1] + '.png';
-  }, true);
-
-  // Sprite cache with a drawn fallback when a sprite can't be loaded at all.
+  // Sprite cache with local placeholder fallback.
   const spriteCache = {};
+
   function getSprite(speciesId, back) {
     const key = speciesId + (back ? ':b' : '');
+
     if (!spriteCache[key]) {
       const img = new Image();
-      const entry = { img, ok: false, failed: false };
-      img.onload = () => { entry.ok = true; };
+
+      const entry = {
+        img,
+        ok: false,
+        failed: false
+      };
+
+      img.onload = () => {
+        entry.ok = true;
+      };
+
+      // Missing local sprite: use existing game placeholder.
       img.onerror = () => {
-        if (!entry.retried && !back) { entry.retried = true; img.crossOrigin = 'anonymous'; img.src = cdnUrl(speciesId); return; }
         entry.failed = true;
       };
+
       img.src = spriteUrl(speciesId, back);
+
       spriteCache[key] = entry;
     }
+
     return spriteCache[key];
   }
 
