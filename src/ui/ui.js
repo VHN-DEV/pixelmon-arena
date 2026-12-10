@@ -108,6 +108,19 @@
       PG.Input.clear();
     },
 
+    // ---------- trainer ----------
+    chooseTrainer(onPick) {
+      const box = this.modal(`
+        <h2>Choose your trainer</h2>
+        <div class="trainer-grid">${PG.TRAINERS.map(t => `
+          <button class="trainer-pick" data-key="${t.key}">
+            <img src="${PG.trainerUrl(t.key, true)}" alt="">
+            <b>${t.name}</b>
+          </button>`).join('')}
+        </div>`, { cls: 'wide' });
+      box.querySelectorAll('.trainer-pick').forEach(b => b.onclick = () => { this.closeModal(); onPick(b.dataset.key); });
+    },
+
     // ---------- starter ----------
     // region: which region's starters to offer (2 = Johto, when first arriving there)
     chooseStarter(onPick, region = 1) {

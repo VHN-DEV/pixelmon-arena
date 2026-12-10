@@ -514,6 +514,12 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
 .starter small { align-self: flex-start; color: var(--muted); font-size: 11px; }
 .starter img { width: 112px; height: 112px; margin: -6px 0 -4px; animation: bob 1.8s ease-in-out infinite; animation-delay: var(--d); filter: drop-shadow(0 6px 4px rgba(0,0,0,0.35)); }
 @keyframes bob { 50% { transform: translateY(-6px); } }
+.trainer-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; }
+.trainer-pick { font: inherit; color: var(--text); background: var(--card); border: 2px solid rgba(255,255,255,0.08); border-radius: 12px;
+  padding: 8px 4px; display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer; transition: transform 0.15s, border-color 0.15s; }
+.trainer-pick:hover { transform: translateY(-3px); border-color: var(--accent); }
+.trainer-pick img { width: 66px; height: 66px; image-rendering: pixelated; border-radius: 6px; }
+.trainer-pick b { font-size: 13px; text-align: center; }
 .starter b { font-size: 16px; }
 .starter .choose { margin-top: 6px; font-size: 12px; font-weight: 800; color: #1a1a1a; background: var(--c); border-radius: 999px; padding: 3px 14px;
   opacity: 0; transform: translateY(4px); transition: 0.15s; }

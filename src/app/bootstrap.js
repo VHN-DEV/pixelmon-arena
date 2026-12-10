@@ -43,6 +43,7 @@
         gymProgress: this.state.gymProgress || {},
         region: PG.currentRegion,
         champions: this.state.champions || {},
+        trainer: this.state.trainer || null,
         // the other region's team, box and tournament, kept while you are away
         stash: Object.fromEntries(Object.entries(this.state.stash || {}).map(([r, st]) => [r, {
           party: st.party.map(m => m.toJSON()), box: st.box.map(m => m.toJSON()), tournament: st.tournament || null, pos: st.pos || null,
@@ -80,6 +81,7 @@
         this.state.fixes = d.fixes || {};
         this.state.gymProgress = d.gymProgress || {};
         this.state.champions = d.champions || {};
+        this.state.trainer = d.trainer || null;
         this.state.stash = {};
         for (const [r, st] of Object.entries(d.stash || {})) {
           this.state.stash[r] = { party: (st.party || []).filter(known).map(PG.Pokemon.fromJSON), box: (st.box || []).filter(known).map(PG.Pokemon.fromJSON), tournament: st.tournament || null, pos: st.pos || null };
@@ -112,7 +114,14 @@
     },
 
     begin() {
-      if (this.load()) {
+      const loaded = this.load();
+      // Pick a trainer first: new games, and saves made before trainers existed.
+      if (!this.state.trainer) UI.chooseTrainer((key) => { this.state.trainer = key; this.save(); this.start(loaded); });
+      else this.start(loaded);
+    },
+
+    start(loaded) {
+      if (loaded) {
         this.enterWorld();
         UI.toast('Welcome back!');
       } else {

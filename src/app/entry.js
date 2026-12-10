@@ -13,6 +13,7 @@ import "../platform/audio/audio-manager.js";
 import "../data/pokemon/species-extra.js";
 import "../data/regions/johto.js";
 import "../data/pokemon/learnsets.js";
+import "../data/trainers.js";
 
 // 4. Pokemon system
 import "../features/pokemon/pokemon.js";
