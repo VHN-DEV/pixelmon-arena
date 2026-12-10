@@ -82,6 +82,34 @@
   const WATER_SHOCK = { kind: 'electric', dur: 2.5, pct: 0.03 };   // nước nhiễm điện: 3% máu mỗi 0,5 giây
   const GRASS_FIRE = { kind: 'fire', dur: 4, pct: 0.02 };          // cỏ cháy thành vùng lửa
 
+  // Bờ hồ không tròn đều: bán kính dao động theo vài sóng sin có pha ngẫu nhiên (méo nhẹ, chỗ lồi chỗ lõm như vũng nước thật).
+  const POOL_SQUASH = 0.75;                 // hồ nhìn nghiêng nên dẹt theo chiều dọc
+  const POOL_OUTLINE_POINTS = 48;
+  function makePoolWobble() {
+    return [[2, 0.08, 0.16], [3, 0.05, 0.12], [5, 0.03, 0.06]].map(([k, minAmp, maxAmp]) =>
+      ({ k, amp: minAmp + Math.random() * (maxAmp - minAmp), phase: Math.random() * Math.PI * 2 }));
+  }
+  function poolRadiusAt(o, angle) {
+    let k = 1;
+    for (const w of o.wobble || []) k += w.amp * Math.sin(w.k * angle + w.phase);
+    return o.r * k;
+  }
+  const poolSquash = (o) => (o.ry || o.r * POOL_SQUASH) / o.r;
+  function insidePool(o, x, y) {
+    const dx = x - o.x, dy = (y - o.y) / poolSquash(o);
+    return Math.hypot(dx, dy) < poolRadiusAt(o, Math.atan2(dy, dx));
+  }
+  // Vẽ đường bờ hồ (grow: nới rộng ra bao nhiêu px, để vẽ bờ cát quanh mặt nước).
+  function tracePool(ctx, o, grow = 0) {
+    const squash = poolSquash(o);
+    ctx.beginPath();
+    for (let i = 0; i < POOL_OUTLINE_POINTS; i++) {
+      const a = (i / POOL_OUTLINE_POINTS) * Math.PI * 2, rr = poolRadiusAt(o, a) + grow;
+      ctx.lineTo(o.x + Math.cos(a) * rr, o.y + Math.sin(a) * (rr * squash + grow * (1 - squash)));
+    }
+    ctx.closePath();
+  }
+
   // Place terrain features for a tournament stage, keeping both start spots and the middle lane clear.
   function makeObstacles(kinds, count, existing = []) {
     const out = [];
@@ -96,7 +124,7 @@
         if (clear.some(([cx, cy]) => Math.hypot(cx - x, cy - y) < r + 90)) continue;
         if ([...existing, ...out].some(o => Math.hypot(o.x - x, o.y - y) < o.r + r + (kind === 'rock' || o.kind === 'rock' ? 50 : 10))) continue;
         const hp = kind === 'rock' ? r * ROCK_HP_PER_RADIUS : 0;
-        out.push({ kind, x, y, r, seed: Math.random() * 10, hp, maxHp: hp, hitT: 0 });
+        out.push({ kind, x, y, r, seed: Math.random() * 10, hp, maxHp: hp, hitT: 0, wobble: kind === 'pool' ? makePoolWobble() : null });
         placed++;
       }
     }
@@ -833,7 +861,7 @@
                 f.dash.t = 0;
               }
             }
-          } else if (d < o.r) {
+          } else if (o.kind === 'pool' ? insidePool(o, f.x, f.y) : d < o.r) {
             // mặt nước đã đóng băng không làm chậm nhưng trơn trượt; cỏ đã cháy thành tro thì như nền thường
             if (o.kind === 'pool' && o.frozen) { grip = ICE_GRIP; continue; }
             if (o.kind === 'grass' && o.burnt) continue;
@@ -875,7 +903,8 @@
           PG.Audio.sfx('clash');
           this.floatText(o.x, o.y - 24, 'Frozen!', '#bfefff');
         } else if (mv.type === 'electric') {
-          this.addHazard(o.x, o.y, { hazard: Object.assign({ r: o.r }, WATER_SHOCK) }, owner);
+          const zone = this.addHazard(o.x, o.y, { hazard: Object.assign({ r: o.r }, WATER_SHOCK) }, owner);
+          zone.pool = o;   // điện chạy khắp mặt nước, theo đúng đường bờ
           this.fx.terrainShock(o);
         } else if (mv.type === 'fire') {
           this.fx.terrainSteam(x, y, RADIUS);
@@ -981,14 +1010,16 @@
     addHazard(x, y, mv, owner) {
       const h = mv.hazard;
       // lửa rơi xuống mặt nước (chưa đóng băng) thì tắt ngay, chỉ bốc hơi
-      if (h.kind === 'fire' && this.obstacles.some(o => o.kind === 'pool' && !o.frozen && Math.hypot(o.x - x, o.y - y) < o.r)) {
+      if (h.kind === 'fire' && this.obstacles.some(o => o.kind === 'pool' && !o.frozen && insidePool(o, x, y))) {
         this.fx.terrainSteam(x, y, h.r);
         return;
       }
       // overlapping zones of the same kind merge instead of stacking damage
       const near = this.hazards.find(z => z.kind === h.kind && z.side === owner.side && Math.hypot(z.x - x, z.y - y) < z.r);
-      if (near) { near.t = Math.max(near.t, h.dur); return; }
-      this.hazards.push({ x, y, r: h.r, kind: h.kind, pct: h.pct, t: h.dur, max: h.dur, tick: 0.5, side: owner.side, seed: Math.random() * 10 });
+      if (near) { near.t = Math.max(near.t, h.dur); return near; }
+      const zone = { x, y, r: h.r, kind: h.kind, pct: h.pct, t: h.dur, max: h.dur, tick: 0.5, side: owner.side, seed: Math.random() * 10 };
+      this.hazards.push(zone);
+      return zone;
     }
 
     updateHazards(dt) {
@@ -1001,7 +1032,7 @@
         if (this.ball && this.ball.phase === 'shake' && victim === this.enemy) continue;
         if (victim.mon.types.includes(z.kind)) continue; // Poison / Fire types shrug it off
         if (z.kind === 'electric' && victim.mon.types.includes('ground')) continue;   // hệ Đất không bị điện giật
-        if (Math.hypot(victim.x - z.x, victim.y - z.y) > z.r + RADIUS * 0.4) continue;
+        if (z.pool ? !insidePool(z.pool, victim.x, victim.y) : Math.hypot(victim.x - z.x, victim.y - z.y) > z.r + RADIUS * 0.4) continue;
         const dmg = Math.max(1, Math.round(victim.mon.maxHp * z.pct));
         victim.mon.hp = Math.max(0, victim.mon.hp - dmg);
         victim.flash = 0.08;
@@ -1035,10 +1066,11 @@
           }
         } else if (z.kind === 'electric') {
           // mặt nước nhiễm điện: ánh vàng chập chờn và các tia điện ngắn chạy trên mặt nước
+          if (z.pool) { tracePool(ctx, z.pool); ctx.clip(); }
           ctx.globalCompositeOperation = 'lighter';
-          const g = ctx.createRadialGradient(z.x, z.y, 4, z.x, z.y, z.r);
+          const g = ctx.createRadialGradient(z.x, z.y, 4, z.x, z.y, z.r * 1.3);
           g.addColorStop(0, `rgba(255,240,120,${0.22 + 0.12 * Math.sin(t * 31)})`); g.addColorStop(1, 'rgba(255,240,120,0)');
-          ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(z.x, z.y, z.r, z.r * 0.7, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(z.x, z.y, z.r * 1.3, z.r, 0, 0, Math.PI * 2); ctx.fill();
           ctx.strokeStyle = 'rgba(255,250,180,0.9)'; ctx.lineWidth = 2;
           for (let i = 0; i < 4; i++) {
             if (Math.sin(t * 23 + i * 1.7 + z.seed) < 0) continue;   // mỗi tia lúc có lúc tắt
@@ -1566,9 +1598,9 @@
       if (!o.iceFrom) return;   // chưa từng đóng băng
       const progress = o.frozen ? Math.min(1, o.iceT / FREEZE_TIME) : Math.max(0, 1 - o.iceT / MELT_TIME);
       if (progress <= 0) return;
-      const rx = o.r, ry = o.ry || o.r * 0.75;
+      const rx = o.r, ry = o.r * poolSquash(o);
       ctx.save();
-      ctx.beginPath(); ctx.ellipse(o.x, o.y, rx, ry, 0, 0, Math.PI * 2); ctx.clip();
+      tracePool(ctx, o); ctx.clip();
       if (o.frozen && progress < 1) { ctx.beginPath(); ctx.arc(o.iceFrom.x, o.iceFrom.y, progress * rx * 2.2, 0, Math.PI * 2); ctx.clip(); }
       ctx.globalAlpha = o.frozen ? 1 : progress;
       const g = ctx.createRadialGradient(o.x - rx * 0.3, o.y - ry * 0.35, 4, o.x, o.y, rx);
@@ -1589,7 +1621,7 @@
       ctx.beginPath(); ctx.moveTo(glint, o.y - ry); ctx.lineTo(glint + 14, o.y - ry); ctx.lineTo(glint - 10, o.y + ry); ctx.lineTo(glint - 24, o.y + ry); ctx.fill();
       ctx.restore();
       ctx.strokeStyle = `rgba(230,248,255,${0.9 * progress})`; ctx.lineWidth = 2.5;
-      ctx.beginPath(); ctx.ellipse(o.x, o.y, rx, ry, 0, 0, Math.PI * 2); ctx.stroke();
+      tracePool(ctx, o); ctx.stroke();
     }
 
     // Bãi cỏ đã cháy: nền tro đen, gốc cỏ cháy và than hồng còn âm ỉ.
@@ -1619,20 +1651,21 @@
         if ((o.kind === 'rock') !== rocks) continue;
         const R = seededRand(o.seed * 1000 + 7);
         if (o.kind === 'pool') {
-          const rx = o.r, ry = o.r * 0.75;
-          // wet sand rim and stones
-          ctx.fillStyle = '#b9a47a'; ctx.beginPath(); ctx.ellipse(o.x, o.y + 3, rx + 10, ry + 9, 0, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = '#8f7d58'; ctx.beginPath(); ctx.ellipse(o.x, o.y + 4, rx + 4, ry + 4, 0, 0, Math.PI * 2); ctx.fill();
+          const rx = o.r, ry = o.r * POOL_SQUASH;
+          // wet sand rim and stones, following the uneven shore
+          ctx.save(); ctx.translate(0, 3); ctx.fillStyle = '#b9a47a'; tracePool(ctx, o, 10); ctx.fill();
+          ctx.translate(0, 1); ctx.fillStyle = '#8f7d58'; tracePool(ctx, o, 4); ctx.fill(); ctx.restore();
           for (let i = 0; i < 12; i++) {
-            const a = (i / 12) * Math.PI * 2 + R() * 0.3, sx = o.x + Math.cos(a) * (rx + 7), sy = o.y + Math.sin(a) * (ry + 6) + 2;
+            const a = (i / 12) * Math.PI * 2 + R() * 0.3, shore = poolRadiusAt(o, a);
+            const sx = o.x + Math.cos(a) * (shore + 7), sy = o.y + Math.sin(a) * (shore * POOL_SQUASH + 6) + 2;
             ctx.fillStyle = R() < 0.5 ? '#9a958c' : '#b8b2a6';
             ctx.beginPath(); ctx.ellipse(sx, sy, 4 + R() * 3, 3 + R() * 2, R() * 3, 0, Math.PI * 2); ctx.fill();
           }
           // water: deep in the middle, shallow at the edge
           const g = ctx.createRadialGradient(o.x - rx * 0.25, o.y - ry * 0.3, 4, o.x, o.y, rx);
           g.addColorStop(0, '#1f5fa8'); g.addColorStop(0.65, '#3a86d0'); g.addColorStop(1, '#7cc4f0');
-          ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(o.x, o.y, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
-          ctx.save(); ctx.beginPath(); ctx.ellipse(o.x, o.y, rx, ry, 0, 0, Math.PI * 2); ctx.clip();
+          ctx.fillStyle = g; tracePool(ctx, o); ctx.fill();
+          ctx.save(); tracePool(ctx, o); ctx.clip();
           // drifting caustic ripples
           ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 2;
           for (let i = 0; i < 4; i++) {
@@ -1647,14 +1680,15 @@
             ctx.strokeStyle = `rgba(255,255,255,${0.45 * (1 - k)})`; ctx.lineWidth = 1.5;
             ctx.beginPath(); ctx.ellipse(o.x + (i ? rx * 0.3 : -rx * 0.25), o.y + (i ? -ry * 0.2 : ry * 0.2), 6 + k * 26, (6 + k * 26) * 0.6, 0, 0, Math.PI * 2); ctx.stroke();
           }
-          ctx.restore();
-          // shine
+          // shine (inside the shore)
           ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 3; ctx.lineCap = 'round';
           ctx.beginPath(); ctx.ellipse(o.x, o.y, rx - 6, ry - 6, 0, Math.PI * 1.1, Math.PI * 1.45); ctx.stroke();
           ctx.lineCap = 'butt';
-          // lily pads
+          ctx.restore();
+          // lily pads (only where there is water under them)
           for (let i = 0; i < 2; i++) {
             const lx = o.x + (R() - 0.5) * rx * 1.1, ly = o.y + (R() - 0.5) * ry * 1.0 + Math.sin(t + i) * 1.5;
+            if (!insidePool(o, lx, ly)) continue;
             ctx.fillStyle = '#3f9a4a'; ctx.beginPath(); ctx.arc(lx, ly, 8, 0.35, Math.PI * 2 - 0.35); ctx.lineTo(lx, ly); ctx.fill();
             ctx.fillStyle = '#5fbf5e'; ctx.beginPath(); ctx.arc(lx - 2, ly - 2, 3, 0, Math.PI * 2); ctx.fill();
             if (i === 0) { ctx.fillStyle = '#ff9ec7'; ctx.beginPath(); ctx.arc(lx + 2, ly - 3, 3, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#ffe680'; ctx.beginPath(); ctx.arc(lx + 2, ly - 3, 1.2, 0, Math.PI * 2); ctx.fill(); }
