@@ -15,7 +15,8 @@
   const MAX_CATCHUP_TICKS = 4;
   // Trần số hạt để trận có nhiều chiêu cùng lúc không làm tụt khung hình
   const MAX_PARTICLES = 1500;
-  // Vết trên sàn mờ dần: cứ 30 tick (0,5 giây) giữ lại 97,5% độ đậm
+  // Vết ướt, băng giá, độc... trên sàn mờ dần: cứ 30 tick (0,5 giây) giữ lại 97,5% độ đậm.
+  // Vết nứt, hố, cào, cháy là hư hại thật của nền nên giữ đến hết trận (lớp marks không mờ)
   const MARK_FADE_INTERVAL_TICKS = 30;
   const MARK_FADE_FACTOR = 0.975;
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -281,7 +282,7 @@
     ctx.restore();
   }
 
-  // ---------------------------------------------------------------- vết trên sàn: một lớp pixel phủ lên sàn và mờ dần
+  // ---------------------------------------------------------------- vết trên sàn: một lớp pixel phủ lên sàn (lớp vết ướt / băng giá thì mờ dần)
   class GroundMarks {
     constructor(w, h) {
       this.width = w; this.height = h;
@@ -710,7 +711,9 @@
       this.visuals = [];       // mảnh vẽ ngắn (sét, hàm răng, roi): { layer, life, age, draw(ctx, age) }
       this.jobs = [];      // bộ phát theo tick (vòng lặp chiêu của pbranked): { n, i, fn(i) }
       this.tickAccumulator = 0; this.tick = 0;
-      this.marks = this.arena.water ? null : new GroundMarks(Math.ceil(ARENA_W / SPRITE_SCALE), Math.ceil(ARENA_H / SPRITE_SCALE));
+      const markWidth = Math.ceil(ARENA_W / SPRITE_SCALE), markHeight = Math.ceil(ARENA_H / SPRITE_SCALE);
+      this.marks = this.arena.water ? null : new GroundMarks(markWidth, markHeight);    // nứt, hố, cào, cháy: giữ cả trận
+      this.stains = this.arena.water ? null : new GroundMarks(markWidth, markHeight);   // ướt, băng giá, độc: khô / tan dần
     },
 
     add(o) { return this.particleSystem.add(o); },
@@ -740,7 +743,7 @@
         this.lights = this.lights.filter(l => ++l.t <= l.life);
         for (const v of this.visuals) v.age++;
         this.visuals = this.visuals.filter(v => v.age <= v.life);
-        if (this.marks && this.tick % MARK_FADE_INTERVAL_TICKS === 0) this.marks.fade(MARK_FADE_FACTOR);
+        if (this.stains && this.tick % MARK_FADE_INTERVAL_TICKS === 0) this.stains.fade(MARK_FADE_FACTOR);
       }
     },
 
@@ -825,12 +828,12 @@
     },
     // vết mà mỗi hệ để lại trên sàn (w8e của pbranked)
     markAt(type, x, y, s = 1) {
-      const m = this.marks;
+      const m = this.marks, stain = this.stains;
       if (!m) return;
-      if (type === 'water') m.wet(x, y, 12 * s);
-      else if (type === 'ice') m.frost(x, y, 11 * s);
-      else if (type === 'poison') { m.blob(x, y, 9 * s, [110, 40, 130], 0.75, 0.15); m.blob(x + 4, y + 2, 4 * s, [150, 70, 170], 0.7, 0.1); }
-      else if (type === 'grass') m.blob(x, y, 8 * s, [60, 120, 40], 0.6, 0.1);
+      if (type === 'water') stain.wet(x, y, 12 * s);
+      else if (type === 'ice') stain.frost(x, y, 11 * s);
+      else if (type === 'poison') { stain.blob(x, y, 9 * s, [110, 40, 130], 0.75, 0.15); stain.blob(x + 4, y + 2, 4 * s, [150, 70, 170], 0.7, 0.1); }
+      else if (type === 'grass') stain.blob(x, y, 8 * s, [60, 120, 40], 0.6, 0.1);
       else if (type === 'electric') { for (let i = 0; i < 4; i++) m.crack(x, y, 8 + i * 3, i * 1.6 + 0.3); m.scorch(x, y, 5 * s); }
       else m.scorch(x, y, 8 * s);
       if (type !== 'water' && type !== 'ice') this.dustAt(x, y, 3, 1);
@@ -1112,7 +1115,7 @@
             }
             if (i % 2 === 0) { const a = random.range(0, TAU); this.add({ x: p.x + Math.cos(a) * rr, y: p.y + Math.sin(a) * rr * 0.6, life: random.int(14, 22), size: 3, size1: 7, stops: PALETTES.foam, shape: 'pxball', add: false }); }
             if (i % 6 === 0) this.add({ x: p.x, y: p.y, life: 14, size: rr * 0.9, size1: rr, stops: PALETTES.foam, shape: 'ring', layer: 'ground', width: 2 });
-            if (i === 29 && this.marks) for (let k = 0; k < 4; k++) this.marks.wet(p.x + random.range(-Rr, Rr) * 0.6, p.y + random.range(-Rr, Rr) * 0.35, random.range(6, 10));
+            if (i === 29 && this.stains) for (let k = 0; k < 4; k++) this.stains.wet(p.x + random.range(-Rr, Rr) * 0.6, p.y + random.range(-Rr, Rr) * 0.35, random.range(6, 10));
           });
           break;
         case 'earthquake':
@@ -1152,7 +1155,7 @@
             for (let k = 0; k < 3 * big; k++) { const a = random.range(0, TAU), v = random.range(1.5, 3.5) * big; this.add({ x: c.x, y: c.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.6, drag: 0.04, life: random.int(18, 28), size: random.range(1.5, 3), stops: PALETTES.ice, shape: 'shard', rot: a, vrot: random.range(-0.3, 0.3), glow: 0.8 }); }
             if (i % 2 === 0) this.add({ x: c.x + random.range(-Rr, Rr) * 0.7, y: c.y + random.range(-Rr, Rr) * 0.4, vx: random.range(-1, 1), life: random.int(30, 50), size: 6, size1: 14 * big, stops: PALETTES.mist, shape: 'fog' });
             if (i % 3 === 0) this.add({ x: c.x + random.range(-Rr, Rr) * 0.7, y: c.y + random.range(-Rr, Rr) * 0.4, life: random.int(10, 20), size: 2.5, size1: 0, stops: PALETTES.white, shape: 'star', rot: random.range(0, 3) });
-            if (i % 10 === 9 && this.marks) this.marks.frost(p.x + random.range(-Rr, Rr) * 0.6, p.y + random.range(-Rr, Rr) * 0.35, random.range(5, 9));
+            if (i % 10 === 9 && this.stains) this.stains.frost(p.x + random.range(-Rr, Rr) * 0.6, p.y + random.range(-Rr, Rr) * 0.35, random.range(5, 9));
             this.light(c.x, c.y, Rr * 0.8, [160, 230, 255], 0.35);
           });
           break;
@@ -1388,7 +1391,7 @@
     // lớp sàn: vết trận đấu, vũng sáng và hạt sát đất (nằm dưới Pokémon)
     drawDecals(ctx) {
       ctx.save(); ctx.scale(SPRITE_SCALE, SPRITE_SCALE); ctx.imageSmoothingEnabled = false;
-      if (this.marks) { this.marks.flush(); ctx.drawImage(this.marks.canvas, 0, 0); }
+      for (const layer of [this.stains, this.marks]) if (layer) { layer.flush(); ctx.drawImage(layer.canvas, 0, 0); }
       for (const l of this.lights) drawGlow(ctx, l.x, l.y + 10, l.r * 1.2, l.rgb, l.a * 0.35 * (1 - l.t / (l.life + 1)));
       this.particleSystem.draw(ctx, 'ground');
       for (const v of this.visuals) if (v.layer === 'ground') v.draw(ctx, v.age);
