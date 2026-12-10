@@ -1,6 +1,7 @@
 // Builds the Pokémon roster from the pbranked download (pbranked/, git-ignored):
 //   - src/data/pokemon/roster.js         PG.SPECIES: stats, types, learnsets, habitats, evolutions, sprite metadata
-//   - public/assets/sprites/pokemon/<id>/ idle.png + walk.png (animated sheets) and icon.png (still, for the UI)
+//   - public/assets/sprites/pokemon/<id>/ one animated strip per action (idle, walk, attack, shoot, charge, hurt)
+//     and icon.png (still, for the UI)
 // Run from the project root: node tools/import-pbranked.mjs
 import fs from 'node:fs';
 import path from 'node:path';
@@ -30,6 +31,7 @@ function readPng(file) {
     else if (type === 'PLTE') plte = data;
     else if (type === 'tRNS') trns = data;
     else if (type === 'IDAT') idat.push(data);
+    else if (type === 'IEND') break; // some files carry extra bytes after it
     pos += 12 + len;
   }
   assert.equal(depth, 8, `${file}: bit depth ${depth}`);
@@ -65,7 +67,7 @@ function writePng(file, w, h, rgba) {
   ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 6;
   const raw = Buffer.alloc((w * 4 + 1) * h);
   for (let y = 0; y < h; y++) rgba.copy(raw, y * (w * 4 + 1) + 1, y * w * 4, (y + 1) * w * 4);
-  fs.writeFileSync(file, Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]));
+  fs.writeFileSync(file, Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw, { level: 9 })), chunk('IEND', Buffer.alloc(0))]));
 }
 
 // Bounding box of the opaque pixels in one frame, in frame coordinates; null if the frame is empty.
@@ -78,7 +80,7 @@ function bbox(png, fx, fy, fw, fh) {
 }
 
 // ---------------------------------------------------------------- AnimData.xml
-// Returns { Idle: { file, fw, fh, durations }, ... }; CopyOf entries resolve to the anim they copy.
+// Returns get(name) -> { file, fw, fh, durations } or null; CopyOf entries resolve to the anim they copy.
 function readAnims(dir) {
   const xml = fs.readFileSync(path.join(dir, 'AnimData.xml'), 'utf8');
   const tag = (s, t) => (s.match(new RegExp(`<${t}>([^<]*)</${t}>`)) || [])[1];
@@ -94,7 +96,7 @@ function readAnims(dir) {
     const file = [`${name}-Anim.png`, `v2${name}-Anim.png`].map(f => path.join(dir, f)).find(f => fs.existsSync(f));
     return file && { ...a, name, file };
   };
-  return { Idle: get('Idle'), Walk: get('Walk') };
+  return get;
 }
 
 // ---------------------------------------------------------------- species data
@@ -148,6 +150,8 @@ function wildLevel(bst, nfe) {
 }
 
 // ---------------------------------------------------------------- build
+// Sheets exported per species, with the pbranked animations to use, first available wins.
+const ACTIONS = { idle: ['Idle', 'Walk'], walk: ['Walk'], attack: ['Attack'], shoot: ['Shoot', 'Attack'], charge: ['Charge', 'Shoot', 'Attack'], hurt: ['Hurt'] };
 const roster = JSON.parse(fs.readFileSync(path.join(SRC, 'roster.json'), 'utf8'));
 const ids = roster.map(x => slug(x.name));
 assert.equal(new Set(ids).size, ids.length, 'duplicate species ids');
@@ -158,23 +162,27 @@ fs.rmSync(OUT_SPRITES, { recursive: true, force: true });
 const lines = [];
 roster.forEach((x, i) => {
   const id = ids[i], s = x.stats, bst = Object.values(s).reduce((a, b) => a + b, 0);
-  const anims = readAnims(path.join(SRC, 'assets/sprites', x.dex));
-  assert.ok(anims.Idle && anims.Walk, `${id}: missing Idle/Walk sprite`);
+  const get = readAnims(path.join(SRC, 'assets/sprites', x.dex));
 
   const dir = path.join(OUT_SPRITES, id);
   fs.mkdirSync(dir, { recursive: true });
   const sprite = {};
-  for (const [key, a] of [['idle', anims.Idle], ['walk', anims.Walk]]) {
+  for (const [key, names] of Object.entries(ACTIONS)) {
+    const a = names.map(get).find(Boolean);
+    assert.ok(a, `${id}: no ${names.join('/')} sprite`);
     const png = readPng(a.file);
     assert.ok(png.w % a.fw === 0 && png.h % a.fh === 0, `${id} ${a.name}: sheet ${png.w}x${png.h} vs frame ${a.fw}x${a.fh}`);
     assert.equal(png.w / a.fw, a.durations.length, `${id} ${a.name}: frame count`);
-    fs.copyFileSync(a.file, path.join(dir, key + '.png'));
     const rows = png.h / a.fh;
-    sprite[key] = [a.fw, a.fh, rows, a.durations];
+    assert.ok(rows === 1 || rows === 8, `${id} ${a.name}: ${rows} rows`);
+    // Keep only the row the game draws: 7 (facing down-left; mirrored to face right) or the single one.
+    const row = rows === 8 ? 7 : 0;
+    writePng(path.join(dir, key + '.png'), png.w, a.fh, png.rgba.subarray(row * a.fh * png.w * 4, (row + 1) * a.fh * png.w * 4));
+    sprite[key] = [a.fw, a.fh, a.durations];
     if (key !== 'idle') continue;
-    // The game draws row 7 (facing down-left) when the sheet has all 8 directions: record the Pokémon's visible
-    // height and how far its middle sits from the frame centre (frames are centred on where it stands).
-    const side = bbox(png, 0, (rows === 8 ? 7 : 0) * a.fh, a.fw, a.fh);
+    // The Pokémon's visible height and how far its middle sits from the frame centre
+    // (frames are centred on where it stands).
+    const side = bbox(png, 0, row * a.fh, a.fw, a.fh);
     assert.ok(side, `${id}: empty idle frame`);
     sprite.vis = side.y1 - side.y0 + 1;
     sprite.cy = (side.y0 + side.y1 + 1) / 2 - a.fh / 2;
@@ -204,8 +212,8 @@ roster.forEach((x, i) => {
 });
 
 fs.writeFileSync(OUT_DATA, `// Generated by tools/import-pbranked.mjs from pbranked/roster.json: edit the tool, not this file.
-// sprite.idle / sprite.walk: [frameW, frameH, rows (8 = all directions), frame durations in 1/60 s];
-// sprite.vis: visible height and sprite.cy: offset of its middle from the frame centre (sheet pixels, idle facing down-left).
+// sprite.<action>: [frameW, frameH, frame durations in 1/60 s] of a one-row strip facing down-left;
+// sprite.vis: visible height and sprite.cy: offset of its middle from the frame centre (sheet pixels, idle).
 window.PG = window.PG || {};
 
 PG.SPECIES = {

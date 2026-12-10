@@ -187,7 +187,7 @@
     return `${LOCAL_SPRITE_BASE}${speciesId}/icon.png`;
   }
 
-  // Sprite cache with local placeholder fallback. anim: 'idle' | 'walk' (animated sheets).
+  // Sprite cache with local placeholder fallback. anim: one of the sheets in SPECIES[id].sprite (idle, walk, attack...).
   const spriteCache = {};
 
   function getSprite(speciesId, anim) {

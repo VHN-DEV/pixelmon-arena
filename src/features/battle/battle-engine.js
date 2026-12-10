@@ -18,6 +18,8 @@
     dark: ['Black Hole Eclipse', 'night_shade'], steel: ['Corkscrew Crash', 'generic'], fairy: ['Twinkle Tackle', 'generic'],
   };
   const INTRO_TIME = 1.5;
+  // The Pokémon's own sprite animation for each move kind (buffs, heals... charge up).
+  const ACTION_ANIM = { melee: 'attack', dash: 'attack', projectile: 'shoot', area: 'shoot', strike: 'shoot' };
 
   function stageMult(s) { return s >= 0 ? (2 + s) / 2 : 2 / (2 - s); }
 
@@ -100,6 +102,7 @@
       this.spawnT = 0.45;                 // pop-out when sent into battle
       this.castT = 0; this.castAng = 0;   // lunge toward the target when using a move
       this.hitT = 0; this.hitAng = 0;     // recoil when hit
+      this.act = null;                    // sprite action playing once: { anim: 'attack' | 'shoot' | 'charge' | 'hurt', t }
       this.flipK = side === 'player' ? -1 : 1; // eased facing: -1 faces right, 1 faces left
       this.phase = Math.random() * 10;    // idle breathing offset
       // arena-fighter state
@@ -210,6 +213,7 @@
         hazard: type === 'fire' || type === 'poison' ? { kind: type, dur: 3, r: 110, pct: 0.02 } : undefined };
       f.meter = 0; f.mon._meter = 0; f.charge = null;
       f.cd = f.cdMax = 1.2;
+      f.act = { anim: 'shoot', t: 0 };
       const s = { owner: f, move: mv, x: target.x, y: target.y, r: mv.radius, t: mv.delay, max: mv.delay };
       this.fx.strikeSpawned(s);
       this.strikes.push(s);
@@ -255,6 +259,7 @@
       const ang = Math.atan2(target.y - f.y, target.x - f.x);
       f.facing = ang;
       f.castT = 0.22; f.castAng = ang;
+      f.act = { anim: ACTION_ANIM[mv.kind] || 'charge', t: 0 };
       f.cdMax = f.cd = moveCooldown(f.mon, mv) * (1 + 0.35 * charge);
       if (charge > 0.15 && mv.power > 0) {
         // a charged move: up to +60% power, bigger hitboxes
@@ -361,6 +366,7 @@
       const dmg = eff === 0 ? 0 : Math.max(1, Math.round(base * stab * eff * scale * (0.85 + Math.random() * 0.15)));
       target.mon.hp = Math.max(0, target.mon.hp - dmg);
       target.flash = 0.2;
+      if (dmg > 0) target.act = { anim: 'hurt', t: 0 };
       // special meter: dealing and taking damage both charge it
       this.gainMeter(attacker, 2 + (dmg / target.mon.maxHp) * 55);
       this.gainMeter(target, (dmg / target.mon.maxHp) * 35);
@@ -616,6 +622,7 @@
         f.hop = Math.max(0, f.hop - dt);
         f.spawnT = Math.max(0, f.spawnT - dt);
         f.castT = Math.max(0, f.castT - dt);
+        if (f.act) f.act.t += dt;
         f.hitT = Math.max(0, f.hitT - dt);
         f.rollCd = Math.max(0, f.rollCd - dt);
         f.comboT = Math.max(0, f.comboT - dt); if (f.comboT <= 0) f.combo = 0;
@@ -1584,7 +1591,8 @@
         ctx.shadowColor = hexA(PG.TYPES[f.mon.types[0]].color, 0.85);
         ctx.shadowBlur = 14;
       }
-      PG.drawMon(ctx, f.mon.species, 0, -(baseY - (f.y - 8)), size, false, !fk && Math.hypot(f.vx, f.vy) > 40);
+      const act = f.act && f.act.t < PG.monAnimLength(f.mon.species, f.act.anim) ? f.act : null;
+      PG.drawMon(ctx, f.mon.species, 0, -(baseY - (f.y - 8)), size, false, act ? act.anim : !fk && moving ? 'walk' : 'idle', act && act.t);
       ctx.restore();
 
       // sweat drop when panting

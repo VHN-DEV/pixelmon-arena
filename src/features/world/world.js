@@ -1222,7 +1222,7 @@
           ctx.fillRect(sx - 1, sy - 4, 2, 8); ctx.fillRect(sx - 4, sy - 1, 8, 2);
         }
       }
-      PG.drawMon(ctx, r.mon.species, r.x, r.y - 6 + hop, 56, r.vx > 0, moving);
+      PG.drawMon(ctx, r.mon.species, r.x, r.y - 6 + hop, 56, r.vx > 0, moving ? 'walk' : 'idle');
       const tx = Math.floor(r.x / T), ty = Math.floor((r.y + 8) / T);
       if (this.tile(tx, ty) === TILE.TALL) this.drawTallGrass(ctx, tx * T, ty * T, tx, ty, time, true);
       // level pill
@@ -1319,22 +1319,26 @@
     }
   }
 
+  // Seconds one play of an animation lasts (durations are in 1/60 s).
+  PG.monAnimLength = (speciesId, anim) => SPECIES[speciesId].sprite[anim][2].reduce((a, b) => a + b, 0) / 60;
+
   // Draws an animated Pokemon centred at (x, y), facing left (flip: right), or a typed blob until its sheet loads.
-  // moving: play the walk cycle instead of the idle one.
-  PG.drawMon = function (ctx, speciesId, x, y, size, flip, moving) {
-    const anim = moving ? 'walk' : 'idle';
+  // anim: 'idle' | 'walk' loop; with t (seconds since it started) 'attack' | 'shoot' | 'charge' | 'hurt' play once.
+  PG.drawMon = function (ctx, speciesId, x, y, size, flip, anim = 'idle', t) {
     const s = PG.getSprite(speciesId, anim);
+    if (!s.ok && anim !== 'idle') return PG.drawMon(ctx, speciesId, x, y, size, flip); // still loading: stand
     if (s.ok) {
-      const spr = SPECIES[speciesId].sprite, [fw, fh, rows, durs] = spr[anim];
-      let t = Math.floor(performance.now() * 0.06) % durs.reduce((a, b) => a + b, 0), f = 0; // durations are in 1/60 s
-      while (t >= durs[f]) t -= durs[f++];
+      const spr = SPECIES[speciesId].sprite, [fw, fh, durs] = spr[anim];
+      const total = durs.reduce((a, b) => a + b, 0);
+      let tick = t == null ? Math.floor(performance.now() * 0.06) % total : Math.min(total - 1, Math.floor(t * 60)), f = 0;
+      while (tick >= durs[f]) tick -= durs[f++];
       // a typical Pokemon fills about half of size; giants (Wailord...) are capped
       const k = Math.min(size / 50, size * 1.3 / spr.vis);
       ctx.save();
       ctx.imageSmoothingEnabled = false;
       ctx.translate(x, y - spr.cy * k);
       if (flip) ctx.scale(-1, 1);
-      ctx.drawImage(s.img, f * fw, (rows === 8 ? 7 : 0) * fh, fw, fh, -fw * k / 2, -fh * k / 2, fw * k, fh * k); // row 7: facing down-left
+      ctx.drawImage(s.img, f * fw, 0, fw, fh, -fw * k / 2, -fh * k / 2, fw * k, fh * k);
       ctx.restore();
     } else {
       const sp = SPECIES[speciesId];
