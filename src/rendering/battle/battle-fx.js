@@ -92,7 +92,8 @@
   const STAT_COLOR = { atk: '#ff7a45', def: '#5aa9ff', spd: '#7be07b' };
 
   // ---------- arenas ----------
-  // theme: gym type ('gym:rock') or wild biome ('grass' | 'forest' | 'sand' | 'rock' | 'water' | 'town').
+  // theme: gym type ('gym:rock') or wild biome ('grass' | 'forest' | 'sand' | 'rock' | 'water' | 'town'), or one of their
+  // alternate looks ('shrine' | 'snow' | 'volcano').
   const THEMES = {
     grass:  { name: 'meadow',   base: '#6cbc57', edge: '#3f7f34', out: '#1f3a1c' },
     forest: { name: 'forest',   base: '#4b8a45', edge: '#1f4a24', out: '#122716' },
@@ -102,9 +103,13 @@
     town:   { name: 'plaza',    base: '#c8b48c', edge: '#7c6a4c', out: '#2a2419' },
     league: { name: 'league',   base: '#2a1f4a', edge: '#c9a227', out: '#0e0a1c' },
     ocean:  { name: 'ocean',    base: '#2f73b8', edge: '#1b4a7d', out: '#0d2440' },
+    shrine: { name: 'shrine',   base: '#c9a77a', edge: '#6b3f26', out: '#2a1810' },
+    snow:   { name: 'snow',     base: '#d6e2ec', edge: '#8fa6bb', out: '#1c2836' },
+    volcano:{ name: 'volcano',  base: '#4a3a36', edge: '#24160f', out: '#160c0a' },
   };
   const AMBIENT = {
     meadow: 'petal', forest: 'firefly', beach: 'spray', mountain: 'dust', lake: 'firefly', plaza: 'petal', gym: 'sparkle', ocean: 'spray', league: 'sparkle',
+    shrine: 'maple', snow: 'snow', volcano: 'ember',
   };
 
   // stadium: gym / tournament battles get stands around the field (stadium.js) instead of the top band.
@@ -223,6 +228,46 @@
           const off = (y / 20) % 2 ? 20 : 0;
           for (let x = -off; x < ARENA_W; x += 40) { c.fillStyle = shade('#c8b48c', (R() - 0.5) * 0.12); c.fillRect(x + 1, y + 1, 38, 18); }
         }
+        break;
+      }
+      case 'shrine': {
+        // temple courtyard: flagstones under fallen maple leaves, the temple front along the top
+        for (let y = 56; y < ARENA_H; y += 50) {
+          const off = ((y - 56) / 50) % 2 ? 35 : 0;
+          for (let x = -off; x < ARENA_W; x += 70) { c.fillStyle = shade('#c9a77a', (R() - 0.5) * 0.16); c.beginPath(); c.roundRect(x + 2, y + 2, 66, 46, 5); c.fill(); }
+        }
+        dots(240, (x, y) => {
+          c.fillStyle = pick(['#d9542b', '#e8792e', '#f2a93b', '#b8382a']);
+          c.save(); c.translate(x, y); c.rotate(R() * TAU);
+          for (let k = -1; k <= 1; k++) { c.beginPath(); c.ellipse(0, 0, 5, 2.2, k * 0.9, 0, TAU); c.fill(); }
+          c.restore();
+        });
+        c.fillStyle = '#3a2418'; c.fillRect(0, 0, ARENA_W, 58);                                      // shadowed hall
+        for (let x = 24; x < ARENA_W; x += 110) { c.fillStyle = '#b8322a'; c.fillRect(x, 16, 12, 42); } // red pillars
+        c.fillStyle = '#4a2e20'; c.fillRect(0, 0, ARENA_W, 18);                                       // roof
+        for (let x = 0; x < ARENA_W; x += 12) { c.fillStyle = '#5e3a28'; c.fillRect(x, 0, 6, 16); }
+        c.fillStyle = '#9a8468'; c.fillRect(0, 56, ARENA_W, 8);                                       // stone step
+        c.fillStyle = 'rgba(0,0,0,0.3)'; c.fillRect(0, 64, ARENA_W, 5);
+        break;
+      }
+      case 'snow': {
+        // packed snow with drifts and icy patches
+        dots(18, (x, y) => { c.fillStyle = 'rgba(255,255,255,0.6)'; c.beginPath(); c.ellipse(x, y, 40 + R() * 60, 14 + R() * 20, 0, 0, TAU); c.fill(); });
+        dots(12, (x, y) => { c.fillStyle = 'rgba(140,175,210,0.25)'; c.beginPath(); c.ellipse(x, y, 30 + R() * 40, 10 + R() * 14, 0, 0, TAU); c.fill(); });
+        dots(180, (x, y) => { c.fillStyle = 'rgba(120,150,185,0.4)'; c.fillRect(x, y, 2, 2); });
+        break;
+      }
+      case 'volcano': {
+        // cooled basalt split by glowing cracks
+        dots(26, (x, y) => { c.fillStyle = shade('#4a3a36', (R() - 0.5) * 0.3); c.beginPath(); c.ellipse(x, y, 40 + R() * 50, 20 + R() * 25, R() * 3, 0, TAU); c.fill(); });
+        c.lineJoin = 'round';
+        dots(20, (x, y) => {
+          const pts = []; let px = x, py = y;
+          for (let k = 0; k < 6; k++) { pts.push([px, py]); px += (R() - 0.5) * 60; py += (R() - 0.5) * 40; }
+          c.strokeStyle = 'rgba(255,110,20,0.35)'; c.lineWidth = 6; strokePts(c, pts);
+          c.strokeStyle = '#ffb347'; c.lineWidth = 1.6; strokePts(c, pts);
+        });
+        dots(140, (x, y) => { c.fillStyle = pick(['#2a201d', '#5e4a44']); c.fillRect(x, y, 3, 2); });
         break;
       }
       case 'gym': {
@@ -396,7 +441,9 @@
         case 'firefly': return { kind, x: Math.random() * ARENA_W, y, vx: rand(-10, 10), vy: rand(-10, 10), t: 0, s, color: '#e9ff8a' };
         case 'spray':   return { kind, x, y, vx: rand(60, 110), vy: rand(-4, 4), t: 0, s, color: '#ffffff' };
         case 'dust':    return { kind, x, y, vx: rand(10, 30), vy: rand(-6, 6), t: 0, s, color: '#e8dcc0' };
-        default:        return { kind, x: Math.random() * ARENA_W, y: anywhere ? y : ARENA_H + 10, vx: rand(-5, 5), vy: rand(-30, -12), t: 0, s, color: this.arena.accent };
+        case 'maple':   return { kind, x, y, vx: rand(15, 35), vy: rand(15, 30), t: 0, s, color: pick(['#e8622c', '#f39c32', '#c8402a', '#f5c242']) };
+        case 'snow':    return { kind, x: Math.random() * ARENA_W, y: anywhere ? y : -10, vx: rand(-12, 12), vy: rand(25, 55), t: 0, s, color: '#ffffff' };
+        default:        return { kind, x: Math.random() * ARENA_W, y: anywhere ? y : ARENA_H + 10, vx: rand(-5, 5), vy: rand(-30, -12), t: 0, s, color: kind === 'ember' ? pick(['#ff8c00', '#ffd23f']) : this.arena.accent };
       }
     }
 
@@ -807,14 +854,17 @@
         ctx.globalCompositeOperation = 'source-over';
       }
       for (const m of this.ambient) {
-        if (m.kind === 'firefly' || m.kind === 'sparkle') {
+        if (m.kind === 'firefly' || m.kind === 'sparkle' || m.kind === 'ember') {
           const a = 0.35 + 0.35 * Math.sin(m.t * 3 + m.s);
           ctx.globalCompositeOperation = 'lighter';
           glow(ctx, m.x, m.y, 7, m.color, a);
           ctx.globalCompositeOperation = 'source-over';
-        } else if (m.kind === 'petal') {
+        } else if (m.kind === 'petal' || m.kind === 'maple') {
           ctx.fillStyle = rgba(m.color, 0.8);
           ctx.save(); ctx.translate(m.x, m.y); ctx.rotate(m.t * 2 + m.s); ctx.beginPath(); ctx.ellipse(0, 0, 3.5, 2, 0, 0, TAU); ctx.fill(); ctx.restore();
+        } else if (m.kind === 'snow') {
+          ctx.fillStyle = 'rgba(255,255,255,0.85)';
+          ctx.beginPath(); ctx.arc(m.x + Math.sin(m.t * 2 + m.s) * 6, m.y, 2.4, 0, TAU); ctx.fill();
         } else if (m.kind === 'spray') {
           ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = 1.5;
           ctx.beginPath(); ctx.moveTo(m.x, m.y); ctx.lineTo(m.x - 18, m.y); ctx.stroke();
@@ -1647,6 +1697,18 @@
       case 'mountain':
         edge(7, () => L.items.push({ k: 'crag', x: R() < 0.5 ? rand(0, 40) : rand(ARENA_W - 40, ARENA_W), y: rand(40, ARENA_H - 30), r: rand(20, 36) }));
         break;
+      case 'shrine':
+        for (const [x, y] of [[90, 112], [ARENA_W - 90, 112], [90, ARENA_H - 64], [ARENA_W - 90, ARENA_H - 64]]) L.items.push({ k: 'lantern', x, y, ph: R() * 6 });
+        for (const x of [30, ARENA_W - 30]) L.items.push({ k: 'mapletree', x, y: ARENA_H - 8, r: 34, ph: R() * 6 });
+        break;
+      case 'snow':
+        edge(40, () => L.items.push({ k: 'sparkle', x: R() * ARENA_W, y: rand(20, ARENA_H - 10), ph: R() * 6 }));
+        edge(6, () => L.items.push({ k: 'crag', x: R() < 0.5 ? rand(0, 40) : rand(ARENA_W - 40, ARENA_W), y: rand(40, ARENA_H - 30), r: rand(20, 32), snow: true }));
+        break;
+      case 'volcano':
+        edge(6, (i) => L.items.push({ k: 'lava', x: i < 3 ? rand(40, 110) : rand(ARENA_W - 110, ARENA_W - 40), y: 90 + (i % 3) * rand(120, 150), rx: rand(26, 40), ry: rand(12, 18), ph: R() * 6 }));
+        edge(5, () => L.items.push({ k: 'crag', x: R() < 0.5 ? rand(0, 40) : rand(ARENA_W - 40, ARENA_W), y: rand(40, ARENA_H - 30), r: rand(20, 32) }));
+        break;
       case 'ocean':
         // floating Poké Ball rafts, bobbing buoys and foam streaks drifting past
         for (const [x, y, r] of [[118, 92, 54], [ARENA_W - 128, ARENA_H - 86, 60], [ARENA_W - 104, 74, 38]]) L.items.push({ k: 'raft', x, y, r, ph: R() * 6 });
@@ -1757,7 +1819,29 @@
         case 'crag': {
           ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(it.x + 4, it.y + it.r * 0.6, it.r, it.r * 0.35, 0, 0, TAU); ctx.fill();
           ctx.fillStyle = '#7d715e'; ctx.beginPath(); ctx.moveTo(it.x - it.r, it.y + it.r * 0.5); ctx.lineTo(it.x - it.r * 0.5, it.y - it.r * 0.6); ctx.lineTo(it.x + it.r * 0.2, it.y - it.r); ctx.lineTo(it.x + it.r, it.y + it.r * 0.5); ctx.closePath(); ctx.fill();
-          ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.beginPath(); ctx.moveTo(it.x - it.r * 0.5, it.y - it.r * 0.6); ctx.lineTo(it.x + it.r * 0.2, it.y - it.r); ctx.lineTo(it.x, it.y - it.r * 0.2); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = it.snow ? 'rgba(255,255,255,0.85)' : 'rgba(255,255,255,0.18)'; ctx.beginPath(); ctx.moveTo(it.x - it.r * 0.5, it.y - it.r * 0.6); ctx.lineTo(it.x + it.r * 0.2, it.y - it.r); ctx.lineTo(it.x, it.y - it.r * 0.2); ctx.closePath(); ctx.fill();
+          break;
+        }
+        case 'lantern': {
+          // stone lantern with a flickering light
+          const fl = 1 + Math.sin(t * 9 + it.ph) * 0.12;
+          ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(it.x + 3, it.y + 30, 16, 5, 0, 0, TAU); ctx.fill();
+          ctx.fillStyle = '#8d8578'; ctx.fillRect(it.x - 5, it.y + 4, 10, 24); ctx.fillRect(it.x - 12, it.y + 26, 24, 5);
+          ctx.fillStyle = '#a39b8c'; ctx.fillRect(it.x - 10, it.y - 12, 20, 16);
+          ctx.fillStyle = '#6f685c'; ctx.beginPath(); ctx.moveTo(it.x - 16, it.y - 12); ctx.lineTo(it.x + 16, it.y - 12); ctx.lineTo(it.x, it.y - 26); ctx.closePath(); ctx.fill();
+          ctx.save(); ctx.globalCompositeOperation = 'lighter';
+          glow(ctx, it.x, it.y - 4, 34 * fl, '#ffb347', 0.4);
+          ctx.fillStyle = '#ffd27a'; ctx.fillRect(it.x - 5, it.y - 8, 10, 8);
+          ctx.restore();
+          break;
+        }
+        case 'mapletree': {
+          const sw = Math.sin(t * 1.2 + it.ph) * 2;
+          ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.beginPath(); ctx.ellipse(it.x, it.y, it.r * 1.1, it.r * 0.35, 0, 0, TAU); ctx.fill();
+          ctx.fillStyle = '#5a3a26'; ctx.fillRect(it.x - 5, it.y - it.r * 0.8, 10, it.r * 0.8);
+          for (const [dx, dy, k, col] of [[-0.5, -1, 0.7, '#c8402a'], [0.5, -1.1, 0.7, '#e8792e'], [0, -1.5, 0.8, '#f2a93b']]) {
+            ctx.fillStyle = col; ctx.beginPath(); ctx.arc(it.x + dx * it.r + sw, it.y + dy * it.r, it.r * k, 0, TAU); ctx.fill();
+          }
           break;
         }
         case 'streak': {

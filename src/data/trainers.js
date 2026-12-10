@@ -58,4 +58,22 @@ PG.TRAINERS = [
   { key: "yellow", name: "Yellow" },
 ];
 
+// The trainer's sheet once loaded, else null (loading starts on the first call).
+const trainerImgs = {};
+PG.trainerImg = (key) => {
+  const img = trainerImgs[key] || (trainerImgs[key] = Object.assign(new Image(), { src: PG.trainerUrl(key) }));
+  return img.complete && img.naturalWidth ? img : null;
+};
+
+// Sprite for an opponent: a trainer whose name is in theirs (e.g. Erika), else a fixed pick by name that isn't the player's.
+PG.trainerFor = (name, exclude) => {
+  const words = name.toLowerCase().split(/[^a-z]+/);
+  const hit = PG.TRAINERS.find(t => words.includes(t.name.toLowerCase()));
+  if (hit) return hit.key;
+  const pool = PG.TRAINERS.filter(t => t.key !== exclude);
+  let h = 0;
+  for (const c of name) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return pool[h % pool.length].key;
+};
+
 PG.trainerUrl = (key, face) => `${import.meta.env.BASE_URL}assets/sprites/trainers/${key}${face ? '_face' : ''}.png`;

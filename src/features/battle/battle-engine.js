@@ -18,6 +18,7 @@
     dark: ['Black Hole Eclipse', 'night_shade'], steel: ['Corkscrew Crash', 'generic'], fairy: ['Twinkle Tackle', 'generic'],
   };
   const INTRO_TIME = 1.5;
+  const THROW_T = 0.6, RECALL_T = 0.5;   // Poké Ball flight when sending out; red-beam recall
   // The Pokémon's own sprite animation for each move kind (buffs, heals... charge up).
   const ACTION_ANIM = { melee: 'attack', dash: 'attack', projectile: 'shoot', area: 'shoot', strike: 'shoot' };
 
@@ -159,8 +160,12 @@
       this.fx = new PG.BattleFx(this.stage ? this.stage.theme : this.kind === 'gym' ? 'gym:' + opts.gym.type : (opts.arena || 'grass'),
         Object.assign({}, opts.tod, { stadium: this.stadium && (opts.tournament ? '#c9a227' : true) }));
       if (this.stadium && !this.fx.arena.water && !this.obstacles.some(o => o.kind === 'rock')) this.obstacles.push(...makeObstacles(['rock'], 2, this.obstacles));
-      this.fx.sendOut(this.player.x, this.player.y);
-      this.fx.sendOut(this.enemy.x, this.enemy.y);
+      // Trainers stand at the ends of the field (a wild Pokémon has none) and send their Pokémon out in Poké Balls.
+      const trainerAt = (key, side) => key && { key, side, x: side === 'player' ? 44 : ARENA_W - 44, y: ARENA_H / 2 + RADIUS * 0.8, throwAt: -9 };
+      this.trainers = { player: trainerAt(opts.trainer, 'player'), enemy: this.kind === 'gym' ? trainerAt(PG.trainerFor(opts.gym.leader, opts.trainer), 'enemy') : null };
+      this.recalls = [];   // Pokémon going back into their ball: { species, x, y, flipK, tr, t }
+      this.sendOut(this.player);
+      this.sendOut(this.enemy);
       this.legendary = this.kind === 'wild' && !!this.enemy.mon.data.legendary;
       this.ballType = PG.BALL_IDS.find(id => opts.getBalls && opts.getBalls(id) > 0) || 'poke_ball';
       this.log(this.legendary ? `A legendary ${this.enemy.mon.name} appeared!` : this.kind === 'wild' ? `A wild ${this.enemy.mon.name} appeared!` : `${opts.gym.leader} sent out ${this.enemy.mon.name}!`);
@@ -348,7 +353,7 @@
     }
 
     hit(attacker, target, mv, scale = 1) {
-      if (target.mon.fainted) return;
+      if (target.mon.fainted || target.summon) return;
       // A Pokémon inside a shaking Poké Ball can't be hit (otherwise a late attack could knock it out mid-catch).
       if (this.ball && this.ball.phase === 'shake' && target === this.enemy) return;
       // dodge roll: invulnerable
@@ -430,8 +435,23 @@
       this.boostEnemy(this.enemy);
       this.enemy.cd = this.enemy.cdMax = 1.2;
       this.resetArena();
-      this.fx.sendOut(this.enemy.x, this.enemy.y);
+      this.sendOut(this.enemy);
       this.log(`${this.opts.gym.leader} sent out ${next.name}!`);
+    }
+
+    // A trainer's Pokémon comes out of a thrown Poké Ball (after `delay` s); a wild one just appears.
+    sendOut(f, delay = 0) {
+      if (!this.trainers[f.side]) { this.fx.sendOut(f.x, f.y); return; }
+      f.summon = { t: -delay };
+    }
+
+    // The trainer calls a Pokémon back in a red beam; the fighter stays hidden from then on.
+    recall(f) {
+      const tr = this.trainers[f.side];
+      if (!tr || f.mon.fainted || f.hidden || f.summon) return;
+      f.hidden = true;
+      this.recalls.push({ species: f.mon.species, x: f.x, y: f.y, flipK: f.flipK, tr, t: 0 });
+      PG.Audio.sfx('sendOut');
     }
 
     // Several things can faint at once (e.g. both Pokémon in the same instant), so follow-up actions
@@ -484,6 +504,7 @@
       this.opts.ui.chooseFighter(this.party, this.player.mon, forced, (mon) => {
         if (!mon) { this.state = 'fight'; return; }
         const old = this.player;
+        this.recall(old);
         this.player = new Fighter(mon, 'player', old.mon.fainted ? 180 : old.x, old.mon.fainted ? ARENA_H / 2 : old.y);
         this.player.cd = this.player.cdMax = CONFIG.SWITCH_COOLDOWN;
         if (old.mon.fainted) {
@@ -492,7 +513,7 @@
           this.enemy.cdMax = Math.max(this.enemy.cdMax, this.enemy.cd);
         }
         this.participants.add(mon);
-        this.fx.sendOut(this.player.x, this.player.y);
+        this.sendOut(this.player, old.mon.fainted ? 0 : RECALL_T);
         this.log(`Go, ${mon.name}!`);
         this.state = 'fight';
       });
@@ -546,6 +567,9 @@
       if (this.state === 'over') return;
       this.state = 'over';
       this.result = result;
+      // trainers call back whoever is still standing
+      this.recall(this.player);
+      this.recall(this.enemy);
       if (result === 'win') PG.Audio.sfx('victory');
       else if (result === 'lose') PG.Audio.sfx('defeat');
       this.opts.onEnd(result, this);
@@ -559,6 +583,8 @@
       if (this.cinematic) { this.cinematic.t -= dt; if (this.cinematic.t <= 0) this.cinematic = null; else dt *= 0.18; }
       this.time += dt;
       this.fx.update(dt);
+      for (const r of this.recalls) r.t += dt;
+      this.recalls = this.recalls.filter(r => r.t < RECALL_T);
       if (this.pending) {
         this.pendingT -= dt;
         if (this.pendingT <= 0) { const p = this.pending; this.pending = null; p(); }
@@ -579,7 +605,8 @@
       // Player controls
       const I = PG.Input;
       const p = this.player;
-      if (this.state === 'fight' && !p.mon.fainted && !this.pending) {
+      const summoning = p.summon || this.enemy.summon;   // nobody acts while a Poké Ball is in the air
+      if (this.state === 'fight' && !p.mon.fainted && !this.pending && !summoning) {
         const a = p.stagger > 0 ? { x: 0, y: 0 } : I.axis();
         if (!p.dash) {
           p.vx += (a.x * p.speed - p.vx) * Math.min(1, dt * 12);
@@ -613,9 +640,17 @@
         I.clear();
       }
 
-      if (this.state === 'fight' && !this.enemy.mon.fainted && !this.pending) this.updateAI(dt);
+      if (this.state === 'fight' && !this.enemy.mon.fainted && !this.pending && !summoning) this.updateAI(dt);
 
       for (const f of [this.player, this.enemy]) {
+        if (f.summon) {
+          // ball in the air: the trainer throws it, it lands and pops open
+          const s = f.summon;
+          if (s.t <= 0 && s.t + dt > 0) { this.trainers[f.side].throwAt = this.time; PG.Audio.sfx('throwBall'); }
+          s.t += dt;
+          if (s.t < THROW_T) continue;
+          f.summon = null; f.spawnT = 0.45; this.fx.sendOut(f.x, f.y);
+        }
         f.cd = Math.max(0, f.cd - dt);
         f.flash = Math.max(0, f.flash - dt);
         f.stagger = Math.max(0, f.stagger - dt);
@@ -1120,8 +1155,10 @@
       fx.drawGhosts(ctx);
 
       this.drawTerrain(ctx, true);
+      this.drawTrainers(ctx);
       fx.drawLighting(ctx, [this.player, this.enemy]); // night / dusk for outdoor battles
       for (const f of [this.player, this.enemy].sort((a, b) => a.y - b.y)) this.drawFighter(ctx, f);
+      this.drawSummons(ctx);
 
       // air layer: attacks, particles, ambient
       for (const pr of this.projectiles) fx.drawProjectile(ctx, pr);
@@ -1433,6 +1470,7 @@
     }
 
     drawFighter(ctx, f) {
+      if (f.hidden || f.summon) return;
       const caught = this.ball && this.ball.phase === 'shake' && f === this.enemy;
       if (caught) return;
       if (f.mon.fainted && f.faintT <= 0) return;
@@ -1604,8 +1642,52 @@
       }
     }
 
+    // Trainers at the ends of the field (overworld sheet, 3x), in their step frame just after a throw.
+    drawTrainers(ctx) {
+      const S = 3;
+      for (const tr of [this.trainers.player, this.trainers.enemy]) {
+        const img = tr && PG.trainerImg(tr.key);
+        if (!img) continue;
+        const frame = (tr.side === 'player' ? 0 : 3) + (this.time - tr.throwAt < 0.3 ? 1 : 0);
+        ctx.fillStyle = 'rgba(0,0,0,0.3)';
+        ctx.beginPath(); ctx.ellipse(tr.x, tr.y - 2, 9 * S, 3.5 * S, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.save(); ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(img, frame * 32, 0, 32, 32, tr.x - 16 * S, tr.y - 31 * S, 32 * S, 32 * S);
+        ctx.restore();
+      }
+    }
+
+    // Poké Balls arcing from a trainer's hand onto the field, and red recall beams back into it.
+    drawSummons(ctx) {
+      const hand = (tr) => [tr.x + (tr.side === 'player' ? 24 : -24), tr.y - 48];
+      for (const f of [this.player, this.enemy]) {
+        const s = f.summon;
+        if (!s || s.t < 0) continue;
+        const k = s.t / THROW_T, [hx, hy] = hand(this.trainers[f.side]);
+        this.drawBall(ctx, { x: hx + (f.x - hx) * k, y: hy + (f.y - hy) * k, z: Math.sin(k * Math.PI) * 110, spin: k * 14 * (f.side === 'player' ? 1 : -1) });
+      }
+      for (const r of this.recalls) {
+        const k = r.t / RECALL_T, [hx, hy] = hand(r.tr), m = k * k;
+        const x = r.x + (hx - r.x) * m, y = r.y - 8 + (hy - r.y + 8) * m;   // pulled into the ball, shrinking
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, (1 - k) * 4);
+        ctx.lineCap = 'round'; ctx.shadowColor = '#ff2020'; ctx.shadowBlur = 16;
+        ctx.strokeStyle = 'rgba(235,20,30,0.75)'; ctx.lineWidth = 14;
+        ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(x, y); ctx.stroke();
+        ctx.strokeStyle = '#ff9a9a'; ctx.lineWidth = 4; ctx.stroke();
+        ctx.restore();
+        // the Pokémon turns red: drawn on a scratch canvas and painted over
+        const tc = this.tintCv || (this.tintCv = document.createElement('canvas')), g = tc.getContext('2d');
+        tc.width = tc.height = 200;
+        PG.drawMon(g, r.species, 100, 110, 104, r.flipK < 0);
+        g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(255,45,45,0.8)'; g.fillRect(0, 0, 200, 200);
+        ctx.drawImage(tc, x - 100 * (1 - k), y - 110 * (1 - k), 200 * (1 - k), 200 * (1 - k));
+        this.drawBall(ctx, { x: hx, y: hy });
+      }
+    }
+
     drawBall(ctx, b) {
-      let x = b.x, y = b.y - (b.z || 0), rot = 0;
+      let x = b.x, y = b.y - (b.z || 0), rot = b.spin || 0;
       if (b.phase === 'shake') {
         const k = b.t % 0.6;
         rot = k < 0.3 ? Math.sin(k / 0.3 * Math.PI * 2) * 0.5 : 0;

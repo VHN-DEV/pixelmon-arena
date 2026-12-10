@@ -270,7 +270,10 @@
       }
       // Theme the arena after where the player is standing.
       const p = this.world.player, tx = Math.floor(p.x / CONFIG.TILE), ty = Math.floor(p.y / CONFIG.TILE);
-      const arena = p.swimming ? 'ocean' : this.world.areaName(tx, ty).level === null ? 'town' : this.world.biome[this.world.idx(tx, ty)];
+      let arena = p.swimming ? 'ocean' : this.world.areaName(tx, ty).level === null ? 'town' : this.world.biome[this.world.idx(tx, ty)];
+      // Now and then the same ground gets another look: an autumn shrine in the green, snow or a volcano in the mountains.
+      const alt = { grass: ['shrine'], forest: ['shrine'], rock: ['snow', 'volcano'] }[arena];
+      if (alt && Math.random() < 0.35) arena = alt[Math.floor(Math.random() * alt.length)];
       // Legendaries fight like gym leaders.
       this.beginBattle({ kind: 'wild', party: this.state.party, enemies: [mon], aiSkill: mon.data.legendary ? CONFIG.LEGENDARY_AI_SKILL : 0.35, arena, tod: PG.timeOfDay(this.time) });
     },
@@ -289,6 +292,7 @@
       this.scene = 'battle';
       this.battle = new PG.Battle({
         ...opts,
+        trainer: this.state.trainer,
         ui: UI,
         fullParty: this.state.party,
         getBalls: (id) => this.ballCount(id),

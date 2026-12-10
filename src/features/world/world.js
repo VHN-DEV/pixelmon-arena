@@ -55,12 +55,9 @@
   }
 
   // Overworld sheet of the chosen trainer; null until it has loaded (or if it failed), then the drawn kid is used.
-  const trainerSheets = {};
   function trainerSheet() {
     const key = PG.game && PG.game.state.trainer;
-    if (!key) return null;
-    const img = trainerSheets[key] || (trainerSheets[key] = Object.assign(new Image(), { src: PG.trainerUrl(key) }));
-    return img.complete && img.naturalWidth ? img : null;
+    return key ? PG.trainerImg(key) : null;
   }
 
   function roundRect(ctx, x, y, w, h, r) {
