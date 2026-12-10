@@ -57,6 +57,17 @@
     return () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   }
 
+  // Vật cản rắn (đá tảng) chặn đường đi, đạn, đòn cận chiến và đòn vùng; nhận đủ sát thương thì vỡ.
+  const SOLID_KINDS = ['rock'];
+  const isSolid = (o) => SOLID_KINDS.includes(o.kind);
+  const ROCK_HP_PER_RADIUS = 4;            // máu đá = bán kính × 4 (đá 26-42 px có khoảng 100-170 máu)
+  const ROCK_MIN_POWER = 60;               // chiêu yếu hơn chỉ làm bụi bay, không sứt mẻ đá
+  const ROCK_BREAKER_TYPES = ['fighting', 'ground'];
+  const ROCK_BREAKER_MULT = 2;             // hệ Giác đấu / Đất phá đá nhanh gấp đôi, kể cả chiêu yếu
+  const SOLID_BLOCK_SHRINK = 0.85;         // đòn sượt qua mép đá vẫn lọt qua
+  const OBSTACLE_SHAKE_TIME = 0.25;        // đá rung lên khi trúng đòn
+  const OBSTACLE_CRACK_LINES = 5;          // số vết nứt khi đá sắp vỡ
+
   // Place terrain features for a tournament stage, keeping both start spots and the middle lane clear.
   function makeObstacles(kinds, count, existing = []) {
     const out = [];
@@ -70,7 +81,8 @@
         const x = 90 + Math.random() * (ARENA_W - 180), y = 80 + Math.random() * (ARENA_H - 150);
         if (clear.some(([cx, cy]) => Math.hypot(cx - x, cy - y) < r + 90)) continue;
         if ([...existing, ...out].some(o => Math.hypot(o.x - x, o.y - y) < o.r + r + (kind === 'rock' || o.kind === 'rock' ? 50 : 10))) continue;
-        out.push({ kind, x, y, r, seed: Math.random() * 10 });
+        const hp = kind === 'rock' ? r * ROCK_HP_PER_RADIUS : 0;
+        out.push({ kind, x, y, r, seed: Math.random() * 10, hp, maxHp: hp, hitT: 0 });
         placed++;
       }
     }
@@ -284,7 +296,14 @@
         case 'melee': {
           const reach = (mv.range || 80) + RADIUS * 2;
           const d = Math.hypot(target.x - f.x, target.y - f.y);
-          if (d <= reach) {
+          // đá tảng nằm trong tầm vung về phía đối thủ thì cú đánh trúng đá chứ không trúng đối thủ
+          const swingLen = Math.min(d, reach);
+          const wall = this.solidBetween(f.x, f.y, f.x + Math.cos(ang) * swingLen, f.y + Math.sin(ang) * swingLen);
+          if (wall) {
+            const contact = this.solidContactPoint(wall, f.x, f.y);
+            this.fx.swing(f, mv, ang, contact.x, contact.y, true);
+            this.hitObstacle(wall, mv, contact.x, contact.y);
+          } else if (d <= reach) {
             this.fx.swing(f, mv, ang, target.x, target.y, true);
             this.hit(f, target, mv);
           } else if (d <= reach + CONFIG.MELEE_LUNGE) {
@@ -320,7 +339,10 @@
             if (pr.owner === f || pr.life <= 0 || Math.hypot(pr.x - f.x, pr.y - f.y) > mv.radius) continue;
             if (clashWinner(mv, 1, pr.move, pr.powerScale) !== 'b') { pr.life = 0; this.fx.clash(pr.x, pr.y, mv, pr.move, false); }
           }
-          if (Math.hypot(target.x - f.x, target.y - f.y) <= mv.radius + RADIUS) this.hit(f, target, mv);
+          // xét che chắn trước: đá hứng trọn đợt sóng rồi mới vỡ, đối thủ nấp sau vẫn an toàn
+          const shielded = this.solidBetween(f.x, f.y, target.x, target.y);
+          this.hitObstaclesInRadius(f.x, f.y, mv.radius, mv);
+          if (Math.hypot(target.x - f.x, target.y - f.y) <= mv.radius + RADIUS && !shielded) this.hit(f, target, mv);
           break;
         }
         case 'strike': {
@@ -687,7 +709,7 @@
           f.facing = Math.atan2(dash.vy, dash.vx);
           dash.t -= dt;
           this.fx.dashTick(f, dash.move, dt);
-          if (!dash.hit && !t.mon.fainted && Math.hypot(t.x - f.x, t.y - f.y) < dash.reach) {
+          if (!dash.hit && !t.mon.fainted && Math.hypot(t.x - f.x, t.y - f.y) < dash.reach && !this.solidBetween(f.x, f.y, t.x, t.y)) {
             dash.hit = true;
             if (dash.lunge) this.fx.swing(f, dash.move, Math.atan2(t.y - f.y, t.x - f.x), t.x, t.y, true);
             else this.fx.dashHit(f, t, dash.move);
@@ -708,6 +730,7 @@
         f.y = Math.max(RADIUS + 20, Math.min(ARENA_H - RADIUS, f.y));
       }
       this.applyTerrain();
+      for (const o of this.obstacles) if (o.hitT > 0) o.hitT = Math.max(0, o.hitT - dt);
       // keep fighters from overlapping
       const dx = this.enemy.x - this.player.x, dy = this.enemy.y - this.player.y;
       const d = Math.hypot(dx, dy) || 1;
@@ -724,6 +747,51 @@
       this.ballCd = Math.max(0, this.ballCd - dt);
     }
 
+    // ---------- vật cản rắn ----------
+    // Vật cản rắn gần điểm đầu nhất chắn đoạn thẳng (ax, ay) → (bx, by), hoặc null.
+    solidBetween(ax, ay, bx, by) {
+      const dx = bx - ax, dy = by - ay, lengthSq = dx * dx + dy * dy || 1;
+      let nearest = null, nearestT = Infinity;
+      for (const o of this.obstacles) {
+        if (!isSolid(o)) continue;
+        // điểm trên đoạn thẳng gần tâm vật cản nhất
+        const t = Math.max(0, Math.min(1, ((o.x - ax) * dx + (o.y - ay) * dy) / lengthSq));
+        const gap = Math.hypot(ax + dx * t - o.x, ay + dy * t - o.y);
+        if (gap < o.r * SOLID_BLOCK_SHRINK && t < nearestT) { nearest = o; nearestT = t; }
+      }
+      return nearest;
+    }
+
+    // Điểm trên mép vật cản quay về phía (x, y): nơi cú đánh chạm vào.
+    solidContactPoint(o, x, y) {
+      const a = Math.atan2(y - o.y, x - o.x);
+      return { x: o.x + Math.cos(a) * o.r, y: o.y + Math.sin(a) * o.r };
+    }
+
+    // Đòn vùng làm sứt mẻ mọi vật cản rắn mà nó phủ tới.
+    hitObstaclesInRadius(x, y, radius, mv) {
+      for (const o of this.obstacles) {
+        if (isSolid(o) && Math.hypot(o.x - x, o.y - y) < radius + o.r * 0.5) this.hitObstacle(o, mv, o.x, o.y - o.r * 0.3);
+      }
+    }
+
+    // Một đòn trúng vật cản. Đá chỉ sứt mẻ khi trúng chiêu mạnh hoặc chiêu hệ phá đá; hết máu thì vỡ.
+    hitObstacle(o, mv, x, y, scale = 1) {
+      this.fx.obstacleHit(o, x, y);
+      const breaker = ROCK_BREAKER_TYPES.includes(mv.type);
+      if (!o.maxHp || (!breaker && mv.power < ROCK_MIN_POWER)) return;
+      o.hp -= mv.power * scale * (breaker ? ROCK_BREAKER_MULT : 1);
+      o.hitT = OBSTACLE_SHAKE_TIME;
+      if (o.hp <= 0) this.breakObstacle(o);
+    }
+
+    breakObstacle(o) {
+      this.obstacles = this.obstacles.filter(other => other !== o);
+      this.fx.obstacleBreak(o);
+      PG.Audio.sfx('boom');
+      this.floatText(o.x, o.y - o.r - 12, 'Smashed!', '#e8dcc0', 'big');
+    }
+
     // Stage terrain: boulders block fighters; pools and tall grass change speed by type.
     applyTerrain() {
       for (const f of [this.player, this.enemy]) {
@@ -735,7 +803,15 @@
             if (d < min) {
               const a = Math.atan2(f.y - o.y, f.x - o.x);
               f.x = o.x + Math.cos(a) * min; f.y = o.y + Math.sin(a) * min;
-              if (f.dash) f.dash.t = 0; // a dash ends against a boulder
+              if (f.dash) {
+                // lao (hoặc nhảy vào đánh) đâm sầm vào đá: đá nhận đòn đó, cú lao dừng lại
+                if (!f.dash.hit) {
+                  f.dash.hit = true;
+                  const contact = this.solidContactPoint(o, f.x, f.y);
+                  this.hitObstacle(o, f.dash.move, contact.x, contact.y);
+                }
+                f.dash.t = 0;
+              }
             }
           } else if (d < o.r) {
             const types = f.mon.types;
@@ -771,10 +847,10 @@
         this.fx.projectileTick(pr, dt);
         // a dashing Pokémon slips through projectiles
         // boulders stop projectiles
-        const rock = this.obstacles.find(o => o.kind === 'rock' && Math.hypot(o.x - pr.x, o.y - pr.y) < o.r + pr.size * 0.5);
+        const rock = this.obstacles.find(o => isSolid(o) && Math.hypot(o.x - pr.x, o.y - pr.y) < o.r + pr.size * 0.5);
         if (rock) {
           pr.life = 0;
-          this.fx.rockHit(pr);
+          this.hitObstacle(rock, pr.move, pr.x, pr.y, pr.powerScale * falloff(pr.dist));
           continue;
         }
         if (!target.mon.fainted && !target.dash && !target.roll && Math.hypot(target.x - pr.x, target.y - pr.y) < RADIUS + pr.size) {
@@ -898,7 +974,9 @@
           this.fx.strikeLand(s);
           if (s.move.power >= 90) PG.Audio.sfx('boom');
           if (s.move.hazard) this.addHazard(s.x, s.y, s.move, s.owner);
-          if (Math.hypot(target.x - s.x, target.y - s.y) < s.r + RADIUS * 0.5) this.hit(s.owner, target, s.move);
+          const shielded = this.solidBetween(s.x, s.y, target.x, target.y);
+          this.hitObstaclesInRadius(s.x, s.y, s.r, s.move);
+          if (Math.hypot(target.x - s.x, target.y - s.y) < s.r + RADIUS * 0.5 && !shielded) this.hit(s.owner, target, s.move);
         }
       }
       this.strikes = this.strikes.filter(s => s.t > 0);
@@ -1364,6 +1442,21 @@
       ctx.restore();
     }
 
+    // Vết nứt trên vật cản sâu và nhiều dần theo sát thương đã nhận (cố định theo seed, không nhấp nháy).
+    drawObstacleDamage(ctx, o) {
+      const damage = o.maxHp ? 1 - o.hp / o.maxHp : 0;
+      if (damage <= 0) return;
+      const crackRand = seededRand(o.seed * 1000 + 99);
+      const crackCount = Math.ceil(damage * OBSTACLE_CRACK_LINES);
+      ctx.strokeStyle = 'rgba(30,24,18,0.85)'; ctx.lineWidth = 2; ctx.lineJoin = 'miter';
+      for (let i = 0; i < crackCount; i++) {
+        let x = o.x + (crackRand() - 0.5) * o.r * 1.1, y = o.y - o.r * (0.75 - crackRand() * 0.3);
+        ctx.beginPath(); ctx.moveTo(x, y);
+        for (let k = 0; k < 4; k++) { x += (crackRand() - 0.5) * o.r * 0.45; y += o.r * (0.12 + crackRand() * 0.16); ctx.lineTo(x, y); }
+        ctx.stroke();
+      }
+    }
+
     // rocks: true draws boulders, false draws flat ground features (pools, tall grass).
     drawTerrain(ctx, rocks) {
       const t = this.time;
@@ -1435,6 +1528,9 @@
           }
         } else {
           const r = o.r;
+          // đá vừa trúng đòn thì rung ngang
+          ctx.save();
+          if (o.hitT > 0) ctx.translate(Math.sin(t * 70) * 3 * (o.hitT / OBSTACLE_SHAKE_TIME), 0);
           // soft shadow and pebbles
           ctx.fillStyle = 'rgba(0,0,0,0.32)'; ctx.beginPath(); ctx.ellipse(o.x + 6, o.y + r * 0.55, r * 1.12, r * 0.42, 0, 0, Math.PI * 2); ctx.fill();
           for (let i = 0; i < 4; i++) {
@@ -1460,6 +1556,8 @@
           }
           ctx.strokeStyle = 'rgba(40,34,26,0.6)'; ctx.lineWidth = 1.5;
           ctx.beginPath(); ctx.moveTo(o.x + r * 0.2, o.y - r * 0.5); ctx.lineTo(o.x + r * 0.05, o.y - r * 0.15); ctx.lineTo(o.x + r * 0.28, o.y + r * 0.1); ctx.stroke();
+          this.drawObstacleDamage(ctx, o);
+          ctx.restore();
         }
       }
       ctx.lineWidth = 1;

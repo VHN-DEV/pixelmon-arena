@@ -859,7 +859,19 @@
     leaves(x, y) {
       for (let i = 0; i < 2; i++) this.add({ x: x / SPRITE_SCALE + random.range(-3, 3), y: y / SPRITE_SCALE, z: 2, vx: random.range(-0.6, 0.6), vz: random.range(0.6, 1.4), grav: 0.08, life: random.int(18, 30), size: random.range(1.5, 2.5), stops: PALETTES.leaf, shape: 'shard', rot: random.range(0, TAU), vrot: random.range(-0.3, 0.3), add: false });
     },
-    rockHit(pr) { this.hitAt('rock', pr.x / SPRITE_SCALE, pr.y / SPRITE_SCALE, 0.7); },
+    // đòn trúng vật cản rắn: đá vụn văng ra tại điểm chạm
+    obstacleHit(o, x, y) { this.hitAt('rock', x / SPRITE_SCALE, y / SPRITE_SCALE, 0.7); },
+    // vật cản vỡ tung: mảnh vụn, bụi, rung màn hình, để lại hố và đá vụn trên nền (giữ đến hết trận)
+    obstacleBreak(o) {
+      const x = o.x / SPRITE_SCALE, y = o.y / SPRITE_SCALE, r = o.r / SPRITE_SCALE;
+      this.hitAt('rock', x, y - r * 0.4, 1.8);
+      for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; this.dustAt(x + Math.cos(a) * r, y + Math.sin(a) * r * 0.5, 3, 1.4); }
+      if (this.marks) {
+        this.marks.crater(x, y, r * 0.8);
+        for (let i = 0; i < 10; i++) this.marks.blob(x + random.range(-r, r), y + random.range(-r, r) * 0.5, random.int(1, 3), [128, 116, 98], 0.95, 0.7);
+      }
+      this.shake(7);
+    },
     statusFx(x, y, kind) {
       x /= SPRITE_SCALE; y /= SPRITE_SCALE;
       if (kind === 'poison') for (let i = 0; i < 3; i++) this.add({ x: x + random.range(-6, 6), y: y + random.range(-4, 4), vy: -random.range(0.3, 0.7), life: random.int(20, 30), size: 1.5, size1: 4, stops: PALETTES.poison, shape: 'pxpuff', add: false });
