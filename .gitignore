@@ -20,3 +20,6 @@ android/**/build/
 # iOS generated files
 ios/App/Pods/
 ios/App/DerivedData/
+
+# Assets downloaded from pbranked.com (reference only, ~390 MB)
+docs/pbranked/
