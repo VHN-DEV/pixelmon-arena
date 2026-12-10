@@ -115,6 +115,12 @@
     // steel
     metal_claw: [['slashes', 3, C.steel]],
     iron_tail: [['crescents', 1, C.steel, 1.3, true], ['rings', 2, C.steel, 1.1]],
+    // fairy
+    fairy_wind: [['wind', 4, C.pink], ['orbit', 'star', 5, C.pink, 0.8]],
+    draining_kiss: [['drain', C.pink, 1.1], ['orbit', 'petal', 5, C.pink, 0.8]],
+    dazzling_gleam: [['flash', C.pink, 1.4], ['rings', 3, C.pink, 1.2], ['orbit', 'star', 8, C.pink, 1.1]],
+    play_rough: [['slashes', 3, C.pink], ['orbit', 'star', 6, C.pink, 0.9, true], ['shards', 8, C.pink, 0.7]],
+    moonblast: [['flash', ['#ffd6f0', '#ffffff', '#ff9ad5'], 1.3], ['crescents', 3, C.pink, 1.2], ['rings', 2, C.pink, 1.2]],
     // added movepool (learnsets.js)
     slam: [['rings', 2, C.plain, 1.1], ['flash', C.plain, 0.8]],
     slash: [['slashes', 1, C.plain, 1.5]],

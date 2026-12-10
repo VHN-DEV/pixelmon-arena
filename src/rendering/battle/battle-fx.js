@@ -70,6 +70,7 @@
   const PROJ_BY_TYPE = {
     normal: 'orb', fire: 'fireball', water: 'droplet', grass: 'leaf', electric: 'spark', ice: 'icebeam', fighting: 'orb',
     poison: 'glob', ground: 'mud', flying: 'wind', psychic: 'psyring', bug: 'signal', rock: 'rock', ghost: 'shadow', dragon: 'dragonfire',
+    fairy: 'star',
   };
   const MELEE_LOOK = {
     tackle: 'tackle', scratch: 'claw', bite: 'fang', hyper_fang: 'fang', fire_fang: 'fang', bug_bite: 'fang', leech_life: 'fang',
@@ -487,7 +488,7 @@
           this.emit({ ...back(0.6), vx: rand(-15, 15), vy: rand(-35, -10), life: 0.6, size: s * 0.7, color: pick(['#2a1840', '#705898']), shape: 'wisp', grow: 8 });
           break;
         case 'star':
-          if (Math.random() < 0.5) this.emit({ ...back(0.8), vx: rand(-20, 20), vy: rand(-20, 20), life: 0.4, size: rand(3, 5), color: pick(['#ffe66d', '#ffffff']), shape: 'star', add: true });
+          if (Math.random() < 0.5) this.emit({ ...back(0.8), vx: rand(-20, 20), vy: rand(-20, 20), life: 0.4, size: rand(3, 5), color: pick([pr.move.type === 'fairy' ? '#ff9ad5' : '#ffe66d', '#ffffff']), shape: 'star', add: true });
           break;
         default:
           if (Math.random() < 0.4) this.emit({ ...back(0.6), vx: 0, vy: 0, life: 0.25, size: s * 0.5, color: typeColor(pr.move.type), shape: 'dot', add: true, grow: -s });
@@ -1316,13 +1317,15 @@
         ctx.beginPath(); ctx.arc(pr.x, pr.y, s * 1.15, age * 6, age * 6 + 1.5); ctx.stroke();
         break;
       }
-      case 'star':
+      case 'star': {
+        const sc = pr.move.type === 'fairy' ? '#ff9ad5' : '#ffe66d';
         ctx.globalCompositeOperation = 'lighter';
-        glow(ctx, pr.x, pr.y, s * 2, '#ffe66d', 0.5);
+        glow(ctx, pr.x, pr.y, s * 2, sc, 0.5);
         ctx.globalCompositeOperation = 'source-over';
-        ctx.fillStyle = '#ffe66d'; starPath(ctx, pr.x, pr.y, 5, s * 1.4, s * 0.6, age * 10); ctx.fill();
+        ctx.fillStyle = sc; starPath(ctx, pr.x, pr.y, 5, s * 1.4, s * 0.6, age * 10); ctx.fill();
         ctx.fillStyle = '#ffffff'; starPath(ctx, pr.x, pr.y, 5, s * 0.6, s * 0.25, age * 10); ctx.fill();
         break;
+      }
       default: {
         const col = typeColor(pr.move.type);
         ctx.fillStyle = rgba(col, 0.35);
