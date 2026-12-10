@@ -1239,19 +1239,18 @@
       const ease = Math.min(1, k / 0.18), out = Math.min(1, c.t / 0.2);
       const a = Math.min(ease, out), P = CUTIN_PAL[c.type] || CUTIN_PAL.normal, left = c.by.side === 'player';
       ctx.save();
-      ctx.fillStyle = `rgba(0,0,0,${0.45 * a})`; ctx.fillRect(0, 0, vw, vh);
+      // Nền kiểu pbranked hiện ngay cùng chớp trắng và chỉ mờ đi lúc cắt cảnh khép lại; hiệu ứng tính theo tick 60/giây
+      ctx.globalAlpha = out;
+      this.fx.drawUltimateBackdrop(ctx, vw, vh, c.type, (c.max - c.t) * 60, left);
       ctx.globalAlpha = a;
       // letterbox bars with a type-coloured edge
       const bar = vh * 0.13 * a;
       ctx.fillStyle = '#000'; ctx.fillRect(0, 0, vw, bar); ctx.fillRect(0, vh - bar, vw, bar);
       ctx.fillStyle = P[0]; ctx.fillRect(0, bar - 4, vw, 4); ctx.fillRect(0, vh - bar, vw, 4);
-      // the Pokémon slides in, haloed and outlined in the type colour
+      // Pokémon trượt vào trên nửa nền phía mình
       const size = Math.min(vh * 0.5, 340);
       const slide = (1 - Math.min(1, k / 0.22)) * vw * 0.45 * (left ? -1 : 1);
       const cx = (left ? vw * 0.28 : vw * 0.72) + slide, cy = vh * 0.46;
-      const g = ctx.createRadialGradient(cx, cy, 10, cx, cy, size * 0.75);
-      g.addColorStop(0, hexA(P[1], 0.85)); g.addColorStop(0.5, hexA(P[0], 0.5)); g.addColorStop(1, hexA(P[0], 0));
-      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, size * 0.75, 0, Math.PI * 2); ctx.fill();
       PG.drawMon(ctx, c.by.mon.species, cx, cy, size * (1 + 0.06 * Math.sin(k * 30)), left);
       // slanted banner with the move name, sweeping in from the opposite side
       const title = c.name.toUpperCase(), ty = Math.max(vh * 0.3, Math.min(vh * 0.64, vh - 240));

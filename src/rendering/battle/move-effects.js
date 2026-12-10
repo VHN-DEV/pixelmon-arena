@@ -674,6 +674,34 @@
   const getBodyCenter = (f) => ({ x: f.x / SPRITE_SCALE, y: (f.y - 6) / SPRITE_SCALE });
   const getFeetPoint = (f) => ({ x: f.x / SPRITE_SCALE, y: (f.y + 22) / SPRITE_SCALE });
 
+  // ---------------------------------------------------------------- nền cắt cảnh tuyệt chiêu (màn "duo" E9e của pbranked)
+  const CUT_IN_STREAKS_PER_PANEL = 46;
+  // Cỡ gốc của pbranked tính cho màn hình cao 720px; nhân theo chiều cao thật để giữ cùng tỉ lệ
+  const CUT_IN_REFERENCE_HEIGHT = 720;
+  // Số giả ngẫu nhiên [0, 1) cố định theo chỉ số: mỗi vệt tốc độ giữ cùng làn, độ dài và tốc độ qua mọi khung hình
+  function hashNoise(index, salt, seed) {
+    let hash = Math.imul(index, 374761393) ^ Math.imul(salt, 668265263) ^ Math.imul(seed, 1440662683);
+    hash = Math.imul(hash ^ (hash >>> 13), 1274126177);
+    return ((hash ^ (hash >>> 16)) >>> 0) / 4294967296;
+  }
+  // Làm tối màu mà vẫn giữ độ đậm: luỹ thừa 1.6 kéo kênh yếu xuống mạnh hơn kênh mạnh,
+  // brightness là giá trị kênh mạnh nhất sau khi làm tối
+  const deepenRgb = (rgb, brightness) => rgb.map(v => Math.round(Math.pow(v / 255, 1.6) * brightness));
+  const mixWithWhite = (rgb, amount) => rgb.map(v => Math.round(v + (255 - v) * amount));
+  const toRgba = (rgb, alpha = 1) => `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${alpha})`;
+  // pbranked chỉ có bảng màu xanh (sync: nền #071a40, ô #0e3c8c); suy ra bảng tương ứng cho mọi hệ
+  // từ màu chính của hệ, với màu nước ra gần đúng bảng sync
+  function createCutInPalette(type) {
+    const rgb = getTypeRgb(type);
+    return {
+      background: deepenRgb(rgb, 64),
+      panel: deepenRgb(rgb, 140),
+      streaks: [rgb, mixWithWhite(rgb, 0.3), mixWithWhite(rgb, 0.75), [255, 255, 255], deepenRgb(rgb, 208)],
+      aura: rgb,
+      divider: mixWithWhite(rgb, 0.85),
+    };
+  }
+
   // ---------------------------------------------------------------- các hook, gắn thêm vào BattleFx
   Object.assign(PG.BattleFx.prototype, {
     initMoveFx() {
@@ -1418,6 +1446,93 @@
       ctx.save(); ctx.scale(SPRITE_SCALE, SPRITE_SCALE); ctx.imageSmoothingEnabled = false;
       this.particleSystem.draw(ctx, 'top');
       for (const l of this.lights) drawGlow(ctx, l.x, l.y, l.r, l.rgb, l.a * (1 - l.t / (l.life + 1)));
+      ctx.restore();
+    },
+
+    // Nền cắt cảnh tuyệt chiêu theo màn "duo" của pbranked: hai ô chéo, vệt tốc độ chạy dọc ngược chiều nhau,
+    // quầng sáng toả từ đường chia, đường chia phát sáng, mép màn hình tối dần và chớp trắng lúc mở.
+    // ticks: số tick (60/giây) từ lúc cắt cảnh bắt đầu. Ô bên phía Pokémon ra chiêu sáng hơn ô còn lại.
+    drawUltimateBackdrop(ctx, width, height, type, ticks, attackerOnLeft) {
+      const palette = createCutInPalette(type);
+      const unit = height / CUT_IN_REFERENCE_HEIGHT;
+      const centerX = width / 2;
+      const slant = width * 0.06;   // đường chia nghiêng: lệch 6% chiều rộng giữa mép trên và mép dưới
+      const gap = 10 * unit;        // khe giữa hai ô để lộ màu nền tối
+      const fadeAlpha = ctx.globalAlpha;   // độ mờ khi cắt cảnh khép lại, do drawCinematic đặt
+      const panels = [
+        { side: -1, polygon: [[0, 0], [centerX + slant - gap, 0], [centerX - slant - gap, height], [0, height]] },
+        { side: 1, polygon: [[centerX + slant + gap, 0], [width, 0], [width, height], [centerX - slant + gap, height]] },
+      ];
+      const tracePolygon = (polygon) => {
+        ctx.beginPath();
+        polygon.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+        ctx.closePath();
+      };
+
+      ctx.save();
+      ctx.fillStyle = toRgba(palette.background);
+      ctx.fillRect(0, 0, width, height);
+      panels.forEach((panel, panelIndex) => {
+        const isLeftPanel = panel.side < 0;
+        ctx.save();
+        tracePolygon(panel.polygon);
+        ctx.clip();
+        ctx.fillStyle = toRgba(isLeftPanel === attackerOnLeft ? palette.panel : palette.background);
+        ctx.fillRect(0, 0, width, height);
+        // Vệt tốc độ dày 5px: ô trái chạy xuống, ô phải chạy lên (tốc độ gốc 40–90px mỗi tick)
+        for (let i = 0; i < CUT_IN_STREAKS_PER_PANEL; i++) {
+          const length = (120 + 420 * hashNoise(i, 2, 61 + panelIndex)) * unit;
+          const speed = (40 + 50 * hashNoise(i, 3, 61)) * unit;
+          const travel = height + length;
+          const offset = (hashNoise(i, 4, 61 + panelIndex) * travel + ticks * speed) % travel;
+          const x = hashNoise(i, 1, 61 + panelIndex) * width;
+          const y = isLeftPanel ? offset - length : height - offset;
+          ctx.globalAlpha = fadeAlpha * (0.18 + 0.3 * hashNoise(i, 6, 61));
+          ctx.fillStyle = toRgba(palette.streaks[i % palette.streaks.length]);
+          ctx.fillRect(x, y, 5 * unit, length);
+        }
+        ctx.globalAlpha = fadeAlpha;
+        // Quầng sáng cộng màu từ đường chia ra mép ô, nhịp nhẹ theo thời gian
+        const aura = ctx.createLinearGradient(centerX, 0, isLeftPanel ? 0 : width, 0);
+        aura.addColorStop(0, toRgba(palette.aura, 0.55 + 0.15 * Math.sin(ticks * 0.7)));
+        aura.addColorStop(0.35, toRgba(palette.aura, 0));
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.fillStyle = aura;
+        ctx.fillRect(0, 0, width, height);
+        ctx.restore();
+        // Viền tối quanh từng ô
+        tracePolygon(panel.polygon);
+        ctx.lineWidth = 10 * unit;
+        ctx.strokeStyle = '#0a0a12';
+        ctx.stroke();
+      });
+
+      // Đường chia phát sáng, độ dày nhịp theo thời gian
+      const dividerColor = toRgba(palette.divider);
+      ctx.beginPath();
+      ctx.moveTo(centerX + slant, 0);
+      ctx.lineTo(centerX - slant, height);
+      ctx.strokeStyle = dividerColor;
+      ctx.lineWidth = (10 + 4 * Math.sin(ticks * 0.8)) * unit;
+      ctx.shadowColor = dividerColor;
+      ctx.shadowBlur = 30 * unit;
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      // Mép màn hình tối dần để mắt dồn vào giữa
+      const vignetteRadius = Math.max(width, height);
+      const vignette = ctx.createRadialGradient(centerX, height / 2, vignetteRadius * 0.28, centerX, height / 2, vignetteRadius * 0.66);
+      vignette.addColorStop(0, 'rgba(0,0,10,0)');
+      vignette.addColorStop(1, 'rgba(0,0,10,0.4)');
+      ctx.fillStyle = vignette;
+      ctx.fillRect(0, 0, width, height);
+
+      // Chớp trắng trong 3 tick đầu, như lúc pbranked cắt sang màn này
+      if (ticks < 3) {
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.fillStyle = `rgba(255,255,255,${0.6 * (1 - ticks / 3)})`;
+        ctx.fillRect(0, 0, width, height);
+      }
       ctx.restore();
     },
   });
