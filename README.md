@@ -1,63 +1,602 @@
-# Pokémon Open World
+# Pokémon Open World – Pixelmon
 
-A browser game for personal use with real-time battles. It runs on a laptop or a phone, needs no build step, and has no dependencies.
+Game Pokémon thế giới mở 2D, nơi người chơi khám phá các vùng đất, tìm kiếm và thu phục Pokémon, huấn luyện đội hình, thách đấu Gym và tham gia các giải đấu Pokémon League.
 
-## Play
+Dự án sử dụng JavaScript, HTML5 Canvas và Vite. Kiến trúc được tổ chức theo từng hệ thống chức năng, hướng đến việc sử dụng chung mã nguồn cho Web và ứng dụng di động Android/iOS.
 
-- **Laptop:** open `index.html` in a browser.
-- **Phone, on the same Wi-Fi as your laptop:**
-  ```sh
-  python3 -m http.server 8000
-  ```
-  Then open `http://<your-laptop-ip>:8000` on the phone (find the IP with `ipconfig getifaddr en0`). Landscape works best, and "Add to Home Screen" gives full screen.
+---
 
-Progress saves automatically to the browser's localStorage, separately on each device.
+## 1. Giới thiệu dự án
 
-## Controls
+Pokémon Open World là game Pokémon thế giới mở với cơ chế chiến đấu thời gian thực.
 
-| | Laptop | Mobile |
-|---|---|---|
-| Move | WASD / arrows | drag on the left half of the screen |
-| Moves 1–4 | `1 2 3 4` or `J K L ;` | move buttons |
-| Dodge roll / Ultimate (battle) | `Tab` / `U` | Dodge / Ultimate buttons |
-| Pixel-art / smooth battle view | `P` (in battle) | |
-| Poké Ball / change ball type / Switch / Run | `Q` / `B` / `E` / `R` | buttons |
-| Menu (party, box, save) | `Esc` | Menu button |
-| Bicycle on/off | `C` | 🚲 button |
-| Town Map | `M` (or `N`) | 🗺️ button |
-| Classic top-down / optional 2.5D overworld | `V` | |
+Người chơi có thể tự do khám phá bản đồ, gặp Pokémon hoang dã, thu phục và huấn luyện Pokémon, tham gia các thử thách Gym và chinh phục Pokémon League.
 
-## Rules
+Điểm khác biệt của game là hệ thống chiến đấu theo phong cách đấu trường. Hai Pokémon có thể tự do di chuyển trên sân đấu và sử dụng các kỹ năng cận chiến, lao tới, phóng đạn, tấn công diện rộng, né tránh và Ultimate.
 
-- **World:** walking into a visible wild Pokémon starts a battle, and so can tall grass. Wild Pokémon get stronger the farther you go from the starting town. Walk into a Poké Center to heal at the nurse's counter, manage storage at the PC, and check your Pokédex (all 251 Pokémon of Gen 1 and Gen 2, with Kanto/Johto filters). Poké Balls are never free: buy Poké, Great, Ultra or Master Balls inside the Poké Mart. Legendary Pokémon glow gold in the wild, are very rare, always appear at Lv 95-100 wherever you find them, have 60% higher HP, Attack, Defense and Speed than their level suggests, fight with near-perfect AI (`LEGENDARY_*` in `js/data.js`) and are very hard to catch; only a Master Ball is sure to work. The eight gyms are marked on the minimap; each gym town is farther from home (and tougher) than the last.
-- **Bicycle:** buy it once at any Poké Mart (₽5,000) and press `C` / tap 🚲 to ride at about 1.8× walking speed. You hop off to swim.
-- **Day and night:** the overworld runs a day/night cycle (12 minutes per day, `DAY_LENGTH` in `js/data.js`) with sunrise/sunset tints, lit doorways and street lamps, fireflies at night, and butterflies and falling leaves by day.
-- **Lingering attacks:** Sludge Bomb and Acid leave a poison pool, and Fire Blast leaves burning ground, for 2–2.5 s. A Pokémon standing in it loses about 2% of its max HP every half second (Poison / Fire types are immune to their own kind). Move buttons mark these with ☠ / 🔥.
-- **Sound & music:** chiptune music for the overworld (day and night), towns, wild battles, gyms and the League, plus sound effects for every move type, hits, catches, level-ups and menus. All synthesized in the browser (no audio files). Adjust or mute it in Menu (`Esc`) → Options. Sound starts after your first key press or tap.
-- **Swimming:** water-type Pokémon learn **Swim** at Lv 10 (older ones can learn it from Menu → Moves). With a Swim (or Surf) user in your party you can cross water; ocean Pokémon like Lapras (only found at sea), Tentacool and Staryu appear while you swim.
-- **PP:** every move has limited uses per battle (Recover and other heals 5, the strongest attacks 12–15, medium ones 23, weak ones 32, stat moves 12). PP refills each battle. When every move is out of PP the Pokémon uses Struggle, which hurts the user too. In battle, `B` (or ⇅) switches ball type.
-- **Battles:** both Pokémon move freely around an arena. Moves are melee, dash, projectile, area, or telegraphed strikes. Projectiles and strikes can be dodged.
-- **Arena-fighter moves:** tap a move to use it, or **hold** it to charge (up to +60% power and a bigger hitbox, at the cost of a longer cooldown). **Tab** dodge-rolls (you can't be hit mid-roll; no direction = sidestep). Rolling is tiring: each dodge uses 40% of the tiredness bar (0.6s at full HP), and you can only dodge when at least that much stamina is left (right after attacking you must wait for it to recover; "Too tired to dodge!" shows otherwise). The same rule applies to AI trainers, even against your ultimate, so nobody can spam it (`DODGE_TIREDNESS` in `js/data.js`). Hits landed in quick succession build a **combo** (up to +40% damage). Dealing and taking damage fills the **special meter**; when it's full press **U** for your Pokémon's type **Ultimate** (e.g. Charizard's Inferno Overdrive), a huge strike with a cinematic cut-in. Every type's ultimate looks different: its own cut-in backdrop (flames, crashing waves, a storm, a black hole, spinning gears...), its own incoming attack (a meteor, a giant icicle, a tornado, a psychic eye, fists closing in, a drill) and its own impact (a fire pillar, a geyser, a blooming flower, ice spikes, a POW burst, an implosion). Gym leaders, tournament trainers and legendaries use all of this too: they dodge-roll your attacks, punish you while you're tired, charge big moves and time their ultimates. They also vary their attacks: moves are picked by a weighted draw among the good options, and repeating the same move (or the same contact/ranged style) is discouraged, so even top trainers don't spam one move.
-- **Overworld view:** the map is the classic flat top-down 2D view. Press `V` if you ever want to try the optional 2.5D view (tilted ground, upright trees, buildings and characters); press it again to go back. The choice is remembered.
-- **Stadium battles (Pokémon Arena 2D style):** gym and tournament battles are played in a stadium with packed stands above and below the field (the crowd jumps and waves signs on big hits), a banner bar showing the match-up ("POKÉMON LEAGUE · BLASTOISE VS JOLTEON"), and a couple of mossy boulders that block movement and projectiles. The League field is scuffed dirt with worn chalk lines; the Water gym is deep halftone water with floating Poké Ball rafts and buoys. Heavy hits leave craters, cracks and scorch marks that stay for the whole battle. Battles are drawn in a chunky pixel-art style (press `P` for the smooth look); names and numbers stay sharp. Hydro Pump is a twisting torrent, electric hits craze the floor like cracked glass, and damage numbers are big outlined arcade digits.
-- **Wild starters:** the starters can be found in the wild too, but rarely (about 1 in 100 encounters in their area, from Lv 5): Bulbasaur and Chikorita in grass and forests, Charmander and Cyndaquil in rocky mountains and grass, Squirtle and Totodile in water. Each only in its own region. Crobat, Steelix, Scizor, Kingdra, Porygon2 and Blissey (Johto evolutions of Kanto Pokémon) are also rare finds in Johto's wild from Lv 30-35, so every one of the 251 Pokémon can be found somewhere.
-- **Movepools:** 120 moves in all. Besides the originals there are classics like Slam, Slash, Take Down, Double-Edge, the elemental punches, Mach Punch, Brick Break, Flame Wheel, Waterfall, Crabhammer, Blizzard, Drill Peck, Bonemerang, Future Sight, Dragon Claw and Dragon Breath, and every evolution line learns more of them by level (Pikachu: Slam 18, Iron Tail 26, Agility 34, Thunder Punch 38, Double-Edge 45). Pokémon that are already past a level can still pick the move up from the Moves screen ("Ready to learn") in the party menu or the Poké Center PC. Extra moves live in `js/learnsets.js`.
-- **Fire Blast** is shot from the user as the classic five-armed "大" flame: it only hits if it touches the target (dodge it or step aside), then leaves the ground burning.
-- **Signature moves:** every damaging move plays its own effect when it lands: Surf and Hydro Pump whip water crescents around the target, Fire Fang / Bite / Crunch snap jaws shut, Thunderbolt cages it in lightning, Solar Beam and Sacred Fire raise pillars of light and fire, Stone Edge bursts rock spikes out of the floor, Dynamic Punch lands a giant fist, Swift and Ancient Power circle stars and rocks around it, and so on for all 79 attacks (`js/movefx.js`).
-- **Arenas:** every battlefield is animated: swaying grass and bushes, lake shine and reeds by water, lava pools and torches in fire gyms, circuit lines in electric gyms, candles and fog in ghost gyms. Gym and League battles have a cheering crowd in the stands that roars on big hits, ultimates and knockouts. Wild battles follow the time of day: warm at dusk, dark at night with spotlights on both Pokémon.
-- **Close range vs. ranged:** melee moves leap in if the target is just out of reach, contact moves (melee and dash) cost 35% less cooldown and briefly stagger the target, dashing Pokémon pass through projectiles, and projectiles lose up to 30% power over long distances. Pokémon whose damaging moves are mostly contact moves are 15% faster. Tune all of this in `js/data.js`.
-- **Tiredness:** after every move a Pokémon must wait
-  `1.5s × (1 + 1.5 × (maxHP − HP) / maxHP)`.
-  That is 1.5s at full HP and 3.75s near 0 HP. Tune it in `js/data.js` (`MOVE_COOLDOWN_BASE`, `TIREDNESS_FACTOR`).
-- **Gyms:** walk inside each gym. A gym guide explains the challenge, gym trainers battle you when you walk up to them, and each gym has its own puzzle: Misty's drain valves, Lt. Surge's hidden trash-can switches, Erika's hedge maze, Koga's invisible walls, Sabrina's warp pads, Blaine's quiz statues (a wrong answer summons a trainer) and Giovanni's switch order. The leader only battles once their trainers are beaten and the puzzle is solved; then pick up to 3 Pokémon in order. After the leader battle your whole team is restored to full health. Progress inside each gym is saved, and dialogue advances with Enter / Space or a tap.
-- **Moves:** reorder a Pokémon's moves (which one is on keys 1–4) in its Moves screen, e.g. from the PC in any Poké Center.
-- **Pokémon League:** with all 8 badges, enter the tournament at Indigo Plateau (gold ★ on the minimap): 32 trainers, single elimination, 5 matches to become Champion. Matches are full 6-on-6; your opponent's team stays hidden until the battle, and opponents get higher levels and sharper AI every round. In Kanto, opponents never go above Lv 78, and your rival Blue always fields his team at Lv 80 (`levelCap` and `rival.level` in `js/johto.js`). Your team is fully healed after every match. Each round is on a different stage: Grass Field (tall grass speeds up Grass/Bug types, slows others), Lakeside Pools (Water types faster, others wade), Rocky Ground (boulders block movement and projectiles), Forest Clearing (grass and rocks) and the Champion Stadium. Prize money each round; a Master Ball for the Champion. If you lose you can start again from the Round of 32 with a new bracket; once you win you are Champion for good. While `TOURNAMENT_DEBUG` is `true` in `js/data.js` you can also enter without badges, re-enter after winning, and retry a single lost match ("Continue").
-- **Johto (Gen 2):** win the Kanto League and a portal opens in every Poké Center, leading to New Bark Town in Johto. Your Kanto Pokémon stay behind (they're kept safe in Kanto), you pick Chikorita, Cyndaquil or Totodile, and only Gen 2 Pokémon (#152–251, including the new Dark and Steel types) live in the wild. Johto has 16 walk-in gyms, each with its own route and puzzle, including Morty's and Karen's pitch-dark gyms and Pryce's sliding ice floor. With all 16 badges you can enter the Silver Conference: a 64-trainer, 6-round tournament where your Kanto Pokémon may fight alongside your Johto team. Use the portal at any Poké Center to travel between the regions; each region keeps its own team, box and tournament, while money, items and the Pokédex are shared.
-- **Growth:** Pokémon gain XP from every win or catch, learn moves as they level, and evolve. If a Pokémon already knows 4 moves, you choose one to forget or skip the new move. You can postpone an evolution with "Not now".
+### Các tính năng chính
 
-## Code
+- Khám phá hai vùng đất Kanto và Johto.
+- Hệ thống 251 Pokémon thuộc thế hệ 1 và thế hệ 2.
+- Chiến đấu thời gian thực trên đấu trường.
+- Thu phục, huấn luyện, tăng cấp và tiến hóa Pokémon.
+- Hệ thống 120 chiêu thức.
+- Hiệu ứng riêng cho từng chiêu thức.
+- Kỹ năng Ultimate theo hệ Pokémon.
+- Pokémon hoang dã và hệ thống xuất hiện theo khu vực.
+- Pokémon Center và Poké Mart.
+- Tám Gym tại Kanto.
+- Mười sáu Gym tại Johto.
+- Giải đấu Pokémon League.
+- Chu kỳ ngày và đêm.
+- Nhiều môi trường đấu trường và hiệu ứng chiến đấu.
+- Điều khiển bằng bàn phím và màn hình cảm ứng.
+- Tự động lưu tiến trình chơi.
 
-`js/data.js` holds tuning, types, moves, species and gyms. `pokemon.js` handles stats, XP, learning and evolution. `world.js` is the map and wild spawns, `battle.js` the real-time engine and AI, `interior.js` the walk-in Poké Center and Mart, `tournament.js` the League bracket, `gyms.js` the walk-in gyms (layouts, story, puzzles), `johto.js` / `johto-gyms.js` the Gen 2 species, moves, region settings and gyms, `vfx.js` the battle arenas and move effects (cosmetic only), `ults.js` the per-type ultimate visuals, `stadium.js` the stadium stands and pixel-art setting, `movefx.js` the per-move hit effects, `learnsets.js` the extra moves and level-up moves, `audio.js` the music and sound effects, `ui.js` the menus and HUD, and `main.js` the game loop and saving.
+---
 
-Pokémon sprites (from the PokeAPI sprite collection) are bundled in `sprites/<dex>.png`, so they work offline. If one is missing, the game fetches it from the jsDelivr CDN; if that fails too, a colored placeholder is drawn.
-# pixelmon
+## 2. Công nghệ sử dụng
+
+| Thành phần | Công nghệ |
+|---|---|
+| Ngôn ngữ lập trình | JavaScript |
+| Công nghệ hiển thị game | HTML5 Canvas 2D |
+| Giao diện | HTML5 và CSS3 |
+| Quản lý module | ES Modules |
+| Bộ công cụ phát triển | Vite 8 |
+| Quản lý thư viện | npm |
+| Quản lý tài nguyên | Static Assets |
+| Lưu tiến trình | Browser localStorage |
+| Quản lý mã nguồn | Git |
+| Đóng gói ứng dụng di động (dự kiến) | Capacitor |
+
+### Kiến trúc dự án
+
+Mã nguồn được chia thành các nhóm chức năng riêng biệt nhằm giúp việc phát triển, bảo trì và mở rộng dễ dàng hơn.
+
+Các nhóm chính:
+
+- `app`: Khởi tạo và vận hành ứng dụng.
+- `data`: Dữ liệu Pokémon, chiêu thức, vùng đất và Gym.
+- `features`: Các hệ thống gameplay.
+- `rendering`: Hiển thị đồ họa và hiệu ứng.
+- `platform`: Điều khiển và âm thanh.
+- `ui`: Giao diện người chơi.
+- `styles`: Kiểu dáng giao diện.
+- `public/assets`: Tài nguyên tĩnh của game.
+
+Hiện tại, các hệ thống gameplay vẫn sử dụng namespace chung `PG` để duy trì khả năng tương thích với mã nguồn ban đầu. Việc chuyển đổi hoàn toàn sang các module độc lập là một phần trong kế hoạch phát triển tiếp theo.
+
+---
+
+## 3. Yêu cầu môi trường
+
+| Phần mềm | Phiên bản khuyến nghị |
+|---|---|
+| Node.js | 22.12.0 trở lên |
+| npm | 10.x trở lên |
+| Git | Phiên bản ổn định mới nhất |
+| Visual Studio Code | Khuyến nghị |
+
+---
+
+## 4. Cài đặt dự án
+
+### Bước 1: Tải mã nguồn
+
+```bash
+git clone https://github.com/VHN-DEV/pixelmon.git
+```
+
+### Bước 2: Truy cập thư mục dự án
+
+```bash
+cd pixelmon
+```
+
+### Bước 3: Cài đặt thư viện
+
+```bash
+npm ci
+```
+
+Lệnh này cài đặt các thư viện theo đúng phiên bản được khai báo trong `package-lock.json`.
+
+---
+
+## 5. Chạy môi trường phát triển
+
+Khởi động Vite:
+
+```bash
+npm run dev
+```
+
+Sau khi khởi động, mở trình duyệt tại:
+
+```text
+http://localhost:5173/
+```
+
+Vite cũng cung cấp địa chỉ mạng nội bộ để truy cập game từ điện thoại hoặc thiết bị khác cùng mạng Wi-Fi.
+
+### Quy trình phát triển
+
+1. Chỉnh sửa mã nguồn trong thư mục `src/`.
+2. Vite tự động nhận biết những thay đổi.
+3. Trình duyệt cập nhật khi có thể.
+4. Kiểm tra lỗi bằng Developer Tools.
+5. Kiểm thử gameplay trước khi lưu thay đổi lên Git.
+
+Trong quá trình phát triển, bạn nên sử dụng `npm run dev` thay vì mở trực tiếp `index.html`.
+
+---
+
+## 6. Build phiên bản Production
+
+### Build game
+
+```bash
+npm run build
+```
+
+Các file sau khi build sẽ được tạo trong:
+
+```text
+dist/
+```
+
+### Chạy thử phiên bản Production
+
+```bash
+npm run preview
+```
+
+Địa chỉ mặc định:
+
+```text
+http://localhost:4173/
+```
+
+### Các bước tối ưu trong quá trình Build
+
+Vite tự động thực hiện:
+
+- Gộp các module JavaScript.
+- Nén mã JavaScript.
+- Nén mã CSS.
+- Gộp CSS thành một file.
+- Sao chép tài nguyên tĩnh.
+- Tạo tên file kèm mã hash để hỗ trợ quản lý bộ nhớ đệm.
+- Tạo phiên bản HTML dành cho Production.
+
+Cấu hình hiện tại được thiết lập để tạo một file JavaScript chính và một file CSS chính khi build.
+
+Không chỉnh sửa trực tiếp các file được sinh ra trong `dist/`.
+
+---
+
+## 7. Cấu trúc thư mục dự án
+
+```text
+pixelmon/
+│
+├── public/
+│   └── assets/
+│       └── sprites/
+│           └── pokemon/
+│               ├── 1.png
+│               ├── 2.png
+│               ├── 3.png
+│               └── ... (250 ảnh PNG)
+│
+├── src/
+│   │
+│   ├── app/
+│   │   ├── entry.js
+│   │   └── bootstrap.js
+│   │
+│   ├── data/
+│   │   ├── base/
+│   │   │   └── game-data.js
+│   │   ├── pokemon/
+│   │   │   ├── species-extra.js
+│   │   │   └── learnsets.js
+│   │   ├── regions/
+│   │   │   └── johto.js
+│   │   └── gyms/
+│   │       └── johto-gyms.js
+│   │
+│   ├── features/
+│   │   ├── pokemon/
+│   │   │   └── pokemon.js
+│   │   ├── battle/
+│   │   │   └── battle-engine.js
+│   │   ├── world/
+│   │   │   ├── world.js
+│   │   │   ├── interior.js
+│   │   │   └── map-view.js
+│   │   ├── gyms/
+│   │   │   └── gym-system.js
+│   │   └── league/
+│   │       └── tournament-system.js
+│   │
+│   ├── rendering/
+│   │   └── battle/
+│   │       ├── battle-fx.js
+│   │       ├── move-effects.js
+│   │       ├── stadium-renderer.js
+│   │       └── ultimate-effects.js
+│   │
+│   ├── platform/
+│   │   ├── audio/
+│   │   │   └── audio-manager.js
+│   │   └── input/
+│   │       └── input-manager.js
+│   │
+│   ├── ui/
+│   │   └── ui.js
+│   │
+│   └── styles/
+│       └── main.css
+│
+├── docs/
+│
+├── dist/                  # Thư mục được tạo khi build
+├── node_modules/          # Các thư viện đã cài đặt
+│
+├── .gitignore
+├── index.html
+├── package.json
+├── package-lock.json
+├── vite.config.mjs
+└── README.md
+```
+
+### Chức năng từng thư mục
+
+| Thư mục | Chức năng |
+|---|---|
+| `src/app/` | Điểm khởi chạy và quản lý vòng đời game |
+| `src/data/` | Quản lý dữ liệu game |
+| `src/features/` | Chứa các hệ thống gameplay |
+| `src/rendering/` | Hiển thị Canvas và hiệu ứng đồ họa |
+| `src/platform/` | Xử lý âm thanh và điều khiển |
+| `src/ui/` | Giao diện, HUD và menu |
+| `src/styles/` | CSS |
+| `public/assets/` | Ảnh và tài nguyên tĩnh |
+| `docs/` | Tài liệu kỹ thuật |
+| `dist/` | Bản build dành cho Production |
+
+---
+
+## 8. Quản lý tài nguyên Pokémon
+
+Các hình ảnh Pokémon được lưu trực tiếp trong dự án tại:
+
+```text
+public/assets/sprites/pokemon/
+```
+
+Tên file sử dụng số thứ tự National Pokédex:
+
+```text
+1.png
+2.png
+3.png
+...
+251.png
+```
+
+Bộ tài nguyên hiện tại có 250 ảnh PNG. Pokémon #216 (Teddiursa) chưa có ảnh trong bộ gốc.
+
+### Quy tắc tải tài nguyên
+
+Game sử dụng đường dẫn nội bộ:
+
+```text
+/assets/sprites/pokemon/{dex}.png
+```
+
+Đường dẫn được xử lý thông qua cấu hình `BASE_URL` của Vite để tương thích với các môi trường triển khai khác nhau.
+
+### Nguyên tắc hoạt động ngoại tuyến
+
+Hệ thống sprite không sử dụng CDN hoặc dịch vụ bên ngoài để tải ảnh dự phòng.
+
+Khi không tìm thấy ảnh:
+
+1. Hệ thống phát hiện lỗi tải ảnh.
+2. Đánh dấu ảnh không hợp lệ trong bộ nhớ đệm.
+3. Sử dụng hình placeholder có sẵn trong hệ thống hiển thị game.
+
+Mục tiêu là bảo đảm game không phụ thuộc máy chủ cung cấp sprite bên ngoài.
+
+---
+
+## 9. Các hệ thống gameplay
+
+### 9.1. Hệ thống Pokémon
+
+Quản lý toàn bộ thông tin và quá trình phát triển của Pokémon:
+
+- Chỉ số cơ bản.
+- HP, Attack, Defense và Speed.
+- Kinh nghiệm và tăng cấp.
+- Học chiêu thức.
+- Tiến hóa và tiến hóa ngược.
+- Hệ số chỉ số dành cho Pokémon huyền thoại.
+- Chuyển đổi dữ liệu Pokémon thành JSON và khôi phục dữ liệu.
+
+Mỗi Pokémon có cấp độ, kinh nghiệm, HP, bộ chiêu thức, biệt danh và trạng thái tiến hóa riêng.
+
+### 9.2. Hệ thống thế giới
+
+Game có hai vùng đất chính là Kanto và Johto.
+
+Các chức năng bao gồm:
+
+- Bản đồ thế giới.
+- Thị trấn và tuyến đường.
+- Pokémon hoang dã.
+- Cỏ cao và các điểm xuất hiện Pokémon.
+- Pokémon Center.
+- Poké Mart.
+- Khu vực bên trong công trình.
+- Chu kỳ ngày và đêm.
+- Chế độ bản đồ 2.5D tùy chọn.
+
+Pokémon hoang dã mạnh hơn khi người chơi khám phá những khu vực xa điểm xuất phát.
+
+### 9.3. Hệ thống chiến đấu
+
+Game sử dụng cơ chế chiến đấu thời gian thực trên đấu trường.
+
+Các cơ chế chiến đấu:
+
+- Đòn đánh cận chiến.
+- Tấn công lao tới.
+- Đạn và kỹ năng tầm xa.
+- Đòn đánh diện rộng.
+- Đòn đánh có cảnh báo trước.
+- Né tránh.
+- Tích lực cho kỹ năng.
+- Chuỗi combo.
+- Thời gian hồi chiêu và thể lực.
+- Thanh năng lượng Ultimate.
+- Kỹ năng Ultimate theo hệ Pokémon.
+
+Pokémon của người chơi và Pokémon do AI điều khiển đều sử dụng các cơ chế chiến đấu này.
+
+### 9.4. Hiệu ứng đồ họa
+
+Hệ thống đồ họa chiến đấu bao gồm:
+
+- Hiệu ứng Ultimate riêng theo từng hệ.
+- Hiệu ứng khi từng chiêu thức trúng mục tiêu.
+- Đạn và hiệu ứng va chạm.
+- Môi trường sân đấu.
+- Khán giả hoạt ảnh.
+- Hiệu ứng sát thương.
+- Chế độ đồ họa pixel-art.
+
+### 9.5. Hệ thống Gym
+
+Kanto có tám Gym với bố cục, huấn luyện viên, câu đố và thủ lĩnh riêng.
+
+Johto có thêm mười sáu Gym với các thử thách khác nhau.
+
+Tiến trình vượt Gym được lưu trong game.
+
+### 9.6. Hệ thống Pokémon League
+
+Người chơi có thể tham gia Kanto Pokémon League sau khi thu thập đủ tám huy hiệu Gym.
+
+Giải đấu Kanto có 32 huấn luyện viên theo thể thức loại trực tiếp.
+
+Sau đó, Johto mở ra Silver Conference với 64 huấn luyện viên và sáu vòng thi đấu.
+
+### 9.7. Hệ thống âm thanh
+
+Âm nhạc và hiệu ứng được tạo trực tiếp trong trình duyệt, không cần sử dụng các file âm thanh bên ngoài.
+
+Bao gồm:
+
+- Nhạc thế giới mở.
+- Nhạc ngày và đêm.
+- Nhạc thị trấn.
+- Nhạc chiến đấu.
+- Nhạc Gym.
+- Nhạc League.
+- Âm thanh chiêu thức.
+- Âm thanh thu phục Pokémon.
+- Âm thanh tăng cấp.
+- Âm thanh giao diện.
+
+Âm thanh bắt đầu phát sau thao tác đầu tiên của người chơi theo quy định của trình duyệt.
+
+---
+
+## 10. Hướng dẫn điều khiển
+
+### Máy tính
+
+| Thao tác | Phím |
+|---|---|
+| Di chuyển | WASD / Phím mũi tên |
+| Sử dụng chiêu thức 1–4 | 1, 2, 3, 4 |
+| Phím thay thế chiêu thức | J, K, L, ; |
+| Né tránh trong chiến đấu | Tab |
+| Sử dụng Ultimate | U |
+| Ném Poké Ball | Q |
+| Đổi loại Poké Ball | B |
+| Đổi Pokémon | E |
+| Bỏ chạy khỏi trận chiến | R |
+| Mở menu | Esc |
+| Bật/tắt xe đạp | C |
+| Mở bản đồ | M / N |
+| Chuyển chế độ đồ họa chiến đấu | P |
+| Chuyển chế độ bản đồ 2D/2.5D | V |
+
+### Điện thoại
+
+| Thao tác | Điều khiển |
+|---|---|
+| Di chuyển | Kéo trên nửa bên trái màn hình |
+| Sử dụng chiêu thức | Các nút kỹ năng |
+| Né tránh | Nút Dodge |
+| Ultimate | Nút Ultimate |
+| Các thao tác khác | Nút chức năng trên màn hình |
+
+Khuyến nghị chơi ở chế độ màn hình ngang.
+
+---
+
+## 11. Hệ thống lưu game
+
+Game tự động lưu tiến trình bằng `localStorage` của trình duyệt.
+
+Một số đặc điểm:
+
+- Dữ liệu lưu riêng trên từng thiết bị.
+- Xóa dữ liệu trình duyệt có thể làm mất tiến trình.
+- Tiến trình chưa được đồng bộ tự động giữa nhiều thiết bị.
+- Hệ thống lưu game trên máy chủ chưa được triển khai.
+
+---
+
+## 12. Cấu hình và cân bằng game
+
+Dữ liệu và các thông số cân bằng được quản lý trong những module tương ứng.
+
+Các nhóm dữ liệu quan trọng:
+
+- Thông tin loài Pokémon.
+- Hệ Pokémon.
+- Chiêu thức.
+- Hệ số chỉ số Pokémon huyền thoại.
+- Thời gian hồi chiêu.
+- Thể lực khi né tránh.
+- Cấu hình giải đấu.
+- Dữ liệu từng vùng đất.
+- Bộ chiêu thức học theo cấp độ.
+
+Khi cần thay đổi chỉ số hoặc cơ chế cân bằng, hãy chỉnh sửa trong module dữ liệu phù hợp thay vì viết rải rác trong phần hiển thị hoặc giao diện.
+
+---
+
+## 13. Quy tắc phát triển mã nguồn
+
+Để duy trì khả năng mở rộng, cần tuân thủ các nguyên tắc sau:
+
+1. Tách logic gameplay khỏi phần hiển thị giao diện.
+2. Tách dữ liệu game khỏi logic xử lý.
+3. Không đưa toàn bộ chức năng mới vào `bootstrap.js`.
+4. Đưa các chức năng phụ thuộc nền tảng vào `platform/`.
+5. Ưu tiên sử dụng tài nguyên nội bộ.
+6. Giữ thứ tự khởi tạo module cho đến khi các quan hệ phụ thuộc được chuẩn hóa.
+7. Kiểm thử gameplay sau mỗi lần thay đổi hệ thống quan trọng.
+8. Không tự ý thêm phụ thuộc tài nguyên từ bên ngoài.
+
+### Lộ trình chuyển đổi ES Modules
+
+Điểm khởi chạy hiện tại:
+
+```text
+src/app/entry.js
+```
+
+File này chịu trách nhiệm nạp các module theo thứ tự cần thiết.
+
+Các hệ thống gameplay hiện vẫn sử dụng namespace chung `PG`. Việc chuyển đổi dần sang `import/export` độc lập sẽ được thực hiện trong những giai đoạn tiếp theo.
+
+---
+
+## 14. Quy trình quản lý mã nguồn Git
+
+Nhánh chính:
+
+```text
+main
+```
+
+Nhánh đang dùng để phát triển kiến trúc:
+
+```text
+refactor/project-architecture
+```
+
+Quy trình làm việc đề xuất:
+
+```bash
+git status
+
+git switch refactor/project-architecture
+
+git add .
+
+git commit -m "Mô tả thay đổi"
+
+git push
+```
+
+Không đưa các thư mục thư viện đã cài hoặc bản build tự động vào repository.
+
+Các thư mục được loại trừ trong `.gitignore`:
+
+```text
+node_modules/
+dist/
+```
+
+---
+
+## 15. Lộ trình phát triển
+
+### Đã hoàn thành
+
+- [x] Phân loại và tổ chức lại mã nguồn ban đầu.
+- [x] Xây dựng cấu trúc thư mục theo chức năng.
+- [x] Di chuyển các file JavaScript.
+- [x] Chuẩn hóa vị trí CSS.
+- [x] Tạo điểm khởi chạy ứng dụng tập trung.
+- [x] Cài đặt và cấu hình Vite.
+- [x] Gộp và nén JavaScript.
+- [x] Gộp và nén CSS.
+- [x] Chuẩn hóa đường dẫn sprite Pokémon.
+- [x] Chuyển tài nguyên sprite vào thư mục public.
+- [x] Kiểm tra bản Production Build.
+- [x] Kiểm tra Production Preview.
+
+### Kế hoạch tiếp theo
+
+- [ ] Hoàn thiện chuyển đổi ES Modules.
+- [ ] Tiếp tục chuẩn hóa kiến trúc Game Engine.
+- [ ] Mở rộng hệ thống quản lý tài nguyên.
+- [ ] Bổ sung kiểm thử tự động.
+- [ ] Nâng cấp hệ thống lưu và quản lý dữ liệu.
+- [ ] Tích hợp Capacitor.
+- [ ] Xây dựng ứng dụng Android.
+- [ ] Chuẩn bị hỗ trợ iOS.
+- [ ] Nghiên cứu hệ thống lưu game trên máy chủ và multiplayer.
+
+---
+
+## 16. Các lệnh thường dùng
+
+| Lệnh | Chức năng |
+|---|---|
+| `npm ci` | Cài đặt thư viện theo package-lock.json |
+| `npm run dev` | Khởi động môi trường phát triển |
+| `npm run build` | Đóng gói phiên bản Production |
+| `npm run preview` | Chạy thử phiên bản Production |
+
+---
+
+## Định hướng phát triển dự án
+
+Xây dựng một game Pokémon thế giới mở có kiến trúc rõ ràng, dễ bảo trì và có khả năng mở rộng lâu dài.
+
+Các hệ thống gameplay, đồ họa, dữ liệu và nền tảng cần được tổ chức độc lập nhưng vẫn hoạt động thống nhất trong cùng một dự án.
+
+Mục tiêu cuối cùng là duy trì một bộ mã nguồn dùng chung cho Web và Mobile, hạn chế tối đa việc phải viết lại gameplay cho từng nền tảng.

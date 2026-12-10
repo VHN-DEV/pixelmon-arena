@@ -1,0 +1,239 @@
+// Static game data: tuning constants, types, moves, species, gyms.
+window.PG = window.PG || {};
+
+PG.CONFIG = {
+  // Cooldown after every move: BASE * (1 + TIREDNESS * missingHpFraction).
+  // Full HP -> 1.5s, 50% HP -> 2.6s, near 0 HP -> 3.75s.
+  MOVE_COOLDOWN_BASE: 1.5,
+  TIREDNESS_FACTOR: 1.5,
+  DODGE_TIREDNESS: 0.4,        // a dodge roll costs this share of the full move cooldown (stacks if you spam it)
+  LEGENDARY_STAT_MULT: 1.6,    // legendaries' HP, Attack, Defense and Speed are multiplied by this (wild and caught)
+  LEGENDARY_LEVEL: [95, 100],  // wild legendaries always appear in this level range
+  LEGENDARY_AI_SKILL: 0.97,    // wild legendaries fight better than gym leaders
+  // Contact (melee/dash) balance, so close-range fighters aren't simply kited by ranged attackers.
+  CONTACT_COOLDOWN_MULT: 0.65, // contact moves tire the user less than ranged ones
+  MELEE_LUNGE: 170,            // melee moves leap up to this far to reach a target just out of range
+  CONTACT_STAGGER: 0.4,        // seconds a contact hit stops the target from moving or attacking
+  BRAWLER_SPEED: 1.15,         // speed bonus when most of a Pokemon's damaging moves are contact moves
+  // Projectiles lose power over long distances: full power up to NEAR px travelled, down to MIN at FAR px.
+  FALLOFF_NEAR: 280,
+  FALLOFF_FAR: 650,
+  FALLOFF_MIN: 0.7,
+  BALL_COOLDOWN: 2.0,
+  SWITCH_COOLDOWN: 1.0,
+  MAX_MOVES: 4,
+  PARTY_SIZE: 6,
+  GYM_TEAM_SIZE: 3,
+  TILE: 32,
+  MAP_W: 220,
+  MAP_H: 160,
+  WORLD_SEED: 1337,
+  START_BALLS: 0,     // Poké Balls are bought at the Poké Mart, never handed out for free
+  START_MONEY: 1500,
+  DAY_LENGTH: 720,   // seconds of play for one full day/night cycle in the overworld
+  // Pokémon League tournament (unlocked by all gym badges): 32-trainer single elimination.
+  TOURNAMENT_SIZE: 32,
+  TOURNAMENT_TEAM: 6,   // full 6-on-6 teams in the League
+  // Testing: allow entering again after it ends, a "Continue" (retry) option after a loss,
+  // and entering without all the badges. Set all three to false for the real one-time tournament.
+  TOURNAMENT_DEBUG: true,
+};
+
+// Sold at the Poke Mart. hold: given to a Pokemon (stays on it); use: consumed from the bag.
+// key: owned once, never used up (e.g. the Bicycle).
+// ball: catch-rate multiplier (Infinity = always catches). Balls live in state.balls, keyed by id.
+PG.ITEMS = {
+  poke_ball:   { name: 'Poké Ball',   price: 200,   icon: '◓', ball: 1,   color: '#e33',    desc: 'Throw at a weakened wild Pokémon to catch it.' },
+  great_ball:  { name: 'Great Ball',  price: 600,   icon: '◓', ball: 1.6, color: '#2f6fe0', desc: 'Better catch rate than a Poké Ball.' },
+  ultra_ball:  { name: 'Ultra Ball',  price: 1200,  icon: '◓', ball: 2.4, color: '#222',    desc: 'High catch rate. Your best shot at a rare Pokémon.' },
+  master_ball: { name: 'Master Ball', price: 50000, icon: '◓', ball: Infinity, color: '#7a3fc4', desc: 'Never fails. Save it for a legendary Pokémon.' },
+  exp_share:  { name: 'Exp. Share', price: 1500, icon: '✦', hold: true,
+    desc: 'Give it to a Pokémon. It earns full XP from every battle you win, even if it never fought.' },
+  bicycle:    { name: 'Bicycle',    price: 5000, icon: '🚲', key: true, desc: 'Ride across the world much faster. Press C or tap 🚲 to get on and off.' },
+  rare_candy: { name: 'Rare Candy', price: 1200, icon: '❖', use: true, desc: 'Instantly raises a Pokémon by one level.' },
+};
+
+
+PG.TYPES = {
+  normal:   { color: '#a8a878' },
+  fire:     { color: '#f08030' },
+  water:    { color: '#6890f0' },
+  grass:    { color: '#78c850' },
+  electric: { color: '#f8d030' },
+  ice:      { color: '#98d8d8' },
+  fighting: { color: '#c03028' },
+  poison:   { color: '#a040a0' },
+  ground:   { color: '#e0c068' },
+  flying:   { color: '#a890f0' },
+  psychic:  { color: '#f85888' },
+  bug:      { color: '#a8b820' },
+  rock:     { color: '#b8a038' },
+  ghost:    { color: '#705898' },
+  dragon:   { color: '#7038f8' },
+};
+
+// attacker -> defender -> multiplier (missing = 1)
+PG.TYPE_CHART = {
+  normal:   { rock: 0.5, ghost: 0 },
+  fire:     { fire: 0.5, water: 0.5, grass: 2, ice: 2, bug: 2, rock: 0.5, dragon: 0.5 },
+  water:    { fire: 2, water: 0.5, grass: 0.5, ground: 2, rock: 2, dragon: 0.5 },
+  grass:    { fire: 0.5, water: 2, grass: 0.5, poison: 0.5, ground: 2, flying: 0.5, bug: 0.5, rock: 2, dragon: 0.5 },
+  electric: { water: 2, electric: 0.5, grass: 0.5, ground: 0, flying: 2, dragon: 0.5 },
+  ice:      { water: 0.5, grass: 2, ice: 0.5, ground: 2, flying: 2, dragon: 2, fire: 0.5 },
+  fighting: { normal: 2, ice: 2, poison: 0.5, flying: 0.5, psychic: 0.5, bug: 0.5, rock: 2, ghost: 0 },
+  poison:   { grass: 2, poison: 0.5, ground: 0.5, bug: 2, rock: 0.5, ghost: 0.5 },
+  ground:   { fire: 2, electric: 2, grass: 0.5, poison: 2, flying: 0, bug: 0.5, rock: 2 },
+  flying:   { electric: 0.5, grass: 2, fighting: 2, bug: 2, rock: 0.5 },
+  psychic:  { fighting: 2, poison: 2, psychic: 0.5 },
+  bug:      { fire: 0.5, grass: 2, fighting: 0.5, poison: 2, flying: 0.5, psychic: 2, ghost: 0.5 },
+  rock:     { fire: 2, ice: 2, fighting: 0.5, ground: 0.5, flying: 2, bug: 2 },
+  ghost:    { normal: 0, psychic: 0, ghost: 2 },
+  dragon:   { dragon: 2 },
+};
+
+PG.BALL_IDS = ['poke_ball', 'great_ball', 'ultra_ball', 'master_ball'];
+
+// Uses per battle (PP). A move can set pp itself; otherwise stronger moves get fewer uses.
+PG.movePP = function (mv) {
+  if (mv.pp) return mv.pp;
+  if (mv.kind === 'heal') return 5;      // healing stays scarce
+  if (!mv.power) return 12;
+  return mv.power <= 50 ? 32 : mv.power <= 80 ? 23 : mv.power <= 100 ? 15 : 12;
+};
+
+PG.effectiveness = function (moveType, defTypes) {
+  let m = 1;
+  for (const t of defTypes) {
+    const row = PG.TYPE_CHART[moveType] || {};
+    if (row[t] !== undefined) m *= row[t];
+  }
+  return m;
+};
+
+// Move kinds:
+//  melee      - short-range hit in front of the user; leaps in (MELEE_LUNGE) if the target is slightly too far
+//  dash       - lunge toward the target, hits on contact; projectiles pass through a dashing Pokemon
+// melee and dash are "contact" moves: cheaper cooldown and a short stagger on hit (see CONFIG).
+//  projectile - fired at the target's current position (dodgeable); count/spread for multi-shot
+//  area       - burst around the user
+//  strike     - telegraphed circle at the target's position, lands after a delay (dodgeable)
+//  buff/debuff- stat stage change on self / target
+//  heal       - restore a fraction of max HP
+//  none       - does nothing (Splash)
+// drain: fraction of damage dealt returned as HP.
+// hazard: leaves a zone after landing ({ kind: 'poison'|'fire', dur s, r px, pct of max HP per 0.5s tick });
+//   only hurts the other side, and Poison / Fire types are immune to their own kind.
+// pp: uses per battle (default from PG.movePP). recoil: fraction of damage dealt taken by the user.
+// recharge: cooldown multiplier for heavy moves (Hyper Beam must recharge, big instant areas and heals are slow).
+PG.MOVES = {
+  tackle:        { name: 'Tackle',        type: 'normal',   power: 40,  kind: 'melee' },
+  scratch:       { name: 'Scratch',       type: 'normal',   power: 40,  kind: 'melee' },
+  quick_attack:  { name: 'Quick Attack',  type: 'normal',   power: 40,  kind: 'dash', dashSpeed: 900 },
+  bite:          { name: 'Bite',          type: 'normal',   power: 60,  kind: 'melee' },
+  hyper_fang:    { name: 'Hyper Fang',    type: 'normal',   power: 80,  kind: 'melee' },
+  body_slam:     { name: 'Body Slam',     type: 'normal',   power: 80,  kind: 'dash', dashSpeed: 650 },
+  swift:         { name: 'Swift',         type: 'normal',   power: 60,  kind: 'projectile', speed: 420, homing: true, size: 9 },
+  hyper_beam:    { name: 'Hyper Beam',    type: 'normal',   power: 120, kind: 'projectile', speed: 620, size: 16, recharge: 1.6 },
+  growl:         { name: 'Growl',         type: 'normal',   power: 0,   kind: 'debuff', stat: 'atk', stages: -1 },
+  harden:        { name: 'Harden',        type: 'normal',   power: 0,   kind: 'buff', stat: 'def', stages: 1 },
+  recover:       { name: 'Recover',       type: 'normal',   power: 0,   kind: 'heal', amount: 0.3, recharge: 2, pp: 5 },
+  splash:        { name: 'Splash',        type: 'normal',   power: 0,   kind: 'none' },
+  // Used automatically once every move is out of PP. Hurts the user too.
+  struggle:      { name: 'Struggle',      type: 'normal',   power: 50,  kind: 'melee', recoil: 0.25, pp: Infinity },
+
+  ember:         { name: 'Ember',         type: 'fire',     power: 40,  kind: 'projectile', speed: 480, size: 9 },
+  fire_fang:     { name: 'Fire Fang',     type: 'fire',     power: 65,  kind: 'melee' },
+  flamethrower:  { name: 'Flamethrower',  type: 'fire',     power: 90,  kind: 'projectile', speed: 560, size: 13, count: 3, spread: 0.12 },
+  fire_spin:     { name: 'Fire Spin',     type: 'fire',     power: 55,  kind: 'area', radius: 130 },
+  // Fire Blast: the classic five-armed "大" flame, shot from the user; it only hits if it touches the target.
+  fire_blast:    { name: 'Fire Blast',    type: 'fire',     power: 110, kind: 'projectile', speed: 400, size: 20, hazard: { kind: 'fire', dur: 2.5, r: 65, pct: 0.02 } },
+
+  water_gun:     { name: 'Water Gun',     type: 'water',    power: 40,  kind: 'projectile', speed: 480, size: 9 },
+  bubble_beam:   { name: 'Bubble Beam',   type: 'water',    power: 65,  kind: 'projectile', speed: 400, size: 8, count: 3, spread: 0.25 },
+  surf:          { name: 'Surf',          type: 'water',    power: 85,  kind: 'area', radius: 145, recharge: 1.3 },
+  // Swim also lets you cross water in the overworld (any party Pokémon that knows it carries you).
+  swim:          { name: 'Swim',          type: 'water',    power: 55,  kind: 'dash', dashSpeed: 850 },
+  hydro_pump:    { name: 'Hydro Pump',    type: 'water',    power: 110, kind: 'projectile', speed: 380, size: 20 },
+
+  vine_whip:     { name: 'Vine Whip',     type: 'grass',    power: 45,  kind: 'melee', range: 120 },
+  razor_leaf:    { name: 'Razor Leaf',    type: 'grass',    power: 55,  kind: 'projectile', speed: 520, size: 7, count: 3, spread: 0.3 },
+  mega_drain:    { name: 'Mega Drain',    type: 'grass',    power: 45,  kind: 'projectile', speed: 420, size: 10, drain: 0.5 },
+  solar_beam:    { name: 'Solar Beam',    type: 'grass',    power: 120, kind: 'projectile', speed: 330, size: 22 },
+
+  thunder_shock: { name: 'Thunder Shock', type: 'electric', power: 40,  kind: 'projectile', speed: 560, size: 8 },
+  spark:         { name: 'Spark',         type: 'electric', power: 65,  kind: 'dash', dashSpeed: 800 },
+  thunderbolt:   { name: 'Thunderbolt',   type: 'electric', power: 90,  kind: 'projectile', speed: 650, size: 12 },
+  thunder:       { name: 'Thunder',       type: 'electric', power: 110, kind: 'strike', radius: 75, delay: 0.7 },
+
+  ice_beam:      { name: 'Ice Beam',      type: 'ice',      power: 90,  kind: 'projectile', speed: 560, size: 12 },
+  aurora_beam:   { name: 'Aurora Beam',   type: 'ice',      power: 65,  kind: 'projectile', speed: 500, size: 10 },
+
+  karate_chop:   { name: 'Karate Chop',   type: 'fighting', power: 50,  kind: 'melee' },
+  low_kick:      { name: 'Low Kick',      type: 'fighting', power: 65,  kind: 'melee' },
+  cross_chop:    { name: 'Cross Chop',    type: 'fighting', power: 100, kind: 'dash', dashSpeed: 700 },
+  bulk_up:       { name: 'Bulk Up',       type: 'fighting', power: 0,   kind: 'buff', stat: 'atk', stages: 1 },
+
+  poison_sting:  { name: 'Poison Sting',  type: 'poison',   power: 30,  kind: 'projectile', speed: 520, size: 6 },
+  acid:          { name: 'Acid',          type: 'poison',   power: 45,  kind: 'projectile', speed: 420, size: 10, count: 2, spread: 0.2, hazard: { kind: 'poison', dur: 2, r: 40, pct: 0.02 } },
+  sludge_bomb:   { name: 'Sludge Bomb',   type: 'poison',   power: 90,  kind: 'strike', radius: 80, delay: 0.8, hazard: { kind: 'poison', dur: 2.5, r: 75, pct: 0.02 } },
+
+  sand_attack:   { name: 'Sand Attack',   type: 'ground',   power: 0,   kind: 'debuff', stat: 'spd', stages: -1 },
+  mud_slap:      { name: 'Mud-Slap',      type: 'ground',   power: 40,  kind: 'projectile', speed: 460, size: 10 },
+  dig:           { name: 'Dig',           type: 'ground',   power: 80,  kind: 'strike', radius: 65, delay: 1.0 },
+  earthquake:    { name: 'Earthquake',    type: 'ground',   power: 90,  kind: 'area', radius: 150, recharge: 1.5 },
+
+  gust:          { name: 'Gust',          type: 'flying',   power: 40,  kind: 'projectile', speed: 460, size: 12 },
+  wing_attack:   { name: 'Wing Attack',   type: 'flying',   power: 60,  kind: 'melee', range: 95 },
+  aerial_ace:    { name: 'Aerial Ace',    type: 'flying',   power: 65,  kind: 'dash', dashSpeed: 950 },
+  hurricane:     { name: 'Hurricane',     type: 'flying',   power: 95,  kind: 'area', radius: 150, recharge: 1.5 },
+
+  confusion:     { name: 'Confusion',     type: 'psychic',  power: 50,  kind: 'projectile', speed: 440, size: 11, homing: true },
+  psybeam:       { name: 'Psybeam',       type: 'psychic',  power: 65,  kind: 'projectile', speed: 560, size: 11 },
+  psychic:       { name: 'Psychic',       type: 'psychic',  power: 90,  kind: 'strike', radius: 80, delay: 0.7 },
+
+  string_shot:   { name: 'String Shot',   type: 'bug',      power: 0,   kind: 'debuff', stat: 'spd', stages: -2 },
+  bug_bite:      { name: 'Bug Bite',      type: 'bug',      power: 60,  kind: 'melee' },
+  leech_life:    { name: 'Leech Life',    type: 'bug',      power: 60,  kind: 'melee', drain: 0.5 },
+  signal_beam:   { name: 'Signal Beam',   type: 'bug',      power: 75,  kind: 'projectile', speed: 500, size: 11 },
+
+  rock_throw:    { name: 'Rock Throw',    type: 'rock',     power: 50,  kind: 'projectile', speed: 400, size: 13 },
+  rock_slide:    { name: 'Rock Slide',    type: 'rock',     power: 75,  kind: 'strike', radius: 90, delay: 0.85 },
+  stone_edge:    { name: 'Stone Edge',    type: 'rock',     power: 100, kind: 'projectile', speed: 520, size: 15, count: 2, spread: 0.15 },
+
+  lick:          { name: 'Lick',          type: 'ghost',    power: 30,  kind: 'melee' },
+  night_shade:   { name: 'Night Shade',   type: 'ghost',    power: 60,  kind: 'strike', radius: 70, delay: 0.6 },
+  shadow_ball:   { name: 'Shadow Ball',   type: 'ghost',    power: 80,  kind: 'projectile', speed: 430, size: 15, homing: true },
+
+  dragon_rage:   { name: 'Dragon Rage',   type: 'dragon',   power: 60,  kind: 'projectile', speed: 480, size: 13 },
+  dragon_pulse:  { name: 'Dragon Pulse',  type: 'dragon',   power: 90,  kind: 'projectile', speed: 520, size: 15 },
+};
+
+// Species (PG.SPECIES) come from src/data/pokemon/roster.js, generated by tools/import-pbranked.mjs.
+PG.STARTERS = ['bulbasaur', 'magmar', 'squirtle', 'pikachu'];
+// Người chơi mới chọn 3 con trong nhóm này (Lv 5). Đủ 15 hệ để đội nào cũng có thể khắc chế lẫn nhau.
+PG.STARTER_TEAM_POOL = ['bulbasaur', 'magmar', 'squirtle', 'pikachu', 'pidgeot', 'machoke',
+  'gengar', 'onix', 'scyther', 'espeon', 'dragonair', 'clefable'];
+PG.STARTER_TEAM_SIZE = 3;
+PG.STARTER_LEVEL = 5;
+
+// Gyms are placed in the world by world.js along carved paths, farther out = later; order = difficulty.
+// Badge ids of the first gyms are kept from older versions so existing saves keep their badges.
+PG.GYMS = [
+  { id: 'pewter',    city: 'Pewter City',    name: 'Boulder Gym', leader: 'Brock',    type: 'rock',     badge: 'Boulder Badge', aiSkill: 0.55,
+    team: [['lairon', 12], ['graveler', 13], ['onix', 14]] },
+  { id: 'cerulean',  city: 'Cerulean City',  name: 'Cascade Gym', leader: 'Misty',    type: 'water',    badge: 'Cascade Badge', aiSkill: 0.62,
+    team: [['luvdisc', 18], ['pelipper', 19], ['starmie', 21]] },
+  { id: 'vermilion', city: 'Vermilion City', name: 'Thunder Gym', leader: 'Lt. Surge', type: 'electric', badge: 'Thunder Badge', aiSkill: 0.68,
+    team: [['pikachu', 24], ['magneton', 25], ['raichu', 27]] },
+  { id: 'celadon',   city: 'Celadon City',   name: 'Rainbow Gym', leader: 'Erika',    type: 'grass',    badge: 'Rainbow Badge', aiSkill: 0.73,
+    team: [['tropius', 29], ['victreebel', 30], ['victreebel', 32]] },
+  { id: 'fuchsia',   city: 'Fuchsia City',   name: 'Soul Gym',    leader: 'Koga',     type: 'poison',   badge: 'Soul Badge',    aiSkill: 0.78,
+    team: [['toxtricity', 34], ['muk', 35], ['weezing', 37]] },
+  { id: 'saffron',   city: 'Saffron City',   name: 'Marsh Gym',   leader: 'Sabrina',  type: 'psychic',  badge: 'Marsh Badge',   aiSkill: 0.84,
+    team: [['hypno', 39], ['mr_mime', 40], ['alakazam', 42]] },
+  { id: 'cinnabar',  city: 'Cinnabar Island', name: 'Volcano Gym', leader: 'Blaine', type: 'fire',     badge: 'Volcano Badge', aiSkill: 0.88,
+    team: [['ninetales', 44], ['houndoom', 45], ['arcanine', 47]] },
+  { id: 'viridian',  city: 'Viridian City',  name: 'Earth Gym',   leader: 'Giovanni', type: 'ground',   badge: 'Earth Badge',   aiSkill: 0.93,
+    team: [['dugtrio', 50], ['nidoking', 52], ['rhydon', 55]] },
+];
+
