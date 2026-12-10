@@ -57,6 +57,34 @@
     meadow: 'petal', forest: 'firefly', beach: 'spray', mountain: 'dust', lake: 'firefly', plaza: 'petal', gym: 'sparkle', ocean: 'spray', league: 'sparkle',
     shrine: 'maple', snow: 'snow', volcano: 'ember',
   };
+  // Sàn 2D của pbranked đã chụp thành ảnh (tools/bake-pbranked-arenas.mjs): mỗi trận chọn ngẫu nhiên một sàn hợp chủ đề.
+  // Chủ đề không có trong bảng (biển khi đang bơi, hồ bơi của gym hệ Nước) giữ sàn vẽ bằng code: pbranked không có sàn nước.
+  const PBRANKED_ARENAS = {
+    grass: ['route30', 'route103', 'lilyvalley'],
+    forest: ['ilexshrine'],
+    shrine: ['belltower', 'templesinnoh'],
+    sand: ['sootoisle', 'shamouti'],
+    rock: ['stadium', 'stevencave', 'cerulean', 'silverconf'],
+    snow: ['mtsilver', 'mtsilver2', 'snowpyramid'],
+    volcano: ['ceriseisland'],
+    water: ['route103', 'sootorim'],
+    town: ['lumiose', 'towerroof53', 'celadon55'],
+    // silverconf có sẵn tảng đá trong ảnh: không dùng cho League vì dễ lẫn với đá vật cản thật của trận đấu
+    league: ['lumiconf', 'unovaleague', 'wyndon', 'indigo', 'lilyvalley'],
+    'gym:normal': ['battletower'], 'gym:fire': ['ceriseisland'], 'gym:grass': ['celadon55'], 'gym:electric': ['flarelabs'],
+    'gym:ice': ['snowpyramid'], 'gym:fighting': ['pyramidhall'], 'gym:poison': ['silph51'], 'gym:ground': ['viridiangym'],
+    'gym:flying': ['towerroof53'], 'gym:psychic': ['aether'], 'gym:bug': ['ilexshrine'], 'gym:rock': ['stadium'],
+    'gym:ghost': ['spearpillar', 'areazero'], 'gym:dragon': ['distortionworld'], 'gym:dark': ['nscastle', 'nsroom'],
+    'gym:steel': ['championroom'], 'gym:fairy': ['aetherdeck'],
+  };
+  const backdropImages = {};   // giữ ảnh đã tải để trận sau vẽ được ngay khung đầu
+  function pbrankedBackdrop(themeKey) {
+    const keys = PBRANKED_ARENAS[themeKey];
+    if (!keys) return null;
+    const key = pick(keys);
+    if (!backdropImages[key]) { backdropImages[key] = new Image(); backdropImages[key].src = `assets/arenas/${key}.webp`; }
+    return backdropImages[key];
+  }
 
   // stadium: gym / tournament battles get stands around the field (stadium.js) instead of the top band.
   function buildArena(themeKey, stadium) {
@@ -300,6 +328,9 @@
       this.warm = opts.warm || 0;
       this.cheerT = 0;
       this.live = buildLive(theme, this.arena, !!opts.stadium);
+      this.backdrop = pbrankedBackdrop(theme);
+      // Ảnh pbranked đã có cảnh vật riêng: bỏ cỏ, bụi cây, đá... vẽ thêm của sàn cũ, chỉ giữ pháo hoa của League
+      if (this.backdrop) this.live.items = this.live.items.filter(it => it.k === 'pyro');
       // outdoor battles: onlookers on a bench below the field (stadiums have stands; nobody watches out at sea)
       this.spectators = null;
       if (!opts.stadium && this.arena.name !== 'ocean') {
@@ -360,7 +391,9 @@
     }
 
     drawArena(ctx) {
-      ctx.drawImage(this.arena.canvas, 0, 0, ARENA_W, ARENA_H);
+      // Trong lúc ảnh pbranked còn đang tải thì tạm vẽ sàn cũ
+      const backdropReady = this.backdrop && this.backdrop.complete && this.backdrop.naturalWidth > 0;
+      ctx.drawImage(backdropReady ? this.backdrop : this.arena.canvas, 0, 0, ARENA_W, ARENA_H);
       drawLive(ctx, this.live, this.time, this);
       this.drawSpectators(ctx);
     }
