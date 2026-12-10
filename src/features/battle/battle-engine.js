@@ -204,7 +204,7 @@
       // rolling is tiring: it eats into the move cooldown bar, so dodges can't be spammed for free
       f.cdMax = f.cd > 0 ? Math.max(f.cdMax, f.cd + cost) : full;
       f.cd = Math.max(0, f.cd) + cost;
-      this.fx.burst(f.x, f.y + 22, 8, { speed: 120, life: 0.4, size: 8, color: '#d8ccb0', shape: 'smoke', grow: 12 });
+      this.fx.dust(f.x, f.y + 22, 6, 1.2);
       PG.Audio.sfx('throwBall');
       return true;
     }
@@ -273,7 +273,7 @@
           size: mv.size ? mv.size * (1 + 0.5 * charge) : mv.size, radius: mv.radius ? mv.radius * (1 + 0.25 * charge) : mv.radius,
           range: (mv.range || 80) * (1 + 0.3 * charge), name: (charge >= 0.99 ? 'MAX ' : 'Charged ') + mv.name,
         });
-        this.fx.burst(f.x, f.y, 14 + charge * 16, { speed: 260, life: 0.4, size: 5, color: [PG.TYPES[mv.type].color, '#ffffff'], add: true, shape: 'star' });
+        this.fx.chargeBurst(f, mv, charge);
         this.fx.shake(3 + charge * 5);
       }
       this.floatText(f.x, f.y - 50, mv.name, PG.TYPES[mv.type].color);
@@ -413,7 +413,7 @@
       PG.Audio.sfx('faint');
       this.fx.cheer(1);
       f.faintT = 0.8;
-      this.fx.burst(f.x, f.y + 20, 10, { speed: 90, life: 0.9, size: 14, color: '#d8ccb0', shape: 'smoke', grow: 20, vy: -20 });
+      this.fx.faintFx(f);
       this.log(`${f.mon.name} fainted!`);
       if (f.side === 'enemy') {
         this.awardXp(f.mon);
@@ -743,8 +743,8 @@
             if (o.kind === 'grass') mult = types.includes('grass') || types.includes('bug') ? 1.15 : 0.85;
             // splashes and flying blades while moving through it
             if (Math.hypot(f.vx, f.vy) > 60 && Math.random() < 0.18) {
-              if (o.kind === 'pool') this.fx.burst(f.x, f.y + 22, 3, { ang: -Math.PI / 2, spread: 1.2, speed: 150, life: 0.45, size: 3, color: ['#bfe6ff', '#ffffff', '#6aa8e8'], g: 500, drag: 1 });
-              else this.fx.burst(f.x, f.y + 18, 2, { ang: -Math.PI / 2, spread: 1, speed: 110, life: 0.5, size: 4, color: ['#3f9a3c', '#7ccf5a'], shape: 'leaf', g: 200, drag: 1.5 });
+              if (o.kind === 'pool') this.fx.splash(f.x, f.y + 22);
+              else this.fx.leaves(f.x, f.y + 18);
             }
           }
         }
@@ -774,7 +774,7 @@
         const rock = this.obstacles.find(o => o.kind === 'rock' && Math.hypot(o.x - pr.x, o.y - pr.y) < o.r + pr.size * 0.5);
         if (rock) {
           pr.life = 0;
-          this.fx.burst(pr.x, pr.y, 8, { speed: 180, life: 0.4, size: 4, color: ['#9b8a5a', '#cfc3a5', PG.TYPES[pr.move.type].color], shape: 'rock', g: 500, drag: 1 });
+          this.fx.rockHit(pr);
           continue;
         }
         if (!target.mon.fainted && !target.dash && !target.roll && Math.hypot(target.x - pr.x, target.y - pr.y) < RADIUS + pr.size) {
@@ -845,9 +845,7 @@
         const col = z.kind === 'poison' ? '#c86cd8' : '#ff8c3a';
         PG.Audio.sfx(z.kind === 'poison' ? 'poison' : 'burn');
         this.floatText(victim.x + (Math.random() - 0.5) * 16, victim.y - 30, `-${dmg} ${z.kind === 'poison' ? '☠' : '🔥'}`, col);
-        this.fx.burst(victim.x, victim.y + 10, 4, z.kind === 'poison'
-          ? { speed: 50, life: 0.6, size: 4, color: ['#a040a0', '#d070d0'], shape: 'bubble', vy: -40 }
-          : { speed: 80, life: 0.4, size: 5, color: ['#ff4500', '#ffd23f'], add: true, vy: -60 });
+        this.fx.statusFx(victim.x, victim.y + 10, z.kind);
         if (victim.mon.fainted) this.onFaint(victim);
       }
       this.hazards = this.hazards.filter(z => z.t > 0);
@@ -1235,15 +1233,14 @@
       if (this.state === 'over') this.drawResult(ctx, vw, vh);
     }
 
-    // Ultimate cut-in: a type-themed backdrop (flames, storm, black hole...), the Pokémon close up and the move name.
+    // Màn cắt cảnh tuyệt chiêu: cận cảnh Pokémon và tên chiêu, tô theo màu hệ của chiêu.
     drawCinematic(ctx, vw, vh) {
       const c = this.cinematic, k = 1 - c.t / c.max;
       const ease = Math.min(1, k / 0.18), out = Math.min(1, c.t / 0.2);
-      const a = Math.min(ease, out), P = PG.ULT.pal(c.type), left = c.by.side === 'player';
+      const a = Math.min(ease, out), P = CUTIN_PAL[c.type] || CUTIN_PAL.normal, left = c.by.side === 'player';
       ctx.save();
       ctx.fillStyle = `rgba(0,0,0,${0.45 * a})`; ctx.fillRect(0, 0, vw, vh);
       ctx.globalAlpha = a;
-      PG.ULT.backdrop(ctx, c.type, vw, vh, this.time, k);
       // letterbox bars with a type-coloured edge
       const bar = vh * 0.13 * a;
       ctx.fillStyle = '#000'; ctx.fillRect(0, 0, vw, bar); ctx.fillRect(0, vh - bar, vw, bar);
@@ -1520,7 +1517,7 @@
         const col = PG.TYPES[MOVES[f.mon.moves[f.charge.i]].type].color, full = k >= 1;
         ctx.strokeStyle = full ? (Math.floor(this.time * 12) % 2 ? '#ffffff' : col) : hexA(col, 0.9); ctx.lineWidth = 5;
         ctx.beginPath(); ctx.arc(f.x, f.y - 8, 50, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2); ctx.stroke();
-        if (Math.random() < 0.5) this.fx.emit({ x: f.x + (Math.random() - 0.5) * 90, y: f.y + 20, vx: 0, vy: -120 - k * 120, life: 0.4, size: 3 + k * 3, color: col, shape: 'spark', add: true, drag: 1 });
+        if (Math.random() < 0.5) this.fx.chargeMote(f, MOVES[f.mon.moves[f.charge.i]].type, k);
         ctx.lineWidth = 1;
       }
       if (fk > 0) { ctx.restore(); return; }
@@ -1706,6 +1703,16 @@
       ctx.restore();
     }
   }
+
+  // [chính, sáng, tối] theo hệ: viền letterbox, quầng sáng và băng tên chiêu của màn cắt cảnh tuyệt chiêu
+  const CUTIN_PAL = {
+    normal: ['#c8c8a0', '#ffffff', '#6d6d4e'], fire: ['#ff6a00', '#ffe066', '#7a1400'], water: ['#3f8cff', '#bfe3ff', '#0b2a6b'],
+    grass: ['#5fcf4a', '#e6ffb0', '#1d5a14'], electric: ['#ffd400', '#fffbe0', '#5a4a00'], ice: ['#7fe0ff', '#ffffff', '#1d5f7a'],
+    fighting: ['#e0402c', '#ffd2a0', '#5a0e06'], poison: ['#b04cd0', '#f0b8ff', '#3a0f4a'], ground: ['#d8a84a', '#fff0c0', '#5a3a10'],
+    flying: ['#9db4ff', '#ffffff', '#2c3f8a'], psychic: ['#ff5c9a', '#ffd6e8', '#6a0f3a'], bug: ['#a8c020', '#f0ffa0', '#3a4a00'],
+    rock: ['#b8a038', '#f5e6b0', '#4a3f15'], ghost: ['#8a6cc8', '#e0d0ff', '#1e1238'], dragon: ['#7a4cff', '#d8c8ff', '#1c0a5a'],
+    dark: ['#6a5040', '#d0b8a8', '#0c0806'], steel: ['#b8c0d8', '#ffffff', '#3a4258'], fairy: ['#ff8fc8', '#ffe6f3', '#6a1a48'],
+  };
 
   function hexA(hex, a) {
     const r = parseInt(hex.slice(1, 3), 16), g = parseInt(hex.slice(3, 5), 16), b = parseInt(hex.slice(5, 7), 16);
