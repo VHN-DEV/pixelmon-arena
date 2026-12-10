@@ -11,6 +11,12 @@
     return e;
   }
 
+  // Tên người chơi tự nhập được chèn vào innerHTML: phải thoát ký tự HTML để không chèn được thẻ/script
+  function escapeHtml(text) {
+    return String(text).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
+  }
+  const PLAYER_NAME_MAX_LENGTH = 12;
+
   function typeBadge(t) {
     return `<span class="type" style="background:${TYPES[t].color}">${t}</span>`;
   }
@@ -144,6 +150,118 @@
         </div>
         <div class="help">${this.controlsHelp()}</div>`, { cls: 'wide' });
       box.querySelectorAll('.starter').forEach(b => b.onclick = () => { this.closeModal(); onPick(b.dataset.id); });
+    },
+
+    // ---------- title screen ----------
+    // Menu chính nằm trên cảnh động của màn tiêu đề. Người chơi mới chỉ thấy nút New Game.
+    showTitleMenu(game) {
+      $('#hud').classList.add('hidden');
+      $('#battle-hud').classList.add('hidden');
+      document.body.classList.remove('stadium-battle');
+      const s = game.state, hasTeam = s.party.length > 0;
+      const root = $('#title-screen');
+      root.classList.remove('hidden');
+      root.innerHTML = `
+        <div class="title-logo">
+          <div class="logo-ball"></div>
+          <h1 class="logo">Pokémon <span>Open World</span></h1>
+        </div>
+        <div class="title-menu">${hasTeam ? `
+          <button class="title-btn primary" data-act="battle">
+            <i class="pb"></i><span><b>Battle</b><small>Random match against a trainer</small></span>
+          </button>
+          <button class="title-btn" data-act="adventure">
+            <span class="title-icon">🧭</span><span><b>Adventure</b><small>Explore, catch Pokémon, earn badges</small></span>
+          </button>` : `
+          <button class="title-btn primary" data-act="new">
+            <i class="pb"></i><span><b>New Game</b><small>Pick a name, a trainer and 3 partners</small></span>
+          </button>`}
+        </div>
+        ${hasTeam ? this.titleTrainerCard(s) : ''}
+        <div class="title-foot">Real-time battles · ${Object.keys(SPECIES).length} Pokémon to catch</div>`;
+      root.onclick = (ev) => {
+        const b = ev.target.closest('[data-act]');
+        if (!b || this.modalOpen) return;
+        PG.Audio.sfx('click');
+        if (b.dataset.act === 'battle') game.startQuickMatch();
+        else if (b.dataset.act === 'adventure') game.enterAdventure();
+        else if (b.dataset.act === 'new') game.setupProfile(() => game.showTitle());
+      };
+      if (!this.modalOpen) root.querySelector('.title-btn').focus();
+    },
+    hideTitleMenu() {
+      const root = $('#title-screen');
+      root.classList.add('hidden');
+      root.innerHTML = '';
+    },
+    titleTrainerCard(s) {
+      return `<div class="title-card">
+        ${s.trainer ? `<img class="title-face" src="${PG.trainerUrl(s.trainer, true)}" alt="">` : ''}
+        <div class="title-card-info">
+          <b>${escapeHtml(s.playerName || 'Trainer')}</b>
+          <small>₽ ${s.money.toLocaleString()} · ${s.badges.length} badges · ${s.caught.length} caught</small>
+          <div class="title-team">${s.party.map(m => `<img src="${PG.spriteUrl(m.species)}" alt="" title="${escapeHtml(m.name)} Lv ${m.level}">`).join('')}</div>
+        </div>
+      </div>`;
+    },
+
+    // ---------- new player ----------
+    askPlayerName(onDone) {
+      const box = this.modal(`
+        <h2>What's your name?</h2>
+        <p class="muted">Other trainers will know you by this name.</p>
+        <form class="name-form">
+          <input class="name-input" maxlength="${PLAYER_NAME_MAX_LENGTH}" placeholder="Your name" autocomplete="off" spellcheck="false">
+          <button class="btn primary" type="submit" disabled>Continue</button>
+        </form>`);
+      const input = box.querySelector('input'), submit = box.querySelector('button');
+      input.oninput = () => { submit.disabled = !input.value.trim(); };
+      input.focus();
+      box.querySelector('form').onsubmit = (ev) => {
+        ev.preventDefault();
+        const name = input.value.trim().slice(0, PLAYER_NAME_MAX_LENGTH);
+        if (!name) return;
+        this.closeModal();
+        onDone(name);
+      };
+    },
+
+    // Chọn đúng PG.STARTER_TEAM_SIZE con trong PG.STARTER_TEAM_POOL; bấm lại để bỏ chọn.
+    chooseStarterTeam(onDone) {
+      const picked = [], needed = PG.STARTER_TEAM_SIZE;
+      const box = this.modal(`
+        <h2>Choose ${needed} partners</h2>
+        <p class="muted">They start at level ${PG.STARTER_LEVEL}. Catch more Pokémon in Adventure.</p>
+        <div class="starter-grid team-pick">${PG.STARTER_TEAM_POOL.map((id, i) => `
+          <button class="starter" data-id="${id}" style="--c:${TYPES[SPECIES[id].types[0]].color}; --d:${(i % 4) * 0.15}s">
+            <small>#${String(SPECIES[id].dex).padStart(3, '0')}</small>
+            <img src="${PG.spriteUrl(id)}" alt="" onerror="this.style.visibility='hidden'">
+            <b>${SPECIES[id].name}</b>
+            <div>${SPECIES[id].types.map(typeBadge).join('')}</div>
+            <span class="choose">Pick</span>
+          </button>`).join('')}
+        </div>
+        <div class="team-pick-bar">
+          <span class="team-pick-count">0/${needed} chosen</span>
+          <button class="btn primary" data-act="done" disabled>Start journey</button>
+        </div>`, { cls: 'wide' });
+      const count = box.querySelector('.team-pick-count'), done = box.querySelector('[data-act="done"]');
+      box.onclick = (ev) => {
+        const card = ev.target.closest('.starter');
+        if (card) {
+          const id = card.dataset.id, at = picked.indexOf(id);
+          if (at >= 0) picked.splice(at, 1);
+          else if (picked.length < needed) picked.push(id);
+          box.querySelectorAll('.starter').forEach(c => c.classList.toggle('picked', picked.includes(c.dataset.id)));
+          count.textContent = `${picked.length}/${needed} chosen`;
+          done.disabled = picked.length !== needed;
+          return;
+        }
+        if (ev.target.closest('[data-act="done"]') && picked.length === needed) {
+          this.closeModal();
+          onDone(picked.slice());
+        }
+      };
     },
 
     controlsHelp() {
@@ -307,7 +425,7 @@
           <b>${g.badge}</b><small>${g.leader} · ${g.city}</small></div>`;
       }).join('');
       const box = this.modal(`
-        <div class="modal-head"><h2>Trainer</h2><button class="btn" data-act="close">✕</button></div>
+        <div class="modal-head"><h2>${escapeHtml(s.playerName || 'Trainer')}</h2><button class="btn" data-act="close">✕</button></div>
         <div class="trainer-card">
           <div class="tc-ava"><i class="pb"></i></div>
           <div class="tc-stats">
@@ -334,7 +452,7 @@
             <button class="btn sm" data-act="mute">${PG.Audio.settings.muted ? '🔇 Sound off: turn on' : '🔊 Sound on: mute'}</button>
           </div>
           <div class="help">${this.controlsHelp()}</div>
-          <div class="row"><button class="btn" data-act="save">💾 Save</button><button class="btn danger" data-act="reset">Reset game</button></div>
+          <div class="row"><button class="btn" data-act="title">🏠 Main menu</button><button class="btn" data-act="save">💾 Save</button><button class="btn danger" data-act="reset">Reset game</button></div>
         </section>`, { cls: 'wide' });
       box.querySelectorAll('[data-vol]').forEach(r => r.addEventListener('input', () => { PG.Audio.set(r.dataset.vol, +r.value); if (r.dataset.vol === 'sfx') PG.Audio.sfx('click'); }));
       box.onclick = async (ev) => {
@@ -358,6 +476,7 @@
             this.queueXp(m, m.xpToNext());
             await this.processXp(game, `${m.name} ate a Rare Candy!`);
             break;
+          case 'title': this.closeModal(); game.save(); game.showTitle(); return;
           case 'save': game.save(); this.toast('Game saved.'); return;
           case 'reset':
             if (!confirm('Delete your save and start over?')) return;

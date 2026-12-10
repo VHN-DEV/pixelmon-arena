@@ -31,6 +31,10 @@ import "../rendering/battle/move-effects.js";
 
 // 8. Battle engine
 import "../features/battle/battle-engine.js";
+import "../features/battle/quick-match.js";
+
+// Màn tiêu đề (cảnh động dùng BattleFx và hiệu ứng chiêu nên nạp sau phần trận đấu)
+import "../features/title/title-scene.js";
 
 // 9. World features
 import "../features/world/interior.js";

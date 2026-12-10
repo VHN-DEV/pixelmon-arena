@@ -162,7 +162,7 @@
       if (this.stadium && !this.fx.arena.water && !this.obstacles.some(o => o.kind === 'rock')) this.obstacles.push(...makeObstacles(['rock'], 2, this.obstacles));
       // Trainers stand at the ends of the field (a wild Pokémon has none) and send their Pokémon out in Poké Balls.
       const trainerAt = (key, side) => key && { key, side, x: side === 'player' ? 44 : ARENA_W - 44, y: ARENA_H / 2 + RADIUS * 0.8, throwAt: -9 };
-      this.trainers = { player: trainerAt(opts.trainer, 'player'), enemy: this.kind === 'gym' ? trainerAt(PG.trainerFor(opts.gym.leader, opts.trainer), 'enemy') : null };
+      this.trainers = { player: trainerAt(opts.trainer, 'player'), enemy: this.kind === 'gym' ? trainerAt(opts.enemyTrainer || PG.trainerFor(opts.gym.leader, opts.trainer), 'enemy') : null };
       this.recalls = [];   // Pokémon going back into their ball: { species, x, y, flipK, tr, t }
       this.sendOut(this.player);
       this.sendOut(this.enemy);
@@ -1290,8 +1290,8 @@
       ctx.fillStyle = 'rgba(0,0,0,0.35)';
       ctx.fillRect(0, 0, vw, vh);
       const sides = [
-        { y: vh / 2 - bandH - 6, dir: -1, col: '#2b7de0', mon: this.player.mon, title: 'You' },
-        { y: vh / 2 + 6, dir: 1, col: '#d93c3c', mon: this.enemy.mon, title: this.opts.tournament ? this.opts.gym.leader : this.kind === 'gym' ? `Leader ${this.opts.gym.leader}` : this.legendary ? '★ Legendary Pokémon ★' : 'Wild Pokémon' },
+        { y: vh / 2 - bandH - 6, dir: -1, col: '#2b7de0', mon: this.player.mon, title: this.opts.playerName || 'You' },
+        { y: vh / 2 + 6, dir: 1, col: '#d93c3c', mon: this.enemy.mon, title: this.opts.tournament || this.opts.quickMatch ? this.opts.gym.leader : this.kind === 'gym' ? `Leader ${this.opts.gym.leader}` : this.legendary ? '★ Legendary Pokémon ★' : 'Wild Pokémon' },
       ];
       for (const sd of sides) {
         const off = (1 - ease) * vw * sd.dir;

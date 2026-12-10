@@ -19,12 +19,13 @@
   resize();
 
   const game = {
-    scene: 'start',
+    scene: 'title',
     world: new PG.World(1),
     battle: null,
-    state: { party: [], box: [], balls: { poke_ball: CONFIG.START_BALLS }, badges: [], money: CONFIG.START_MONEY, items: {}, seen: [], caught: [], fixes: { raichuReverted: true }, gymProgress: {}, region: 1, stash: {}, champions: {} },
+    state: { playerName: '', party: [], box: [], balls: { poke_ball: CONFIG.START_BALLS }, badges: [], money: CONFIG.START_MONEY, items: {}, seen: [], caught: [], fixes: { raichuReverted: true }, gymProgress: {}, region: 1, stash: {}, champions: {} },
     time: 0,
     saveTimer: 0,
+    adventureTipsShown: false,   // mẹo chơi chỉ hiện ở lần vào Phiêu lưu đầu tiên mỗi phiên
 
     save() {
       if (!this.state.party.length) return;
@@ -44,6 +45,7 @@
         region: PG.currentRegion,
         champions: this.state.champions || {},
         trainer: this.state.trainer || null,
+        playerName: this.state.playerName || '',
         // the other region's team, box and tournament, kept while you are away
         stash: Object.fromEntries(Object.entries(this.state.stash || {}).map(([r, st]) => [r, {
           party: st.party.map(m => m.toJSON()), box: st.box.map(m => m.toJSON()), tournament: st.tournament || null, pos: st.pos || null,
@@ -82,6 +84,7 @@
         this.state.gymProgress = d.gymProgress || {};
         this.state.champions = d.champions || {};
         this.state.trainer = d.trainer || null;
+        this.state.playerName = typeof d.playerName === 'string' ? d.playerName : '';
         this.state.stash = {};
         for (const [r, st] of Object.entries(d.stash || {})) {
           this.state.stash[r] = { party: (st.party || []).filter(known).map(PG.Pokemon.fromJSON), box: (st.box || []).filter(known).map(PG.Pokemon.fromJSON), tournament: st.tournament || null, pos: st.pos || null };
@@ -114,27 +117,79 @@
     },
 
     begin() {
-      const loaded = this.load();
-      // Pick a trainer first: new games, and saves made before trainers existed.
-      if (!this.state.trainer) UI.chooseTrainer((key) => { this.state.trainer = key; this.save(); this.start(loaded); });
-      else this.start(loaded);
+      this.load();
+      this.titleScene = new PG.TitleScene();
+      this.showTitle();
+      // Bản lưu cũ chưa có tên hoặc trainer: hỏi bổ sung, đội Pokémon đã có thì giữ nguyên
+      if (this.state.party.length && (!this.state.playerName || !this.state.trainer)) this.setupProfile(() => this.showTitle());
     },
 
-    start(loaded) {
-      if (loaded) {
-        this.enterWorld();
-        UI.toast('Welcome back!');
-      } else {
-        UI.chooseStarter((id) => {
-          this.state.party = [new PG.Pokemon(id, 5)];
-          this.markCaught(id);
-          this.save();
-          this.enterWorld();
-          UI.toast(`${this.state.party[0].name}, I choose you!`);
-          UI.toast('Bump into wild Pokémon to battle. Gyms are marked on the minimap.');
-          UI.toast('Buy Poké Balls at the Poké Mart (blue roof) before you try to catch anything.');
-        });
+    // Menu chính trên cảnh động của màn tiêu đề
+    showTitle() {
+      this.scene = 'title';
+      this.battle = null;
+      this.interior = null;
+      PG.Input.clear();
+      UI.showTitleMenu(this);
+    },
+
+    // Hồ sơ người chơi: đặt tên, chọn trainer, chọn 3 Pokémon khởi đầu. Bước nào đã có thì bỏ qua.
+    setupProfile(done) {
+      const s = this.state;
+      if (!s.playerName) {
+        UI.askPlayerName((name) => { s.playerName = name; this.setupProfile(done); });
+        return;
       }
+      if (!s.trainer) {
+        UI.chooseTrainer((key) => { s.trainer = key; this.setupProfile(done); });
+        return;
+      }
+      if (!s.party.length) {
+        UI.chooseStarterTeam((ids) => {
+          s.party = ids.map(id => new PG.Pokemon(id, PG.STARTER_LEVEL));
+          ids.forEach(id => this.markCaught(id));
+          this.setupProfile(done);
+        });
+        return;
+      }
+      this.save();
+      done();
+    },
+
+    // Phiêu lưu: thế giới mở, nơi duy nhất bắt thêm được Pokémon
+    enterAdventure() {
+      UI.hideTitleMenu();
+      this.enterWorld();
+      if (this.adventureTipsShown) return;
+      this.adventureTipsShown = true;
+      UI.toast('Bump into wild Pokémon to battle. Gyms are marked on the minimap.');
+      UI.toast('Buy Poké Balls at the Poké Mart (blue roof) before you try to catch anything.');
+      UI.toast('Open the menu (Esc) and pick Main menu to go back to the title screen.');
+    },
+
+    // Trận nhanh với một trainer máy ngẫu nhiên. Đội luôn vào trận đầy máu.
+    startQuickMatch() {
+      const s = this.state;
+      for (const m of s.party) m.heal();
+      const opponent = PG.QuickMatch.createOpponent(s.party, s.trainer);
+      UI.hideTitleMenu();
+      this.beginBattle({
+        kind: 'gym', quickMatch: true, party: s.party, enemies: opponent.team, enemyTrainer: opponent.trainerKey,
+        stage: opponent.stage, aiSkill: opponent.aiSkill,
+        gym: { id: null, leader: opponent.name, type: opponent.team[0].types[0], name: 'Quick Battle' },
+      });
+    },
+
+    // Thắng: XP + tiền như đấu trainer trong gym. Thua: chỉ giữ XP đã kiếm, không mất gì. Xong thì hồi đội và về menu chính.
+    async endQuickMatch(result, battle) {
+      await new Promise(r => setTimeout(r, 900));
+      const s = this.state, rival = battle.opts.gym.leader;
+      const money = result === 'win' ? battle.enemies.reduce((sum, m) => sum + m.level, 0) * 35 : 0;
+      s.money += money;
+      await UI.processXp(this, result === 'win' ? `${rival} defeated!` : `${rival} won this time`, money);
+      for (const m of s.party) m.heal();
+      this.save();
+      this.showTitle();
     },
 
     enterWorld() {
@@ -293,6 +348,7 @@
       this.battle = new PG.Battle({
         ...opts,
         trainer: this.state.trainer,
+        playerName: this.state.playerName,
         ui: UI,
         fullParty: this.state.party,
         getBalls: (id) => this.ballCount(id),
@@ -342,6 +398,7 @@
 
     async endBattle(result, battle) {
       if (battle.opts.tournament) return this.endTournamentBattle(result, battle);
+      if (battle.opts.quickMatch) return this.endQuickMatch(result, battle);
       const s = this.state;
       await new Promise(r => setTimeout(r, 900));
       if (result === 'caught') {
@@ -413,6 +470,8 @@
         ? (this.battle.opts.tournament ? 'league' : this.battle.kind === 'gym' ? 'gym' : 'battle')
         : this.scene === 'interior' ? 'town'
         : this.scene === 'world' ? (PG.timeOfDay(this.time).dark > 0.25 ? 'night' : 'world') : 'town');
+      // Cảnh tiêu đề vẫn chạy khi đang mở hộp thoại đặt tên / chọn Pokémon
+      if (this.scene === 'title') { this.titleScene.update(dt); return; }
       if (UI.modalOpen) return;
       if (this.scene === 'world') {
         if (PG.Input.consume('menu')) { UI.openMenu(this); return; }
@@ -441,6 +500,10 @@
 
     draw() {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (this.scene === 'title') {
+        this.titleScene.draw(ctx, vw, vh);
+        return;
+      }
       if (this.scene === 'battle' && this.battle) {
         this.battle.draw(ctx, vw, vh);
         return;
