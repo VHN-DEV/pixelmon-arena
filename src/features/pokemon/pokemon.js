@@ -182,18 +182,16 @@
   const LOCAL_SPRITE_BASE =
     `${import.meta.env.BASE_URL}assets/sprites/pokemon/`;
 
-  // Get local sprite URL.
-  // Front and back currently use the same bundled sprite.
-  function spriteUrl(speciesId, back) {
-    const dex = SPECIES[speciesId].dex;
-    return `${LOCAL_SPRITE_BASE}${dex}.png`;
+  // Still icon for the UI (first idle frame). The animated sheets are drawn on the canvas by PG.drawMon.
+  function spriteUrl(speciesId) {
+    return `${LOCAL_SPRITE_BASE}${speciesId}/icon.png`;
   }
 
-  // Sprite cache with local placeholder fallback.
+  // Sprite cache with local placeholder fallback. anim: 'idle' | 'walk' (animated sheets).
   const spriteCache = {};
 
-  function getSprite(speciesId, back) {
-    const key = speciesId + (back ? ':b' : '');
+  function getSprite(speciesId, anim) {
+    const key = speciesId + ':' + anim;
 
     if (!spriteCache[key]) {
       const img = new Image();
@@ -213,7 +211,7 @@
         entry.failed = true;
       };
 
-      img.src = spriteUrl(speciesId, back);
+      img.src = `${LOCAL_SPRITE_BASE}${speciesId}/${anim}.png`;
 
       spriteCache[key] = entry;
     }

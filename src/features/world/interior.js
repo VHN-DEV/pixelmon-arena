@@ -209,8 +209,8 @@
       ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0, 0, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       ctx.restore();
 
-      // nurse (Chansey helps out) behind the counter, and the healing machine
-      PG.drawMon(ctx, 'chansey', 6.2 * TS, 1.9 * TS, 54, false);
+      // nurse (Audino helps out) behind the counter, and the healing machine
+      PG.drawMon(ctx, 'audino', 6.2 * TS, 1.9 * TS, 54, false);
       this.drawNurse(ctx, 7.5 * TS, 2.05 * TS);
       ctx.fillStyle = '#9aa3b5'; roundRect(ctx, 8.6 * TS, 1.25 * TS, 1.6 * TS, 0.9 * TS, 6); ctx.fill();
       for (let i = 0; i < 6; i++) {

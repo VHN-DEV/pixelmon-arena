@@ -208,148 +208,26 @@ PG.MOVES = {
   dragon_pulse:  { name: 'Dragon Pulse',  type: 'dragon',   power: 90,  kind: 'projectile', speed: 520, size: 15 },
 };
 
-// Base stats are close to the originals. learnset: [level, moveId]. evolves: { level, into }.
-// habitat: biomes where the species spawns wild; minLv: earliest wild level.
-PG.SPECIES = {
-  bulbasaur:  { dex: 1,   name: 'Bulbasaur',  types: ['grass', 'poison'], base: { hp: 45, atk: 49, def: 49, spd: 45 }, exp: 64,
-    learnset: [[1, 'tackle'], [1, 'growl'], [7, 'vine_whip'], [13, 'poison_sting'], [20, 'razor_leaf'], [27, 'mega_drain'], [36, 'sludge_bomb'], [44, 'solar_beam']],
-    evolves: { level: 16, into: 'ivysaur' }, habitat: [] },
-  ivysaur:    { dex: 2,   name: 'Ivysaur',    types: ['grass', 'poison'], base: { hp: 60, atk: 62, def: 63, spd: 60 }, exp: 142,
-    learnset: [[1, 'tackle'], [1, 'vine_whip']], evolves: { level: 32, into: 'venusaur' }, habitat: [] },
-  venusaur:   { dex: 3,   name: 'Venusaur',   types: ['grass', 'poison'], base: { hp: 80, atk: 82, def: 83, spd: 80 }, exp: 236,
-    learnset: [[1, 'razor_leaf'], [32, 'earthquake']], habitat: [] },
-
-  charmander: { dex: 4,   name: 'Charmander', types: ['fire'], base: { hp: 39, atk: 52, def: 43, spd: 65 }, exp: 62,
-    learnset: [[1, 'scratch'], [1, 'growl'], [7, 'ember'], [13, 'bite'], [19, 'fire_fang'], [28, 'fire_spin'], [36, 'flamethrower'], [46, 'fire_blast']],
-    evolves: { level: 16, into: 'charmeleon' }, habitat: [] },
-  charmeleon: { dex: 5,   name: 'Charmeleon', types: ['fire'], base: { hp: 58, atk: 64, def: 58, spd: 80 }, exp: 142,
-    learnset: [[1, 'scratch'], [1, 'ember']], evolves: { level: 36, into: 'charizard' }, habitat: [] },
-  charizard:  { dex: 6,   name: 'Charizard',  types: ['fire', 'flying'], base: { hp: 78, atk: 84, def: 78, spd: 100 }, exp: 240,
-    learnset: [[1, 'wing_attack'], [36, 'aerial_ace'], [42, 'dragon_pulse'], [50, 'hurricane']], habitat: [] },
-
-  squirtle:   { dex: 7,   name: 'Squirtle',   types: ['water'], base: { hp: 44, atk: 48, def: 65, spd: 43 }, exp: 63,
-    learnset: [[1, 'tackle'], [1, 'harden'], [7, 'water_gun'], [13, 'bite'], [20, 'bubble_beam'], [28, 'aurora_beam'], [36, 'surf'], [44, 'hydro_pump']],
-    evolves: { level: 16, into: 'wartortle' }, habitat: [] },
-  wartortle:  { dex: 8,   name: 'Wartortle',  types: ['water'], base: { hp: 59, atk: 63, def: 80, spd: 58 }, exp: 142,
-    learnset: [[1, 'tackle'], [1, 'water_gun']], evolves: { level: 36, into: 'blastoise' }, habitat: [] },
-  blastoise:  { dex: 9,   name: 'Blastoise',  types: ['water'], base: { hp: 79, atk: 83, def: 100, spd: 78 }, exp: 239,
-    learnset: [[1, 'water_gun'], [40, 'ice_beam']], habitat: [] },
-
-  pikachu:    { dex: 25,  name: 'Pikachu',    types: ['electric'], base: { hp: 35, atk: 55, def: 40, spd: 90 }, exp: 112,
-    learnset: [[1, 'thunder_shock'], [1, 'growl'], [6, 'quick_attack'], [15, 'swift'], [21, 'spark'], [29, 'thunderbolt'], [42, 'thunder']],
-    evolves: { level: 30, into: 'raichu' }, habitat: ['forest'], minLv: 6 },
-  raichu:     { dex: 26,  name: 'Raichu',     types: ['electric'], base: { hp: 60, atk: 90, def: 55, spd: 110 }, exp: 218,
-    learnset: [[1, 'thunder_shock'], [1, 'quick_attack']], habitat: [] },
-
-  caterpie:   { dex: 10,  name: 'Caterpie',   types: ['bug'], base: { hp: 45, atk: 30, def: 35, spd: 45 }, exp: 39,
-    learnset: [[1, 'tackle'], [1, 'string_shot'], [9, 'bug_bite']], evolves: { level: 7, into: 'metapod' }, habitat: ['forest', 'grass'], minLv: 2 },
-  metapod:    { dex: 11,  name: 'Metapod',    types: ['bug'], base: { hp: 50, atk: 20, def: 55, spd: 30 }, exp: 72,
-    learnset: [[1, 'harden']], evolves: { level: 10, into: 'butterfree' }, habitat: ['forest'], minLv: 7 },
-  butterfree: { dex: 12,  name: 'Butterfree', types: ['bug', 'flying'], base: { hp: 60, atk: 45, def: 50, spd: 70 }, exp: 178,
-    learnset: [[1, 'confusion'], [1, 'gust'], [16, 'psybeam'], [24, 'signal_beam'], [34, 'psychic']], habitat: [] },
-
-  pidgey:     { dex: 16,  name: 'Pidgey',     types: ['normal', 'flying'], base: { hp: 40, atk: 45, def: 40, spd: 56 }, exp: 50,
-    learnset: [[1, 'tackle'], [5, 'sand_attack'], [9, 'gust'], [15, 'quick_attack'], [21, 'wing_attack'], [33, 'aerial_ace'], [44, 'hurricane']],
-    evolves: { level: 18, into: 'pidgeotto' }, habitat: ['grass', 'forest'], minLv: 2 },
-  pidgeotto:  { dex: 17,  name: 'Pidgeotto',  types: ['normal', 'flying'], base: { hp: 63, atk: 60, def: 55, spd: 58 }, exp: 122,
-    learnset: [[1, 'gust']], evolves: { level: 36, into: 'pidgeot' }, habitat: ['grass'], minLv: 18 },
-  pidgeot:    { dex: 18,  name: 'Pidgeot',    types: ['normal', 'flying'], base: { hp: 83, atk: 80, def: 75, spd: 101 }, exp: 216,
-    learnset: [[1, 'gust']], habitat: [] },
-
-  rattata:    { dex: 19,  name: 'Rattata',    types: ['normal'], base: { hp: 30, atk: 56, def: 35, spd: 72 }, exp: 51,
-    learnset: [[1, 'tackle'], [4, 'quick_attack'], [10, 'bite'], [16, 'hyper_fang'], [30, 'body_slam']],
-    evolves: { level: 20, into: 'raticate' }, habitat: ['grass', 'sand'], minLv: 2 },
-  raticate:   { dex: 20,  name: 'Raticate',   types: ['normal'], base: { hp: 55, atk: 81, def: 60, spd: 97 }, exp: 145,
-    learnset: [[1, 'hyper_fang']], habitat: ['grass'], minLv: 20 },
-
-  sandshrew:  { dex: 27,  name: 'Sandshrew',  types: ['ground'], base: { hp: 50, atk: 75, def: 85, spd: 40 }, exp: 60,
-    learnset: [[1, 'scratch'], [1, 'sand_attack'], [9, 'mud_slap'], [17, 'rock_throw'], [26, 'dig'], [38, 'earthquake']],
-    evolves: { level: 22, into: 'sandslash' }, habitat: ['sand', 'rock'], minLv: 4 },
-  sandslash:  { dex: 28,  name: 'Sandslash',  types: ['ground'], base: { hp: 75, atk: 100, def: 110, spd: 65 }, exp: 158,
-    learnset: [[1, 'scratch']], habitat: ['rock'], minLv: 22 },
-
-  vulpix:     { dex: 37,  name: 'Vulpix',     types: ['fire'], base: { hp: 38, atk: 41, def: 40, spd: 65 }, exp: 60,
-    learnset: [[1, 'ember'], [1, 'growl'], [8, 'quick_attack'], [16, 'fire_spin'], [26, 'confusion'], [34, 'flamethrower']],
-    habitat: ['grass', 'rock'], minLv: 8 },
-
-  zubat:      { dex: 41,  name: 'Zubat',      types: ['poison', 'flying'], base: { hp: 40, atk: 45, def: 35, spd: 55 }, exp: 49,
-    learnset: [[1, 'leech_life'], [5, 'poison_sting'], [11, 'bite'], [17, 'wing_attack'], [27, 'acid'], [37, 'sludge_bomb']],
-    evolves: { level: 22, into: 'golbat' }, habitat: ['rock', 'forest'], minLv: 3 },
-  golbat:     { dex: 42,  name: 'Golbat',     types: ['poison', 'flying'], base: { hp: 75, atk: 80, def: 70, spd: 90 }, exp: 159,
-    learnset: [[1, 'leech_life']], habitat: ['rock'], minLv: 22 },
-
-  oddish:     { dex: 43,  name: 'Oddish',     types: ['grass', 'poison'], base: { hp: 45, atk: 50, def: 55, spd: 65 }, exp: 64,
-    learnset: [[1, 'acid'], [5, 'mega_drain'], [14, 'poison_sting'], [23, 'razor_leaf'], [32, 'sludge_bomb'], [40, 'solar_beam']],
-    evolves: { level: 21, into: 'gloom' }, habitat: ['forest', 'grass'], minLv: 3 },
-  gloom:      { dex: 44,  name: 'Gloom',      types: ['grass', 'poison'], base: { hp: 60, atk: 65, def: 70, spd: 75 }, exp: 138,
-    learnset: [[1, 'acid']], habitat: ['forest'], minLv: 21 },
-
-  growlithe:  { dex: 58,  name: 'Growlithe',  types: ['fire'], base: { hp: 55, atk: 70, def: 45, spd: 60 }, exp: 70,
-    learnset: [[1, 'bite'], [1, 'ember'], [12, 'fire_fang'], [22, 'body_slam'], [30, 'flamethrower'], [40, 'fire_blast']],
-    evolves: { level: 30, into: 'arcanine' }, habitat: ['grass', 'sand'], minLv: 10 },
-  arcanine:   { dex: 59,  name: 'Arcanine',   types: ['fire'], base: { hp: 90, atk: 110, def: 80, spd: 95 }, exp: 194,
-    learnset: [[1, 'ember'], [30, 'quick_attack']], habitat: [] },
-
-  poliwag:    { dex: 60,  name: 'Poliwag',    types: ['water'], base: { hp: 40, atk: 50, def: 40, spd: 90 }, exp: 60,
-    learnset: [[1, 'water_gun'], [6, 'tackle'], [12, 'bubble_beam'], [24, 'body_slam'], [32, 'hydro_pump']],
-    evolves: { level: 25, into: 'poliwhirl' }, habitat: ['water', 'sand'], minLv: 3 },
-  poliwhirl:  { dex: 61,  name: 'Poliwhirl',  types: ['water'], base: { hp: 65, atk: 65, def: 65, spd: 90 }, exp: 135,
-    learnset: [[1, 'water_gun'], [28, 'low_kick']], habitat: ['water'], minLv: 25 },
-
-  abra:       { dex: 63,  name: 'Abra',       types: ['psychic'], base: { hp: 25, atk: 20, def: 15, spd: 90 }, exp: 62,
-    learnset: [[1, 'confusion'], [6, 'swift'], [11, 'night_shade']], evolves: { level: 16, into: 'kadabra' }, habitat: ['grass', 'rock'], minLv: 7 },
-  kadabra:    { dex: 64,  name: 'Kadabra',    types: ['psychic'], base: { hp: 40, atk: 35, def: 30, spd: 105 }, exp: 140,
-    learnset: [[1, 'confusion'], [1, 'swift'], [16, 'psybeam'], [20, 'night_shade'], [24, 'recover'], [28, 'signal_beam'], [32, 'psychic'], [36, 'thunderbolt'], [40, 'shadow_ball']], habitat: [] },
-
-  machop:     { dex: 66,  name: 'Machop',     types: ['fighting'], base: { hp: 70, atk: 80, def: 50, spd: 35 }, exp: 61,
-    learnset: [[1, 'low_kick'], [1, 'growl'], [9, 'karate_chop'], [17, 'bulk_up'], [25, 'rock_slide'], [33, 'cross_chop']],
-    evolves: { level: 28, into: 'machoke' }, habitat: ['rock'], minLv: 6 },
-  machoke:    { dex: 67,  name: 'Machoke',    types: ['fighting'], base: { hp: 80, atk: 100, def: 70, spd: 45 }, exp: 142,
-    learnset: [[1, 'low_kick']], habitat: ['rock'], minLv: 28 },
-
-  geodude:    { dex: 74,  name: 'Geodude',    types: ['rock', 'ground'], base: { hp: 40, atk: 80, def: 100, spd: 20 }, exp: 60,
-    learnset: [[1, 'tackle'], [1, 'harden'], [6, 'rock_throw'], [12, 'mud_slap'], [18, 'rock_slide'], [30, 'earthquake'], [36, 'stone_edge']],
-    evolves: { level: 25, into: 'graveler' }, habitat: ['rock'], minLv: 3 },
-  graveler:   { dex: 75,  name: 'Graveler',   types: ['rock', 'ground'], base: { hp: 55, atk: 95, def: 115, spd: 35 }, exp: 137,
-    learnset: [[1, 'rock_throw']], habitat: ['rock'], minLv: 25 },
-
-  gastly:     { dex: 92,  name: 'Gastly',     types: ['ghost', 'poison'], base: { hp: 30, atk: 35, def: 30, spd: 80 }, exp: 62,
-    learnset: [[1, 'lick'], [8, 'night_shade'], [15, 'confusion'], [22, 'shadow_ball'], [33, 'sludge_bomb']],
-    evolves: { level: 25, into: 'haunter' }, habitat: ['forest'], minLv: 10 },
-  haunter:    { dex: 93,  name: 'Haunter',    types: ['ghost', 'poison'], base: { hp: 45, atk: 50, def: 45, spd: 95 }, exp: 142,
-    learnset: [[1, 'lick'], [30, 'psychic']], habitat: [] },
-
-  magikarp:   { dex: 129, name: 'Magikarp',   types: ['water'], base: { hp: 20, atk: 10, def: 55, spd: 80 }, exp: 40,
-    learnset: [[1, 'splash'], [15, 'tackle']], evolves: { level: 20, into: 'gyarados' }, habitat: ['water'], minLv: 2 },
-  gyarados:   { dex: 130, name: 'Gyarados',   types: ['water', 'flying'], base: { hp: 95, atk: 125, def: 79, spd: 81 }, exp: 189,
-    learnset: [[1, 'bite'], [20, 'dragon_rage'], [26, 'aurora_beam'], [32, 'hydro_pump'], [42, 'hyper_beam']], habitat: [] },
-
-  dratini:    { dex: 147, name: 'Dratini',    types: ['dragon'], base: { hp: 41, atk: 64, def: 45, spd: 50 }, exp: 60,
-    learnset: [[1, 'tackle'], [1, 'growl'], [10, 'dragon_rage'], [20, 'body_slam'], [30, 'dragon_pulse'], [40, 'hyper_beam']],
-    evolves: { level: 30, into: 'dragonair' }, habitat: ['water'], minLv: 15, rare: true },
-  dragonair:  { dex: 148, name: 'Dragonair',  types: ['dragon'], base: { hp: 61, atk: 84, def: 65, spd: 70 }, exp: 147,
-    learnset: [[1, 'dragon_rage']], habitat: [] },
-};
-
-PG.STARTERS = ['bulbasaur', 'charmander', 'squirtle', 'pikachu'];
+// Species (PG.SPECIES) come from src/data/pokemon/roster.js, generated by tools/import-pbranked.mjs.
+PG.STARTERS = ['bulbasaur', 'magmar', 'squirtle', 'pikachu'];
 
 // Gyms are placed in the world by world.js along carved paths, farther out = later; order = difficulty.
 // Badge ids of the first gyms are kept from older versions so existing saves keep their badges.
 PG.GYMS = [
   { id: 'pewter',    city: 'Pewter City',    name: 'Boulder Gym', leader: 'Brock',    type: 'rock',     badge: 'Boulder Badge', aiSkill: 0.55,
-    team: [['geodude', 12], ['sandshrew', 13], ['onix', 14]] },
+    team: [['lairon', 12], ['graveler', 13], ['onix', 14]] },
   { id: 'cerulean',  city: 'Cerulean City',  name: 'Cascade Gym', leader: 'Misty',    type: 'water',    badge: 'Cascade Badge', aiSkill: 0.62,
-    team: [['staryu', 18], ['poliwhirl', 19], ['starmie', 21]] },
+    team: [['luvdisc', 18], ['pelipper', 19], ['starmie', 21]] },
   { id: 'vermilion', city: 'Vermilion City', name: 'Thunder Gym', leader: 'Lt. Surge', type: 'electric', badge: 'Thunder Badge', aiSkill: 0.68,
-    team: [['voltorb', 24], ['magnemite', 25], ['raichu', 27]] },
+    team: [['pikachu', 24], ['magneton', 25], ['raichu', 27]] },
   { id: 'celadon',   city: 'Celadon City',   name: 'Rainbow Gym', leader: 'Erika',    type: 'grass',    badge: 'Rainbow Badge', aiSkill: 0.73,
-    team: [['tangela', 29], ['victreebel', 30], ['vileplume', 32]] },
+    team: [['tropius', 29], ['victreebel', 30], ['victreebel', 32]] },
   { id: 'fuchsia',   city: 'Fuchsia City',   name: 'Soul Gym',    leader: 'Koga',     type: 'poison',   badge: 'Soul Badge',    aiSkill: 0.78,
-    team: [['golbat', 34], ['muk', 35], ['weezing', 37]] },
+    team: [['toxtricity', 34], ['muk', 35], ['weezing', 37]] },
   { id: 'saffron',   city: 'Saffron City',   name: 'Marsh Gym',   leader: 'Sabrina',  type: 'psychic',  badge: 'Marsh Badge',   aiSkill: 0.84,
-    team: [['kadabra', 39], ['mr_mime', 40], ['alakazam', 42]] },
+    team: [['hypno', 39], ['mr_mime', 40], ['alakazam', 42]] },
   { id: 'cinnabar',  city: 'Cinnabar Island', name: 'Volcano Gym', leader: 'Blaine', type: 'fire',     badge: 'Volcano Badge', aiSkill: 0.88,
-    team: [['ninetales', 44], ['rapidash', 45], ['arcanine', 47]] },
+    team: [['ninetales', 44], ['houndoom', 45], ['arcanine', 47]] },
   { id: 'viridian',  city: 'Viridian City',  name: 'Earth Gym',   leader: 'Giovanni', type: 'ground',   badge: 'Earth Badge',   aiSkill: 0.93,
     team: [['dugtrio', 50], ['nidoking', 52], ['rhydon', 55]] },
 ];

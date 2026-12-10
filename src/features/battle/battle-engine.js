@@ -15,7 +15,7 @@
     fighting: ['All-Out Pummeling', 'generic'], poison: ['Acid Downpour', 'sludge_bomb'], ground: ['Tectonic Rage', 'dig'],
     flying: ['Supersonic Skystrike', 'generic'], psychic: ['Shattered Psyche', 'psychic'], bug: ['Savage Spin-Out', 'generic'],
     rock: ['Continental Crush', 'rock_slide'], ghost: ['Never-Ending Nightmare', 'night_shade'], dragon: ['Devastating Drake', 'generic'],
-    dark: ['Black Hole Eclipse', 'night_shade'], steel: ['Corkscrew Crash', 'generic'],
+    dark: ['Black Hole Eclipse', 'night_shade'], steel: ['Corkscrew Crash', 'generic'], fairy: ['Twinkle Tackle', 'generic'],
   };
   const INTRO_TIME = 1.5;
 
@@ -1584,7 +1584,7 @@
         ctx.shadowColor = hexA(PG.TYPES[f.mon.types[0]].color, 0.85);
         ctx.shadowBlur = 14;
       }
-      PG.drawMon(ctx, f.mon.species, 0, -(baseY - (f.y - 8)), size, false);
+      PG.drawMon(ctx, f.mon.species, 0, -(baseY - (f.y - 8)), size, false, !fk && Math.hypot(f.vx, f.vy) > 40);
       ctx.restore();
 
       // sweat drop when panting

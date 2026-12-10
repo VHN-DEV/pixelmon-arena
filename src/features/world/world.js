@@ -300,7 +300,7 @@
       if (b === 'town') return null;
       const pool = [];
       for (const [id, s] of Object.entries(SPECIES)) {
-        if ((s.region || 1) !== this.region.id || !s.habitat.includes(b) || (s.minLv || 1) > level) continue;
+        if (!s.habitat.includes(b) || (s.minLv || 1) > level) continue;
         pool.push({ id, w: s.legendary ? 0.004 : s.rare ? 0.12 : 1 }); // legendaries: roughly 1 in a few hundred spawns
       }
       if (!pool.length) return null;
@@ -309,8 +309,7 @@
       let id = pool[pool.length - 1].id;
       for (const p of pool) { r -= p.w; if (r <= 0) { id = p.id; break; } }
       // Evolve if the wild level is past the evolution level.
-      // (only into species of this region: a wild Pichu in Johto stays a Pichu)
-      while (SPECIES[id].evolves && level >= SPECIES[id].evolves.level && (SPECIES[SPECIES[id].evolves.into].region || 1) === this.region.id) id = SPECIES[id].evolves.into;
+      while (SPECIES[id].evolves && level >= SPECIES[id].evolves.level) id = SPECIES[id].evolves.into;
       return id;
     }
 
@@ -1223,7 +1222,7 @@
           ctx.fillRect(sx - 1, sy - 4, 2, 8); ctx.fillRect(sx - 4, sy - 1, 8, 2);
         }
       }
-      PG.drawMon(ctx, r.mon.species, r.x, r.y - 6 + hop, 56, r.vx > 0);
+      PG.drawMon(ctx, r.mon.species, r.x, r.y - 6 + hop, 56, r.vx > 0, moving);
       const tx = Math.floor(r.x / T), ty = Math.floor((r.y + 8) / T);
       if (this.tile(tx, ty) === TILE.TALL) this.drawTallGrass(ctx, tx * T, ty * T, tx, ty, time, true);
       // level pill
@@ -1320,14 +1319,22 @@
     }
   }
 
-  // Draws a Pokemon sprite centred at (x, y), or a typed blob if the sprite isn't available.
-  PG.drawMon = function (ctx, speciesId, x, y, size, flip, back) {
-    const s = PG.getSprite(speciesId, back);
+  // Draws an animated Pokemon centred at (x, y), facing left (flip: right), or a typed blob until its sheet loads.
+  // moving: play the walk cycle instead of the idle one.
+  PG.drawMon = function (ctx, speciesId, x, y, size, flip, moving) {
+    const anim = moving ? 'walk' : 'idle';
+    const s = PG.getSprite(speciesId, anim);
     if (s.ok) {
+      const spr = SPECIES[speciesId].sprite, [fw, fh, rows, durs] = spr[anim];
+      let t = Math.floor(performance.now() * 0.06) % durs.reduce((a, b) => a + b, 0), f = 0; // durations are in 1/60 s
+      while (t >= durs[f]) t -= durs[f++];
+      // a typical Pokemon fills about half of size; giants (Wailord...) are capped
+      const k = Math.min(size / 50, size * 1.3 / spr.vis);
       ctx.save();
       ctx.imageSmoothingEnabled = false;
-      if (flip) { ctx.translate(x, y); ctx.scale(-1, 1); ctx.drawImage(s.img, -size / 2, -size / 2, size, size); }
-      else ctx.drawImage(s.img, x - size / 2, y - size / 2, size, size);
+      ctx.translate(x, y - spr.cy * k);
+      if (flip) ctx.scale(-1, 1);
+      ctx.drawImage(s.img, f * fw, (rows === 8 ? 7 : 0) * fh, fw, fh, -fw * k / 2, -fh * k / 2, fw * k, fh * k); // row 7: facing down-left
       ctx.restore();
     } else {
       const sp = SPECIES[speciesId];

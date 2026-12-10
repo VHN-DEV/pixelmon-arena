@@ -13,7 +13,7 @@
     fighting: ['#e0402c', '#ffd2a0', '#5a0e06'], poison: ['#b04cd0', '#f0b8ff', '#3a0f4a'], ground: ['#d8a84a', '#fff0c0', '#5a3a10'],
     flying: ['#9db4ff', '#ffffff', '#2c3f8a'], psychic: ['#ff5c9a', '#ffd6e8', '#6a0f3a'], bug: ['#a8c020', '#f0ffa0', '#3a4a00'],
     rock: ['#b8a038', '#f5e6b0', '#4a3f15'], ghost: ['#8a6cc8', '#e0d0ff', '#1e1238'], dragon: ['#7a4cff', '#d8c8ff', '#1c0a5a'],
-    dark: ['#6a5040', '#d0b8a8', '#0c0806'], steel: ['#b8c0d8', '#ffffff', '#3a4258'],
+    dark: ['#6a5040', '#d0b8a8', '#0c0806'], steel: ['#b8c0d8', '#ffffff', '#3a4258'], fairy: ['#ff8fc8', '#ffe6f3', '#6a1a48'],
   };
   const pal = (type) => PAL[type] || PAL.normal;
 

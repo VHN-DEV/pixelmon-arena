@@ -10,7 +10,7 @@ import "../data/base/game-data.js";
 import "../platform/audio/audio-manager.js";
 
 // 3. Additional Pokemon data
-import "../data/pokemon/species-extra.js";
+import "../data/pokemon/roster.js";
 import "../data/regions/johto.js";
 import "../data/pokemon/learnsets.js";
 import "../data/trainers.js";
