@@ -1271,10 +1271,10 @@
       }
     }
 
-    // Where the field sits on screen. Stadiums leave room for the stands (they may run off the edges), outdoor arenas for the onlookers.
+    // Where the field sits on screen. Stadiums leave room for the stands (they may run off the edges).
     layout(vw, vh) {
-      const st = this.fx.stadium, top = st ? PG.Stadium.TOP : 0, bot = st ? PG.Stadium.BOT : this.fx.spectators ? PG.ARENA.SPECT_H : 0;
-      const scale = Math.min(vw / ARENA_W, (vh - 10) / (ARENA_H + (st ? 110 : bot)));
+      const st = this.fx.stadium, top = st ? PG.Stadium.TOP : 0, bot = st ? PG.Stadium.BOT : 0;
+      const scale = Math.min(vw / ARENA_W, (vh - 10) / (ARENA_H + (st ? 110 : 0)));
       const ox = (vw - ARENA_W * scale) / 2;
       const oy = (vh - (ARENA_H + top + bot) * scale) / 2 + top * scale;
       const [sx, sy] = this.fx.shakeOffset();

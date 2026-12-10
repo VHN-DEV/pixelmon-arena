@@ -4,7 +4,6 @@
 (function () {
   const TAU = Math.PI * 2;
   const ARENA_W = 900, ARENA_H = 560;
-  const SPECT_H = 56;   // onlookers' bench below the field in outdoor battles
 
   // ---------- helpers ----------
   function rgba(hex, a) {
@@ -331,12 +330,6 @@
       this.backdrop = pbrankedBackdrop(theme);
       // Ảnh pbranked đã có cảnh vật riêng: bỏ cỏ, bụi cây, đá... vẽ thêm của sàn cũ, chỉ giữ pháo hoa của League
       if (this.backdrop) this.live.items = this.live.items.filter(it => it.k === 'pyro');
-      // outdoor battles: onlookers on a bench below the field (stadiums have stands; nobody watches out at sea)
-      this.spectators = null;
-      if (!opts.stadium && this.arena.name !== 'ocean') {
-        this.spectators = [];
-        for (let x = 26; x < ARENA_W - 20; x += rand(30, 44)) if (Math.random() > 0.2) this.spectators.push({ key: pick(PG.TRAINERS).key, x, ph: rand(0, 6) });
-      }
       this.ghosts = [];   // dash afterimages
       this.shakeAmt = 0;
       this.flash = null;  // { color, a }
@@ -395,34 +388,13 @@
       const backdropReady = this.backdrop && this.backdrop.complete && this.backdrop.naturalWidth > 0;
       ctx.drawImage(backdropReady ? this.backdrop : this.arena.canvas, 0, 0, ARENA_W, ARENA_H);
       drawLive(ctx, this.live, this.time, this);
-      this.drawSpectators(ctx);
-    }
-
-    // Onlookers seated behind a bench back below the field, seen from behind (back frame of a trainer sheet).
-    // They fidget, and jump up when the crowd cheers.
-    drawSpectators(ctx) {
-      if (!this.spectators) return;
-      const y = ARENA_H, cheer = Math.min(1, this.cheerT);
-      ctx.save(); ctx.imageSmoothingEnabled = false;
-      for (const s of this.spectators) {
-        const img = PG.trainerImg(s.key);
-        if (!img) continue;
-        const bob = Math.abs(Math.sin(this.time * (1.5 + cheer * 10) + s.ph)) * (1 + cheer * 6);
-        ctx.drawImage(img, 9 * 32, 0, 32, 26, s.x - 32, y - 8 - bob, 64, 52);
-      }
-      ctx.restore();
-      ctx.fillStyle = '#5e3f27'; ctx.fillRect(0, y + 36, ARENA_W, 10);  // bench back, hiding their legs
-      ctx.fillStyle = '#8a6240'; ctx.fillRect(0, y + 36, ARENA_W, 2);
-      ctx.fillStyle = '#3e2a1a'; ctx.fillRect(0, y + 46, ARENA_W, 5);   // seat and legs
-      for (let x = 40; x < ARENA_W; x += 160) ctx.fillRect(x, y + 46, 8, SPECT_H - 46);
-      if (this.dark > 0.03) { ctx.fillStyle = `rgba(10,18,48,${Math.min(0.6, this.dark * 1.15)})`; ctx.fillRect(0, y, ARENA_W, SPECT_H); }
     }
 
     // The crowd roars on big moments (super-effective hits, KOs, ultimates).
     cheer(amount = 0.6) {
-      if (!this.live.crowd && !this.stadium && !this.spectators) return;
+      if (!this.live.crowd && !this.stadium) return;
       this.cheerT = Math.min(2.5, this.cheerT + amount * 2);
-      if (amount >= 0.6 && (this.live.crowd || this.stadium)) this.confetti(18);
+      if (amount >= 0.6) this.confetti(18);
       PG.Audio.sfx('cheer', amount);
     }
 
@@ -894,5 +866,5 @@
   function roundRectPath(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
 
   PG.BattleFx = BattleFx;
-  PG.ARENA = { W: ARENA_W, H: ARENA_H, SPECT_H };
+  PG.ARENA = { W: ARENA_W, H: ARENA_H };
 })();
