@@ -17,6 +17,12 @@
   }
   const PLAYER_NAME_MAX_LENGTH = 12;
 
+  // Thanh tiến trình của 3 bước tạo hồ sơ người chơi mới; current: 1 = tên, 2 = trainer, 3 = Pokémon
+  function profileSteps(current) {
+    return `<ol class="profile-steps">${['Name', 'Trainer', 'Partners'].map((label, i) =>
+      `<li class="${i + 1 < current ? 'done' : i + 1 === current ? 'on' : ''}"><span>${i + 1 < current ? '✓' : i + 1}</span>${label}</li>`).join('')}</ol>`;
+  }
+
   function typeBadge(t) {
     return `<span class="type" style="background:${TYPES[t].color}">${t}</span>`;
   }
@@ -117,7 +123,9 @@
     // ---------- trainer ----------
     chooseTrainer(onPick) {
       const box = this.modal(`
+        ${profileSteps(2)}
         <h2>Choose your trainer</h2>
+        <p class="muted">Your look in the world and on the battlefield.</p>
         <div class="trainer-grid">${PG.TRAINERS.map(t => `
           <button class="trainer-pick" data-key="${t.key}">
             <img src="${PG.trainerUrl(t.key, true)}" alt="">
@@ -208,6 +216,7 @@
     // ---------- new player ----------
     askPlayerName(onDone) {
       const box = this.modal(`
+        ${profileSteps(1)}
         <h2>What's your name?</h2>
         <p class="muted">Other trainers will know you by this name.</p>
         <form class="name-form">
@@ -230,6 +239,7 @@
     chooseStarterTeam(onDone) {
       const picked = [], needed = PG.STARTER_TEAM_SIZE;
       const box = this.modal(`
+        ${profileSteps(3)}
         <h2>Choose ${needed} partners</h2>
         <p class="muted">They start at level ${PG.STARTER_LEVEL}. Catch more Pokémon in Adventure.</p>
         <div class="starter-grid team-pick">${PG.STARTER_TEAM_POOL.map((id, i) => `
@@ -242,10 +252,10 @@
           </button>`).join('')}
         </div>
         <div class="team-pick-bar">
-          <span class="team-pick-count">0/${needed} chosen</span>
+          <div class="team-slots">${'<span class="team-slot"></span>'.repeat(needed)}</div>
           <button class="btn primary" data-act="done" disabled>Start journey</button>
         </div>`, { cls: 'wide' });
-      const count = box.querySelector('.team-pick-count'), done = box.querySelector('[data-act="done"]');
+      const slots = box.querySelectorAll('.team-slot'), done = box.querySelector('[data-act="done"]');
       box.onclick = (ev) => {
         const card = ev.target.closest('.starter');
         if (card) {
@@ -253,7 +263,8 @@
           if (at >= 0) picked.splice(at, 1);
           else if (picked.length < needed) picked.push(id);
           box.querySelectorAll('.starter').forEach(c => c.classList.toggle('picked', picked.includes(c.dataset.id)));
-          count.textContent = `${picked.length}/${needed} chosen`;
+          // Ô đội hình ở thanh dưới hiện đúng những con đã chọn, theo thứ tự chọn
+          slots.forEach((slot, i) => { slot.innerHTML = picked[i] ? `<img src="${PG.spriteUrl(picked[i])}" alt="">` : ''; });
           done.disabled = picked.length !== needed;
           return;
         }

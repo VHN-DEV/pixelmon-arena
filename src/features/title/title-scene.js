@@ -9,7 +9,8 @@
   const HIT_DISTANCE = 30;            // đạn bay tới gần mục tiêu chừng này thì tính là trúng
   const PROJECTILE_LIFE = 2.5;        // đạn bắn chệch (chiêu nhiều viên) tự biến mất sau chừng này giây
   const CAMERA_ZOOM = 1.35;           // phóng thêm so với vừa khít màn hình
-  const CAMERA_FRAME_WIDTH = 600;     // khoảng cách hai Pokémon (360) cộng lề hai bên, tính theo đơn vị sàn
+  const MAX_HALF_GAP = 180;           // mỗi Pokémon cách giữa sân tối đa chừng này đơn vị sàn (màn hình rộng)
+  const VISIBLE_GAP_SHARE = 0.32;     // trên màn hẹp: mỗi Pokémon cách giữa 32% bề rộng đang thấy
   const DEMO_THEMES = ['grass', 'forest', 'sand', 'rock', 'water', 'town', 'shrine', 'snow', 'volcano'];
   // Chỉ dùng chiêu đánh từ xa mà Pokémon đứng yên vẫn đẹp: bắn đạn và giáng đòn từ trên xuống
   const DEMO_MOVE_KINDS = ['projectile', 'strike'];
@@ -42,8 +43,8 @@
       const speciesIds = Object.keys(PG.SPECIES);
       this.fx = new PG.BattleFx(pickRandom(DEMO_THEMES), {});
       this.fighters = [
-        createFighter(pickRandom(speciesIds), ARENA_W * 0.3, 0),
-        createFighter(pickRandom(speciesIds), ARENA_W * 0.7, Math.PI),
+        createFighter(pickRandom(speciesIds), ARENA_W / 2 - MAX_HALF_GAP, 0),
+        createFighter(pickRandom(speciesIds), ARENA_W / 2 + MAX_HALF_GAP, Math.PI),
       ];
       // Nạp trước các sprite sắp dùng để khỏi hiện hình tròn giữ chỗ trong khung hình đầu
       for (const fighter of this.fighters) {
@@ -145,10 +146,12 @@
 
     draw(ctx, viewWidth, viewHeight) {
       const fx = this.fx;
-      // Cận cảnh hai Pokémon: phủ kín màn hình rồi phóng thêm, nhưng màn hình hẹp (điện thoại dọc)
-      // vẫn phải thấy đủ cả hai nên không phóng quá CAMERA_FRAME_WIDTH đơn vị sàn
-      const coverScale = Math.max(viewWidth / ARENA_W, viewHeight / ARENA_H);
-      const scale = Math.min(coverScale * CAMERA_ZOOM, viewWidth / CAMERA_FRAME_WIDTH);
+      // Cận cảnh: phủ kín màn hình rồi phóng thêm. Màn hình hẹp (cửa sổ dọc, điện thoại) không thu nhỏ cảnh
+      // mà kéo hai Pokémon lại gần nhau để cả hai vẫn nằm trong khung
+      const scale = Math.max(viewWidth / ARENA_W, viewHeight / ARENA_H) * CAMERA_ZOOM;
+      const halfGap = Math.min(MAX_HALF_GAP, (viewWidth / scale) * VISIBLE_GAP_SHARE);
+      this.fighters[0].x = ARENA_W / 2 - halfGap;
+      this.fighters[1].x = ARENA_W / 2 + halfGap;
       const [shakeX, shakeY] = fx.shakeOffset();
       ctx.fillStyle = fx.arena.out;
       ctx.fillRect(0, 0, viewWidth, viewHeight);

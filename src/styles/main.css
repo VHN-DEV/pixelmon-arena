@@ -724,11 +724,33 @@ img[src*="/sprites/pokemon/"] { image-rendering: pixelated; }
 .name-input { flex: 1; min-width: 0; font: inherit; font-size: 18px; color: var(--text); padding: 10px 14px; border-radius: 12px;
   background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.16); outline: none; }
 .name-input:focus { border-color: var(--accent); }
-.team-pick { grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); }
-.team-pick .starter img { width: 88px; height: 88px; }
+/* 12 starter: 2 hàng x 6 trên màn rộng, 3 hàng x 4 trên màn vừa, 4 hàng x 3 trên điện thoại */
+.team-pick { grid-template-columns: repeat(6, 1fr); gap: 8px; }
+@media (max-width: 720px) { .team-pick { grid-template-columns: repeat(4, 1fr); } }
+@media (max-width: 440px) { .team-pick { grid-template-columns: repeat(3, 1fr); } }
+.team-pick .starter { padding: 8px 4px 10px; gap: 2px; }
+.team-pick .starter img { width: 72px; height: 72px; margin: 0; }
+.team-pick .starter b { font-size: 14px; }
+.team-pick .starter .type { font-size: 9px; padding: 1px 5px; }
+.team-pick .starter > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; }
+.team-pick .starter .choose { margin-top: 4px; }
 .starter.picked { border-color: var(--c); box-shadow: 0 0 0 2px var(--c), 0 12px 30px color-mix(in srgb, var(--c) 40%, transparent); }
 .starter.picked .choose { opacity: 1; transform: none; }
 .starter.picked .choose::before { content: '✓ '; }
 .team-pick-bar { position: sticky; bottom: -20px; display: flex; align-items: center; justify-content: space-between; gap: 12px;
   margin: 14px -20px -20px; padding: 12px 20px; background: rgba(14,18,32,0.95); border-top: 1px solid rgba(255,255,255,0.08); }
-.team-pick-count { font-weight: 800; color: var(--muted); }
+.team-slots { display: flex; gap: 8px; }
+.team-slot { width: 48px; height: 48px; border-radius: 50%; border: 2px dashed rgba(255,255,255,0.22); display: grid; place-items: center; }
+.team-slot:has(img) { border: 2px solid var(--accent); background: rgba(255,203,5,0.1); }
+.team-slot img { width: 44px; height: 44px; image-rendering: pixelated; }
+
+/* thanh tiến trình 3 bước tạo hồ sơ */
+.profile-steps { list-style: none; display: flex; gap: 6px; margin: 18px 0 14px; padding: 0; }
+.profile-steps li { flex: 1; display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; color: var(--muted);
+  padding-bottom: 8px; border-bottom: 3px solid rgba(255,255,255,0.1); }
+.profile-steps li span { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 12px;
+  background: rgba(255,255,255,0.1); color: var(--text); flex: none; }
+.profile-steps li.on { color: var(--text); border-color: var(--accent); }
+.profile-steps li.on span { background: var(--accent); color: #2a1f00; }
+.profile-steps li.done { border-color: rgba(255,203,5,0.45); }
+.profile-steps li.done span { background: rgba(255,203,5,0.25); color: var(--accent); }
