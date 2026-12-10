@@ -39,6 +39,7 @@
     ember: ramp([[0, '#fff8c0', 1], [0.4, '#ffa030', 1], [1, '#ff3010', 0]]),
     water: ramp([[0, '#ffffff', 1], [0.3, '#bff0ff', 1], [0.7, '#47b4ff', 0.9], [1, '#1d5fd6', 0]]),
     mist: ramp([[0, '#ffffff', 0], [0.25, '#e8f7ff', 0.28], [1, '#d0ecfa', 0]]),
+    steam: ramp([[0, '#ffffff', 0], [0.15, '#f4fbff', 0.75], [1, '#dfeff8', 0]]),
     poison: ramp([[0, '#e0a0f0', 0.9], [0.5, '#a040a0', 0.8], [1, '#602060', 0]]),
     foam: ramp([[0, '#ffffff', 1], [0.6, '#d8f4ff', 0.8], [1, '#9fd8ff', 0]]),
     ice: ramp([[0, '#ffffff', 1], [0.4, '#dffaff', 1], [0.8, '#8fdcff', 0.8], [1, '#5ab0ff', 0]]),
@@ -872,9 +873,46 @@
       }
       this.shake(7);
     },
+    // ---------- vật lý môi trường (nhận đơn vị màn hình) ----------
+    // điểm ngẫu nhiên bên trong vùng tròn của địa hình, đổi sang đơn vị pbranked
+    terrainPoint(o, spread = 0.7) {
+      const a = random.range(0, TAU), d = Math.sqrt(Math.random()) * spread;
+      return { x: (o.x + Math.cos(a) * o.r * d) / SPRITE_SCALE, y: (o.y + Math.sin(a) * o.r * d * 0.7) / SPRITE_SCALE };
+    },
+    terrainFreeze(o) {
+      this.hitAt('ice', o.x / SPRITE_SCALE, o.y / SPRITE_SCALE, 1.4);
+      for (let i = 0; i < 7; i++) { const p = this.terrainPoint(o); this.hitAt('ice', p.x, p.y, 0.45); }
+      this.light(o.x / SPRITE_SCALE, o.y / SPRITE_SCALE, o.r / SPRITE_SCALE * 1.6, [170, 235, 255], 0.7, 14);
+    },
+    terrainMelt(o) {
+      for (let i = 0; i < 6; i++) { const p = this.terrainPoint(o); this.terrainSteamAt(p.x, p.y, 3); }
+      this.hitAt('water', o.x / SPRITE_SCALE, o.y / SPRITE_SCALE, 0.8);
+    },
+    terrainShatter(o) {
+      this.hitAt('ice', o.x / SPRITE_SCALE, o.y / SPRITE_SCALE, 2.2);
+      for (let i = 0; i < 6; i++) { const p = this.terrainPoint(o); this.hitAt('ice', p.x, p.y, 0.6); }
+      this.hitAt('water', o.x / SPRITE_SCALE, o.y / SPRITE_SCALE, 1);
+      this.shake(5);
+    },
+    terrainSteam(x, y, r = 30) {
+      const n = Math.max(3, Math.round(r / 12));
+      for (let i = 0; i < n; i++) this.terrainSteamAt((x + random.range(-r, r) * 0.7) / SPRITE_SCALE, (y + random.range(-r, r) * 0.4) / SPRITE_SCALE, 2);
+    },
+    // hơi nước bốc lên tại một điểm (đơn vị pbranked)
+    terrainSteamAt(x, y, n) {
+      for (let i = 0; i < n; i++) this.add({ x: x + random.range(-3, 3), y, vx: random.range(-0.2, 0.2), vy: -random.range(0.35, 0.9), drag: 0.01, life: random.int(30, 50), size: random.range(3, 5), size1: random.range(9, 14), stops: PALETTES.steam, shape: 'pxpuff', add: false });
+    },
+    terrainIgnite(o) {
+      for (let i = 0; i < 6; i++) { const p = this.terrainPoint(o); this.hitAt('fire', p.x, p.y, 0.7); }
+      this.light(o.x / SPRITE_SCALE, o.y / SPRITE_SCALE, o.r / SPRITE_SCALE * 1.8, [255, 140, 40], 0.9, 16);
+    },
+    terrainShock(o) {
+      for (let i = 0; i < 4; i++) { const p = this.terrainPoint(o); this.hitAt('elec', p.x, p.y, 0.6); }
+    },
     statusFx(x, y, kind) {
       x /= SPRITE_SCALE; y /= SPRITE_SCALE;
-      if (kind === 'poison') for (let i = 0; i < 3; i++) this.add({ x: x + random.range(-6, 6), y: y + random.range(-4, 4), vy: -random.range(0.3, 0.7), life: random.int(20, 30), size: 1.5, size1: 4, stops: PALETTES.poison, shape: 'pxpuff', add: false });
+      if (kind === 'electric') this.hitAt('elec', x, y - 8, 0.4);
+      else if (kind === 'poison') for (let i = 0; i < 3; i++) this.add({ x: x + random.range(-6, 6), y: y + random.range(-4, 4), vy: -random.range(0.3, 0.7), life: random.int(20, 30), size: 1.5, size1: 4, stops: PALETTES.poison, shape: 'pxpuff', add: false });
       else {
         for (let i = 0; i < 3; i++) this.add({ x: x + random.range(-6, 6), y, vx: random.range(-0.3, 0.3), vy: -random.range(0.6, 1.2), life: random.int(14, 22), size: 1, stops: PALETTES.ember, shape: 'px', glow: 3 });
         this.add({ x, y, vy: -0.6, life: 14, size: 1.5, size1: 4, stops: PALETTES.flame, shape: 'pxpuff', add: false });

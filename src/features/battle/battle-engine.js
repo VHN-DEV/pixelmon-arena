@@ -18,6 +18,12 @@
     dark: ['Black Hole Eclipse', 'night_shade'], steel: ['Corkscrew Crash', 'generic'], fairy: ['Twinkle Tackle', 'generic'],
   };
   const INTRO_TIME = 1.5;
+  // Chữ, màu và âm thanh khi vùng nguy hiểm gây sát thương
+  const HAZARD_LOOK = {
+    poison: { icon: '☠', color: '#c86cd8', sfx: 'poison' },
+    fire: { icon: '🔥', color: '#ff8c3a', sfx: 'burn' },
+    electric: { icon: '⚡', color: '#ffe14a', sfx: 'hit' },
+  };
   const THROW_T = 0.6, RECALL_T = 0.5;   // Poké Ball flight when sending out; red-beam recall
   // The Pokémon's own sprite animation for each move kind (buffs, heals... charge up).
   const ACTION_ANIM = { melee: 'attack', dash: 'attack', projectile: 'shoot', area: 'shoot', strike: 'shoot' };
@@ -67,6 +73,14 @@
   const SOLID_BLOCK_SHRINK = 0.85;         // đòn sượt qua mép đá vẫn lọt qua
   const OBSTACLE_SHAKE_TIME = 0.25;        // đá rung lên khi trúng đòn
   const OBSTACLE_CRACK_LINES = 5;          // số vết nứt khi đá sắp vỡ
+  // Vật lý môi trường: nước gặp Băng thì đóng băng, băng gặp Lửa thì tan, gặp đòn mạnh hệ Giác đấu/Đất/Đá/Thép thì vỡ;
+  // cỏ gặp Lửa thì cháy; nước gặp Điện thì nhiễm điện; chiêu Nước/Băng dập tắt lửa.
+  const FREEZE_TIME = 0.5, MELT_TIME = 0.6;        // thời gian băng lan ra / tan hết (giây)
+  const ICE_GRIP = 0.15;                           // độ bám trên băng (1 = bình thường): tăng tốc / phanh chậm, trượt đi
+  const ICE_DAMPING = 0.985;                       // giảm tốc mỗi khung trên băng (ngoài băng là 0.9)
+  const ICE_BREAKER_TYPES = ['fighting', 'ground', 'rock', 'steel'];
+  const WATER_SHOCK = { kind: 'electric', dur: 2.5, pct: 0.03 };   // nước nhiễm điện: 3% máu mỗi 0,5 giây
+  const GRASS_FIRE = { kind: 'fire', dur: 4, pct: 0.02 };          // cỏ cháy thành vùng lửa
 
   // Place terrain features for a tournament stage, keeping both start spots and the middle lane clear.
   function makeObstacles(kinds, count, existing = []) {
@@ -102,6 +116,7 @@
       this.side = side; // 'player' | 'enemy'
       this.x = x; this.y = y;
       this.vx = 0; this.vy = 0;
+      this.grip = 1;        // độ bám mặt đất (< 1 khi đứng trên băng)
       this.facing = side === 'player' ? 0 : Math.PI;
       this.cd = 0; this.cdMax = 1;
       this.stages = { atk: 0, def: 0, spd: 0 };
@@ -326,7 +341,7 @@
             const pr = {
               owner: f, move: mv, x: f.x + Math.cos(a) * RADIUS, y: f.y + Math.sin(a) * RADIUS,
               vx: Math.cos(a) * mv.speed, vy: Math.sin(a) * mv.speed, size: mv.size || 10, life: 2.5,
-              homing: mv.homing, powerScale: 1 / Math.sqrt(n), dist: 0,
+              homing: mv.homing, powerScale: 1 / Math.sqrt(n), dist: 0, touched: new Set(),
             };
             this.fx.projectileSpawned(pr);
             this.projectiles.push(pr);
@@ -342,6 +357,7 @@
           // xét che chắn trước: đá hứng trọn đợt sóng rồi mới vỡ, đối thủ nấp sau vẫn an toàn
           const shielded = this.solidBetween(f.x, f.y, target.x, target.y);
           this.hitObstaclesInRadius(f.x, f.y, mv.radius, mv);
+          this.applyElement(mv, f.x, f.y, mv.radius, f, null);
           if (Math.hypot(target.x - f.x, target.y - f.y) <= mv.radius + RADIUS && !shielded) this.hit(f, target, mv);
           break;
         }
@@ -403,6 +419,7 @@
       const ang = Math.atan2(target.y - attacker.y, target.x - attacker.x);
       const kb = (contact ? 150 : 260) * (mv.ult ? 1.6 : 1);
       target.vx += Math.cos(ang) * kb; target.vy += Math.sin(ang) * kb;
+      if (contact) this.applyElement(mv, target.x, target.y + 12, RADIUS, attacker, null);
       if (contact && dmg > 0) {
         target.stagger = Math.max(target.stagger, CONFIG.CONTACT_STAGGER);
         target.dash = null;
@@ -631,7 +648,7 @@
       if (this.state === 'fight' && !p.mon.fainted && !this.pending && !summoning) {
         const a = p.stagger > 0 ? { x: 0, y: 0 } : I.axis();
         if (!p.dash) {
-          p.vx += (a.x * p.speed - p.vx) * Math.min(1, dt * 12);
+          p.vx += (a.x * p.speed - p.vx) * Math.min(1, dt * 12 * p.grip);
           p.vy += (a.y * p.speed - p.vy) * Math.min(1, dt * 12);
         }
         // moves: tap to use, hold to charge (release to fire)
@@ -723,14 +740,17 @@
           }
         } else {
           f.x += f.vx * dt; f.y += f.vy * dt;
-          if (f !== this.player || this.state !== 'fight') { f.vx *= 0.9; f.vy *= 0.9; }
+          if (f !== this.player || this.state !== 'fight') { const damping = f.grip < 1 ? ICE_DAMPING : 0.9; f.vx *= damping; f.vy *= damping; }
         }
         if (Math.abs(f.vx) > 5) f.facing = Math.atan2(f.vy, f.vx);
         f.x = Math.max(RADIUS, Math.min(ARENA_W - RADIUS, f.x));
         f.y = Math.max(RADIUS + 20, Math.min(ARENA_H - RADIUS, f.y));
       }
       this.applyTerrain();
-      for (const o of this.obstacles) if (o.hitT > 0) o.hitT = Math.max(0, o.hitT - dt);
+      for (const o of this.obstacles) {
+        if (o.hitT > 0) o.hitT = Math.max(0, o.hitT - dt);
+        if (o.iceFrom) o.iceT += dt;
+      }
       // keep fighters from overlapping
       const dx = this.enemy.x - this.player.x, dy = this.enemy.y - this.player.y;
       const d = Math.hypot(dx, dy) || 1;
@@ -795,7 +815,7 @@
     // Stage terrain: boulders block fighters; pools and tall grass change speed by type.
     applyTerrain() {
       for (const f of [this.player, this.enemy]) {
-        let mult = 1;
+        let mult = 1, grip = 1;
         for (const o of this.obstacles) {
           const d = Math.hypot(f.x - o.x, f.y - o.y);
           if (o.kind === 'rock') {
@@ -814,6 +834,9 @@
               }
             }
           } else if (d < o.r) {
+            // mặt nước đã đóng băng không làm chậm nhưng trơn trượt; cỏ đã cháy thành tro thì như nền thường
+            if (o.kind === 'pool' && o.frozen) { grip = ICE_GRIP; continue; }
+            if (o.kind === 'grass' && o.burnt) continue;
             const types = f.mon.types;
             if (o.kind === 'pool') mult = types.includes('water') ? 1.15 : types.includes('flying') ? 1 : 0.7;
             if (o.kind === 'grass') mult = types.includes('grass') || types.includes('bug') ? 1.15 : 0.85;
@@ -825,7 +848,63 @@
           }
         }
         f.terrain = mult;
+        f.grip = grip;
       }
+    }
+
+    // ---------- vật lý môi trường ----------
+    // Chiêu mv phủ vùng tròn (x, y, radius) gây phản ứng với nước, băng, cỏ và vùng lửa trong đó.
+    // owner: bên ra chiêu (vùng lửa / điện chỉ hại bên kia, như hazard). touched: địa hình đạn đã chạm (mỗi thứ một lần).
+    applyElement(mv, x, y, radius, owner, touched) {
+      for (const o of this.obstacles) {
+        if ((o.kind !== 'pool' && o.kind !== 'grass') || Math.hypot(o.x - x, o.y - y) > radius + o.r) continue;
+        if (touched) { if (touched.has(o)) continue; touched.add(o); }
+        if (o.kind === 'pool') this.reactPool(o, mv, x, y, owner);
+        else this.reactGrass(o, mv, owner);
+      }
+      if (mv.type === 'water' || mv.type === 'ice') this.douseFire(x, y, radius);
+    }
+
+    reactPool(o, mv, x, y, owner) {
+      if (!o.frozen) {
+        if (mv.type === 'ice') {
+          o.frozen = true; o.iceT = 0; o.iceFrom = { x, y };
+          // băng không dẫn điện: mặt nước đang nhiễm điện thì hết điện
+          this.hazards = this.hazards.filter(z => !(z.kind === 'electric' && Math.hypot(z.x - o.x, z.y - o.y) < o.r));
+          this.fx.terrainFreeze(o);
+          PG.Audio.sfx('clash');
+          this.floatText(o.x, o.y - 24, 'Frozen!', '#bfefff');
+        } else if (mv.type === 'electric') {
+          this.addHazard(o.x, o.y, { hazard: Object.assign({ r: o.r }, WATER_SHOCK) }, owner);
+          this.fx.terrainShock(o);
+        } else if (mv.type === 'fire') {
+          this.fx.terrainSteam(x, y, RADIUS);
+        }
+        return;
+      }
+      const melts = mv.type === 'fire';
+      const shatters = ICE_BREAKER_TYPES.includes(mv.type) && mv.power >= ROCK_MIN_POWER;
+      if (!melts && !shatters) return;
+      o.frozen = false; o.iceT = 0;
+      if (melts) { this.fx.terrainMelt(o); PG.Audio.sfx('burn'); this.floatText(o.x, o.y - 24, 'Melted!', '#9fd8ff'); }
+      else { this.fx.terrainShatter(o); PG.Audio.sfx('boom'); this.floatText(o.x, o.y - 24, 'Shattered!', '#dff6ff', 'big'); }
+    }
+
+    reactGrass(o, mv, owner) {
+      if (mv.type !== 'fire' || o.burnt) return;
+      o.burnt = true;
+      this.addHazard(o.x, o.y, { hazard: Object.assign({ r: o.r * 0.9 }, GRASS_FIRE) }, owner);
+      this.fx.terrainIgnite(o);
+      PG.Audio.sfx('burn');
+      this.floatText(o.x, o.y - 24, 'Ablaze!', '#ff9d2e');
+    }
+
+    // Nước / băng dập tắt các vùng lửa mà nó phủ tới, bốc hơi nước.
+    douseFire(x, y, radius) {
+      const doused = this.hazards.filter(z => z.kind === 'fire' && Math.hypot(z.x - x, z.y - y) < z.r + radius);
+      if (!doused.length) return;
+      this.hazards = this.hazards.filter(z => !doused.includes(z));
+      for (const z of doused) this.fx.terrainSteam(z.x, z.y, z.r);
     }
 
     updateProjectiles(dt) {
@@ -843,6 +922,8 @@
         }
         pr.x += pr.vx * dt; pr.y += pr.vy * dt;
         pr.dist += Math.hypot(pr.vx, pr.vy) * dt;
+        // đạn bay ngang mặt nước / bãi cỏ cũng gây phản ứng (Ice Beam đóng băng hồ trên đường bay)
+        this.applyElement(pr.move, pr.x, pr.y, pr.size, pr.owner, pr.touched);
         pr.life -= dt;
         this.fx.projectileTick(pr, dt);
         // a dashing Pokémon slips through projectiles
@@ -899,6 +980,11 @@
     // ---------- hazard zones ----------
     addHazard(x, y, mv, owner) {
       const h = mv.hazard;
+      // lửa rơi xuống mặt nước (chưa đóng băng) thì tắt ngay, chỉ bốc hơi
+      if (h.kind === 'fire' && this.obstacles.some(o => o.kind === 'pool' && !o.frozen && Math.hypot(o.x - x, o.y - y) < o.r)) {
+        this.fx.terrainSteam(x, y, h.r);
+        return;
+      }
       // overlapping zones of the same kind merge instead of stacking damage
       const near = this.hazards.find(z => z.kind === h.kind && z.side === owner.side && Math.hypot(z.x - x, z.y - y) < z.r);
       if (near) { near.t = Math.max(near.t, h.dur); return; }
@@ -914,13 +1000,14 @@
         if (!victim || victim.mon.fainted || victim.dash) continue;
         if (this.ball && this.ball.phase === 'shake' && victim === this.enemy) continue;
         if (victim.mon.types.includes(z.kind)) continue; // Poison / Fire types shrug it off
+        if (z.kind === 'electric' && victim.mon.types.includes('ground')) continue;   // hệ Đất không bị điện giật
         if (Math.hypot(victim.x - z.x, victim.y - z.y) > z.r + RADIUS * 0.4) continue;
         const dmg = Math.max(1, Math.round(victim.mon.maxHp * z.pct));
         victim.mon.hp = Math.max(0, victim.mon.hp - dmg);
         victim.flash = 0.08;
-        const col = z.kind === 'poison' ? '#c86cd8' : '#ff8c3a';
-        PG.Audio.sfx(z.kind === 'poison' ? 'poison' : 'burn');
-        this.floatText(victim.x + (Math.random() - 0.5) * 16, victim.y - 30, `-${dmg} ${z.kind === 'poison' ? '☠' : '🔥'}`, col);
+        const look = HAZARD_LOOK[z.kind];
+        PG.Audio.sfx(look.sfx);
+        this.floatText(victim.x + (Math.random() - 0.5) * 16, victim.y - 30, `-${dmg} ${look.icon}`, look.color);
         this.fx.statusFx(victim.x, victim.y + 10, z.kind);
         if (victim.mon.fainted) this.onFaint(victim);
       }
@@ -946,6 +1033,22 @@
             ctx.strokeStyle = `rgba(230,160,240,${1 - k})`; ctx.lineWidth = 1.5;
             ctx.beginPath(); ctx.arc(bx, by - k * 6, 2 + k * 5, 0, Math.PI * 2); ctx.stroke();
           }
+        } else if (z.kind === 'electric') {
+          // mặt nước nhiễm điện: ánh vàng chập chờn và các tia điện ngắn chạy trên mặt nước
+          ctx.globalCompositeOperation = 'lighter';
+          const g = ctx.createRadialGradient(z.x, z.y, 4, z.x, z.y, z.r);
+          g.addColorStop(0, `rgba(255,240,120,${0.22 + 0.12 * Math.sin(t * 31)})`); g.addColorStop(1, 'rgba(255,240,120,0)');
+          ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(z.x, z.y, z.r, z.r * 0.7, 0, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = 'rgba(255,250,180,0.9)'; ctx.lineWidth = 2;
+          for (let i = 0; i < 4; i++) {
+            if (Math.sin(t * 23 + i * 1.7 + z.seed) < 0) continue;   // mỗi tia lúc có lúc tắt
+            const a = Math.random() * Math.PI * 2, len = z.r * (0.4 + Math.random() * 0.5);
+            let x = z.x + Math.cos(a) * z.r * 0.3, y = z.y + Math.sin(a) * z.r * 0.2;
+            ctx.beginPath(); ctx.moveTo(x, y);
+            for (let k = 1; k <= 4; k++) { x += Math.cos(a) * len / 4 + (Math.random() - 0.5) * 10; y += Math.sin(a) * len * 0.6 / 4 + (Math.random() - 0.5) * 8; ctx.lineTo(x, y); }
+            ctx.stroke();
+          }
+          ctx.globalCompositeOperation = 'source-over';
         } else {
           const g = ctx.createRadialGradient(z.x, z.y, 4, z.x, z.y, z.r);
           g.addColorStop(0, 'rgba(60,20,10,0.55)'); g.addColorStop(1, 'rgba(60,20,10,0)');
@@ -976,6 +1079,7 @@
           if (s.move.hazard) this.addHazard(s.x, s.y, s.move, s.owner);
           const shielded = this.solidBetween(s.x, s.y, target.x, target.y);
           this.hitObstaclesInRadius(s.x, s.y, s.r, s.move);
+          this.applyElement(s.move, s.x, s.y, s.r, s.owner, null);
           if (Math.hypot(target.x - s.x, target.y - s.y) < s.r + RADIUS * 0.5 && !shielded) this.hit(s.owner, target, s.move);
         }
       }
@@ -1137,7 +1241,7 @@
       const ml = Math.hypot(mx, my);
       const spd = e.speed * (0.75 + skill * 0.25);
       if (ml > 0.1) {
-        e.vx += ((mx / ml) * spd - e.vx) * Math.min(1, dt * 8);
+        e.vx += ((mx / ml) * spd - e.vx) * Math.min(1, dt * 8 * e.grip);
         e.vy += ((my / ml) * spd - e.vy) * Math.min(1, dt * 8);
       }
 
@@ -1457,6 +1561,57 @@
       }
     }
 
+    // Lớp băng trên mặt nước: lan ra từ chỗ trúng chiêu khi đóng băng, mờ dần khi tan.
+    drawIce(ctx, o) {
+      if (!o.iceFrom) return;   // chưa từng đóng băng
+      const progress = o.frozen ? Math.min(1, o.iceT / FREEZE_TIME) : Math.max(0, 1 - o.iceT / MELT_TIME);
+      if (progress <= 0) return;
+      const rx = o.r, ry = o.ry || o.r * 0.75;
+      ctx.save();
+      ctx.beginPath(); ctx.ellipse(o.x, o.y, rx, ry, 0, 0, Math.PI * 2); ctx.clip();
+      if (o.frozen && progress < 1) { ctx.beginPath(); ctx.arc(o.iceFrom.x, o.iceFrom.y, progress * rx * 2.2, 0, Math.PI * 2); ctx.clip(); }
+      ctx.globalAlpha = o.frozen ? 1 : progress;
+      const g = ctx.createRadialGradient(o.x - rx * 0.3, o.y - ry * 0.35, 4, o.x, o.y, rx);
+      g.addColorStop(0, 'rgba(240,252,255,0.95)'); g.addColorStop(0.6, 'rgba(190,232,250,0.9)'); g.addColorStop(1, 'rgba(140,200,240,0.88)');
+      ctx.fillStyle = g; ctx.fillRect(o.x - rx, o.y - ry, rx * 2, ry * 2);
+      // vết rạn trên mặt băng (cố định theo seed)
+      const R = seededRand(o.seed * 1000 + 31);
+      ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 1.5;
+      for (let i = 0; i < 6; i++) {
+        let x = o.x + (R() - 0.5) * rx * 1.4, y = o.y + (R() - 0.5) * ry * 1.4;
+        ctx.beginPath(); ctx.moveTo(x, y);
+        for (let k = 0; k < 3; k++) { x += (R() - 0.5) * rx * 0.5; y += (R() - 0.5) * ry * 0.5; ctx.lineTo(x, y); }
+        ctx.stroke();
+      }
+      // vệt sáng lướt qua mặt băng
+      const glint = o.x - rx * 1.3 + ((this.time * 0.35 + o.seed) % 1.6) * rx * 1.6;
+      ctx.fillStyle = 'rgba(255,255,255,0.35)';
+      ctx.beginPath(); ctx.moveTo(glint, o.y - ry); ctx.lineTo(glint + 14, o.y - ry); ctx.lineTo(glint - 10, o.y + ry); ctx.lineTo(glint - 24, o.y + ry); ctx.fill();
+      ctx.restore();
+      ctx.strokeStyle = `rgba(230,248,255,${0.9 * progress})`; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.ellipse(o.x, o.y, rx, ry, 0, 0, Math.PI * 2); ctx.stroke();
+    }
+
+    // Bãi cỏ đã cháy: nền tro đen, gốc cỏ cháy và than hồng còn âm ỉ.
+    drawAsh(ctx, o) {
+      const R = seededRand(o.seed * 1000 + 53), rx = o.r, ry = o.r * 0.8;
+      const g = ctx.createRadialGradient(o.x, o.y, 4, o.x, o.y, rx);
+      g.addColorStop(0, 'rgba(30,24,20,0.8)'); g.addColorStop(0.7, 'rgba(50,40,32,0.55)'); g.addColorStop(1, 'rgba(50,40,32,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(o.x, o.y, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+      for (let i = 0; i < 34; i++) {
+        const a = R() * Math.PI * 2, d = Math.sqrt(R()) * 0.85;
+        ctx.fillStyle = R() < 0.3 ? '#6b5f55' : '#1e1814';
+        ctx.fillRect(o.x + Math.cos(a) * rx * d, o.y + Math.sin(a) * ry * d - 4, 2, 4 + R() * 3);
+      }
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 6; i++) {
+        const a = R() * Math.PI * 2, d = Math.sqrt(R()) * 0.7, glow = 0.35 + 0.35 * Math.sin(this.time * 3 + i * 2.1);
+        ctx.fillStyle = `rgba(255,110,40,${glow})`;
+        ctx.beginPath(); ctx.arc(o.x + Math.cos(a) * rx * d, o.y + Math.sin(a) * ry * d, 2.5, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
+
     // rocks: true draws boulders, false draws flat ground features (pools, tall grass).
     drawTerrain(ctx, rocks) {
       const t = this.time;
@@ -1504,6 +1659,9 @@
             ctx.fillStyle = '#5fbf5e'; ctx.beginPath(); ctx.arc(lx - 2, ly - 2, 3, 0, Math.PI * 2); ctx.fill();
             if (i === 0) { ctx.fillStyle = '#ff9ec7'; ctx.beginPath(); ctx.arc(lx + 2, ly - 3, 3, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#ffe680'; ctx.beginPath(); ctx.arc(lx + 2, ly - 3, 1.2, 0, Math.PI * 2); ctx.fill(); }
           }
+          this.drawIce(ctx, o);
+        } else if (o.kind === 'grass' && o.burnt) {
+          this.drawAsh(ctx, o);
         } else if (o.kind === 'grass') {
           const rx = o.r, ry = o.r * 0.8;
           const g = ctx.createRadialGradient(o.x, o.y, 4, o.x, o.y, rx);
