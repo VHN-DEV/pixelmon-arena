@@ -415,10 +415,10 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
 .card-disabled { opacity: 0.45; border: 2px solid transparent; }
 .mon-sub.held { color: #7cd1ff; }
 /* ---------- trang chi tiết Pokémon ----------
-   Lưới 3 cột: card | chiêu | chỉ số hoặc chi tiết chiêu; hàng dưới là tương khắc hệ (card trải dài hai hàng).
+   Lưới 3 cột: card | chiêu | chỉ số hoặc chi tiết chiêu; hàng hai là dòng tiến hoá | tương khắc hệ; cuối là bảng chiêu theo cấp.
    Màn hẹp dồn thành 2 rồi 1 cột. */
 .modal.detail { width: min(100%, 1080px); }
-.pd { display: grid; grid-template-columns: 290px minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "card moves side" "card rel rel";
+.pd { display: grid; grid-template-columns: 290px minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "card moves side" "evo evo rel" "learn learn learn";
   gap: 14px; align-items: start; }
 .pd h3 { margin: 0 0 10px; }
 .pd-panel { background: linear-gradient(180deg, rgba(48,58,96,0.55), rgba(26,31,52,0.7)); border: 1px solid rgba(255,255,255,0.08);
@@ -426,6 +426,8 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
 .pd-moves { grid-area: moves; }
 .pd-side { grid-area: side; }
 .pd-rel { grid-area: rel; }
+.pd-evo { grid-area: evo; }
+.pd-learn { grid-area: learn; }
 
 /* card: nền theo hai màu hệ, hoa văn lục giác mờ dần xuống dưới, quầng sáng góc trên và một vệt sáng chéo */
 .pd-card { --c1: #888; --c2: var(--c1); grid-area: card; position: relative; isolation: isolate; overflow: hidden;
@@ -522,25 +524,48 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
 .pd-tiles b { font-size: 16px; }
 .pd-move-desc { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.45; color: #d6dcec; }
 
-/* tương khắc hệ: yếu (đỏ) / kháng (xanh lá) / miễn nhiễm (xanh dương) */
-.pd-rel-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+/* tương khắc hệ: yếu (đỏ) / kháng (xanh lá) / miễn nhiễm (xanh dương) / đánh mạnh vào (cam) */
+.pd-rel-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .pd-rel-col h4 { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: #c9d1e6; }
 .pd-rel-col h4 i { width: 10px; height: 10px; border-radius: 50%; }
 .pd-rel-col.weak h4 i { background: #ff5a6e; box-shadow: 0 0 8px #ff5a6e; }
 .pd-rel-col.resist h4 i { background: #4fdc8c; box-shadow: 0 0 8px #4fdc8c; }
 .pd-rel-col.immune h4 i { background: #6fa8ff; box-shadow: 0 0 8px #6fa8ff; }
+.pd-rel-col.strong h4 i { background: #ffb547; box-shadow: 0 0 8px #ffb547; }
 .pd-rel-list { display: flex; flex-wrap: wrap; gap: 5px; }
 .pd-rel-chip { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; }
 .pd-rel-chip .type { margin: 0; }
 
+/* Rare Candy trên card: mỗi viên lên một cấp, như cho ăn kẹo trong Pokémon GO */
+.pd-candy { width: 100%; display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 12px; background: rgba(0,0,0,0.25); text-align: left; font-size: 12px; }
+.pd-candy span { flex: 1; display: flex; flex-direction: column; }
+.pd-candy small { color: rgba(255,255,255,0.7); font-size: 10px; }
+
+/* dòng tiến hoá: dạng đang xem sáng viền, dạng chưa gặp là bóng đen; giữa hai dạng là cấp hoặc vật phẩm */
+.pd-evo-line { display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap; }
+.pd-evo-stage { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 104px; padding: 8px 4px; border-radius: 14px; background: rgba(0,0,0,0.2); border: 1px solid transparent; }
+.pd-evo-stage.on { border-color: rgba(255,255,255,0.45); background: rgba(255,255,255,0.08); }
+.pd-evo-stage img { width: 72px; height: 72px; object-fit: contain; }
+.pd-evo-stage.unknown img { filter: brightness(0); opacity: 0.75; }
+.pd-evo-stage b { font-size: 13px; }
+.pd-evo-stage small, .pd-evo-step small { color: var(--muted); font-size: 10px; }
+.pd-evo-step { display: flex; flex-direction: column; align-items: center; min-width: 52px; text-align: center; }
+.pd-evo-step span { font-size: 22px; color: #ffcb05; }
+.pd-evo-step .item-icon.large { width: 40px; height: 40px; }
+
+/* bảng chiêu theo cấp: dùng lại kiểu .pd-move, chiêu chưa tới cấp thì mờ */
+.pd-learn h3 small { margin-left: 6px; color: var(--muted); font-size: 11px; text-transform: none; letter-spacing: 0; }
+.pd-learn-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 7px; }
+.pd-learn-row.locked { opacity: 0.5; }
+
 @media (max-width: 900px) {
-  .pd { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "card moves" "side side" "rel rel"; }
+  .pd { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "card moves" "side side" "evo evo" "rel rel" "learn learn"; }
   .pd-card { min-height: 0; }
   .pd-art { min-height: 150px; }
   .pd-art img { width: 136px; height: 136px; }
 }
 @media (max-width: 600px) {
-  .pd { grid-template-columns: minmax(0, 1fr); grid-template-areas: "card" "moves" "side" "rel"; }
+  .pd { grid-template-columns: minmax(0, 1fr); grid-template-areas: "card" "moves" "side" "evo" "rel" "learn"; }
   .pd-rel-grid { grid-template-columns: minmax(0, 1fr); }
 }
 

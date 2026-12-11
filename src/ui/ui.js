@@ -58,6 +58,15 @@
   }
 
   // ---------- trang chi tiết Pokémon ----------
+  // Cả dòng tiến hoá chứa loài này, từ dạng đầu tới dạng cuối (mỗi loài chỉ tiến hoá thành một loài)
+  function evolutionLine(speciesId) {
+    const previous = id => Object.keys(SPECIES).find(other => SPECIES[other].evolves && SPECIES[other].evolves.into === id);
+    let first = speciesId;
+    while (previous(first)) first = previous(first);
+    const line = [first];
+    while (SPECIES[line[line.length - 1]].evolves) line.push(SPECIES[line[line.length - 1]].evolves.into);
+    return line;
+  }
   const STAT_NAMES = { hp: 'HP', atk: 'Attack', def: 'Defense', spAtk: 'Sp. Atk', spDef: 'Sp. Def', spd: 'Speed' };
   // tầm của chiêu theo cách nó chạy trong battle-engine.js, ghi bằng chữ vì khoảng cách px không có nghĩa với người chơi
   const MOVE_REACH = { melee: 'Close', dash: 'Charge', projectile: 'Long', strike: 'Long', area: 'Around', buff: 'Self', heal: 'Self', debuff: 'Foe', none: '—' };
@@ -129,10 +138,13 @@
     const chips = list => list.length
       ? list.map(([t, e]) => `<span class="pd-rel-chip">${typeBadge(t)}<b>${MULTIPLIER_LABEL[e]}</b></span>`).join('')
       : '<span class="muted small">None</span>';
+    // tương sinh: hệ bị ít nhất một hệ của chính con này đánh ×2 trở lên
+    const strong = Object.keys(TYPES).map(t => [t, Math.max(...types.map(own => PG.effectiveness(own, [t])))]).filter(([, e]) => e > 1);
     return [
       ['weak', 'Weak to', relations.filter(([, e]) => e > 1).sort((a, b) => b[1] - a[1])],
       ['resist', 'Resists', relations.filter(([, e]) => e > 0 && e < 1).sort((a, b) => a[1] - b[1])],
       ['immune', 'Immune to', relations.filter(([, e]) => e === 0)],
+      ['strong', 'Strong against', strong],
     ].map(([cls, title, list]) => `<div class="pd-rel-col ${cls}"><h4><i></i>${title}</h4><div class="pd-rel-list">${chips(list)}</div></div>`).join('');
   }
 
@@ -643,9 +655,24 @@
       const natureEffect = nature.up ? `+${STAT_NAMES[nature.up]} −${STAT_NAMES[nature.down]}` : 'no effect';
       // mũi tên cho biết chỉ số nào được tính cách tăng/giảm
       const natureMark = (key) => key === nature.up ? ' <b class="nature-up">▲</b>' : key === nature.down ? ' <b class="nature-down">▼</b>' : '';
-      const evolution = mon.data.evolves && mon.data.evolves.item ? `Evolves into ${SPECIES[mon.data.evolves.into].name} with a ${ITEMS[mon.data.evolves.item].name}`
-        : mon.data.evolves && mon.level < mon.data.evolves.level ? `Evolves into ${SPECIES[mon.data.evolves.into].name} at Lv ${mon.data.evolves.level}` : '';
       const learnable = mon.learnableMoves().length;
+      const candies = s.items.rare_candy || 0;
+      // loài chưa gặp lần nào thì hiện bóng đen và ???, như Pokédex
+      const known = id => id === mon.species || s.seen.includes(id) || s.caught.includes(id);
+      const line = evolutionLine(mon.species);
+      const evolutionHtml = line.length < 2 ? '<p class="muted small">This Pokémon does not evolve.</p>' : line.map((id, i) => `
+        ${i ? (({ item, level }) => item
+          ? `<div class="pd-evo-step item" title="Use a ${ITEMS[item].name}">${itemIcon(item, 'large')}<small>${ITEMS[item].name}</small></div>`
+          : `<div class="pd-evo-step"><span>➜</span><small>Lv ${level}</small></div>`)(SPECIES[line[i - 1]].evolves) : ''}
+        <div class="pd-evo-stage ${id === mon.species ? 'on' : ''} ${known(id) ? '' : 'unknown'}">
+          ${portraitImg(id)}<b>${known(id) ? SPECIES[id].name : '???'}</b><small>#${String(SPECIES[id].dex).padStart(3, '0')}</small>
+        </div>`).join('');
+      // mọi chiêu học theo cấp của cả dòng tiến hoá, mỗi chiêu lấy cấp sớm nhất
+      const learnset = [];
+      for (const [level, id] of [...PG.fullLearnset(mon.species)].sort((a, b) => a[0] - b[0])) {
+        if (!learnset.some(([, other]) => other === id)) learnset.push([level, id]);
+      }
+      const learnedCount = learnset.filter(([level]) => level <= mon.level).length;
 
       const statsPanel = () => {
         const stats = Object.keys(STAT_NAMES).map(key => [key, statValue(mon, key)]);
@@ -691,7 +718,11 @@
               <small>HP ${mon.hp}/${mon.maxHp}</small>
               <div class="bar xp"><div style="width:${mon.xpProgress() * 100}%"></div></div>
               <small>XP ${mon.xp.toLocaleString()} · ${mon.level < 100 ? `${mon.xpToNext().toLocaleString()} to Lv ${mon.level + 1}` : 'Max level'}</small>
-              ${evolution ? `<small>${evolution}</small>` : ''}
+            </div>
+            <div class="pd-candy">
+              ${itemIcon('rare_candy')}
+              <span><b>${mon.level < 100 ? `Rare Candy ×1 → Lv ${mon.level + 1}` : 'Max level'}</b><small>You have ${candies}</small></span>
+              <button class="btn sm primary" data-act="feed" ${candies && mon.level < 100 ? '' : 'disabled'}>Feed</button>
             </div>
             <div class="pd-foot"><span>Pokédex <b>#${String(mon.data.dex).padStart(3, '0')}</b></span><span>Level <b>${mon.level}</b></span></div>
           </section>
@@ -719,7 +750,18 @@
             </div>
           </section>
           ${moveId ? movePanel(moveId) : statsPanel()}
+          <section class="pd-panel pd-evo"><h3>Evolution</h3><div class="pd-evo-line">${evolutionHtml}</div></section>
           <section class="pd-panel pd-rel"><h3>Type matchups</h3><div class="pd-rel-grid">${typeRelations(mon.types)}</div></section>
+          <section class="pd-panel pd-learn">
+            <h3>Learnset <small>${learnedCount}/${learnset.length} learned</small></h3>
+            <div class="pd-learn-list">${learnset.map(([level, id]) => {
+              const m = MOVES[id];
+              const state = mon.moves.includes(id) ? 'Known' : level <= mon.level ? 'Learned' : `Lv ${level}`;
+              return `<button class="pd-move pd-learn-row ${level <= mon.level ? '' : 'locked'}" data-act="move" data-id="${id}" style="--c:${TYPES[m.type].color}">
+                <i>${m.type.slice(0, 3)}</i><span><b>${m.name}</b><small>${moveCategory(m)}${m.power ? ` · ${m.power} power` : ''}</small></span><em>${state}</em>
+              </button>`;
+            }).join('')}</div>
+          </section>
         </div>`, { cls: 'detail' });
       const reopen = () => this.openSummary(game, mon, back, moveId);
       box.onclick = (ev) => {
@@ -739,8 +781,14 @@
             moveId = b.dataset.act === 'move' && b.dataset.id !== moveId ? b.dataset.id : null;
             box.querySelector('.pd-side').outerHTML = moveId ? movePanel(moveId) : statsPanel();
             box.querySelectorAll('.pd-move').forEach(el => el.classList.toggle('on', el.dataset.id === moveId));
+            // bảng chiêu nằm dưới cùng: cuộn cho thấy cột chi tiết chiêu vừa mở
+            if (moveId && b.classList.contains('pd-learn-row')) box.querySelector('.pd-side').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
             return;
           }
+          // Rare Candy: dùng đúng luồng lên cấp sẵn có (có thể học chiêu, tiến hoá), xong mở lại trang này
+          case 'feed':
+            this.useItem(game, 'rare_candy', mon).then(() => { game.save(); this.updateWorldHud(game); reopen(); });
+            return;
           case 'lead': this.setLead(game, s.party.indexOf(mon)); break;
           case 'give': this.giveItem(game, mon, b.dataset.id); break;
           case 'take': this.takeItem(game, mon); break;
