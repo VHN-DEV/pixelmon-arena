@@ -94,12 +94,14 @@
     return (ITEMS[id].ball ? state.balls[id] : state.items[id]) || 0;
   }
 
-  // Món trong túi có dùng/đưa được cho Pokémon này không: món cầm khi tay còn trống, đá cho loài tiến hoá bằng nó, thuốc khi còn thiếu máu, Revive khi đã gục, Rare Candy khi chưa cấp 100
+  // Món trong túi có dùng/đưa được cho Pokémon này không: món cầm khi tay còn trống, đá cho loài tiến hoá bằng nó, thuốc khi còn thiếu máu, Revive khi đã gục,
+  // thuốc chữa khi đang dính đúng trạng thái, Rare Candy khi chưa cấp 100
   function canUseItemOn(id, mon) {
     const item = ITEMS[id];
     if (item.hold) return !mon.item;
     if (item.healHp) return !mon.fainted && mon.hp < mon.maxHp;
     if (item.reviveRatio) return mon.fainted;
+    if (item.cures) return item.cures.includes(mon.status);
     if (item.evolution) return !!mon.data.evolves && mon.data.evolves.item === id;
     if (id === 'rare_candy') return mon.level < 100;
     return false;
@@ -656,6 +658,10 @@
         mon.hp = Math.max(1, Math.floor(mon.maxHp * item.reviveRatio));
         PG.Audio.sfx('heal');
         this.toast(`${mon.name} was revived!`);
+      } else if (item.cures) {
+        mon.status = null;
+        PG.Audio.sfx('heal');
+        this.toast(`${mon.name} was cured!`);
       } else if (id === 'rare_candy') {
         this.closeModal();
         this.queueXp(mon, mon.xpToNext());

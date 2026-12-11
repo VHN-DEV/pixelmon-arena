@@ -484,16 +484,22 @@
       if (f.mon.fainted) this.onFaint(f);
     }
 
-    // Quả mọng đang cầm: Pokémon tự ăn khi máu còn một nửa trở xuống (như Pokémon của Ash trong phim), ăn xong là hết
+    // Quả mọng đang cầm: Pokémon tự ăn khi máu còn một nửa trở xuống, hoặc ngay khi dính trạng thái mà quả chữa được (như Pokémon của Ash trong phim), ăn xong là hết
     eatBerry(f) {
       const mon = f.mon, berry = mon.item && PG.ITEMS[mon.item].berry;
-      if (!berry || mon.fainted || mon.hp > mon.maxHp * BERRY_EAT_HP_RATIO) return;
-      const healAmount = berry.healHp || Math.floor(mon.maxHp * berry.healRatio);
-      const healed = Math.min(mon.maxHp - mon.hp, healAmount);
-      mon.hp += healed;
+      if (!berry || mon.fainted) return;
+      if (berry.cures ? !berry.cures.includes(mon.status) : mon.hp > mon.maxHp * BERRY_EAT_HP_RATIO) return;
       this.log(`${mon.name} ate its ${PG.ITEMS[mon.item].name}!`);
       mon.item = null;
       PG.Audio.sfx('heal');
+      if (berry.cures) {
+        if (mon.status === 'freeze') this.thaw(f);
+        else mon.status = null;
+        return;
+      }
+      const healAmount = berry.healHp || Math.floor(mon.maxHp * berry.healRatio);
+      const healed = Math.min(mon.maxHp - mon.hp, healAmount);
+      mon.hp += healed;
       this.floatText(f.x, f.y - 30, `+${healed}`, '#7fdc7f');
     }
 

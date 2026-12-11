@@ -65,10 +65,19 @@ PG.ITEMS = {
   hyper_potion: { name: 'Hyper Potion', pocket: 'medicine', price: 1500, use: true, healHp: 120, desc: 'Restores 120 HP to one Pokémon.' },
   max_potion:   { name: 'Max Potion',   pocket: 'medicine', price: 2500, use: true, healHp: Infinity, desc: 'Fully restores the HP of one Pokémon.' },
   revive:       { name: 'Revive',       pocket: 'medicine', price: 2000, use: true, reviveRatio: 0.5, desc: 'Revives a fainted Pokémon with half its HP.' },
+  // cures: trạng thái chữa được. Không có Ice Heal vì băng tự tan khi hết trận
+  antidote:     { name: 'Antidote',     pocket: 'medicine', price: 200,  use: true, cures: ['poison'], desc: 'Cures one Pokémon of poison.' },
+  burn_heal:    { name: 'Burn Heal',    pocket: 'medicine', price: 300,  use: true, cures: ['burn'],   desc: 'Heals one Pokémon of a burn.' },
+  full_heal:    { name: 'Full Heal',    pocket: 'medicine', price: 600,  use: true, cures: ['poison', 'burn', 'freeze'], desc: 'Cures one Pokémon of any status problem.' },
   rare_candy: { name: 'Rare Candy', pocket: 'medicine', price: 1200, use: true, desc: 'Instantly raises a Pokémon by one level.' },
-  // Quả mọng: Pokémon cầm và tự ăn trong trận khi máu còn một nửa (battle-engine.js, eatBerry). berry.healHp: máu hồi; berry.healRatio: phần máu tối đa
+  // Quả mọng: Pokémon cầm và tự ăn trong trận khi máu còn một nửa (battle-engine.js, eatBerry). berry.healHp: máu hồi; berry.healRatio: phần máu tối đa;
+  // berry.cures: trạng thái chữa được, ăn ngay khi dính
   oran_berry:   { name: 'Oran Berry',   pocket: 'berries', price: 150, hold: true, berry: { healHp: 10 },     desc: 'Hold it: eaten in battle when HP falls to half, restoring 10 HP.' },
   sitrus_berry: { name: 'Sitrus Berry', pocket: 'berries', price: 500, hold: true, berry: { healRatio: 0.25 }, desc: 'Hold it: eaten in battle when HP falls to half, restoring a quarter of max HP.' },
+  pecha_berry:  { name: 'Pecha Berry',  pocket: 'berries', price: 200, hold: true, berry: { cures: ['poison'] }, desc: 'Hold it: eaten in battle as soon as its holder is poisoned, curing it.' },
+  rawst_berry:  { name: 'Rawst Berry',  pocket: 'berries', price: 200, hold: true, berry: { cures: ['burn'] },   desc: 'Hold it: eaten in battle as soon as its holder is burned, healing the burn.' },
+  aspear_berry: { name: 'Aspear Berry', pocket: 'berries', price: 200, hold: true, berry: { cures: ['freeze'] }, desc: 'Hold it: eaten in battle as soon as its holder is frozen, thawing it out.' },
+  lum_berry:    { name: 'Lum Berry',    pocket: 'berries', price: 800, hold: true, berry: { cures: ['poison', 'burn', 'freeze'] }, desc: 'Hold it: eaten in battle to cure any status problem at once.' },
   // Đá tiến hoá: dùng từ túi cho loài có evolves.item là viên đá này (roster.js, sinh bởi tools/import-pbranked.mjs)
   thunder_stone: { name: 'Thunder Stone', pocket: 'items', price: 3000, use: true, evolution: true, desc: 'A peculiar stone that makes certain Pokémon evolve, like Pikachu into Raichu.' },
   exp_share:  { name: 'Exp. Share', pocket: 'items', price: 1500, hold: true,

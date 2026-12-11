@@ -22,12 +22,13 @@ const SHEET_ICONS = {
   poke_ball: 345, great_ball: 174, ultra_ball: 521, master_ball: 276,
   net_ball: 304, nest_ball: 303, dusk_ball: 115, quick_ball: 372, timer_ball: 494, repeat_ball: 401, heal_ball: 188,
   level_ball: 246, lure_ball: 264, fast_ball: 137,
-  oran_berry: 319, sitrus_berry: 448,
+  oran_berry: 319, sitrus_berry: 448, pecha_berry: 333, rawst_berry: 381, aspear_berry: 13, lum_berry: 262,
   thunder_stone: 492,
 };
 // id vật phẩm trong game -> tên file PokeAPI
 const POKEAPI_ICONS = {
   potion: 'potion', super_potion: 'super-potion', hyper_potion: 'hyper-potion', max_potion: 'max-potion', revive: 'revive',
+  antidote: 'antidote', burn_heal: 'burn-heal', full_heal: 'full-heal',
   rare_candy: 'rare-candy', exp_share: 'exp-share', bicycle: 'bicycle',
 };
 
