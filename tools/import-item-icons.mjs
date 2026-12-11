@@ -2,7 +2,8 @@
 // Nguồn trong tools/item-icons-source/:
 //   - showdown-itemicons-sheet.png: sheet icon của Pokémon Showdown (ô 24×24, 16 ô mỗi hàng), lấy từ D:\Projects\pokemon\assets\sprites;
 //     ô cắt ra được thêm viền trong suốt 3 px để bằng cỡ icon PokeAPI
-//   - pokeapi/<tên>.png: icon PokeAPI/sprites cho những món Showdown không có (thuốc, Rare Candy, Exp. Share, Bicycle), chép nguyên
+//   - pokeapi/<tên>.png: icon PokeAPI/sprites cho những món Showdown không có (thuốc, Rare Candy, Exp. Share, Bicycle), chép nguyên;
+//     thêm vài vật phẩm chìa khoá chỉ dùng làm icon giao diện (bản đồ, túi, Pokédex, lưu, âm thanh, rời nhà)
 // Chạy từ thư mục gốc: node tools/import-item-icons.mjs
 import fs from 'node:fs';
 import path from 'node:path';
@@ -30,6 +31,10 @@ const POKEAPI_ICONS = {
   potion: 'potion', super_potion: 'super-potion', hyper_potion: 'hyper-potion', max_potion: 'max-potion', revive: 'revive',
   antidote: 'antidote', burn_heal: 'burn-heal', full_heal: 'full-heal',
   rare_candy: 'rare-candy', exp_share: 'exp-share', bicycle: 'bicycle',
+  // chỉ làm icon giao diện: Town Map cho bản đồ, Seal Bag cho Túi, Poké Radar (giống máy Pokédex) cho Pokédex,
+  // Journal cho Lưu (mục "Report" của game gốc), GB Sounds cho âm thanh, Escape Rope cho rời nhà, Explorer Kit cho phiêu lưu
+  town_map: 'town-map', seal_bag: 'seal-bag', poke_radar: 'poke-radar', journal: 'journal', gb_sounds: 'gb-sounds',
+  escape_rope: 'escape-rope', explorer_kit: 'explorer-kit',
 };
 
 fs.mkdirSync(OUTPUT_DIR, { recursive: true });

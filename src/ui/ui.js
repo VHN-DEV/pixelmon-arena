@@ -11,6 +11,43 @@
     const still = PG.portraitUrl(speciesId, mon);
     return `<img class="animated" src="${still.replace(/\.png$/, '.gif')}" alt="" onerror="this.onerror=null; this.src='${still}'">`;
   }
+  const ICON_BASE = `${import.meta.env.BASE_URL}assets/icons/`;
+  // ký hiệu hệ màu trắng (tools/import-ui-icons.mjs), luôn đặt trên nền màu hệ
+  function typeIcon(type) {
+    return `<img class="type-ico" src="${ICON_BASE}types/${type}.png" alt="">`;
+  }
+  // ký hiệu hệ trong chấm tròn màu hệ, dùng làm icon nơi chốn
+  function typeDot(type) {
+    return `<span class="type-dot" style="background:${TYPES[type].color}">${typeIcon(type)}</span>`;
+  }
+  // icon loại chiêu của game gốc: Physical / Special / Status
+  function categoryIcon(m) {
+    const category = moveCategory(m);
+    return `<img class="cat-ico" src="${ICON_BASE}categories/${category.toLowerCase()}.png" alt="${category}" title="${category}">`;
+  }
+  function ribbonIcon() {
+    return `<img class="ribbon-ico" src="${ICON_BASE}champion-ribbon.png" alt="">`;
+  }
+  // huy hiệu gym chính thức có ảnh (tools/import-ui-icons.mjs); huy hiệu game tự đặt dùng ký hiệu hệ của gym
+  const BADGE_ART = new Set(['boulder', 'cascade', 'thunder', 'rainbow', 'soul', 'marsh', 'volcano', 'earth',
+    'zephyr', 'hive', 'plain', 'fog', 'storm', 'mineral', 'glacier', 'rising']);
+  function badgeIcon(gym) {
+    const name = gym.badge.replace(/ Badge$/, '').toLowerCase();
+    return BADGE_ART.has(name) ? `<img class="badge-ico" src="${ICON_BASE}badges/${name}.png" alt="">` : typeDot(gym.type);
+  }
+  // icon hệ thống từ Lucide (lucide-static 1.89.0, giấy phép ISC) vì Pokémon không có icon gốc cho các nút này
+  const UI_ICONS = {
+    close: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+    settings: '<path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/>',
+    home: '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+    phone: '<rect x="6" y="2" width="12" height="20" rx="2" ry="2"/><path d="M12 18h.01"/>',
+  };
+  // Ngôi sao 4 cánh cạnh cong: biểu tượng shiny như trong game gốc. Vẽ SVG để máy nào cũng hiện giống nhau, không phụ thuộc font của ký tự ✦
+  const SHINY_STAR = '<svg class="star4" viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true"><path fill="currentColor" d="M12 0C12.9 7.2 16.8 11.1 24 12C16.8 12.9 12.9 16.8 12 24C11.1 16.8 7.2 12.9 0 12C7.2 11.1 11.1 7.2 12 0Z"/><path fill="#fff" opacity=".6" d="M12 6C12.4 9.6 14.4 11.6 18 12C14.4 12.4 12.4 14.4 12 18C11.6 14.4 9.6 12.4 6 12C9.6 11.6 11.6 9.6 12 6Z"/></svg>';
+
+  function uiIcon(name) {
+    return `<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${UI_ICONS[name]}</svg>`;
+  }
   function itemIcon(id, size = 'inline') {
     return `<img class="item-icon ${size}" src="${ITEM_ICON_BASE}${id}.png" alt="">`;
   }
@@ -35,7 +72,7 @@
   }
 
   function typeBadge(t) {
-    return `<span class="type" style="background:${TYPES[t].color}">${t}</span>`;
+    return `<span class="type" style="background:${TYPES[t].color}">${typeIcon(t)}${t}</span>`;
   }
 
   const KIND_LABEL = {
@@ -50,7 +87,7 @@
     const m = MOVES[id];
     const power = m.power ? `${m.power} pow` : m.kind;
     return `<span class="move-chip" style="border-color:${TYPES[m.type].color}">
-      <b>${m.name}</b><small>${m.type} · ${moveCategory(m)} · ${power} · ${KIND_LABEL[m.kind] || m.kind}${m.recharge ? ` · ⏳ ${m.recharge}× cooldown` : ''}</small></span>`;
+      <b>${m.name}</b><small>${m.type} · ${categoryIcon(m)} ${power} · ${KIND_LABEL[m.kind] || m.kind}${m.recharge ? ` · ⏳ ${m.recharge}× cooldown` : ''}</small></span>`;
   }
 
   // Effectiveness of a damaging move against the current opponent, as a small badge.
@@ -162,7 +199,7 @@
   // Ký hiệu cạnh tên: giới tính (loài không có giới tính thì thôi) và ngôi sao nếu là shiny
   function nameMarks(mon) {
     const gender = mon.gender ? `<span class="gender ${mon.gender}" title="${mon.gender === 'male' ? 'Male' : 'Female'}">${mon.gender === 'male' ? '♂' : '♀'}</span>` : '';
-    return gender + (mon.shiny ? '<span class="shiny-mark" title="Shiny">✦</span>' : '');
+    return gender + (mon.shiny ? `<span class="shiny-mark" title="Shiny">${SHINY_STAR}</span>` : '');
   }
 
   // Stat stages and conditions on a fighter, as chips under its HP bar.
@@ -326,13 +363,14 @@
             <i class="pb"></i><span><b>Battle</b><small>Random match against a trainer</small></span>
           </button>
           <button class="title-btn" data-act="adventure">
-            <span class="title-icon">🧭</span><span><b>Adventure</b><small>Explore, catch Pokémon, earn badges</small></span>
+            <span class="title-icon">${itemIcon('explorer_kit', 'large')}</span><span><b>Adventure</b><small>Explore, catch Pokémon, earn badges</small></span>
           </button>` : `
           <button class="title-btn primary" data-act="new">
             <i class="pb"></i><span><b>New Game</b><small>Pick a name, a trainer and 3 partners</small></span>
           </button>`}
         </div>
         ${hasTeam ? this.titleTrainerCard(s) : ''}
+        ${this.titleAccount()}
         <div class="title-foot">Real-time battles · ${Object.keys(SPECIES).length} Pokémon to catch</div>`;
       root.onclick = (ev) => {
         const b = ev.target.closest('[data-act]');
@@ -341,6 +379,13 @@
         if (b.dataset.act === 'battle') game.startQuickMatch();
         else if (b.dataset.act === 'adventure') game.enterAdventure();
         else if (b.dataset.act === 'new') game.setupProfile(() => game.showTitle());
+        else if (b.dataset.act === 'signin') PG.CloudSave.signIn().catch((error) => {
+          // Người chơi tự đóng cửa sổ đăng nhập thì không phải lỗi
+          if (error.code === 'auth/popup-closed-by-user' || error.code === 'auth/cancelled-popup-request') return;
+          console.warn('Google sign-in failed.', error);
+          this.toast(`Could not sign in: ${error.message}`);
+        });
+        else if (b.dataset.act === 'signout') PG.CloudSave.signOut().catch((error) => this.toast(`Could not sign out: ${error.message}`));
       };
       if (!this.modalOpen) root.querySelector('.title-btn').focus();
     },
@@ -348,6 +393,29 @@
       const root = $('#title-screen');
       root.classList.add('hidden');
       root.innerHTML = '';
+    },
+    // Nút đăng nhập Google để lưu tiến độ lên cloud. Ẩn khi bản build chưa cấu hình Firebase hoặc SDK chưa nạp xong.
+    titleAccount() {
+      const cloud = PG.CloudSave;
+      if (!cloud.isReady) return '';
+      if (!cloud.user) return `<button class="btn sm title-account" data-act="signin">Sign in with Google to save to the cloud</button>`;
+      return `<div class="title-account">Cloud save: <b>${escapeHtml(cloud.user.name)}</b><button class="btn sm" data-act="signout">Sign out</button></div>`;
+    },
+    // Bản trên máy và bản trên cloud đều đã thay đổi: người chơi chọn giữ bản nào, bản còn lại sẽ bị thay thế.
+    askWhichSave(deviceSave, cloudSave, onPick) {
+      const describe = (d) => {
+        const pokemonCount = [d, ...Object.values(d.stash || {})].reduce((n, st) => n + (st.party || []).length + (st.box || []).length, 0);
+        const savedAt = d.savedAt ? new Date(d.savedAt).toLocaleString() : 'unknown time';
+        return `${escapeHtml(d.playerName || 'Trainer')} · ${pokemonCount} Pokémon · ${(d.badges || []).length} badges<br>Saved ${savedAt}`;
+      };
+      const box = this.modal(`
+        <h2>Which save do you want to keep?</h2>
+        <p class="muted">Your progress changed both on this device and in the cloud. The save you don't pick will be replaced.</p>
+        <div class="row">
+          <button class="btn" data-pick="device"><b>This device</b><br><small>${describe(deviceSave)}</small></button>
+          <button class="btn" data-pick="cloud"><b>Cloud</b><br><small>${describe(cloudSave)}</small></button>
+        </div>`);
+      box.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => { this.closeModal(); onPick(b.dataset.pick); });
     },
     titleTrainerCard(s) {
       return `<div class="title-card">
@@ -429,7 +497,7 @@
           <span>${k('W', 'A', 'S', 'D')} move</span><span>${k('1', '2', '3', '4')} moves</span><span>${k('Q')} throw ball</span><span>${k('B')} ball type</span>
           <span>${k('E')} switch</span><span>${k('R')} run</span><span>${k('C')} bicycle</span><span>${k('M')} map</span><span>${k('V')} 2.5D view</span><span>hold ${k('1')} charge</span><span>${k('Tab')} dodge</span><span>${k('U')} ultimate</span><span>${k('P')} pixel look</span><span>${k('Esc')} menu</span><span>${k('Enter')} use / talk</span>
         </div>
-        <p>📱 On a phone: drag on the left half of the screen to move and tap the buttons. After every move a Pokémon is tired for a moment, longer the more HP it has lost.</p></div>`;
+        <p>${uiIcon('phone')} On a phone: drag on the left half of the screen to move and tap the buttons. After every move a Pokémon is tired for a moment, longer the more HP it has lost.</p></div>`;
     },
 
     // ---------- world HUD ----------
@@ -447,8 +515,8 @@
               <span id="hud-balls"></span>
               <span id="hud-badges"></span>
             </div>
-            ${game.state.items.bicycle ? '<button class="btn hud-icon" id="hud-bike" title="Bicycle (C)">🚲</button>' : ''}
-            <button class="btn hud-icon" id="hud-map" title="Town Map (M)">🗺️</button>
+            ${game.state.items.bicycle ? `<button class="btn hud-icon" id="hud-bike" title="Bicycle (C)">${itemIcon('bicycle')}</button>` : ''}
+            <button class="btn hud-icon" id="hud-map" title="Town Map (M)">${itemIcon('town_map')}</button>
             <button class="btn menu-btn" id="hud-menu"><i class="pb"></i>Menu</button>
           </div>
         </div>
@@ -478,7 +546,7 @@
           <div class="hud-right">
             <span class="pill" id="hud-money"></span>
             <span class="pill" id="hud-balls"></span>
-            <button class="btn hud-icon" id="hud-leave" title="Leave the building">🚪 Leave</button>
+            <button class="btn hud-icon" id="hud-leave" title="Leave the building">${itemIcon('escape_rope')} Leave</button>
             <button class="btn" id="hud-menu">Menu</button>
           </div>
         </div>
@@ -496,7 +564,7 @@
       if (!btn) return;
       const game = this.interiorGame;
       $('#hud-money').textContent = `₽ ${game.state.money.toLocaleString()}`;
-      $('#hud-balls').textContent = `◓ ${game.totalBalls()}`;
+      $('#hud-balls').innerHTML = `${itemIcon('poke_ball')} ${game.totalBalls()}`;
       const id = st ? st.id : null;
       if (id === this.promptId) return;
       this.promptId = id;
@@ -544,15 +612,17 @@
       });
       const p = game.world.player;
       const area = game.world.areaName(Math.floor(p.x / CONFIG.TILE), Math.floor(p.y / CONFIG.TILE));
-      const icon = p.swimming ? '🌊' : { Meadow: '🌾', Forest: '🌲', Beach: '🏖️', Mountains: '⛰️', Lakeside: '💧', 'Indigo Plateau': '🏆', 'Silver Town': '🏆' }[area.name] || '🏘️';
+      // nơi chốn: ký hiệu hệ của Pokémon sống ở đó, khu Liên đoàn là Champion Ribbon, thị trấn là ngôi nhà
+      const areaType = p.swimming ? 'water' : { Meadow: 'grass', Forest: 'bug', Beach: 'ground', Mountains: 'rock', Lakeside: 'water' }[area.name];
+      const icon = areaType ? typeDot(areaType) : ['Indigo Plateau', 'Silver Town'].includes(area.name) ? ribbonIcon() : uiIcon('home');
       const tod = PG.timeOfDay(game.time);
       const areaHtml = `<span class="area-ico">${icon}</span><span><b>${p.swimming ? 'Open Water' : area.name}</b>${area.level ? `<small>Wild Lv ~${area.level} · ${tod.icon} ${tod.label}</small>` : `<small>Safe town · ${tod.icon} ${tod.label}</small>`}</span>`;
       if ($('#hud-area').dataset.k !== areaHtml) { $('#hud-area').dataset.k = areaHtml; $('#hud-area').innerHTML = areaHtml; }
       const balls = game.state.balls;
-      $('#hud-balls').textContent = `◓ ${game.totalBalls()}`;
+      $('#hud-balls').innerHTML = `${itemIcon('poke_ball')} ${game.totalBalls()}`;
       $('#hud-balls').title = PG.BALL_IDS.map(id => `${ITEMS[id].name}: ${balls[id] || 0}`).join('\n');
       $('#hud-money').textContent = `₽ ${game.state.money.toLocaleString()}`;
-      $('#hud-badges').textContent = `🏅 ${regionBadges(game.state)}/${PG.gyms().length}`;
+      $('#hud-badges').innerHTML = `${badgeIcon(PG.gyms()[0])} ${regionBadges(game.state)}/${PG.gyms().length}`;
       $('#hud-badges').title = 'Gym badges';
       if ($('#hud-bike')) $('#hud-bike').classList.toggle('on', !!game.world.player.biking);
     },
@@ -577,15 +647,15 @@
         return rows ? `<h3>${title}</h3><div class="bag">${rows}</div>` : '';
       }).join('') || '<p class="muted">Your bag is empty. Buy items at the Poké Mart.</p>';
       const tab = this.menuTab || 'party';
-      const tabs = [['party', '🎒', 'Party'], ['bag', '👜', 'Bag'], ['badges', '🏅', 'Badges'], ['options', '⚙️', 'Options']];
+      const tabs = [['party', itemIcon('poke_ball'), 'Party'], ['bag', itemIcon('seal_bag'), 'Bag'], ['badges', badgeIcon(PG.gyms()[0]), 'Badges'], ['options', uiIcon('settings'), 'Options']];
       const badgesHtml = PG.gyms().map((g, i) => {
         const got = s.badges.includes(g.id);
         return `<div class="badge-card ${got ? 'got' : ''}" style="--c:${TYPES[g.type].color}">
-          <div class="badge-gem">${got ? '★' : i + 1}</div>
+          <div class="badge-gem" title="${got ? 'Earned' : `Gym ${i + 1}`}">${badgeIcon(g)}</div>
           <b>${g.badge}</b><small>${g.leader} · ${g.city}</small></div>`;
       }).join('');
       const box = this.modal(`
-        <div class="modal-head"><h2>${escapeHtml(s.playerName || 'Trainer')}</h2><button class="btn" data-act="close">✕</button></div>
+        <div class="modal-head"><h2>${escapeHtml(s.playerName || 'Trainer')}</h2><button class="btn" data-act="close" aria-label="Close">${uiIcon('close')}</button></div>
         <div class="trainer-card">
           <div class="tc-ava"><i class="pb"></i></div>
           <div class="tc-stats">
@@ -594,7 +664,7 @@
             <span><b>${s.caught.length}/${Object.keys(SPECIES).length}</b><small>Caught</small></span>
             <span><b>${s.party.length + s.box.length}</b><small>Owned</small></span>
           </div>
-          <button class="btn sm" data-act="dex">📖 Pokédex</button>
+          <button class="btn sm" data-act="dex">${itemIcon('poke_radar')} Pokédex</button>
         </div>
         <div class="tabs">${tabs.map(([k, ic, l]) => `<button class="${k === tab ? 'on' : ''}" data-act="tab" data-tab="${k}">${ic} ${l}</button>`).join('')}</div>
         <section class="tab-panel" ${tab === 'party' ? '' : 'hidden'}>
@@ -603,16 +673,16 @@
         </section>
         <section class="tab-panel" ${tab === 'bag' ? '' : 'hidden'}>${bag}</section>
         <section class="tab-panel" ${tab === 'badges' ? '' : 'hidden'}><div class="badge-grid">${badgesHtml}</div>
-          <p class="muted small">${PG.gyms().every(g => s.badges.includes(g.id)) ? `🏆 All badges earned: the ${PG.region().leagueName} at ${PG.region().leagueTown} is open!` : `Earn all ${PG.gyms().length} badges to enter the ${PG.region().leagueName} at ${PG.region().leagueTown} (gold ★ on the map).`}</p></section>
+          <p class="muted small">${PG.gyms().every(g => s.badges.includes(g.id)) ? `${ribbonIcon()} All badges earned: the ${PG.region().leagueName} at ${PG.region().leagueTown} is open!` : `Earn all ${PG.gyms().length} badges to enter the ${PG.region().leagueName} at ${PG.region().leagueTown} (gold ★ on the map).`}</p></section>
         <section class="tab-panel" ${tab === 'options' ? '' : 'hidden'}>
           <div class="sound-panel">
-            <h4>🔊 Sound</h4>
+            <h4>${itemIcon('gb_sounds')} Sound</h4>
             <label>Music <input type="range" min="0" max="1" step="0.05" data-vol="music" value="${PG.Audio.settings.music}"></label>
             <label>Effects <input type="range" min="0" max="1" step="0.05" data-vol="sfx" value="${PG.Audio.settings.sfx}"></label>
-            <button class="btn sm" data-act="mute">${PG.Audio.settings.muted ? '🔇 Sound off: turn on' : '🔊 Sound on: mute'}</button>
+            <button class="btn sm" data-act="mute">${itemIcon('gb_sounds')} ${PG.Audio.settings.muted ? 'Sound off: turn on' : 'Sound on: mute'}</button>
           </div>
           <div class="help">${this.controlsHelp()}</div>
-          <div class="row"><button class="btn" data-act="title">🏠 Main menu</button><button class="btn" data-act="save">💾 Save</button><button class="btn danger" data-act="reset">Reset game</button></div>
+          <div class="row"><button class="btn" data-act="title">${uiIcon('home')} Main menu</button><button class="btn" data-act="save">${itemIcon('journal')} Save</button><button class="btn danger" data-act="reset">Reset game</button></div>
         </section>`, { cls: 'wide' });
       box.querySelectorAll('[data-vol]').forEach(r => r.addEventListener('input', () => { PG.Audio.set(r.dataset.vol, +r.value); if (r.dataset.vol === 'sfx') PG.Audio.sfx('click'); }));
       box.onclick = async (ev) => {
@@ -635,7 +705,7 @@
           case 'title': this.closeModal(); game.save(); game.showTitle(); return;
           case 'save': game.save(); this.toast('Game saved.'); return;
           case 'reset':
-            if (!confirm('Delete your save and start over?')) return;
+            if (!confirm(PG.CloudSave.user ? 'Delete your save, including the cloud copy, and start over?' : 'Delete your save and start over?')) return;
             game.reset(); return;
         }
         game.save();
@@ -698,7 +768,7 @@
         const [kindIcon] = (KIND_LABEL[m.kind] || m.kind).split(' ');
         const tiles = [['Power', m.power || '—'], ['PP', PG.movePP(m)], ['Cooldown', PG.moveCooldown(mon, m).toFixed(1) + 's'], ['Reach', MOVE_REACH[m.kind]]];
         return `<section class="pd-panel pd-side pd-move-info" style="--c:${TYPES[m.type].color}">
-          <div class="pd-move-head"><h3>${m.name}</h3>${typeBadge(m.type)}<span class="pd-category ${moveCategory(m).toLowerCase()}">${moveCategory(m)}</span><button class="pd-close" data-act="stats" title="Back to stats">✕</button></div>
+          <div class="pd-move-head"><h3>${m.name}</h3>${typeBadge(m.type)}${categoryIcon(m)}<button class="pd-close" data-act="stats" title="Back to stats" aria-label="Back to stats">${uiIcon('close')}</button></div>
           <div class="pd-move-art"><span>${kindIcon}</span><small>${KIND_LABEL[m.kind] || m.kind}</small></div>
           <div class="pd-tiles">${tiles.map(([label, value]) => `<div><small>${label}</small><b>${value}</b></div>`).join('')}</div>
           <ul class="pd-move-desc">${moveDetails(m).map(line => `<li>${line}</li>`).join('')}</ul>
@@ -706,16 +776,16 @@
       };
 
       const box = this.modal(`
-        <div class="modal-head"><h2>Pokémon details</h2><button class="btn" data-act="close">✕</button></div>
+        <div class="modal-head"><h2>Pokémon details</h2><button class="btn" data-act="close" aria-label="Close">${uiIcon('close')}</button></div>
         <div class="pd">
           <section class="pd-card" style="--c1:${TYPES[mainType].color}; --c2:${TYPES[secondType].color}">
-            ${mon.shiny ? '<span class="pd-shiny" title="Shiny">✦</span>' : ''}
+            ${mon.shiny ? `<span class="pd-shiny" title="Shiny">${SHINY_STAR}</span>` : ''}
             <h2 class="pd-name">${mon.name}${nameMarks(mon)}</h2>
             <div class="pd-types">${mon.types.map(typeBadge).join('')} ${statusPill(mon)}</div>
             <div class="pd-art">
-              ${siblings.length > 1 ? '<button class="pd-nav" data-act="nav" data-step="-1" title="Previous">‹</button>' : ''}
+              ${siblings.length > 1 ? '<button class="pd-nav" data-act="nav" data-step="-1" title="Previous" aria-label="Previous"></button>' : ''}
               ${animatedPortraitImg(mon.species, mon)}
-              ${siblings.length > 1 ? '<button class="pd-nav next" data-act="nav" data-step="1" title="Next">›</button>' : ''}
+              ${siblings.length > 1 ? '<button class="pd-nav next" data-act="nav" data-step="1" title="Next" aria-label="Next"></button>' : ''}
             </div>
             <p class="pd-tag">${partyIdx === 0 ? 'Lead of your party' : partyIdx > 0 ? `Party slot ${partyIdx + 1}` : 'In storage'}${mon.fainted ? ' · Fainted' : ''}</p>
             <div class="pd-bars">
@@ -736,8 +806,8 @@
             <div class="pd-move-list">${mon.moves.map(id => {
               const m = MOVES[id];
               return `<button class="pd-move ${id === moveId ? 'on' : ''}" data-act="move" data-id="${id}" style="--c:${TYPES[m.type].color}">
-                <i>${m.type.slice(0, 3)}</i>
-                <span><b>${m.name}</b><small>${KIND_LABEL[m.kind] || m.kind}${m.power ? ` · ${m.power} power` : ''}</small></span>
+                <i>${typeIcon(m.type)}</i>
+                <span><b>${m.name}</b><small>${categoryIcon(m)} ${KIND_LABEL[m.kind] || m.kind}${m.power ? ` · ${m.power} power` : ''}</small></span>
                 <em title="Cooldown at the current HP">${PG.moveCooldown(mon, m).toFixed(1)}s</em>
               </button>`;
             }).join('')}</div>
@@ -763,7 +833,7 @@
               const m = MOVES[id];
               const state = mon.moves.includes(id) ? 'Known' : level <= mon.level ? 'Learned' : `Lv ${level}`;
               return `<button class="pd-move pd-learn-row ${level <= mon.level ? '' : 'locked'}" data-act="move" data-id="${id}" style="--c:${TYPES[m.type].color}">
-                <i>${m.type.slice(0, 3)}</i><span><b>${m.name}</b><small>${moveCategory(m)}${m.power ? ` · ${m.power} power` : ''}</small></span><em>${state}</em>
+                <i>${typeIcon(m.type)}</i><span><b>${m.name}</b><small>${categoryIcon(m)}${m.power ? ` ${m.power} power` : ''}</small></span><em>${state}</em>
               </button>`;
             }).join('')}</div>
           </section>
@@ -824,7 +894,7 @@
         ? `<div class="card-link" data-act="target" data-i="${i}" title="Use on ${m.name}">${monCard(m)}</div>`
         : `<div class="card-disabled">${monCard(m)}</div>`)).join('');
       const box = this.modal(`
-        <div class="modal-head"><h2>${itemIcon(id)} ${ITEMS[id].name} ×${ownedCount(s, id)}</h2><button class="btn" data-act="close">✕</button></div>
+        <div class="modal-head"><h2>${itemIcon(id)} ${ITEMS[id].name} ×${ownedCount(s, id)}</h2><button class="btn" data-act="close" aria-label="Close">${uiIcon('close')}</button></div>
         <p class="muted small">Choose a Pokémon.</p>
         <div class="list">${cards}</div>`, { cls: 'wide' });
       box.onclick = async (ev) => {
@@ -921,7 +991,7 @@
         </div>`;
       };
       const box = this.modal(`
-        <div class="modal-head"><h2>PC Storage</h2><button class="btn" data-act="close">✕</button></div>
+        <div class="modal-head"><h2>PC Storage</h2><button class="btn" data-act="close" aria-label="Close">${uiIcon('close')}</button></div>
         <p class="muted small">Store Pokémon here and choose who travels with you. Heal at the nurse's counter.</p>
         <h3>Party (${s.party.length}/${CONFIG.PARTY_SIZE}) <small class="muted">— tap a slot to send it to storage</small></h3>
         <div class="pc-party">${slots.join('')}</div>
@@ -966,7 +1036,7 @@
     openMart(game) {
       const s = game.state;
       const box = this.modal(`
-        <div class="modal-head"><h2>Poké Mart</h2><button class="btn" data-act="close">✕</button></div>
+        <div class="modal-head"><h2>Poké Mart</h2><button class="btn" data-act="close" aria-label="Close">${uiIcon('close')}</button></div>
         <p>Wallet: <span class="pill gold">₽ ${s.money.toLocaleString()}</span> <small class="muted">Earn money by winning battles and catching Pokémon.</small></p>
         ${Object.entries(PG.POCKETS).map(([pocket, title]) => `<h3>${title}</h3>
         <div class="shop">${Object.entries(ITEMS).filter(([, it]) => it.pocket === pocket).map(([id, it]) => {
@@ -994,7 +1064,7 @@
           if (ITEMS[id].ball) s.balls[id] = (s.balls[id] || 0) + q;
           else s.items[id] = (s.items[id] || 0) + q;
           this.toast(`Bought ${q > 1 ? q + '× ' : ''}${ITEMS[id].name}!`);
-          if (ITEMS[id].key && id === 'bicycle') this.toast('Press C (or tap 🚲 at the top) outside to ride it.');
+          if (ITEMS[id].key && id === 'bicycle') this.toast('Press C (or tap the Bicycle at the top) outside to ride it.');
           game.save();
           this.openMart(game);
         }
@@ -1007,7 +1077,7 @@
       const learnable = mon.learnableMoves();
       const upcoming = mon.upcomingMoves();
       const box = this.modal(`
-        <div class="modal-head"><h2>${mon.name}'s moves</h2><button class="btn" data-act="close">✕</button></div>
+        <div class="modal-head"><h2>${mon.name}'s moves</h2><button class="btn" data-act="close" aria-label="Close">${uiIcon('close')}</button></div>
         ${monCard(mon)}
         <h3>Current moves (${mon.moves.length}/${CONFIG.MAX_MOVES}) <small class="muted">— the order is the battle key: move 1 is on key 1, and so on</small></h3>
         <div class="move-list">${mon.moves.map((id, i) => `<div class="move-row"><span class="move-key">${i + 1}</span>${moveLine(id)}
@@ -1053,6 +1123,8 @@
       this.dexFilter = filter;
       const list = Object.entries(SPECIES).sort((a, b) => a[1].dex - b[1].dex);
       const st = PG.dexStats(s);
+      // Pokédex chỉ lưu theo loài: loài được đánh dấu shiny khi đang có ít nhất một con shiny trong đội hoặc PC
+      const shinyOwned = new Set([...s.party, ...s.box].filter(m => m.shiny).map(m => m.species));
       const keep = {
         all: () => true,
         caught: (id) => s.caught.includes(id),
@@ -1064,7 +1136,7 @@
       }[filter];
       const shown = list.filter(([id, sp]) => keep(id, sp));
       const box = this.modal(`
-        <div class="modal-head"><h2>Pokédex</h2><button class="btn" data-act="close">✕</button></div>
+        <div class="modal-head"><h2>Pokédex</h2><button class="btn" data-act="close" aria-label="Close">${uiIcon('close')}</button></div>
         <div class="dex-stats">
           <div class="dex-stat big"><b>${st.caught}</b><span>/ ${st.total} caught</span></div>
           <div class="dex-stat"><b>${st.seen}</b><span>seen</span></div>
@@ -1076,13 +1148,13 @@
         <div class="seg dex-filter">${[['all', 'All'], ['caught', 'Caught'], ['seen', 'Seen'], ['missing', 'Missing'], ['kanto', 'Kanto'], ['johto', 'Johto'], ['legendary', '★ Legendary']]
           .map(([k, l]) => `<button class="${k === filter ? 'on' : ''}" data-act="filter" data-f="${k}">${l}</button>`).join('')}</div>
         <div class="dex-grid">${shown.map(([id, sp]) => {
-          const caught = s.caught.includes(id), seen = s.seen.includes(id);
+          const caught = s.caught.includes(id), seen = s.seen.includes(id), shiny = shinyOwned.has(id);
           return `<div class="dex-card ${caught ? 'caught' : seen ? 'seen' : 'unknown'} ${sp.legendary ? 'legend' : ''}">
             <small>#${String(sp.dex).padStart(3, '0')}${sp.legendary ? ' ★' : ''}</small>
             ${portraitImg(id, null, 'loading="lazy"')}
-            <b>${seen ? sp.name : '???'}</b>
-            ${seen ? `<span>${sp.types.map(t => `<i class="tdot" style="background:${TYPES[t].color}"></i>`).join('')}</span>` : ''}
-            ${caught ? '<span class="dex-ball">◓</span>' : ''}
+            <b${seen ? ` title="${sp.name}"` : ''}>${seen ? sp.name : '???'}</b>
+            ${shiny ? `<span class="dex-corner"><span class="dex-shiny" title="Shiny">${SHINY_STAR}</span></span>` : ''}
+            ${seen ? `<span class="dex-types" title="${sp.types.join(' / ')}">${sp.types.map(typeDot).join('')}</span>` : ''}
           </div>`;
         }).join('') || '<p class="muted">Nothing here yet.</p>'}</div>`, { cls: 'wide' });
       box.onclick = (ev) => {
@@ -1102,7 +1174,7 @@
       const picked = healthy.slice(0, CONFIG.GYM_TEAM_SIZE).map(m => m.uid);
       const render = () => {
         const box = this.modal(`
-          <div class="modal-head"><h2>${g.name}</h2><button class="btn" data-act="close">✕</button></div>
+          <div class="modal-head"><h2>${g.name}</h2><button class="btn" data-act="close" aria-label="Close">${uiIcon('close')}</button></div>
           <p>Leader <b>${g.leader}</b> · ${typeBadge(g.type)} specialist ${beaten ? '· <span class="pill gold">Badge earned — rematch?</span>' : ''}</p>
           <div class="gym-team">${g.team.map(([id, lv]) => `<div class="mini"><img src="${PG.spriteUrl(id)}" alt="" onerror="this.style.visibility='hidden'"><small>${SPECIES[id].name} Lv${lv}</small></div>`).join('')}</div>
           <h3>Pick up to ${CONFIG.GYM_TEAM_SIZE} Pokémon (in order)</h3>
@@ -1154,7 +1226,7 @@
           </div>
           <div class="bh-moves" id="bh-moves"></div>
           <div class="bh-actions">
-            ${battle.kind === 'wild' ? `<div class="ball-row"><button class="btn act ball-btn" data-a="ball"><span class="bicon">◓</span> <span class="bcount"></span> <kbd>Q</kbd><i class="cdfill"></i></button>
+            ${battle.kind === 'wild' ? `<div class="ball-row"><button class="btn act ball-btn" data-a="ball"><img class="bicon" src="${ITEM_ICON_BASE}poke_ball.png" alt=""> <span class="bcount"></span> <kbd>Q</kbd><i class="cdfill"></i></button>
               <button class="btn act ball-next" data-a="ballnext" title="Switch ball type (B)">⇅</button></div>` : ''}
             <button class="btn act" data-a="switch">⇄ Switch <kbd>E</kbd></button>
             ${battle.kind === 'wild' ? '<button class="btn act" data-a="run">Run <kbd>R</kbd></button>' : ''}
@@ -1180,7 +1252,7 @@
         const extras = `${m.recharge ? ` · ⏳×${m.recharge}` : ''}${m.hazard ? (m.hazard.kind === 'poison' ? ' · ☠ pool' : ' · 🔥 ground') : ''}`;
         const typeText = `${m.power ? ' · ' : ''}${m.type}`;
         // tên hệ nằm riêng để màn nhỏ ẩn đi (màu nút đã cho biết hệ)
-        const details = `${m.power || ''}<span class="mv-type">${typeText}</span>${extras}`;
+        const details = `${categoryIcon(m)}${m.power || ''}<span class="mv-type">${typeText}</span>${extras}`;
         return `<button class="move-btn" data-i="${i}" style="--c:${TYPES[m.type].color}" title="${m.name} · ${kind} · ${m.power || ''}${typeText}${extras}">
           <i class="cdfill"></i>
           <span class="mv-line"><b>${m.name}</b>${effBadge(m, foe)}<kbd>${keys[i]}</kbd></span>
@@ -1291,7 +1363,9 @@
       if (ballBtn) {
         ballBtn.querySelector('.cdfill').style.height = (battle.ballCd / CONFIG.BALL_COOLDOWN) * 100 + '%';
         const it = ITEMS[battle.ballType];
-        ballBtn.querySelector('.bicon').style.color = it.color;
+        // icon đúng loại bóng đang chọn; chỉ đổi khi đổi bóng để khỏi gán lại ảnh mỗi khung hình
+        const ballIcon = ballBtn.querySelector('.bicon');
+        if (ballIcon.dataset.ball !== battle.ballType) { ballIcon.dataset.ball = battle.ballType; ballIcon.src = `${ITEM_ICON_BASE}${battle.ballType}.png`; }
         ballBtn.querySelector('.bcount').textContent = `${it.name.replace(' Ball', '')} ×${battle.opts.getBalls(battle.ballType)}`;
       }
       // PP left on each move button
@@ -1316,7 +1390,7 @@
       const badges = regionBadges(s);
       const close = () => { this.closeModal(); };
       const R = PG.region(), size = R.league.size, nRounds = T.roundNames(size).length;
-      const head = `<div class="modal-head"><h2>🏆 ${R.leagueName}</h2><button class="btn" data-act="close">✕</button></div>
+      const head = `<div class="modal-head"><h2>${ribbonIcon()} ${R.leagueName}</h2><button class="btn" data-act="close" aria-label="Close">${uiIcon('close')}</button></div>
         ${debug ? '<p class="debug-note">Debug mode: repeat entries, retry after a loss and entry without badges are on (TOURNAMENT_DEBUG in js/data.js).</p>' : ''}`;
       const badgeRow = `<p>${PG.gyms().map(g => `<span class="pill ${s.badges.includes(g.id) ? 'gold' : ''}">${g.badge}</span>`).join(' ')}</p>`;
 
@@ -1330,7 +1404,7 @@
       // No tournament yet, or a finished one: intro / results
       if (!t || t.status !== 'active') {
         let body = '';
-        if (t && t.status === 'champion') body = `<div class="league-result champ">🏆 You are the ${R.leagueName} Champion!<small>Prize money won: ₽${t.prize.toLocaleString()}</small></div>`;
+        if (t && t.status === 'champion') body = `<div class="league-result champ">${ribbonIcon()} You are the ${R.leagueName} Champion!<small>Prize money won: ₽${t.prize.toLocaleString()}</small></div>`;
         else if (t && t.status === 'eliminated') {
           const ms = T.matchesOf(t, t.round), pm = ms.find(([a, b]) => a === 0 || b === 0);
           const by = t.entrants[pm[0] === 0 ? pm[1] : pm[0]];
@@ -1422,7 +1496,7 @@
         cols.push(`<div class="bk-col ${r === t.round && t.status === 'active' ? 'now' : ''}"><div class="bk-title">${T.roundName(r, t)}<small>${T.stage(t, r).icon} ${T.stage(t, r).name}</small></div><div class="bk-list">${matches.join('')}</div></div>`);
       }
       const champ = t.status === 'champion' ? '<b>You</b>' : t.winners[nR - 1] && t.winners[nR - 1][0] !== undefined ? name(t.winners[nR - 1][0]) : '?';
-      cols.push(`<div class="bk-col"><div class="bk-title">Champion</div><div class="bk-list"><div class="bk-match champ">🏆 ${champ}</div></div></div>`);
+      cols.push(`<div class="bk-col"><div class="bk-title">Champion</div><div class="bk-list"><div class="bk-match champ">${ribbonIcon()} ${champ}</div></div></div>`);
       return `<div class="bracket">${cols.join('')}</div>`;
     },
 
@@ -1430,7 +1504,7 @@
     chooseFighter(party, current, forced, cb) {
       const box = this.modal(`
         <div class="modal-head"><h2>${forced ? 'Choose your next Pokémon' : 'Switch Pokémon'}</h2>
-        ${forced ? '' : '<button class="btn" data-act="close">✕</button>'}</div>
+        ${forced ? '' : '<button class="btn" data-act="close" aria-label="Close">' + uiIcon('close') + '</button>'}</div>
         <div class="list">${party.map(m => `<button class="pick" data-uid="${m.uid}" ${m.fainted || m === current ? 'disabled' : ''}>${monCard(m)}</button>`).join('')}</div>`);
       box.onclick = (ev) => {
         const p = ev.target.closest('.pick');
