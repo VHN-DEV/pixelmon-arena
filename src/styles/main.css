@@ -1105,14 +1105,37 @@ img[src*="/sprites/pokemon/"] { image-rendering: pixelated; }
 .title-card-info small { display: block; color: var(--muted); font-size: 12px; }
 .title-team { display: flex; gap: 2px; margin-top: 4px; }
 .title-team img { width: 34px; height: 34px; image-rendering: pixelated; }
-.title-foot { font-size: 12px; color: rgba(220,228,255,0.6); letter-spacing: 0.04em; }
-.title-account { display: flex; align-items: center; gap: 10px; font-size: 13px; color: rgba(220,228,255,0.8); }
+.title-foot { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 10px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.14em;
+  color: rgba(220,228,255,0.55); text-shadow: 0 1px 2px rgba(0,0,0,0.6); }
+.title-foot span + span::before { content: '•'; margin-right: 10px; color: var(--accent); }
+/* đăng nhập Google: cùng bề ngang menu nhưng thấp và tối hơn nút chính để không tranh chú ý */
+.title-google { width: min(100%, 380px); display: flex; align-items: center; gap: 12px; padding: 9px 14px; font: inherit; color: var(--text); text-align: left;
+  border-radius: 14px; border: 1px solid rgba(255,255,255,0.16); background: rgba(12,16,30,0.78); backdrop-filter: blur(6px);
+  box-shadow: 0 3px 0 rgba(0,0,0,0.4); animation: title-rise 0.5s 0.16s cubic-bezier(.2,.9,.3,1.2) both; }
+button.title-google { cursor: pointer; transition: transform 0.12s, border-color 0.15s; }
+button.title-google:hover, button.title-google:focus-visible { border-color: rgba(255,255,255,0.4); transform: translateY(-1px); outline: none; }
+/* logo Google đặt trên ô trắng như nút đăng nhập bản tối của Google */
+.google-logo { width: 34px; height: 34px; padding: 7px; flex: none; box-sizing: border-box; background: #fff; border-radius: 9px; }
+.title-google > span { flex: 1; min-width: 0; }
+.title-google b { display: block; font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.title-google small { display: block; font-size: 13px; color: var(--muted); }
+.title-signout { font: inherit; font-size: 14px; color: var(--muted); background: none; border: 0; padding: 6px 4px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.title-signout:hover { color: var(--text); }
 @keyframes title-drop { from { transform: translateY(-24px); opacity: 0; } }
 @keyframes title-rise { from { transform: translateY(18px); opacity: 0; } }
 @media (max-height: 500px) {
   #title-screen { padding-top: 14px; gap: 10px; }
   .title-logo .logo-ball { width: 56px; height: 56px; }
   .title-btn { padding: 10px 14px; }
+}
+/* điện thoại nằm ngang: xếp một cột thì tràn khỏi màn, nên menu sang trái, thẻ HLV và tài khoản sang phải */
+@media (max-height: 500px) and (min-width: 700px) {
+  #title-screen:has(.title-card, .title-google) { display: grid; grid-template-columns: repeat(2, minmax(0, 380px)); justify-content: center;
+    align-content: center; gap: 10px 16px; }
+  #title-screen:has(.title-card, .title-google) > * { width: auto; }
+  .title-logo, .title-foot { grid-column: 1 / -1; justify-self: center; }
+  .title-menu { grid-column: 1; grid-row: 2 / span 2; margin: 0; }
+  .title-card, .title-google { grid-column: 2; }
 }
 
 /* đặt tên và chọn 3 Pokémon khởi đầu */
