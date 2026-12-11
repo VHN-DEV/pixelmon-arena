@@ -103,6 +103,7 @@
     },
     2: {
       id: 2, name: 'Johto', seed: 2002, mapW: 260, mapH: 200, home: 'New Bark Town', maxZone: 75,
+      // shortcut: roster chưa có Chikorita, Cyndaquil, Totodile nên Giáo sư Elm tạm đưa dạng cuối; khi thêm chúng vào roster thì đổi thành 'chikorita', 'cyndaquil', 'totodile'.
       gyms: PG.GYMS_JOHTO, starters: ['meganium', 'typhlosion', 'feraligatr'], leagueTown: 'Silver Town', leagueName: 'Silver Conference',
       league: { size: 64, prizes: [3000, 6000, 10000, 16000, 25000, 40000],
         stages: [
