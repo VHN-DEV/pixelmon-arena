@@ -1361,15 +1361,15 @@
           <div class="bh-fight">
             <button class="btn act ult-btn" data-a="ult" aria-label="Ultimate" title="Ultimate (U), needs a full meter"><i class="ultfill"></i><span>★ <span class="bh-label">Ultimate</span></span> <kbd>U</kbd></button>
             <button class="btn act" data-a="dodge" aria-label="Dodge" title="Dodge roll (Tab): you can't be hit while rolling">⤴ <span class="bh-label">Dodge</span> <kbd>Tab</kbd></button>
-            <button class="btn act mega-btn hidden" data-a="mega" title="Mega Evolve (X): once per battle, when your Pokémon holds its Mega Stone"><span class="mega-ico"></span><span>Mega</span> <kbd>X</kbd></button>
-            <button class="btn act bond-btn" data-a="bond" title="Bond (G): fight as one and steer your Pokémon yourself. Off: it moves on its own and waits for your orders">◈ <span class="bond-label">Bond</span> <kbd>G</kbd></button>
+            <button class="btn act mega-btn hidden" data-a="mega" aria-label="Mega Evolve" title="Mega Evolve (X): once per battle, when your Pokémon holds its Mega Stone"><span class="mega-ico"></span><span class="bh-label">Mega</span> <kbd>X</kbd></button>
+            <button class="btn act bond-btn" data-a="bond" aria-label="Bond" title="Bond (G): fight as one and steer your Pokémon yourself. Off: it moves on its own and waits for your orders">◈ <span class="bond-label bh-label">Bond</span> <kbd>G</kbd></button>
           </div>
           <div class="bh-moves" id="bh-moves"></div>
           <div class="bh-actions">
-            ${battle.kind === 'wild' ? `<div class="ball-row"><button class="btn act ball-btn" data-a="ball"><img class="bicon" src="${ITEM_ICON_BASE}poke_ball.png" alt=""> <span class="bcount"></span> <kbd>Q</kbd><i class="cdfill"></i></button>
-              <button class="btn act ball-next" data-a="ballnext" title="Switch ball type (B)">⇅</button></div>` : ''}
-            <button class="btn act" data-a="switch">⇄ Switch <kbd>E</kbd></button>
-            ${battle.kind === 'wild' ? '<button class="btn act" data-a="run">Run <kbd>R</kbd></button>' : ''}
+            ${battle.kind === 'wild' ? `<div class="ball-row"><button class="btn act ball-btn" data-a="ball" aria-label="Throw a ball" title="Throw a ball (Q)"><img class="bicon" src="${ITEM_ICON_BASE}poke_ball.png" alt=""> <span class="bcount"></span> <kbd>Q</kbd><i class="cdfill"></i></button>
+              <button class="btn act ball-next" data-a="ballnext" aria-label="Ball type" title="Switch ball type (B)">⇅</button></div>` : ''}
+            <button class="btn act" data-a="switch" aria-label="Switch Pokémon" title="Switch Pokémon (E)">⇄ <span class="bh-label">Switch</span> <kbd>E</kbd></button>
+            ${battle.kind === 'wild' ? '<button class="btn act" data-a="run" aria-label="Run" title="Run away (R)"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"/></svg> <span class="bh-label">Run</span> <kbd>R</kbd></button>' : ''}
           </div>
           <button class="btn bh-more" aria-label="More actions" aria-expanded="false">⋯</button>
         </div>`;
@@ -1521,8 +1521,8 @@
         const it = ITEMS[battle.ballType];
         // icon đúng loại bóng đang chọn; chỉ đổi khi đổi bóng để khỏi gán lại ảnh mỗi khung hình
         const ballIcon = ballBtn.querySelector('.bicon');
-        if (ballIcon.dataset.ball !== battle.ballType) { ballIcon.dataset.ball = battle.ballType; ballIcon.src = `${ITEM_ICON_BASE}${battle.ballType}.png`; }
-        ballBtn.querySelector('.bcount').textContent = `${it.name.replace(' Ball', '')} ×${battle.opts.getBalls(battle.ballType)}`;
+        if (ballIcon.dataset.ball !== battle.ballType) { ballIcon.dataset.ball = battle.ballType; ballIcon.src = `${ITEM_ICON_BASE}${battle.ballType}.png`; ballBtn.title = `Throw a ${it.name} (Q)`; }
+        ballBtn.querySelector('.bcount').textContent = `×${battle.opts.getBalls(battle.ballType)}`;
       }
       // PP left on each move button
       const pp = battle.ppOf(p.mon), struggling = battle.outOfPP(p.mon);
