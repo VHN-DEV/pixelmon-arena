@@ -343,7 +343,7 @@
         <div class="starter-grid">${R.starters.map((id, i) => `
           <button class="starter" data-id="${id}" style="--c:${TYPES[SPECIES[id].types[0]].color}; --d:${i * 0.15}s">
             <small>#${String(SPECIES[id].dex).padStart(3, '0')}</small>
-            <img src="${PG.spriteUrl(id)}" alt="" onerror="this.style.visibility='hidden'">
+            ${portraitImg(id)}
             <b>${SPECIES[id].name}</b>
             <div>${SPECIES[id].types.map(typeBadge).join('')}</div>
             <span class="choose">Choose</span>
@@ -433,7 +433,7 @@
         <div class="title-card-info">
           <b>${escapeHtml(s.playerName || 'Trainer')}</b>
           <small>₽ ${s.money.toLocaleString()} · ${s.badges.length} badges · ${s.caught.length} caught</small>
-          <div class="title-team">${s.party.map(m => `<img src="${PG.spriteUrl(m.species, m)}" alt="" title="${escapeHtml(m.name)} Lv ${m.level}">`).join('')}</div>
+          <div class="title-team">${s.party.map(m => portraitImg(m.species, m, `title="${escapeHtml(m.name)} Lv ${m.level}"`)).join('')}</div>
         </div>
       </div>`;
     },
@@ -493,7 +493,7 @@
         <div class="starter-grid team-pick">${list.map((it, i) => `
           <button class="starter" data-i="${i}" style="--c:${TYPES[SPECIES[it.id].types[0]].color}; --d:${(i % 4) * 0.15}s">
             <small>${it.mon ? `Lv ${it.level}` : `#${String(SPECIES[it.id].dex).padStart(3, '0')}`}</small>
-            <img src="${PG.spriteUrl(it.id, it.mon)}" alt="" onerror="this.style.visibility='hidden'">
+            ${portraitImg(it.id, it.mon)}
             <b>${escapeHtml(it.name)}</b>
             <div>${SPECIES[it.id].types.map(typeBadge).join('')}</div>
           </button>`).join('')}
@@ -510,7 +510,7 @@
       const render = () => {
         const team = chosen();
         cards.forEach((card, i) => card.classList.toggle('picked', picked.includes(i)));
-        slots.forEach((slot, i) => { slot.innerHTML = team[i] ? `<img src="${PG.spriteUrl(team[i].id, team[i].mon)}" alt="">` : ''; });
+        slots.forEach((slot, i) => { slot.innerHTML = team[i] ? portraitImg(team[i].id, team[i].mon) : ''; });
         // Chọn 1 con thì thanh dưới ghi hệ và cấp của nó; nhiều con thì ghi số con đã chọn
         info.innerHTML = !team.length ? '<b>No Pokémon chosen</b><small>Tap a card to choose</small>'
           : `<b>${team.map(it => escapeHtml(it.name)).join(', ')}</b><small>${team.length === 1
@@ -685,7 +685,7 @@
           <div class="tcard-left">
             <div class="tcard-hero">
               ${art ? `<img class="tcard-art" src="${art}" alt="">` : s.trainer ? `<span class="tcard-trainer"><img src="${PG.trainerUrl(s.trainer)}" alt=""></span>` : ''}
-              ${lead ? `<img class="tcard-partner" src="${PG.spriteUrl(lead.species, lead)}" alt="">` : ''}
+              ${lead ? portraitImg(lead.species, lead, 'class="tcard-partner"') : ''}
             </div>
             ${lead ? `<div class="tcard-partner-name" title="Partner: ${escapeHtml(lead.name)}">${itemIcon('poke_ball')}<span>Partner ${escapeHtml(lead.name)}</span></div>` : ''}
           </div>
@@ -704,7 +704,7 @@
         </div>
         ${head('Party', `${s.party.length} / ${CONFIG.PARTY_SIZE}`)}
         <div class="tcard-party">${Array.from({ length: CONFIG.PARTY_SIZE }, (_, i) => s.party[i]
-          ? `<span title="${escapeHtml(s.party[i].name)}"><img src="${PG.spriteUrl(s.party[i].species, s.party[i])}" alt=""><b>${s.party[i].level}</b></span>`
+          ? `<span title="${escapeHtml(s.party[i].name)}">${portraitImg(s.party[i].species, s.party[i])}<b>${s.party[i].level}</b></span>`
           : '<span class="empty"></span>').join('')}</div>
         ${head(`${PG.region().name} badges`, `${regionBadges(s)} / ${PG.gyms().length}`)}
         <div class="tcard-badges">${PG.gyms().map(g => `<span class="${s.badges.includes(g.id) ? 'got' : ''}" title="${s.badges.includes(g.id) ? g.badge : '???'}"><i>${badgeIcon(g)}</i></span>`).join('')}</div>`;
@@ -1311,7 +1311,7 @@
         const box = this.modal(`
           <div class="modal-head"><h2>${g.name}</h2><button class="btn" data-act="close" aria-label="Close">${uiIcon('close')}</button></div>
           <p>Leader <b>${g.leader}</b> · ${typeBadge(g.type)} specialist ${beaten ? '· <span class="pill gold">Badge earned — rematch?</span>' : ''}</p>
-          <div class="gym-team">${g.team.map(([id, lv]) => `<div class="mini"><img src="${PG.spriteUrl(id)}" alt="" onerror="this.style.visibility='hidden'"><small>${SPECIES[id].name} Lv${lv}</small></div>`).join('')}</div>
+          <div class="gym-team">${g.team.map(([id, lv]) => `<div class="mini">${portraitImg(id)}<small>${SPECIES[id].name} Lv${lv}</small></div>`).join('')}</div>
           <h3>Pick up to ${CONFIG.GYM_TEAM_SIZE} Pokémon (in order)</h3>
           <div class="list">${s.party.map(m => {
             const idx = picked.indexOf(m.uid);
@@ -1694,7 +1694,7 @@
           ${money ? `<p class="center"><span class="pill gold">+ ₽${money.toLocaleString()}</span></p>` : ''}
           <div class="list">${results.map((r, i) => `
             <div class="xp-row" data-i="${i}">
-              <img src="${PG.spriteUrl(r.mon.species, r.mon)}" alt="" onerror="this.style.visibility='hidden'">
+              ${portraitImg(r.mon.species, r.mon)}
               <div class="xp-info">
                 <div class="xp-head"><b>${r.mon.name}</b>${r.mon.item === 'exp_share' ? `<span class="share-tag">${itemIcon('exp_share')} Exp. Share</span>` : ''}<span class="lv">Lv ${Math.floor(r.from)}</span><span class="gain">+${r.amount.toLocaleString()} XP</span></div>
                 <div class="bar xp big"><div></div></div>
@@ -1736,7 +1736,7 @@
     message(text, speciesId) {
       return new Promise(res => {
         const box = this.modal(`
-          ${speciesId ? `<img class="big" src="${PG.spriteUrl(speciesId)}" alt="" onerror="this.style.visibility='hidden'">` : ''}
+          ${speciesId ? portraitImg(speciesId, null, 'class="big"') : ''}
           <p class="center">${text}</p>
           <div class="row center"><button class="btn primary" data-enter>OK <kbd>Enter</kbd></button></div>`);
         box.querySelector('button').onclick = () => { this.closeModal(); res(); };
@@ -1755,7 +1755,7 @@
       return new Promise(res => {
         const box = this.modal(`
           <h2 class="center">What? ${mon.name} is evolving!</h2>
-          <div class="evo"><img src="${PG.spriteUrl(mon.species, mon)}" alt=""><span>➜</span><img class="glow" src="${PG.spriteUrl(into, mon)}" alt=""></div>
+          <div class="evo">${portraitImg(mon.species, mon)}<span>➜</span>${portraitImg(into, mon, 'class="glow"')}</div>
           <p class="center">${SPECIES[mon.species].name} → <b>${SPECIES[into].name}</b></p>
           <div class="row center"><button class="btn primary" data-v="1">Evolve</button><button class="btn" data-v="0">Not now</button></div>`);
         box.querySelectorAll('button').forEach(b => b.onclick = () => { this.closeModal(); res(b.dataset.v === '1'); });
