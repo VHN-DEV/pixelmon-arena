@@ -138,6 +138,8 @@
     door() { tone(midi(64), 0.12, { type: 'triangle', vol: 0.15 }); tone(midi(71), 0.2, { type: 'triangle', vol: 0.15, at: 0.1 }); },
     error() { tone(150, 0.2, { type: 'square', vol: 0.12 }); },
     clash() { this.boom(); tone(1500, 0.3, { type: 'sine', vol: 0.12, slide: 400 }); },
+    // lá chắn trainer bật lên: tiếng "ting" kim loại ngắn
+    shield() { if (throttle('shield', 150)) return; tone(1600, 0.16, { type: 'triangle', vol: 0.12, slide: 2400 }); noise(0.08, { filter: 'highpass', freq: 5000, vol: 0.08 }); },
     // crowd roar: a swell of filtered noise
     cheer(amount = 0.6) {
       if (throttle('cheer', 600)) return;

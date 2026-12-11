@@ -638,6 +638,8 @@
           } else {
             this.fx.swing(f, mv, ang, f.x + Math.cos(ang) * reach * 0.7, f.y + Math.sin(ang) * reach * 0.7, false);
           }
+          // cú vung tới chỗ trainer đối phương đứng: lá chắn bật lên cho thấy, không chặn gì (cú vung chỉ trúng Pokémon)
+          if (!wall) this.shieldTrainers(f.x + Math.cos(ang) * swingLen, f.y + Math.sin(ang) * swingLen, RADIUS * 0.5, mv, f.side);
           break;
         }
         case 'dash': {
@@ -1136,6 +1138,8 @@
           f.facing = Math.atan2(dash.vy, dash.vx);
           dash.t -= dt;
           this.fx.dashTick(f, dash.move, dt);
+          // lao qua chỗ trainer đối phương: lá chắn bật một lần mỗi cú lao, chỉ là hình ảnh
+          if (!dash.shieldShown) dash.shieldShown = this.shieldTrainers(f.x, f.y, RADIUS, dash.move, f.side);
           if (!dash.hit && !t.mon.fainted && Math.hypot(t.x - f.x, t.y - f.y) < dash.reach && !this.solidBetween(f.x, f.y, t.x, t.y)) {
             dash.hit = true;
             if (dash.lunge) this.fx.swing(f, dash.move, Math.atan2(t.y - f.y, t.x - f.x), t.x, t.y, true);
@@ -1425,15 +1429,17 @@
     }
 
     // Chiêu (vòng tròn x, y, radius) chạm lá chắn của trainer nào thì lá chắn đó bật lên. Trả về true nếu có lá chắn bị chạm.
-    shieldTrainers(x, y, radius, mv) {
+    // ownerSide: bỏ qua trainer phe này (đòn cận chiến xuất phát sát trainer nhà mình)
+    shieldTrainers(x, y, radius, mv, ownerSide) {
       let isBlocked = false;
       for (const tr of [this.trainers.player, this.trainers.enemy]) {
-        if (!tr) continue;
+        if (!tr || tr.side === ownerSide) continue;
         const shield = { x: tr.x, y: tr.y - TRAINER_SHIELD_LIFT, r: TRAINER_SHIELD_RADIUS };
         if (Math.hypot(x - shield.x, y - shield.y) > shield.r + radius) continue;
         this.fx.trainerShield(tr.side, shield, x, y, mv.type);
         isBlocked = true;
       }
+      if (isBlocked) PG.Audio.sfx('shield');
       return isBlocked;
     }
 
