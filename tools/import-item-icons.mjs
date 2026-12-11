@@ -36,6 +36,8 @@ const POKEAPI_ICONS = {
   // Journal cho Lưu (mục "Report" của game gốc), GB Sounds cho âm thanh, Escape Rope cho rời nhà, Explorer Kit cho phiêu lưu
   town_map: 'town-map', seal_bag: 'seal-bag', poke_radar: 'poke-radar', journal: 'journal', gb_sounds: 'gb-sounds',
   escape_rope: 'escape-rope', explorer_kit: 'explorer-kit',
+  // thẻ huấn luyện viên: Pokémon Box cho số Pokémon đang có, Relic Crown cho số lần vô địch League
+  pokemon_box: 'pokemon-box', relic_crown: 'relic-crown',
 };
 
 fs.mkdirSync(OUTPUT_DIR, { recursive: true });

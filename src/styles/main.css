@@ -861,44 +861,79 @@ img[src*="/sprites/pokemon/"] { image-rendering: pixelated; }
 /* Shiny: ngôi sao 4 cánh ở góc trên-phải */
 .avatar.frame-shiny_hunter::after { content: ''; position: absolute; right: -8%; top: -8%; width: 34%; height: 34%; background: #ffd84a;
   clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%); }
-.modal-head .seg { margin-left: auto; margin-right: 10px; }
-.tcard-front { display: grid; grid-template-columns: 200px 1fr; gap: 16px; }
-.tcard-hero { position: relative; min-height: 190px; border-radius: 18px; overflow: hidden; background: rgba(255,255,255,0.05); }
-/* ảnh mặt trainer có sẵn nền: bo góc thành ô chân dung, Pokémon dẫn đầu đứng chồng ở góc dưới */
-.tcard-trainer { position: absolute; left: 12px; top: 12px; width: 132px; height: 132px; border-radius: 16px 16px 16px 44px; image-rendering: pixelated;
-  box-shadow: 0 0 0 3px rgba(255,255,255,0.12); }
-.tcard-partner { position: absolute; right: 4px; bottom: 4px; width: 100px; height: 100px; object-fit: contain; image-rendering: pixelated; }
+/* Thẻ huấn luyện viên: header đỏ sẫm, nút lật mặt trước/sau kiểu nút pixel, các mục ngăn bằng đường kẻ mảnh */
+.tcard-modal { --tcard-red: #e8434b; border-color: #7a2a35; }
+.tcard-modal .modal-head { flex-wrap: wrap; gap: 10px 12px; padding: 18px 20px 16px; border-bottom: 2px solid #9a2f3a;
+  background: linear-gradient(120deg, #6e2230, #3b1d2c 55%, #1b2136); }
+.tcard-modal .modal-head::before { display: none; }
+.tcard-modal .modal-head h2 { font-size: 34px; font-weight: 400; letter-spacing: 0.01em; margin-right: auto; text-shadow: 0 3px 0 rgba(0,0,0,0.35); }
+.tcard-toggle { display: inline-flex; gap: 4px; padding: 4px; border-radius: 12px; background: #11141f; border: 2px solid #2b3148; }
+.tcard-toggle button { font: inherit; font-family: var(--font-title); font-size: 18px; letter-spacing: 0.08em; text-transform: uppercase;
+  color: #c9d1e6; background: none; border: 0; padding: 6px 18px; border-radius: 8px; cursor: pointer; }
+.tcard-toggle button.on { color: #fff; background: linear-gradient(180deg, #ff5c64, #d82a35);
+  box-shadow: inset 0 -3px 0 rgba(0,0,0,0.25), 0 3px 0 #6e1420; text-shadow: 0 2px 0 rgba(0,0,0,0.3); }
+.tcard-close { width: 44px; height: 44px; padding: 0; border-radius: 10px; display: grid; place-items: center; cursor: pointer;
+  color: var(--tcard-red); background: #1b2033; border: 2px solid #2b3148; box-shadow: 0 3px 0 #0b0e17; }
+.tcard-close .ui-ico { width: 24px; height: 24px; }
+/* Poké Ball nét mảnh làm nền mờ (cùng hình với thẻ Pokédex) */
+.tcard-hero, .tcard-party > span { background: rgba(255,255,255,0.05) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' fill='none' stroke='%23fff' stroke-opacity='0.07' stroke-width='5'%3E%3Ccircle cx='50' cy='50' r='46'/%3E%3Cpath d='M4 50H35M65 50H96'/%3E%3Ccircle cx='50' cy='50' r='15'/%3E%3C/svg%3E") center / 86% no-repeat; }
+.tcard-front { display: grid; grid-template-columns: 220px 1fr; gap: 18px; }
+.tcard-left { min-width: 0; }
+/* ô nhân vật cùng kiểu góc với khung avatar: góc dưới-trái bo lớn */
+.tcard-hero { position: relative; height: 230px; overflow: hidden; border: 2px solid rgba(255,255,255,0.08); border-radius: 18px 18px 18px 48px; }
+/* sheet trainer gồm 12 frame xếp ngang (phải, trái, xuống, lên × 3): ảnh rộng 12 lần khung, dịch nửa ảnh để lộ frame 6 = đứng nhìn xuống */
+.tcard-trainer { position: absolute; left: 10px; bottom: 12px; width: 150px; overflow: hidden; line-height: 0; }
+.tcard-trainer img { width: 1200%; transform: translateX(-50%); image-rendering: pixelated; }
+.tcard-partner { position: absolute; right: 2px; bottom: 6px; width: 104px; height: 104px; object-fit: contain; image-rendering: pixelated; }
+.tcard-partner-name { display: flex; align-items: center; gap: 6px; margin-top: 8px; color: #c9d1e6; font-size: 16px; min-width: 0; }
+.tcard-partner-name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tcard-info { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.tcard-name { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.tcard-name { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .tcard-name .avatar { --size: 72px; }
-.tcard-name b { font-family: var(--font-title); font-size: 30px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tcard-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.tcard-facts > span, .tcard-dex, .tcard-stat { background: rgba(255,255,255,0.05); border-radius: 12px; padding: 8px 12px; }
-.tcard-facts small, .tcard-dex small, .tcard-stat small { display: block; color: var(--muted); font-size: 12px; }
-.tcard-facts b { font-size: 17px; }
-.tcard-dex { display: flex; align-items: center; gap: 12px; }
-.tcard-dex > span > b { font-size: 17px; }
-/* vòng % Pokédex: conic-gradient tô theo --p (0–100) */
-.tcard-ring { width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; flex: none;
-  background: radial-gradient(closest-side, #1d2230 76%, transparent 77%), conic-gradient(var(--danger) calc(var(--p) * 1%), rgba(255,255,255,0.1) 0); }
-.modal h3.tcard-head { display: flex; justify-content: space-between; margin: 16px 0 8px; }
-.tcard-head span { color: var(--text); }
-.tcard-party { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
-.tcard-party > span { position: relative; aspect-ratio: 1; border-radius: 12px; background: rgba(255,255,255,0.06); display: grid; place-items: center; }
-.tcard-party > span.empty { background: rgba(255,255,255,0.025); }
+.tcard-name b { font-family: var(--font-title); font-size: 42px; line-height: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tcard-name small { font-family: var(--font-title); font-size: 20px; color: #e6eaf5; margin-left: -4px; align-self: flex-end; margin-bottom: 6px; }
+.tcard-edit { width: 44px; height: 44px; padding: 0; flex: none; border-radius: 10px; display: grid; place-items: center; cursor: pointer;
+  color: #e6eaf5; background: #1b2033; border: 2px solid #2b3148; box-shadow: 0 3px 0 #0b0e17; }
+.tcard-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tcard-facts > span, .tcard-dex, .tcard-stat, .tcard-region { background: rgba(255,255,255,0.05); border-radius: 14px; padding: 10px 14px; }
+.tcard-facts small, .tcard-stat small { display: block; color: var(--muted); font-size: 15px; }
+.tcard-facts b { font-size: 20px; }
+.tcard-dex { display: flex; align-items: center; gap: 14px; }
+.tcard-dex > span > b { font-size: 21px; }
+.tcard-dex small { display: block; color: #ffd84a; font-size: 15px; }
+.tcard-dex .shiny-mark { margin: 0; }
+/* vòng % Pokédex: viền dày, conic-gradient tô theo --p (0–100) */
+.tcard-ring { width: 70px; height: 70px; border-radius: 50%; display: grid; place-items: center; flex: none; font-size: 18px;
+  background: radial-gradient(closest-side, #1f2436 68%, transparent 69%), conic-gradient(var(--tcard-red) calc(var(--p) * 1%), #2b3148 0); }
+.tcard-sep { border: 0; height: 2px; margin: 18px 0 0; background: rgba(255,255,255,0.08); }
+.modal h3.tcard-head { display: flex; justify-content: space-between; margin: 14px 0 10px; color: #9aa3bb; font-size: 15px; letter-spacing: 0.14em; }
+.tcard-head span { color: #e6eaf5; letter-spacing: 0.04em; }
+.tcard-party { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
+.tcard-party > span { position: relative; aspect-ratio: 1; display: grid; place-items: center; border: 2px solid rgba(255,255,255,0.08);
+  border-radius: 14px 14px 14px 26px; }
+.tcard-party > span.empty { background: rgba(255,255,255,0.025); border-color: transparent; }
 .tcard-party img { width: 80%; height: 80%; object-fit: contain; image-rendering: pixelated; }
-.tcard-party b { position: absolute; left: 0; right: 0; bottom: 2px; text-align: center; font-size: 15px; text-shadow: 0 1px 0 #000, 0 0 3px #000; }
-.tcard-badges { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px; border-radius: 14px; background: rgba(255,255,255,0.04); }
-.tcard-badges > span { width: 40px; height: 40px; display: grid; place-items: center; }
-.tcard-badges .badge-ico { width: 32px; height: 32px; image-rendering: pixelated; }
-.tcard-badges > span:not(.got) > * { filter: grayscale(1) brightness(0.5); opacity: 0.5; }
-.tcard-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; }
-.tcard-stat { display: flex; align-items: center; gap: 10px; }
-.tcard-stat b { font-size: 19px; }
-.tcard-stat-ico { width: 40px; height: 40px; display: grid; place-items: center; flex: none; font-size: 24px; }
-.tcard-stat-ico img { max-width: 40px; max-height: 40px; image-rendering: pixelated; }
-.tcard-stat-ico .shiny-mark { margin: 0; font-size: 26px; line-height: 0; }
-.tcard-vs { font-family: var(--font-title); font-size: 24px; color: #ffcb05; text-shadow: 2px 2px 0 #c0392b; }
+.tcard-party b { position: absolute; left: 0; right: 0; bottom: 2px; text-align: center; font-size: 17px; text-shadow: 0 1px 0 #000, 0 0 3px #000; }
+/* huy hiệu xếp ô thoi so le hai hàng như hộp huy hiệu trong game */
+.tcard-badges { display: flex; justify-content: center; padding: 18px 10px 62px; border-radius: 14px; background: rgba(255,255,255,0.04); }
+.tcard-badges > span { width: 58px; height: 58px; margin: 0 8px; flex: none; display: grid; place-items: center; transform: rotate(45deg);
+  border-radius: 12px; border: 3px solid rgba(255,255,255,0.07); background: rgba(0,0,0,0.15); }
+.tcard-badges > span:nth-child(even) { margin-top: 44px; margin-bottom: -44px; }
+.tcard-badges > span > i { transform: rotate(-45deg); line-height: 0; }
+.tcard-badges .badge-ico { width: 36px; height: 36px; image-rendering: pixelated; }
+.tcard-badges > span:not(.got) > i { opacity: 0; }
+.tcard-badges > span.got { border-color: rgba(255,216,74,0.45); background: rgba(255,216,74,0.08); }
+.tcard-region { margin-bottom: 8px; }
+.tcard-region > span:first-child { display: flex; justify-content: space-between; font-size: 18px; }
+.tcard-region .bar { display: block; height: 12px; border-radius: 6px; margin: 10px 0 2px; background: #2b3148; }
+.tcard-region .bar > div { min-width: 12px; border-radius: 6px; background: var(--tcard-red); }
+.tcard-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tcard-stat { display: flex; align-items: center; gap: 12px; }
+.tcard-stat b { font-size: 22px; }
+.tcard-stat-ico { width: 48px; height: 48px; display: grid; place-items: center; flex: none; font-size: 28px; }
+.tcard-stat-ico img { max-width: 44px; max-height: 44px; image-rendering: pixelated; }
+.tcard-stat-ico .shiny-mark { margin: 0; font-size: 30px; line-height: 0; }
+.tcard-vs { font-family: var(--font-title); font-size: 30px; color: #ffcb05; text-shadow: 2px 2px 0 #c0392b; }
 .frame-list { display: flex; flex-direction: column; gap: 8px; }
 .frame-row { display: flex; align-items: center; gap: 12px; padding: 6px 12px; border-radius: 14px; background: rgba(255,255,255,0.05); border: 2px solid transparent; }
 .frame-row.worn { border-color: var(--accent); }
@@ -911,9 +946,12 @@ img[src*="/sprites/pokemon/"] { image-rendering: pixelated; }
 .frame-progress .bar { flex: 1; max-width: 240px; }
 @media (max-width: 640px) {
   .tcard-front { grid-template-columns: 1fr; }
-  .tcard-hero { min-height: 140px; }
-  .tcard-trainer { width: 100px; height: 100px; }
-  .modal-head .seg button { padding: 5px 7px; }
+  .tcard-modal .modal-head h2 { font-size: 26px; }
+  .tcard-toggle button { font-size: 15px; padding: 5px 10px; }
+  .tcard-name b { font-size: 32px; }
+  .tcard-grid { grid-template-columns: 1fr; }
+  .tcard-badges > span { width: 44px; height: 44px; margin: 0 4px; }
+  .tcard-badges > span:nth-child(even) { margin-top: 34px; margin-bottom: -34px; }
 }
 .tabs { display: flex; gap: 4px; background: rgba(0,0,0,0.25); border-radius: 14px; padding: 4px; margin-bottom: 12px; position: sticky; top: 66px; z-index: 2; }
 .tabs button { flex: 1; font: inherit; font-size: 13px; font-weight: 700; color: var(--muted); background: none; border: 0; padding: 8px 6px; border-radius: 10px; cursor: pointer; }

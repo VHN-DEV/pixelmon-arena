@@ -17,6 +17,8 @@
     { id: 'legend_keeper', name: 'Legend Keeper', desc: 'Catch a legendary Pokémon.', goal: (r) => [r.legendsCaught, 1] },
   ];
   const DEFAULT_FRAME = FRAMES[0];
+  // Khoảng số Pokédex quốc gia của từng vùng, cho mục "Pokédex theo vùng" (dạng vùng như Raichu Alola tính theo số của loài gốc)
+  const REGION_DEX = { 1: [1, 151], 2: [152, 251] };
 
   PG.TrainerCard = {
     FRAMES,
@@ -39,6 +41,12 @@
         legendsCaught: legends.filter(id => s.caught.includes(id)).length,
         legendsTotal: legends.length,
         badges: s.badges.length,
+        titles: Object.values(s.champions || {}).filter(Boolean).length,
+        regions: Object.values(PG.REGIONS).filter(R => REGION_DEX[R.id]).map(R => {
+          const [first, last] = REGION_DEX[R.id];
+          const ids = Object.keys(SPECIES).filter(id => SPECIES[id].dex >= first && SPECIES[id].dex <= last);
+          return { name: R.name, caught: ids.filter(id => s.caught.includes(id)).length, total: ids.length };
+        }),
       };
     },
 
