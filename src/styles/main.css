@@ -723,6 +723,10 @@ img[src*="/sprites/pokemon/"] { image-rendering: pixelated; }
 .ult-btn .ultfill { position: absolute !important; left: 0; top: 0; bottom: 0; width: 0; background: linear-gradient(90deg, rgba(255,203,5,0.25), rgba(255,203,5,0.55)); transition: width 0.2s; }
 .ult-btn.ready { background: linear-gradient(90deg, #ff5f6d, #ffc371, #7cf, #b28cff); background-size: 300% 100%; animation: ult-shine 1.6s linear infinite; color: #1a1a1a; text-shadow: none; box-shadow: 0 0 18px rgba(255,203,5,0.8); }
 @keyframes ult-shine { to { background-position: 300% 0; } }
+/* Hợp nhất đang bật: nút sáng xanh nước; nút chiêu đã ra lệnh mà Pokémon chưa tung thì viền trắng nhấp nháy */
+.bond-btn.on { background: linear-gradient(180deg, #5ec8ff, #2a7fd4); color: #fff; box-shadow: 0 0 16px rgba(94,200,255,0.8); }
+.move-btn.queued { outline: 3px solid #fff; outline-offset: 2px; animation: queued-blink 0.5s steps(2) infinite; }
+@keyframes queued-blink { 50% { outline-color: rgba(255,255,255,0.35); } }
 .bh-card .bar.meter { height: 5px; background: rgba(0,0,0,0.45); }
 .bh-card .meterfill { height: 100%; width: 0; border-radius: 5px; background: linear-gradient(90deg, #ffcb05, #ff8a3d); transition: width 0.2s; }
 .bh-card .meterfill.full { background: linear-gradient(90deg, #ff5f6d, #ffc371, #7cf, #b28cff); background-size: 300% 100%; animation: ult-shine 1.6s linear infinite; box-shadow: 0 0 8px rgba(255,203,5,0.8); }

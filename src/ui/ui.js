@@ -941,6 +941,7 @@
           <div class="bh-fight">
             <button class="btn act ult-btn" data-a="ult" title="Ultimate (U), needs a full meter"><i class="ultfill"></i><span>★ Ultimate</span> <kbd>U</kbd></button>
             <button class="btn act" data-a="dodge" title="Dodge roll (Tab): you can't be hit while rolling">⤴ Dodge <kbd>Tab</kbd></button>
+            <button class="btn act bond-btn" data-a="bond" title="Bond (G): fight as one and steer your Pokémon yourself. Off: it moves on its own and waits for your orders">◈ <span class="bond-label">Bond</span> <kbd>G</kbd></button>
           </div>
           <div class="bh-moves" id="bh-moves"></div>
           <div class="bh-actions">
@@ -1065,7 +1066,14 @@
       document.querySelectorAll('#bh-moves .move-btn').forEach(b => {
         b.querySelector('.cdfill').style.height = cdPct * 100 + '%';
         b.classList.toggle('cooling', cdPct > 0);
+        // chiêu đã ra lệnh, Pokémon đang áp sát hoặc chờ hết mệt để tung
+        b.classList.toggle('queued', !!p.command && p.command.i === +b.dataset.i);
       });
+      const bondBtn = document.querySelector('#battle-hud .bond-btn');
+      if (bondBtn && bondBtn.classList.contains('on') !== battle.bond) {
+        bondBtn.classList.toggle('on', battle.bond);
+        bondBtn.querySelector('.bond-label').textContent = battle.bond ? 'Bond ON' : 'Bond';
+      }
       const ballBtn = document.querySelector('#battle-hud [data-a="ball"]');
       if (ballBtn) {
         ballBtn.querySelector('.cdfill').style.height = (battle.ballCd / CONFIG.BALL_COOLDOWN) * 100 + '%';

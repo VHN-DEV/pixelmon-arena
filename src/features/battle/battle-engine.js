@@ -68,6 +68,14 @@
   // Lá chắn của huấn luyện viên: chiêu đánh tới chỗ trainer đứng thì bị chặn lại (trainer không có máu, chỉ là hình ảnh).
   const TRAINER_SHIELD_RADIUS = 52;      // đủ bao trọn hình trainer cao 96 px
   const TRAINER_SHIELD_LIFT = 42;        // tâm lá chắn ở giữa thân, cao hơn chân trainer
+  // Chế độ tự đánh (mặc định): Pokémon của người chơi tự di chuyển và né như AI, chỉ tung chiêu khi được ra lệnh.
+  // Muốn điều khiển thẳng thì bật Hợp nhất (như Satoshi và Gekkouga).
+  const PARTNER_AI_SKILL = 0.6;          // từ 0.5 trở lên AI mới biết lăn né
+  const PARTNER_CLOSE_IN = 70;           // lệnh cận chiến / lao tới / đòn vùng: áp sát tới khoảng này để ra đòn
+  // Bong bóng lời huấn luyện viên (cỡ chữ theo pixel màn hình để điện thoại vẫn đọc được)
+  const BUBBLE_TIME = 1.4, BUBBLE_POP_TIME = 0.12, BUBBLE_FADE_TIME = 0.2;
+  const BUBBLE_FONT = 17, BUBBLE_MIN_FONT = 13;
+  const TRAINER_HEAD_LIFT = 90;          // đỉnh đầu trainer (hình 32 px × 3) cách chân chừng này
   // Pokémon kiệt sức ngã gục (FAINT_FALL_T giây), nằm yên một lúc rồi huấn luyện viên mới thu về bằng tia đỏ
   const FAINT_FALL_T = 0.8, FAINT_LIE_T = 0.4;
   const FAINT_TILT = 1.4;                  // góc nằm nghiêng (rad, gần 80°)
@@ -84,6 +92,15 @@
   function stageMult(s) { return s >= 0 ? (2 + s) / 2 : 2 / (2 - s); }
 
   function isContact(mv) { return mv.kind === 'melee' || mv.kind === 'dash'; }
+
+  // Đối thủ cách dist có nằm trong tầm chiêu không; chiêu tăng/giảm chỉ số, hồi máu thì dùng ở đâu cũng được.
+  function isMoveInRange(mv, dist) {
+    if (mv.kind === 'melee') return dist < (mv.range || 80) + RADIUS * 2 + CONFIG.MELEE_LUNGE;
+    if (mv.kind === 'area') return dist < mv.radius + RADIUS;
+    if (mv.kind === 'dash') return dist < 320;
+    if (mv.kind === 'projectile' || mv.kind === 'strike') return dist < 520;
+    return true;
+  }
 
   // Contact-focused Pokemon (most damaging moves are melee/dash) get a speed bonus to close the gap.
   function isBrawler(mon) {
@@ -245,6 +262,7 @@
       // arena-fighter state
       this.roll = null; this.rollCd = 0;          // dodge roll { t, vx, vy }
       this.charge = null;                         // holding a move to charge it { i, t }
+      this.command = null;                        // chế độ tự đánh: chiêu đang chờ đủ tầm và hết mệt { i, charge }
       this.combo = 0; this.comboT = 0;            // consecutive hits landed
       this.meter = mon._meter || 0;               // special meter (0-100), kept when switching out
       this.statusT = STATUS_TICK_SECONDS;         // tới lần mất máu kế tiếp vì độc/bỏng
@@ -285,6 +303,9 @@
       this.state = 'fight'; // fight | choose | catching | over
       this.time = 0;
       this.ai = { think: 0, moveDelay: 0.6, strafe: 1, strafeT: 0 };
+      this.partnerAi = { think: 0, moveDelay: 0.6, strafe: 1, strafeT: 0 };   // AI di chuyển cho Pokémon người chơi khi tự đánh
+      this.bond = false;        // Hợp nhất: người chơi điều khiển thẳng Pokémon
+      this.bubbles = {};        // lời huấn luyện viên theo phía: { text, from, until }
       this.result = null;
 
       const lead = this.party.find(m => !m.fainted);
@@ -369,7 +390,43 @@
       this.fx.screenFlash(PG.TYPES[type].color, 0.45);
       this.fx.shake(10);
       PG.Audio.sfx('badge');
+      this.trainerSay(f.side, `${name}!`);
       return true;
+    }
+
+    // Người chơi bấm nút chiêu. Hợp nhất: tung ngay như điều khiển tay. Tự đánh: huấn luyện viên hô lệnh,
+    // Pokémon nhớ lệnh (lệnh mới thay lệnh cũ) và tung chiêu khi đủ tầm, hết mệt (followCommand).
+    orderMove(f, i, charge) {
+      if (this.bond) { this.useMove(f, i, charge); return; }
+      f.command = { i, charge };
+      this.trainerSay(f.side, `${MOVES[f.mon.moves[i]].name}!`);
+    }
+
+    followCommand(f) {
+      const command = f.command, target = this.enemy;
+      if (!command || f.cd > 0 || f.charge || f.dash || f.roll || f.stagger > 0 || target.mon.fainted) return;
+      if (!isMoveInRange(MOVES[f.mon.moves[command.i]], Math.hypot(target.x - f.x, target.y - f.y))) return;
+      f.command = null;
+      this.useMove(f, command.i, command.charge);
+    }
+
+    // Hợp nhất như Satoshi và Gekkouga: người chơi điều khiển thẳng Pokémon. Tắt thì Pokémon lại tự đánh, chờ lệnh.
+    toggleBond() {
+      const p = this.player;
+      this.bond = !this.bond;
+      p.command = null;
+      this.trainerSay('player', this.bond ? `${p.mon.name}, let's fight as one!` : `${p.mon.name}, I'm counting on you!`);
+      this.floatText(p.x, p.y - 70, this.bond ? 'BOND!' : 'AUTO', this.bond ? '#5ec8ff' : '#e0e0e0', 'big');
+      if (this.bond) { this.fx.screenFlash('#5ec8ff', 0.3); PG.Audio.sfx('levelUp'); }
+    }
+
+    // Lời huấn luyện viên trong bong bóng trên đầu (Pokémon hoang dã không có trainer thì thôi).
+    // Hô lại đúng câu đang hiện thì chỉ kéo dài thêm, không bật lại bong bóng.
+    trainerSay(side, text) {
+      if (!this.trainers[side]) return;
+      const current = this.bubbles[side];
+      const isRepeat = current && current.text === text && this.time < current.until;
+      this.bubbles[side] = { text, from: isRepeat ? current.from : this.time, until: this.time + BUBBLE_TIME };
     }
 
     // Tournament opponents can start with stat stages already raised.
@@ -479,6 +536,7 @@
         this.fx.chargeBurst(f, mv, charge);
         this.fx.shake(3 + charge * 5);
       }
+      this.trainerSay(f.side, `${MOVES[id].name}!`);
       this.floatText(f.x, f.y - 50, mv.name, PG.TYPES[mv.type].color);
       this.fx.cast(f, target, mv, ang);
       PG.Audio.sfx('move', mv);
@@ -832,7 +890,8 @@
       const summoning = p.summon || this.enemy.summon;   // nobody acts while a Poké Ball is in the air
       if (this.state === 'fight' && !p.mon.fainted && !this.pending && !summoning) {
         const a = p.stagger > 0 ? { x: 0, y: 0 } : I.axis();
-        if (!p.dash) {
+        // chỉ khi Hợp nhất người chơi mới tự đi; bình thường Pokémon tự di chuyển (updateAI bên dưới)
+        if (!p.dash && this.bond) {
           p.vx += (a.x * p.speed - p.vx) * Math.min(1, dt * 12 * p.grip);
           p.vy += (a.y * p.speed - p.vy) * Math.min(1, dt * 12);
         }
@@ -840,8 +899,9 @@
         for (let i = 0; i < 4; i++) {
           const tapped = I.consume('move' + i);
           if (p.charge || !MOVES[p.mon.moves[i]]) continue;   // empty slot: nothing to use or charge
-          if (I.held('move' + i)) { if (p.cd <= 0 && !p.roll && p.stagger <= 0 && !p.dash) p.charge = { i, t: 0, full: false }; }
-          else if (tapped) this.useMove(p, i);
+          // đang mệt thì chưa gồng được: lệnh vẫn được ghi nhận (Hợp nhất thì useMove tự từ chối như trước)
+          if (I.held('move' + i) && p.cd <= 0 && !p.roll && p.stagger <= 0 && !p.dash) p.charge = { i, t: 0, full: false };
+          else if (tapped) this.orderMove(p, i, 0);
         }
         if (p.charge) {
           p.charge.t += dt;
@@ -849,9 +909,11 @@
           if (!I.held('move' + p.charge.i)) {
             const lvl = Math.max(0, Math.min(1, (p.charge.t - 0.15) / CHARGE_FULL));
             const i = p.charge.i; p.charge = null;
-            this.useMove(p, i, lvl);
+            this.orderMove(p, i, lvl);
           }
         }
+        if (!this.bond) this.followCommand(p);
+        if (I.consume('bond')) this.toggleBond();
         // dodge roll, ultimate
         if (I.consume('dodge')) this.startRoll(p, a.x, a.y);
         if (I.consume('pixel')) { PG.setBattlePixel(!PG.battlePixel()); this.log(PG.battlePixel() ? 'Pixel-art battle view' : 'Smooth battle view'); }
@@ -864,7 +926,8 @@
         I.clear();
       }
 
-      if (this.state === 'fight' && !this.enemy.mon.fainted && !this.pending && !summoning) this.updateAI(dt);
+      if (this.state === 'fight' && !this.enemy.mon.fainted && !this.pending && !summoning) this.updateAI(dt, this.enemy, p, this.ai, this.aiSkill, false);
+      if (this.state === 'fight' && !this.bond && !p.mon.fainted && !this.pending && !summoning) this.updateAI(dt, p, this.enemy, this.partnerAi, PARTNER_AI_SKILL, true);
 
       for (const f of [this.player, this.enemy]) {
         if (f.summon) {
@@ -932,7 +995,8 @@
           }
         } else {
           f.x += f.vx * dt; f.y += f.vy * dt;
-          if (f !== this.player || this.state !== 'fight') { const damping = f.grip < 1 ? ICE_DAMPING : 0.9; f.vx *= damping; f.vy *= damping; }
+          // Pokémon do AI lái (kể cả của người chơi khi tự đánh) giảm tốc dần; Hợp nhất thì vận tốc theo đúng cần điều khiển
+          if (f !== this.player || this.state !== 'fight' || !this.bond) { const damping = f.grip < 1 ? ICE_DAMPING : 0.9; f.vx *= damping; f.vy *= damping; }
         }
         if (Math.abs(f.vx) > 5) f.facing = Math.atan2(f.vy, f.vx);
         f.x = Math.max(RADIUS, Math.min(ARENA_W - RADIUS, f.x));
@@ -1354,10 +1418,10 @@
     }
 
     // ---------- AI ----------
-    updateAI(dt) {
-      const e = this.enemy, p = this.player, ai = this.ai;
+    // e: Pokémon do AI lái, p: đối thủ của nó. isPartner: Pokémon của người chơi ở chế độ tự đánh — dùng chung phần né
+    // và di chuyển, nhưng chỉ tung chiêu theo lệnh (followCommand), không tự chọn chiêu, gồng hay tung tuyệt chiêu.
+    updateAI(dt, e, p, ai, skill, isPartner) {
       if (e.dash || e.roll || e.stagger > 0) return;
-      const skill = this.aiSkill;
       const dist = Math.hypot(p.x - e.x, p.y - e.y);
       const toP = Math.atan2(p.y - e.y, p.x - e.x);
       const smart = skill >= 0.5; // gym leaders, tournament trainers, legendaries
@@ -1391,12 +1455,12 @@
       if (e.roll) return;
 
       // ---------- ultimate: fire it when you are tired, stunned or cornered ----------
-      if (e.meter >= 100 && !p.roll && e.cd <= 0 && (p.cd > 0.4 || p.stagger > 0 || Math.random() < 0.01 + skill * 0.01)) {
+      if (!isPartner && e.meter >= 100 && !p.roll && e.cd <= 0 && (p.cd > 0.4 || p.stagger > 0 || Math.random() < 0.01 + skill * 0.01)) {
         if (this.useUltimate(e)) return;
       }
 
-      // ---------- charging a move ----------
-      if (e.charge) {
+      // ---------- charging a move ---------- (người chơi tự gồng bằng nút, AI không thả hộ)
+      if (e.charge && !isPartner) {
         e.charge.t += dt;
         if (e.charge.t >= e.charge.hold || dist < 110) {
           const lvl = Math.max(0, Math.min(1, (e.charge.t - 0.15) / CHARGE_FULL)), i = e.charge.i;
@@ -1412,6 +1476,8 @@
       let preferred = hasRanged && (!hasMelee || e.mon.hp < e.mon.maxHp * 0.4) ? 260 : 90;
       if (punish) preferred = hasMelee ? 70 : 200;           // move in for the punish
       else if (smart && e.cd > 0.6 && !e.brawler) preferred = Math.max(preferred, 230); // back off while tired
+      const command = isPartner && e.command && MOVES[e.mon.moves[e.command.i]];
+      if (command && ['melee', 'dash', 'area'].includes(command.kind)) preferred = PARTNER_CLOSE_IN;
 
       let mx = 0, my = 0;
       // approach / keep distance
@@ -1462,7 +1528,7 @@
       }
 
       // attack decisions
-      if (e.charge) return;
+      if (isPartner || e.charge) return;
       if (e.cd > 0) { ai.think = (punish ? 0.02 : 0.15) + (1 - skill) * 0.6 * Math.random(); return; }
       ai.think -= dt;
       if (ai.think > 0) return;
@@ -1502,11 +1568,7 @@
           const eff = PG.effectiveness(m.type, p.mon.types);
           const stab = e.mon.types.includes(m.type) ? 1.5 : 1;
           score = m.power * eff * stab * (m.count ? 1.2 : 1) / Math.sqrt(m.recharge || 1);
-          const inRange =
-            m.kind === 'melee' ? dist < (m.range || 80) + RADIUS * 2 + CONFIG.MELEE_LUNGE :
-            m.kind === 'area' ? dist < m.radius + RADIUS :
-            m.kind === 'dash' ? dist < 320 : dist < 520;
-          if (!inRange) score *= 0.05;
+          if (!isMoveInRange(m, dist)) score *= 0.05;
           if (lastKind && m.power > 0 && contact(m.kind) !== contact(lastKind)) score *= 1.15;   // switch styles
         }
         // don't repeat yourself: the last move is less attractive, a third time in a row much less
@@ -1625,6 +1687,7 @@
       for (const [f, hop, col] of this.tagQueue) this.drawTag(ctx, f, hop, col);
       this.drawTexts(ctx);
       ctx.restore();
+      this.drawTrainerBubbles(ctx, L, vw);
 
       if (this.cinematic) this.drawCinematic(ctx, vw, vh);
       if (this.introT > 0) this.drawIntro(ctx, vw, vh);
@@ -1980,6 +2043,14 @@
         ctx.fillStyle = g;
         ctx.beginPath(); ctx.arc(f.x, f.y - 8, 80, 0, Math.PI * 2); ctx.fill();
       }
+      // Hợp nhất: quầng nước xanh cuộn quanh Pokémon của người chơi
+      if (this.bond && f === this.player && !f.mon.fainted) {
+        const pulse = 0.5 + 0.5 * Math.sin(this.time * 6);
+        const g = ctx.createRadialGradient(f.x, f.y - 8, 12, f.x, f.y - 8, 64 + pulse * 8);
+        g.addColorStop(0, `rgba(94,200,255,${0.3 + pulse * 0.2})`); g.addColorStop(1, 'rgba(94,200,255,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(f.x, f.y - 8, 72, 0, Math.PI * 2); ctx.fill();
+      }
       // ultimate ready: a shimmering rainbow aura
       if (f.meter >= 100 && !f.mon.fainted) {
         const t = this.time;
@@ -2151,6 +2222,34 @@
       ctx.lineWidth = 2;
       ctx.beginPath(); ctx.moveTo(x + w * 0.2, y + h * 0.5); ctx.lineTo(x + w * 0.55, y + h * 0.15); ctx.stroke();
       ctx.restore();
+    }
+
+    // Bong bóng lời huấn luyện viên, mũi chỉ xuống đầu trainer; vẽ theo pixel màn hình và không tràn ra ngoài khung hình.
+    drawTrainerBubbles(ctx, L, vw) {
+      const fontSize = Math.round(Math.max(BUBBLE_MIN_FONT, BUBBLE_FONT * L.scale));
+      for (const side of ['player', 'enemy']) {
+        const bubble = this.bubbles[side], tr = this.trainers[side];
+        if (!bubble || !tr || this.time >= bubble.until) continue;
+        ctx.save();
+        ctx.font = `900 italic ${fontSize}px system-ui, sans-serif`;
+        const width = ctx.measureText(bubble.text).width + fontSize * 1.4, height = fontSize * 1.8, tail = fontSize * 0.6;
+        const tipX = L.x + tr.x * L.scale, tipY = L.y + (tr.y - TRAINER_HEAD_LIFT) * L.scale;
+        const centerX = Math.max(width / 2 + 4, Math.min(vw - width / 2 - 4, tipX)), bottom = tipY - tail;
+        const tailX = Math.max(centerX - width / 2 + height / 2, Math.min(centerX + width / 2 - height / 2, tipX));
+        // bật ra từ mũi bong bóng, mờ dần lúc sắp tắt
+        const pop = 0.5 + 0.5 * Math.min(1, (this.time - bubble.from) / BUBBLE_POP_TIME);
+        ctx.globalAlpha = Math.min(1, (bubble.until - this.time) / BUBBLE_FADE_TIME);
+        ctx.translate(tipX, tipY); ctx.scale(pop, pop); ctx.translate(-tipX, -tipY);
+        ctx.beginPath();
+        ctx.roundRect(centerX - width / 2, bottom - height, width, height, height / 2);
+        ctx.moveTo(tailX - tail, bottom - 1); ctx.lineTo(tipX, tipY); ctx.lineTo(tailX + tail, bottom - 1);
+        // viền vẽ trước rồi tô trắng đè lên, để chỗ nối đuôi với thân bong bóng liền một khối
+        ctx.lineJoin = 'round'; ctx.lineWidth = 5; ctx.strokeStyle = '#1b1f2e'; ctx.stroke();
+        ctx.fillStyle = '#ffffff'; ctx.fill();
+        ctx.fillStyle = '#1b1f2e'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(bubble.text, centerX, bottom - height / 2 + 1);
+        ctx.restore();
+      }
     }
 
     // Trainers at the ends of the field (overworld sheet, 3x), in their step frame just after a throw.
