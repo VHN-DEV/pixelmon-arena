@@ -109,8 +109,8 @@ roster.forEach((x, i) => {
   const from = prevo[id];
   const sp = {
     dex: x.num, name: x.name, types: x.types,
-    // the game has one attack and one defence stat: the better attack, the average defence
-    base: { hp: s.hp, atk: Math.max(s.atk, s.spa), def: Math.round((s.def + s.spd) / 2), spd: s.spe },
+    // đủ 6 chỉ số như bản gốc; trong game khoá spd là Tốc độ (s.spe), Sp. Def của nguồn (s.spd) thành spDef
+    base: { hp: s.hp, atk: s.atk, def: s.def, spAtk: s.spa, spDef: s.spd, spd: s.spe },
     exp: Math.round(bst * (LEGENDARY.has(x.num) ? 0.5 : evo ? 0.22 : 0.42)),
     learnset: learnset(x, from && typesOf[from].includes('water')),
     ...(evo && { evolves: typeof evo[1] === 'string' ? { item: evo[1], into: evo[0] } : { level: evo[1], into: evo[0] } }),

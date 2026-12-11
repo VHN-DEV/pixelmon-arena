@@ -245,7 +245,7 @@
       this.grip = 1;        // độ bám mặt đất (< 1 khi đứng trên băng)
       this.facing = side === 'player' ? 0 : Math.PI;
       this.cd = 0; this.cdMax = 1;
-      this.stages = { atk: 0, def: 0, spd: 0 };
+      this.stages = { atk: 0, def: 0, spAtk: 0, spDef: 0, spd: 0 };
       this.dash = null;     // { vx, vy, t, move, hit, reach, lunge }
       this.flash = 0;       // hit flash
       this.stagger = 0;     // can't move or attack while > 0 (after taking a contact hit)
@@ -275,6 +275,8 @@
     }
     get atk() { return this.mon.atk * stageMult(this.stages.atk); }
     get def() { return this.mon.def * stageMult(this.stages.def); }
+    get spAtk() { return this.mon.spAtk * stageMult(this.stages.spAtk); }
+    get spDef() { return this.mon.spDef * stageMult(this.stages.spDef); }
   }
 
   class Battle {
@@ -378,7 +380,8 @@
       const target = f === this.player ? this.enemy : this.player;
       if (f.meter < 100 || f.roll || f.dash || f.stagger > 0 || f.mon.fainted || target.mon.fainted) return false;
       const type = f.mon.types[0], [name, look] = ULTS[type] || ULTS.normal;
-      const mv = { id: look, name, type, power: 150, kind: 'strike', radius: 155, delay: 0.6, ult: true,
+      // chiêu tối thượng không có chiêu gốc để lấy loại, nên dùng chỉ số tấn công cao hơn của con này
+      const mv = { id: look, name, type, power: 150, kind: 'strike', radius: 155, delay: 0.6, ult: true, special: f.mon.spAtk > f.mon.atk,
         hazard: type === 'fire' || type === 'poison' ? { kind: type, dur: 3, r: 110, pct: 0.02 } : undefined };
       f.meter = 0; f.mon._meter = 0; f.charge = null;
       f.cd = f.cdMax = 1.2;
@@ -647,7 +650,9 @@
       const eff = PG.effectiveness(mv.type, target.mon.types);
       const stab = attacker.mon.types.includes(mv.type) ? 1.5 : 1;
       const L = attacker.mon.level;
-      const base = (((2 * L) / 5 + 2) * mv.power * (attacker.atk / target.def)) / 50 + 2;
+      // như bản gốc: chiêu Vật lý lấy Attack đánh vào Defense, chiêu Đặc biệt lấy Sp. Atk đánh vào Sp. Def
+      const statRatio = mv.special ? attacker.spAtk / target.spDef : attacker.atk / target.def;
+      const base = (((2 * L) / 5 + 2) * mv.power * statRatio) / 50 + 2;
       const dmg = eff === 0 ? 0 : Math.max(1, Math.round(base * stab * eff * scale * (0.85 + Math.random() * 0.15)));
       target.mon.hp = Math.max(0, target.mon.hp - dmg);
       target.flash = 0.2;

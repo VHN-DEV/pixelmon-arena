@@ -485,17 +485,16 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
 .pd-item { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: rgba(0,0,0,0.18); border-radius: 12px; padding: 8px 10px; }
 .pd-item .shop-info p { margin: 0; }
 
-/* chỉ số: radar + bảng (tên, thanh theo chỉ số gốc của loài, chỉ số thật, IV) */
-.pd-radar { display: block; width: 100%; max-width: 260px; margin: -4px auto 6px; overflow: visible; }
-.pd-radar .ring { fill: none; stroke: rgba(255,255,255,0.14); }
-.pd-radar line { stroke: rgba(255,255,255,0.12); }
-.pd-radar .shape { fill: color-mix(in srgb, var(--c) 45%, transparent); stroke: var(--c); stroke-width: 2; stroke-linejoin: round; }
-.pd-radar text { fill: #fff; font-size: 11px; font-weight: 800; }
-.pd-radar .k { fill: var(--muted); font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; }
+/* chỉ số: lục giác + bảng 6 chỉ số của con này (tên, thanh, chỉ số, IV) */
+.pd-hex { display: block; width: 100%; max-width: 210px; margin: -6px auto 6px; overflow: visible; }
+.pd-hex .ring { fill: none; stroke: rgba(255,255,255,0.14); }
+.pd-hex line { stroke: rgba(255,255,255,0.12); }
+.pd-hex .shape { fill: color-mix(in srgb, var(--c) 30%, transparent); stroke: var(--c); stroke-width: 1.5; stroke-linejoin: round; }
+.pd-hex text { fill: #fff; font-size: 11px; font-weight: 800; }
+.pd-hex .k { font-size: 9px; font-weight: 800; letter-spacing: 0.04em; }
 .pd-stats { display: grid; grid-template-columns: auto 1fr auto auto; gap: 6px 10px; align-items: center; font-size: 13px; }
 .pd-stats > span:nth-child(4n+1) { color: var(--muted); }
 .pd-stats .bar { margin: 0; }
-.pd-stats .bar > div { background: linear-gradient(90deg, #5ec8ff, #b4f0ff); }
 .pd-stats b { text-align: right; }
 .pd-stats small { color: var(--muted); font-size: 11px; }
 .pd-stats .pd-total { padding-top: 6px; border-top: 1px solid rgba(255,255,255,0.1); font-weight: 800; color: var(--text) !important; }
@@ -507,6 +506,10 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
 .pd-move-info { --c: #888; border-color: color-mix(in srgb, var(--c) 55%, transparent); box-shadow: 0 0 22px color-mix(in srgb, var(--c) 25%, transparent); }
 .pd-move-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
 .pd-move-head h3 { margin: 0; flex: 1; color: #fff; font-size: 17px; text-transform: none; letter-spacing: 0; }
+/* loại chiêu như bản gốc: Vật lý cam đỏ, Đặc biệt xanh, Status xám */
+.pd-category { padding: 2px 8px; border-radius: 999px; font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: #fff; background: #8a8f98; }
+.pd-category.physical { background: #e0603a; }
+.pd-category.special { background: #4f7fe0; }
 .pd-close { width: 28px; height: 28px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.2); background: rgba(0,0,0,0.25); color: #fff; cursor: pointer; }
 .pd-move-art { position: relative; height: 110px; border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='27.71' height='48'%3E%3Cpath d='M13.86 0L27.71 8V24L13.86 32L0 24V8ZM13.86 32V48' fill='none' stroke='%23fff' stroke-opacity='.14'/%3E%3C/svg%3E") 0 0 / 27.71px 48px,

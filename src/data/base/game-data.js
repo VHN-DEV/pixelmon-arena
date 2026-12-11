@@ -165,6 +165,7 @@ PG.effectiveness = function (moveType, defTypes) {
 //   only hurts the other side, and Poison / Fire types are immune to their own kind.
 // status: { kind: 'poison'|'burn'|'freeze', chance }: trạng thái gây ra khi trúng, tỉ lệ của bản gốc (battle-engine.js, inflictStatus).
 // pp: uses per battle (default from PG.movePP). recoil: fraction of damage dealt taken by the user.
+// special: chiêu Đặc biệt theo loại của bản gốc (Sp. Atk đánh vào Sp. Def); không ghi là chiêu Vật lý (Attack đánh vào Defense).
 // recharge: cooldown multiplier for heavy moves (Hyper Beam must recharge, big instant areas and heals are slow).
 PG.MOVES = {
   tackle:        { name: 'Tackle',        type: 'normal',   power: 40,  kind: 'melee' },
@@ -173,8 +174,8 @@ PG.MOVES = {
   bite:          { name: 'Bite',          type: 'normal',   power: 60,  kind: 'melee' },
   hyper_fang:    { name: 'Hyper Fang',    type: 'normal',   power: 80,  kind: 'melee' },
   body_slam:     { name: 'Body Slam',     type: 'normal',   power: 80,  kind: 'dash', dashSpeed: 650 },
-  swift:         { name: 'Swift',         type: 'normal',   power: 60,  kind: 'projectile', speed: 420, homing: true, size: 9 },
-  hyper_beam:    { name: 'Hyper Beam',    type: 'normal',   power: 120, kind: 'projectile', speed: 620, size: 16, recharge: 1.6 },
+  swift:         { name: 'Swift',         type: 'normal',   power: 60,  kind: 'projectile', special: true, speed: 420, homing: true, size: 9 },
+  hyper_beam:    { name: 'Hyper Beam',    type: 'normal',   power: 120, kind: 'projectile', special: true, speed: 620, size: 16, recharge: 1.6 },
   growl:         { name: 'Growl',         type: 'normal',   power: 0,   kind: 'debuff', stat: 'atk', stages: -1 },
   harden:        { name: 'Harden',        type: 'normal',   power: 0,   kind: 'buff', stat: 'def', stages: 1 },
   recover:       { name: 'Recover',       type: 'normal',   power: 0,   kind: 'heal', amount: 0.3, recharge: 2, pp: 5 },
@@ -182,32 +183,32 @@ PG.MOVES = {
   // Used automatically once every move is out of PP. Hurts the user too.
   struggle:      { name: 'Struggle',      type: 'normal',   power: 50,  kind: 'melee', recoil: 0.25, pp: Infinity },
 
-  ember:         { name: 'Ember',         type: 'fire',     power: 40,  kind: 'projectile', speed: 480, size: 9, status: { kind: 'burn', chance: 0.1 } },
+  ember:         { name: 'Ember',         type: 'fire',     power: 40,  kind: 'projectile', special: true, speed: 480, size: 9, status: { kind: 'burn', chance: 0.1 } },
   fire_fang:     { name: 'Fire Fang',     type: 'fire',     power: 65,  kind: 'melee', status: { kind: 'burn', chance: 0.1 } },
-  flamethrower:  { name: 'Flamethrower',  type: 'fire',     power: 90,  kind: 'projectile', speed: 560, size: 13, count: 3, spread: 0.12, status: { kind: 'burn', chance: 0.1 } },
-  fire_spin:     { name: 'Fire Spin',     type: 'fire',     power: 55,  kind: 'area', radius: 130 },
+  flamethrower:  { name: 'Flamethrower',  type: 'fire',     power: 90,  kind: 'projectile', special: true, speed: 560, size: 13, count: 3, spread: 0.12, status: { kind: 'burn', chance: 0.1 } },
+  fire_spin:     { name: 'Fire Spin',     type: 'fire',     power: 55,  kind: 'area', special: true, radius: 130 },
   // Fire Blast: the classic five-armed "大" flame, shot from the user; it only hits if it touches the target.
-  fire_blast:    { name: 'Fire Blast',    type: 'fire',     power: 110, kind: 'projectile', speed: 400, size: 20, hazard: { kind: 'fire', dur: 2.5, r: 65, pct: 0.02 }, status: { kind: 'burn', chance: 0.1 } },
+  fire_blast:    { name: 'Fire Blast',    type: 'fire',     power: 110, kind: 'projectile', special: true, speed: 400, size: 20, hazard: { kind: 'fire', dur: 2.5, r: 65, pct: 0.02 }, status: { kind: 'burn', chance: 0.1 } },
 
-  water_gun:     { name: 'Water Gun',     type: 'water',    power: 40,  kind: 'projectile', speed: 480, size: 9 },
-  bubble_beam:   { name: 'Bubble Beam',   type: 'water',    power: 65,  kind: 'projectile', speed: 400, size: 8, count: 3, spread: 0.25 },
-  surf:          { name: 'Surf',          type: 'water',    power: 85,  kind: 'area', radius: 145, recharge: 1.3 },
+  water_gun:     { name: 'Water Gun',     type: 'water',    power: 40,  kind: 'projectile', special: true, speed: 480, size: 9 },
+  bubble_beam:   { name: 'Bubble Beam',   type: 'water',    power: 65,  kind: 'projectile', special: true, speed: 400, size: 8, count: 3, spread: 0.25 },
+  surf:          { name: 'Surf',          type: 'water',    power: 85,  kind: 'area', special: true, radius: 145, recharge: 1.3 },
   // Swim also lets you cross water in the overworld (any party Pokémon that knows it carries you).
   swim:          { name: 'Swim',          type: 'water',    power: 55,  kind: 'dash', dashSpeed: 850 },
-  hydro_pump:    { name: 'Hydro Pump',    type: 'water',    power: 110, kind: 'projectile', speed: 380, size: 20 },
+  hydro_pump:    { name: 'Hydro Pump',    type: 'water',    power: 110, kind: 'projectile', special: true, speed: 380, size: 20 },
 
   vine_whip:     { name: 'Vine Whip',     type: 'grass',    power: 45,  kind: 'melee', range: 120 },
   razor_leaf:    { name: 'Razor Leaf',    type: 'grass',    power: 55,  kind: 'projectile', speed: 520, size: 7, count: 3, spread: 0.3 },
-  mega_drain:    { name: 'Mega Drain',    type: 'grass',    power: 45,  kind: 'projectile', speed: 420, size: 10, drain: 0.5 },
-  solar_beam:    { name: 'Solar Beam',    type: 'grass',    power: 120, kind: 'projectile', speed: 330, size: 22 },
+  mega_drain:    { name: 'Mega Drain',    type: 'grass',    power: 45,  kind: 'projectile', special: true, speed: 420, size: 10, drain: 0.5 },
+  solar_beam:    { name: 'Solar Beam',    type: 'grass',    power: 120, kind: 'projectile', special: true, speed: 330, size: 22 },
 
-  thunder_shock: { name: 'Thunder Shock', type: 'electric', power: 40,  kind: 'projectile', speed: 560, size: 8 },
+  thunder_shock: { name: 'Thunder Shock', type: 'electric', power: 40,  kind: 'projectile', special: true, speed: 560, size: 8 },
   spark:         { name: 'Spark',         type: 'electric', power: 65,  kind: 'dash', dashSpeed: 800 },
-  thunderbolt:   { name: 'Thunderbolt',   type: 'electric', power: 90,  kind: 'projectile', speed: 650, size: 12 },
-  thunder:       { name: 'Thunder',       type: 'electric', power: 110, kind: 'strike', radius: 75, delay: 0.7 },
+  thunderbolt:   { name: 'Thunderbolt',   type: 'electric', power: 90,  kind: 'projectile', special: true, speed: 650, size: 12 },
+  thunder:       { name: 'Thunder',       type: 'electric', power: 110, kind: 'strike', special: true, radius: 75, delay: 0.7 },
 
-  ice_beam:      { name: 'Ice Beam',      type: 'ice',      power: 90,  kind: 'projectile', speed: 560, size: 12, status: { kind: 'freeze', chance: 0.1 } },
-  aurora_beam:   { name: 'Aurora Beam',   type: 'ice',      power: 65,  kind: 'projectile', speed: 500, size: 10 },
+  ice_beam:      { name: 'Ice Beam',      type: 'ice',      power: 90,  kind: 'projectile', special: true, speed: 560, size: 12, status: { kind: 'freeze', chance: 0.1 } },
+  aurora_beam:   { name: 'Aurora Beam',   type: 'ice',      power: 65,  kind: 'projectile', special: true, speed: 500, size: 10 },
 
   karate_chop:   { name: 'Karate Chop',   type: 'fighting', power: 50,  kind: 'melee' },
   low_kick:      { name: 'Low Kick',      type: 'fighting', power: 65,  kind: 'melee' },
@@ -215,38 +216,38 @@ PG.MOVES = {
   bulk_up:       { name: 'Bulk Up',       type: 'fighting', power: 0,   kind: 'buff', stat: 'atk', stages: 1 },
 
   poison_sting:  { name: 'Poison Sting',  type: 'poison',   power: 30,  kind: 'projectile', speed: 520, size: 6, status: { kind: 'poison', chance: 0.3 } },
-  acid:          { name: 'Acid',          type: 'poison',   power: 45,  kind: 'projectile', speed: 420, size: 10, count: 2, spread: 0.2, hazard: { kind: 'poison', dur: 2, r: 40, pct: 0.02 } },
-  sludge_bomb:   { name: 'Sludge Bomb',   type: 'poison',   power: 90,  kind: 'strike', radius: 80, delay: 0.8, hazard: { kind: 'poison', dur: 2.5, r: 75, pct: 0.02 }, status: { kind: 'poison', chance: 0.3 } },
+  acid:          { name: 'Acid',          type: 'poison',   power: 45,  kind: 'projectile', special: true, speed: 420, size: 10, count: 2, spread: 0.2, hazard: { kind: 'poison', dur: 2, r: 40, pct: 0.02 } },
+  sludge_bomb:   { name: 'Sludge Bomb',   type: 'poison',   power: 90,  kind: 'strike', special: true, radius: 80, delay: 0.8, hazard: { kind: 'poison', dur: 2.5, r: 75, pct: 0.02 }, status: { kind: 'poison', chance: 0.3 } },
 
   sand_attack:   { name: 'Sand Attack',   type: 'ground',   power: 0,   kind: 'debuff', stat: 'spd', stages: -1 },
-  mud_slap:      { name: 'Mud-Slap',      type: 'ground',   power: 40,  kind: 'projectile', speed: 460, size: 10 },
+  mud_slap:      { name: 'Mud-Slap',      type: 'ground',   power: 40,  kind: 'projectile', special: true, speed: 460, size: 10 },
   dig:           { name: 'Dig',           type: 'ground',   power: 80,  kind: 'strike', radius: 65, delay: 1.0 },
   earthquake:    { name: 'Earthquake',    type: 'ground',   power: 90,  kind: 'area', radius: 150, recharge: 1.5 },
 
-  gust:          { name: 'Gust',          type: 'flying',   power: 40,  kind: 'projectile', speed: 460, size: 12 },
+  gust:          { name: 'Gust',          type: 'flying',   power: 40,  kind: 'projectile', special: true, speed: 460, size: 12 },
   wing_attack:   { name: 'Wing Attack',   type: 'flying',   power: 60,  kind: 'melee', range: 95 },
   aerial_ace:    { name: 'Aerial Ace',    type: 'flying',   power: 65,  kind: 'dash', dashSpeed: 950 },
-  hurricane:     { name: 'Hurricane',     type: 'flying',   power: 95,  kind: 'area', radius: 150, recharge: 1.5 },
+  hurricane:     { name: 'Hurricane',     type: 'flying',   power: 95,  kind: 'area', special: true, radius: 150, recharge: 1.5 },
 
-  confusion:     { name: 'Confusion',     type: 'psychic',  power: 50,  kind: 'projectile', speed: 440, size: 11, homing: true },
-  psybeam:       { name: 'Psybeam',       type: 'psychic',  power: 65,  kind: 'projectile', speed: 560, size: 11 },
-  psychic:       { name: 'Psychic',       type: 'psychic',  power: 90,  kind: 'strike', radius: 80, delay: 0.7 },
+  confusion:     { name: 'Confusion',     type: 'psychic',  power: 50,  kind: 'projectile', special: true, speed: 440, size: 11, homing: true },
+  psybeam:       { name: 'Psybeam',       type: 'psychic',  power: 65,  kind: 'projectile', special: true, speed: 560, size: 11 },
+  psychic:       { name: 'Psychic',       type: 'psychic',  power: 90,  kind: 'strike', special: true, radius: 80, delay: 0.7 },
 
   string_shot:   { name: 'String Shot',   type: 'bug',      power: 0,   kind: 'debuff', stat: 'spd', stages: -2 },
   bug_bite:      { name: 'Bug Bite',      type: 'bug',      power: 60,  kind: 'melee' },
   leech_life:    { name: 'Leech Life',    type: 'bug',      power: 60,  kind: 'melee', drain: 0.5 },
-  signal_beam:   { name: 'Signal Beam',   type: 'bug',      power: 75,  kind: 'projectile', speed: 500, size: 11 },
+  signal_beam:   { name: 'Signal Beam',   type: 'bug',      power: 75,  kind: 'projectile', special: true, speed: 500, size: 11 },
 
   rock_throw:    { name: 'Rock Throw',    type: 'rock',     power: 50,  kind: 'projectile', speed: 400, size: 13 },
   rock_slide:    { name: 'Rock Slide',    type: 'rock',     power: 75,  kind: 'strike', radius: 90, delay: 0.85 },
   stone_edge:    { name: 'Stone Edge',    type: 'rock',     power: 100, kind: 'projectile', speed: 520, size: 15, count: 2, spread: 0.15 },
 
   lick:          { name: 'Lick',          type: 'ghost',    power: 30,  kind: 'melee' },
-  night_shade:   { name: 'Night Shade',   type: 'ghost',    power: 60,  kind: 'strike', radius: 70, delay: 0.6 },
-  shadow_ball:   { name: 'Shadow Ball',   type: 'ghost',    power: 80,  kind: 'projectile', speed: 430, size: 15, homing: true },
+  night_shade:   { name: 'Night Shade',   type: 'ghost',    power: 60,  kind: 'strike', special: true, radius: 70, delay: 0.6 },
+  shadow_ball:   { name: 'Shadow Ball',   type: 'ghost',    power: 80,  kind: 'projectile', special: true, speed: 430, size: 15, homing: true },
 
-  dragon_rage:   { name: 'Dragon Rage',   type: 'dragon',   power: 60,  kind: 'projectile', speed: 480, size: 13 },
-  dragon_pulse:  { name: 'Dragon Pulse',  type: 'dragon',   power: 90,  kind: 'projectile', speed: 520, size: 15 },
+  dragon_rage:   { name: 'Dragon Rage',   type: 'dragon',   power: 60,  kind: 'projectile', special: true, speed: 480, size: 13 },
+  dragon_pulse:  { name: 'Dragon Pulse',  type: 'dragon',   power: 90,  kind: 'projectile', special: true, speed: 520, size: 15 },
 };
 
 // Species (PG.SPECIES) come from src/data/pokemon/roster.js, generated by tools/import-pbranked.mjs.

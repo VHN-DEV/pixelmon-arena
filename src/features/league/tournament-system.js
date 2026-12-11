@@ -38,15 +38,20 @@
     return order;
   }
 
+  // Tổng 6 chỉ số gốc (BST) như bản gốc
+  const baseTotal = (b) => b.hp + b.atk + b.def + b.spAtk + b.spDef + b.spd;
+  // loài có BST từ mức này trở xuống quá yếu để vào giải; 380 giữ đúng nhóm loài như cách cộng 4 chỉ số trước đây
+  const MIN_POOL_BASE_TOTAL = 380;
+
   // Fully evolved, non-legendary species, optionally of one type.
   function pool(type) {
     return Object.entries(SPECIES)
-      .filter(([, s]) => !s.legendary && !s.evolves && (!type || s.types.includes(type)) && s.base.hp + s.base.atk + s.base.def + s.base.spd > 260)
+      .filter(([, s]) => !s.legendary && !s.evolves && (!type || s.types.includes(type)) && baseTotal(s.base) > MIN_POOL_BASE_TOTAL)
       .map(([id]) => id);
   }
 
   function strength(e) {
-    return e.team.reduce((a, [id, lv]) => { const b = SPECIES[id].base; return a + lv * (b.hp + b.atk + b.def + b.spd); }, 0) * (1 + e.skill * 0.3);
+    return e.team.reduce((a, [id, lv]) => a + lv * baseTotal(SPECIES[id].base), 0) * (1 + e.skill * 0.3);
   }
 
   const T = {

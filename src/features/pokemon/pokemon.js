@@ -32,7 +32,8 @@
 
   // IV: mỗi cá thể nhận ngẫu nhiên 0–31 cho từng chỉ số lúc sinh ra và giữ suốt đời (kể cả khi tiến hoá)
   const MAX_IV = 31;
-  const STAT_KEYS = ['hp', 'atk', 'def', 'spd'];
+  // đủ 6 chỉ số như bản gốc; khoá spd là Tốc độ, Sp. Atk/Sp. Def là spAtk/spDef
+  const STAT_KEYS = ['hp', 'atk', 'def', 'spAtk', 'spDef', 'spd'];
 
   function createIvs(savedIvs = {}) {
     const ivs = {};
@@ -44,18 +45,34 @@
     return ivs;
   }
 
-  // Tính cách: tăng 10% một chỉ số, giảm 10% một chỉ số khác, HP không đổi. Chỉ giữ những tính cách
-  // của bản gốc mà cả hai chỉ số đều có trong game (Công, Thủ, Tốc); ba tính cách trung tính không đổi gì.
+  // Tính cách: đủ 25 tính cách của bản gốc, tăng 10% một chỉ số và giảm 10% một chỉ số khác, HP không đổi;
+  // năm tính cách trung tính (Hardy, Docile, Serious, Bashful, Quirky) không đổi gì.
   const NATURES = {
     hardy: { name: 'Hardy' },
-    docile: { name: 'Docile' },
-    serious: { name: 'Serious' },
     lonely: { name: 'Lonely', up: 'atk', down: 'def' },
     brave: { name: 'Brave', up: 'atk', down: 'spd' },
+    adamant: { name: 'Adamant', up: 'atk', down: 'spAtk' },
+    naughty: { name: 'Naughty', up: 'atk', down: 'spDef' },
     bold: { name: 'Bold', up: 'def', down: 'atk' },
+    docile: { name: 'Docile' },
     relaxed: { name: 'Relaxed', up: 'def', down: 'spd' },
+    impish: { name: 'Impish', up: 'def', down: 'spAtk' },
+    lax: { name: 'Lax', up: 'def', down: 'spDef' },
     timid: { name: 'Timid', up: 'spd', down: 'atk' },
     hasty: { name: 'Hasty', up: 'spd', down: 'def' },
+    serious: { name: 'Serious' },
+    jolly: { name: 'Jolly', up: 'spd', down: 'spAtk' },
+    naive: { name: 'Naive', up: 'spd', down: 'spDef' },
+    modest: { name: 'Modest', up: 'spAtk', down: 'atk' },
+    mild: { name: 'Mild', up: 'spAtk', down: 'def' },
+    quiet: { name: 'Quiet', up: 'spAtk', down: 'spd' },
+    bashful: { name: 'Bashful' },
+    rash: { name: 'Rash', up: 'spAtk', down: 'spDef' },
+    calm: { name: 'Calm', up: 'spDef', down: 'atk' },
+    gentle: { name: 'Gentle', up: 'spDef', down: 'def' },
+    sassy: { name: 'Sassy', up: 'spDef', down: 'spd' },
+    careful: { name: 'Careful', up: 'spDef', down: 'spAtk' },
+    quirky: { name: 'Quirky' },
   };
   // Trạng thái như trong phim: trúng độc và bỏng ở lại sau trận tới khi được chữa, đóng băng tan khi hết trận (battle-engine.js)
   const STATUSES = ['poison', 'burn', 'freeze'];
@@ -127,7 +144,7 @@
       const b = this.data.base;
       const mult = this.data.legendary ? CONFIG.LEGENDARY_STAT_MULT : 1;
       this.maxHp = Math.floor(calcHp(b.hp, this.level, this.ivs.hp) * mult);
-      for (const stat of ['atk', 'def', 'spd']) {
+      for (const stat of STAT_KEYS.slice(1)) {
         const withNature = Math.floor(calcStat(b[stat], this.level, this.ivs[stat]) * getNatureMultiplier(this.nature, stat));
         this[stat] = Math.floor(withNature * mult);
       }
@@ -318,6 +335,8 @@
   PG.Pokemon = Pokemon;
   PG.NATURES = NATURES;
   PG.MAX_IV = MAX_IV;
+  PG.calcStat = calcStat;
+  PG.calcHp = calcHp;
   PG.fullLearnset = fullLearnset;
   PG.xpForLevel = xpForLevel;
   PG.moveInfo = moveInfo;

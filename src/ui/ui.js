@@ -38,11 +38,14 @@
     buff: '▲ Buff', debuff: '▼ Debuff', heal: '✚ Heal', none: '· None',
   };
 
+  // loại chiêu như bản gốc: chiêu không gây sát thương là Status
+  function moveCategory(m) { return !m.power ? 'Status' : m.special ? 'Special' : 'Physical'; }
+
   function moveLine(id) {
     const m = MOVES[id];
     const power = m.power ? `${m.power} pow` : m.kind;
     return `<span class="move-chip" style="border-color:${TYPES[m.type].color}">
-      <b>${m.name}</b><small>${m.type} · ${power} · ${KIND_LABEL[m.kind] || m.kind}${m.recharge ? ` · ⏳ ${m.recharge}× cooldown` : ''}</small></span>`;
+      <b>${m.name}</b><small>${m.type} · ${moveCategory(m)} · ${power} · ${KIND_LABEL[m.kind] || m.kind}${m.recharge ? ` · ⏳ ${m.recharge}× cooldown` : ''}</small></span>`;
   }
 
   // Effectiveness of a damaging move against the current opponent, as a small badge.
@@ -55,9 +58,7 @@
   }
 
   // ---------- trang chi tiết Pokémon ----------
-  const STAT_NAMES = { hp: 'HP', atk: 'Attack', def: 'Defense', spd: 'Speed' };
-  // chỉ số gốc của loài từ mức này trở lên coi như đầy thanh / chạm mép radar
-  const STAT_BAR_MAX = 160;
+  const STAT_NAMES = { hp: 'HP', atk: 'Attack', def: 'Defense', spAtk: 'Sp. Atk', spDef: 'Sp. Def', spd: 'Speed' };
   // tầm của chiêu theo cách nó chạy trong battle-engine.js, ghi bằng chữ vì khoảng cách px không có nghĩa với người chơi
   const MOVE_REACH = { melee: 'Close', dash: 'Charge', projectile: 'Long', strike: 'Long', area: 'Around', buff: 'Self', heal: 'Self', debuff: 'Foe', none: '—' };
   const MULTIPLIER_LABEL = { 4: '×4', 2: '×2', 0.5: '×½', 0.25: '×¼', 0: '×0' };
@@ -85,25 +86,39 @@
     return lines;
   }
 
-  // Radar 4 chỉ số gốc của loài (HP trên, Attack phải, Defense dưới, Speed trái), ghi kèm chỉ số thật của con này
-  function statRadar(mon, color) {
-    const keys = ['hp', 'atk', 'def', 'spd'], values = { hp: mon.maxHp, atk: mon.atk, def: mon.def, spd: mon.spd };
-    const centerX = 100, centerY = 74, radius = 48, labelGap = 14;
+  // Lục giác 6 chỉ số của chính con này như trang Pokédex của D:\Projects\pokemon (src/web/stats-chart.local.js):
+  // theo chiều kim đồng hồ từ trên như màn tóm tắt trong game, mỗi chỉ số một màu riêng.
+  const HEX_STATS = [['hp', 'HP'], ['atk', 'Atk'], ['def', 'Def'], ['spd', 'Spe'], ['spDef', 'SpD'], ['spAtk', 'SpA']];
+  const STAT_COLORS = { hp: '#ef5350', atk: '#f5913e', def: '#f2c53d', spAtk: '#5b8def', spDef: '#43bf86', spd: '#ec6fad' };
+  // chỉ số của một loài có chỉ số gốc 200 và IV tối đa ở cùng level thì chạm mép, nên hình không đổi cỡ theo level
+  const HEX_FULL_BASE = 200;
+
+  function statValue(mon, key) { return key === 'hp' ? mon.maxHp : mon[key]; }
+  function statRatio(mon, key) {
+    const ceiling = (key === 'hp' ? PG.calcHp : PG.calcStat)(HEX_FULL_BASE, mon.level, PG.MAX_IV);
+    return Math.min(1, statValue(mon, key) / ceiling);
+  }
+
+  function statHexagon(mon, color) {
+    const centerX = 90, centerY = 86, radius = 60, labelGap = 12;
     const point = (i, f) => {
-      const angle = -Math.PI / 2 + i * Math.PI / 2;
-      return [centerX + Math.cos(angle) * radius * f, centerY + Math.sin(angle) * radius * f];
+      const angle = -Math.PI / 2 + i * Math.PI / 3;
+      return [centerX + Math.cos(angle) * radius * f, centerY + Math.sin(angle) * radius * f].map(n => n.toFixed(1));
     };
-    const polygon = f => keys.map((key, i) => point(i, typeof f === 'function' ? f(key) : f).map(n => n.toFixed(1)).join(',')).join(' ');
-    const labels = keys.map((key, i) => {
-      const [x, y] = point(i, 1 + labelGap / radius);
-      const anchor = i === 1 ? 'start' : i === 3 ? 'end' : 'middle';
-      const top = i === 0 ? y - 14 : i === 2 ? y + 4 : y - 5;
-      return `<text x="${x.toFixed(1)}" y="${top.toFixed(1)}" text-anchor="${anchor}"><tspan class="k">${STAT_NAMES[key]}</tspan><tspan x="${x.toFixed(1)}" dy="12">${values[key]}</tspan></text>`;
+    const polygon = ratioOf => HEX_STATS.map(([key], i) => point(i, ratioOf(key)).join(',')).join(' ');
+    const ratio = key => statRatio(mon, key);
+    const labels = HEX_STATS.map(([key, label], i) => {
+      const [x, y] = point(i, 1 + labelGap / radius).map(Number);
+      // đỉnh trên/dưới canh giữa, hai bên canh ra phía ngoài
+      const anchor = i === 0 || i === 3 ? 'middle' : i < 3 ? 'start' : 'end';
+      const top = i === 0 ? y - 10 : i === 3 ? y + 2 : y - 5;
+      return `<text x="${x}" y="${top.toFixed(1)}" text-anchor="${anchor}"><tspan class="k" style="fill:${STAT_COLORS[key]}">${label}</tspan><tspan x="${x}" dy="11">${statValue(mon, key)}</tspan></text>`;
     }).join('');
-    return `<svg class="pd-radar" viewBox="0 0 200 150" style="--c:${color}">
-      ${[0.25, 0.5, 0.75, 1].map(f => `<polygon class="ring" points="${polygon(f)}"/>`).join('')}
-      ${keys.map((_, i) => `<line x1="${centerX}" y1="${centerY}" x2="${point(i, 1)[0]}" y2="${point(i, 1)[1]}"/>`).join('')}
-      <polygon class="shape" points="${polygon(key => Math.min(1, mon.data.base[key] / STAT_BAR_MAX))}"/>
+    return `<svg class="pd-hex" viewBox="0 0 180 176" style="--c:${color}" role="img" aria-label="Stats: ${HEX_STATS.map(([key, label]) => `${label} ${statValue(mon, key)}`).join(', ')}">
+      ${[0.25, 0.5, 0.75, 1].map(f => `<polygon class="ring" points="${polygon(() => f)}"/>`).join('')}
+      ${HEX_STATS.map((_, i) => `<line x1="${centerX}" y1="${centerY}" x2="${point(i, 1)[0]}" y2="${point(i, 1)[1]}"/>`).join('')}
+      <polygon class="shape" points="${polygon(ratio)}"/>
+      ${HEX_STATS.map(([key], i) => `<circle cx="${point(i, ratio(key))[0]}" cy="${point(i, ratio(key))[1]}" r="3" style="fill:${STAT_COLORS[key]}"/>`).join('')}
       ${labels}
     </svg>`;
   }
@@ -194,7 +209,7 @@
       <div class="mon-info">
         <div class="mon-title"><b>${mon.name}</b>${nameMarks(mon)} <span>Lv ${mon.level}</span> ${mon.types.map(typeBadge).join('')} ${statusPill(mon)}</div>
         <div class="bar"><div style="width:${hp * 100}%;background:${hpColor(hp)}"></div></div>
-        <div class="mon-sub">HP ${mon.hp}/${mon.maxHp} · ATK ${mon.atk} · DEF ${mon.def} · SPD ${mon.spd}</div>
+        <div class="mon-sub">HP ${mon.hp}/${mon.maxHp} · Atk ${mon.atk} · Def ${mon.def} · SpA ${mon.spAtk} · SpD ${mon.spDef} · Spe ${mon.spd}</div>
         <div class="bar xp"><div style="width:${mon.xpProgress() * 100}%"></div></div>
         <div class="mon-sub">XP ${mon.xp.toLocaleString()} · ${mon.xpToNext().toLocaleString()} to Lv ${mon.level + 1}</div>
         ${mon.item ? `<div class="mon-sub held">Holding <b>${itemIcon(mon.item)} ${ITEMS[mon.item].name}</b></div>` : ''}
@@ -633,13 +648,13 @@
       const learnable = mon.learnableMoves().length;
 
       const statsPanel = () => {
-        const stats = [['hp', mon.maxHp], ['atk', mon.atk], ['def', mon.def], ['spd', mon.spd]];
+        const stats = Object.keys(STAT_NAMES).map(key => [key, statValue(mon, key)]);
         return `<section class="pd-panel pd-side">
           <h3>Stats</h3>
-          ${statRadar(mon, TYPES[mainType].color)}
+          ${statHexagon(mon, TYPES[mainType].color)}
           <div class="pd-stats">${stats.map(([key, value]) => `
             <span>${STAT_NAMES[key]}${natureMark(key)}</span>
-            <span class="bar"><div style="width:${Math.min(100, mon.data.base[key] / STAT_BAR_MAX * 100)}%"></div></span>
+            <span class="bar"><div style="width:${statRatio(mon, key) * 100}%; background:${STAT_COLORS[key]}"></div></span>
             <b>${value}</b><small>IV ${mon.ivs[key]}/${PG.MAX_IV}</small>`).join('')}
             <span class="pd-total">Total</span><span class="pd-total"></span><b class="pd-total">${stats.reduce((sum, [, value]) => sum + value, 0)}</b><span class="pd-total"></span>
           </div>
@@ -651,7 +666,7 @@
         const [kindIcon] = (KIND_LABEL[m.kind] || m.kind).split(' ');
         const tiles = [['Power', m.power || '—'], ['PP', PG.movePP(m)], ['Cooldown', PG.moveCooldown(mon, m).toFixed(1) + 's'], ['Reach', MOVE_REACH[m.kind]]];
         return `<section class="pd-panel pd-side pd-move-info" style="--c:${TYPES[m.type].color}">
-          <div class="pd-move-head"><h3>${m.name}</h3>${typeBadge(m.type)}<button class="pd-close" data-act="stats" title="Back to stats">✕</button></div>
+          <div class="pd-move-head"><h3>${m.name}</h3>${typeBadge(m.type)}<span class="pd-category ${moveCategory(m).toLowerCase()}">${moveCategory(m)}</span><button class="pd-close" data-act="stats" title="Back to stats">✕</button></div>
           <div class="pd-move-art"><span>${kindIcon}</span><small>${KIND_LABEL[m.kind] || m.kind}</small></div>
           <div class="pd-tiles">${tiles.map(([label, value]) => `<div><small>${label}</small><b>${value}</b></div>`).join('')}</div>
           <ul class="pd-move-desc">${moveDetails(m).map(line => `<li>${line}</li>`).join('')}</ul>
