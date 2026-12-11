@@ -1,67 +1,75 @@
-/* Màn trao đổi online (ui/trade-ui.js), theo phong cách menu trong game Pokémon:
-   khung pixel khuyết góc bậc thang, góc vuông, viền hai lớp, bóng đổ cứng, dải tiêu đề đỏ Poké Ball.
+/* Màn trao đổi online (ui/trade-ui.js), phong cách game pixel cân đối:
+   khung và ô bo vừa phải, nút kiểu pixel khuyết góc có đáy dày như nút bấm thật, viền tối rõ nét, bóng cứng.
    Mọi luật đều nằm dưới .trade-modal để không đổi giao diện các màn khác. */
 .trade-modal {
   --trade-ink: #0b0e19;        /* viền tối ngoài cùng */
   --trade-rim: #3b4878;        /* viền sáng bên trong */
   --trade-plate: #1f2742;      /* nền ô */
   --trade-well: #10152a;       /* nền khung chứa */
-  --trade-shadow: 3px 3px 0 rgba(0, 0, 0, 0.5);
+  --trade-shadow: 0 4px 0 rgba(0, 0, 0, 0.45);
 }
 
-/* Khung ngoài: hai vòng viền dời 4px và 8px để lại góc khuyết hình bậc thang như hộp thoại pixel */
+/* Khung ngoài: bo vừa, viền sáng trong và viền tối ngoài, nền sọc chéo rất nhạt */
 .modal.trade-modal {
-  border: 0; border-radius: 0; padding: 0 18px 18px;
-  background: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.025) 0 6px, transparent 6px 12px), #161c31;
-  box-shadow:
-    0 -4px 0 0 var(--trade-rim), 0 4px 0 0 var(--trade-rim), -4px 0 0 0 var(--trade-rim), 4px 0 0 0 var(--trade-rim),
-    0 -8px 0 0 var(--trade-ink), 0 8px 0 0 var(--trade-ink), -8px 0 0 0 var(--trade-ink), 8px 0 0 0 var(--trade-ink),
-    12px 16px 0 0 rgba(0, 0, 0, 0.35);
+  border: 3px solid var(--trade-rim); border-radius: 20px; padding: 0 18px 18px;
+  background: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.022) 0 6px, transparent 6px 12px), #161c31;
+  box-shadow: 0 0 0 3px var(--trade-ink), 0 14px 0 rgba(0, 0, 0, 0.3), 0 30px 80px rgba(0, 0, 0, 0.55);
 }
-.modal.trade-modal::-webkit-scrollbar-thumb { border-radius: 0; }
 
-/* Dải tiêu đề đỏ, viền đen dưới như nửa trên quả Poké Ball */
+/* Dải tiêu đề đỏ, viền đen và vạch trắng phía dưới như quả Poké Ball */
 .trade-modal .modal-head {
   margin: 0 -18px 16px; padding: 12px 18px;
   background: linear-gradient(180deg, #e0464a 0 55%, #c3343a 55%);
   border-bottom: 4px solid var(--trade-ink);
-  box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.25), 0 4px 0 #f1f1f1;
+  box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.25), 0 3px 0 #e9ecf5;
 }
 .trade-modal .modal-head::before { display: none; }
 .trade-modal .modal-head h2 {
   display: flex; align-items: center; gap: 10px;
   color: #fff; text-transform: uppercase; letter-spacing: 0.06em; text-shadow: 2px 2px 0 #6d161b;
 }
-.trade-modal .modal-head .btn { border-radius: 0; width: 36px; height: 36px; }
 
-/* Nút: góc vuông, viền tối, đổ bóng cứng; bấm xuống thì lún theo bóng */
+/* Nút pixel: bốn dải bóng dời ra ngoài tạo viền khuyết góc, dải dưới dày hơn làm đáy nút.
+   Bấm xuống thì nút lún vào đáy. */
 .trade-modal .btn {
-  border-radius: 0; border: 2px solid var(--trade-ink); background: #34416b;
+  --edge: 3px;
+  margin: var(--edge) var(--edge) calc(var(--edge) * 2);
+  border: 0; border-radius: 0; background: #34416b;
   text-transform: uppercase; letter-spacing: 0.05em;
-  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.18), inset 0 -3px 0 rgba(0, 0, 0, 0.3), 0 3px 0 var(--trade-ink);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.2), inset 0 -3px 0 rgba(0, 0, 0, 0.28),
+    0 calc(var(--edge) * -1) 0 var(--trade-ink), calc(var(--edge) * -1) 0 0 var(--trade-ink), var(--edge) 0 0 var(--trade-ink),
+    0 calc(var(--edge) * 2) 0 var(--trade-ink);
 }
 .trade-modal .btn:hover:not(:disabled) { background: #3f4e80; filter: none; }
 .trade-modal .btn:active:not(:disabled) {
-  transform: translateY(2px);
-  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.18), inset 0 -3px 0 rgba(0, 0, 0, 0.3), 0 1px 0 var(--trade-ink);
+  transform: translateY(var(--edge));
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.2), inset 0 -3px 0 rgba(0, 0, 0, 0.28),
+    0 calc(var(--edge) * -1) 0 var(--trade-ink), calc(var(--edge) * -1) 0 0 var(--trade-ink), var(--edge) 0 0 var(--trade-ink),
+    0 var(--edge) 0 var(--trade-ink);
 }
-.trade-modal .btn.primary {
-  background: var(--accent); color: #2a1f00;
-  box-shadow: inset 0 2px 0 #fff3b0, inset 0 -3px 0 #c99600, 0 3px 0 var(--trade-ink);
-}
+.trade-modal .btn.primary { background: var(--accent); color: #2a1f00; }
+.trade-modal .btn.primary:hover:not(:disabled) { background: #ffd83a; }
+.trade-modal .btn.primary { box-shadow:
+    inset 0 2px 0 #fff3b0, inset 0 -3px 0 #c99600,
+    0 calc(var(--edge) * -1) 0 var(--trade-ink), calc(var(--edge) * -1) 0 0 var(--trade-ink), var(--edge) 0 0 var(--trade-ink),
+    0 calc(var(--edge) * 2) 0 var(--trade-ink); }
+.trade-modal .btn.xs { --edge: 2px; }
+.trade-modal .modal-head .btn { width: 34px; height: 34px; border-radius: 0; background: #2a1f3a; }
 
-/* Tab: hai ô vuông liền nhau, ô đang chọn vàng như con trỏ menu */
+/* Tab: khay tối bo vừa, tab đang chọn vàng như con trỏ menu */
 .trade-modal .tabs {
-  position: static; gap: 4px; padding: 4px; border-radius: 0;
-  background: var(--trade-well); box-shadow: inset 0 0 0 2px var(--trade-rim);
+  position: static; gap: 4px; padding: 4px; border-radius: 12px;
+  background: var(--trade-well); box-shadow: inset 0 0 0 2px var(--trade-ink), inset 0 0 0 4px #232c4a;
 }
-.trade-modal .tabs button { border-radius: 0; text-transform: uppercase; letter-spacing: 0.05em; font-size: 15px; }
+.trade-modal .tabs button { border-radius: 8px; text-transform: uppercase; letter-spacing: 0.05em; font-size: 15px; }
 .trade-modal .tabs button.on {
   background: var(--accent); color: #2a1f00;
-  box-shadow: inset 0 2px 0 #fff3b0, inset 0 -3px 0 #c99600;
+  box-shadow: inset 0 2px 0 #fff3b0, inset 0 -3px 0 #c99600, 0 0 0 2px var(--trade-ink);
 }
 
-/* Tiêu đề mục: ô vuông vàng ở đầu, đường chấm pixel kéo dài phía sau */
+/* Tiêu đề mục: ô vàng nhỏ ở đầu, đường chấm pixel kéo dài phía sau */
 .trade-modal h3 { display: flex; align-items: center; gap: 8px; margin: 20px 0 10px; color: #e9edf8; font-size: 15px; }
 .trade-modal h3::before { content: ''; flex: none; width: 8px; height: 8px; background: var(--accent); box-shadow: 2px 2px 0 #7a5d00; }
 .trade-modal h3::after {
@@ -70,79 +78,84 @@
 }
 
 .trade-modal .name-input {
-  border-radius: 0; border: 2px solid var(--trade-ink); background: var(--trade-well);
-  box-shadow: inset 0 0 0 2px var(--trade-rim);
+  border-radius: 10px; border: 2px solid var(--trade-ink); background: var(--trade-well);
+  box-shadow: inset 0 0 0 2px #232c4a;
 }
 .trade-modal [data-room-code] { flex: 0 1 220px; text-transform: uppercase; letter-spacing: 0.3em; }
 
-/* Ô Pokémon: như ô trong đội hình, dải màu hệ bên trái, khung chân dung vuông */
+/* Ô Pokémon: bo vừa, dải màu hệ bên trái, khung chân dung có vạch quét như màn hình cũ */
 .trade-grid { display: flex; flex-wrap: wrap; gap: 10px; }
 .trade-chip {
   position: relative; display: flex; align-items: center; gap: 10px; min-width: 0;
   padding: 6px 14px 6px 6px; font: inherit; color: var(--text); text-align: left;
-  background: var(--trade-plate); border: 2px solid var(--trade-ink); border-left: 6px solid var(--c, var(--trade-rim));
-  box-shadow: inset 0 0 0 2px var(--trade-rim), var(--trade-shadow);
+  background: var(--trade-plate); border: 2px solid var(--trade-ink); border-radius: 12px;
+  box-shadow: inset 5px 0 0 var(--c, var(--trade-rim)), inset 0 0 0 2px #2c3760, var(--trade-shadow);
 }
-button.trade-chip { cursor: pointer; }
-button.trade-chip:hover { box-shadow: inset 0 0 0 2px #7f95d8, var(--trade-shadow); }
+button.trade-chip { cursor: pointer; transition: transform 0.08s; }
+button.trade-chip:hover { transform: translateY(-2px); }
 .trade-chip > img {
-  flex: none; width: 48px; height: 48px; object-fit: contain; image-rendering: pixelated;
-  background: var(--trade-well); box-shadow: inset 0 0 0 2px var(--trade-ink);
+  flex: none; width: 48px; height: 48px; margin-left: 4px; object-fit: contain; image-rendering: pixelated; border-radius: 8px;
+  background: repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.04) 0 2px, transparent 2px 4px), var(--trade-well);
+  box-shadow: inset 0 0 0 2px var(--trade-ink);
 }
 .trade-chip > img.item-icon { width: 44px; height: 44px; padding: 4px; }
 .trade-chip b { font-size: 16px; }
 .trade-chip small { display: block; color: var(--muted); font-size: 13px; }
-/* đang chọn: khung vàng và dấu tick ở góc */
-.trade-chip.on { background: #3a3522; box-shadow: inset 0 0 0 2px var(--accent), 3px 3px 0 #7a5d00; }
-.trade-chip.on::after {
-  content: '✓'; position: absolute; top: -8px; right: -8px; width: 20px; height: 20px;
-  display: grid; place-items: center; font-size: 14px; color: #2a1f00;
-  background: var(--accent); border: 2px solid var(--trade-ink);
+/* đang chọn: viền vàng và dấu tick ở góc */
+.trade-chip.on {
+  background: #3a3522; border-color: var(--accent);
+  box-shadow: inset 5px 0 0 var(--c, var(--trade-rim)), 0 4px 0 #7a5d00;
 }
-.trade-chip.wanted { background: transparent; border-style: dashed; border-left-style: solid; box-shadow: none; }
+.trade-chip.on::after {
+  content: '✓'; position: absolute; top: -9px; right: -9px; width: 22px; height: 22px;
+  display: grid; place-items: center; font-size: 14px; color: #2a1f00;
+  background: var(--accent); border: 2px solid var(--trade-ink); border-radius: 6px;
+}
+/* loài muốn nhận: viền đứt như tờ truy nã, vì chưa là Pokémon cụ thể nào */
+.trade-chip.wanted { background: rgba(255, 255, 255, 0.02); border: 2px dashed #56649a; box-shadow: none; }
 .trade-chip.wanted small { color: var(--accent); text-transform: uppercase; letter-spacing: 0.08em; }
 
-/* Một offer: Pokémon đưa, ô đổi màu vàng ở giữa, loài muốn nhận */
+/* Một offer: Pokémon đưa, nút đổi ở giữa, loài muốn nhận */
 .trade-offer {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 10px; padding: 10px;
-  background: var(--trade-well); border: 2px solid var(--trade-ink); box-shadow: inset 0 0 0 2px #232c4a;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 12px; padding: 12px;
+  background: var(--trade-well); border: 2px solid var(--trade-ink); border-radius: 16px; box-shadow: inset 0 0 0 2px #232c4a;
 }
 .trade-offer > .btn { margin-left: auto; }
 .trade-arrow {
-  display: grid; place-items: center; width: 34px; height: 34px; flex: none;
-  color: #2a1f00; background: var(--accent); border: 2px solid var(--trade-ink); box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.5);
+  display: grid; place-items: center; width: 34px; height: 34px; flex: none; border-radius: 50%;
+  color: #2a1f00; background: var(--accent); border: 2px solid var(--trade-ink); box-shadow: 0 3px 0 rgba(0, 0, 0, 0.5);
 }
 
 /* Phòng với bạn bè: hai cột, phần nhận dải xanh, phần đưa dải đỏ */
 .trade-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .trade-side {
-  padding: 0 10px 12px; background: var(--trade-well);
-  border: 2px solid var(--trade-ink); box-shadow: inset 0 0 0 2px #232c4a;
+  overflow: hidden; padding: 0 10px 12px; background: var(--trade-well);
+  border: 2px solid var(--trade-ink); border-radius: 16px; box-shadow: inset 0 0 0 2px #232c4a;
 }
-.trade-modal .trade-side h3 { margin: 0 -10px 12px; padding: 6px 10px; color: #fff; text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.5); }
+.trade-modal .trade-side h3 { margin: 0 -10px 12px; padding: 7px 12px; color: #fff; text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.5); }
 .trade-modal .trade-side h3::before, .trade-modal .trade-side h3::after { display: none; }
 .trade-side.get h3 { background: #2f64c8; box-shadow: inset 0 -3px 0 #1e4592; }
 .trade-side.give h3 { background: #c8383d; box-shadow: inset 0 -3px 0 #8f2328; }
 .trade-ready {
   margin-left: auto; padding: 0 8px; font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: #082410;
-  background: #5fd47a; border: 2px solid var(--trade-ink); box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.4);
+  background: #5fd47a; border: 2px solid var(--trade-ink); border-radius: 6px; box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.4);
 }
 
 /* Mã phòng hiện như màn LCD để dễ đọc cho bạn */
 .trade-code {
-  padding: 0 10px; font-family: var(--font-title); letter-spacing: 0.25em; color: #a8f58a;
+  padding: 0 10px; font-family: var(--font-title); letter-spacing: 0.25em; color: #a8f58a; border-radius: 8px;
   background: #0b1a10; border: 2px solid var(--trade-ink); box-shadow: inset 0 0 0 2px #24452c;
   text-shadow: 0 0 6px rgba(168, 245, 138, 0.55);
 }
 
-/* Vật phẩm trong phòng: ô vuông, nút tăng giảm vuông */
-.trade-modal .bag-item {
-  border-radius: 0; background: var(--trade-plate);
-  border: 2px solid var(--trade-ink); box-shadow: inset 0 0 0 2px var(--trade-rim), var(--trade-shadow);
-}
-.trade-modal .bag-item .icon { border-radius: 0; background: var(--trade-well); box-shadow: inset 0 0 0 2px var(--trade-ink); }
+/* Vật phẩm trong phòng */
 .trade-modal .bag { margin-top: 14px; }
-.trade-qty { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+.trade-modal .bag-item {
+  border-radius: 12px; background: var(--trade-plate);
+  border: 2px solid var(--trade-ink); box-shadow: inset 0 0 0 2px #2c3760, var(--trade-shadow);
+}
+.trade-modal .bag-item .icon { border-radius: 8px; background: var(--trade-well); box-shadow: inset 0 0 0 2px var(--trade-ink); }
+.trade-qty { display: flex; align-items: center; gap: 4px; margin-left: auto; }
 .trade-qty b { min-width: 22px; text-align: center; font-size: 16px; }
 
 @media (max-width: 560px) {
