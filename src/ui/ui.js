@@ -81,12 +81,13 @@
     return (ITEMS[id].ball ? state.balls[id] : state.items[id]) || 0;
   }
 
-  // Món trong túi có dùng/đưa được cho Pokémon này không: món cầm khi tay còn trống, thuốc khi còn thiếu máu, Revive khi đã gục, Rare Candy khi chưa cấp 100
+  // Món trong túi có dùng/đưa được cho Pokémon này không: món cầm khi tay còn trống, đá cho loài tiến hoá bằng nó, thuốc khi còn thiếu máu, Revive khi đã gục, Rare Candy khi chưa cấp 100
   function canUseItemOn(id, mon) {
     const item = ITEMS[id];
     if (item.hold) return !mon.item;
     if (item.healHp) return !mon.fainted && mon.hp < mon.maxHp;
     if (item.reviveRatio) return mon.fainted;
+    if (item.evolution) return !!mon.data.evolves && mon.data.evolves.item === id;
     if (id === 'rare_candy') return mon.level < 100;
     return false;
   }
@@ -543,7 +544,8 @@
             <div class="mon-sub">HP ${mon.hp}/${mon.maxHp}</div>
             <div class="bar xp"><div style="width:${mon.xpProgress() * 100}%"></div></div>
             <div class="mon-sub">XP ${mon.xp.toLocaleString()} · ${mon.level < 100 ? `${mon.xpToNext().toLocaleString()} to Lv ${mon.level + 1}` : 'Max level'}</div>
-            ${mon.data.evolves && mon.level < mon.data.evolves.level ? `<div class="mon-sub">Evolves into ${SPECIES[mon.data.evolves.into].name} at Lv ${mon.data.evolves.level}</div>` : ''}
+            ${mon.data.evolves && mon.data.evolves.item ? `<div class="mon-sub">Evolves into ${SPECIES[mon.data.evolves.into].name} with a ${ITEMS[mon.data.evolves.item].name}</div>`
+              : mon.data.evolves && mon.level < mon.data.evolves.level ? `<div class="mon-sub">Evolves into ${SPECIES[mon.data.evolves.into].name} at Lv ${mon.data.evolves.level}</div>` : ''}
           </div>
         </div>
         <h3>Stats</h3>
@@ -565,7 +567,7 @@
         <div class="row">
           ${partyIdx > 0 ? `<button class="btn sm" data-act="lead">Make lead</button>` : ''}
           <button class="btn sm" data-act="moves">Manage moves${mon.learnableMoves().length ? ` <span class="dot-new">${mon.learnableMoves().length}</span>` : ''}</button>
-          ${mon.data.evolves ? `<button class="btn sm ${mon.noEvolve ? '' : 'primary'}" data-act="evotoggle" title="Like holding an Everstone">Evolution: ${mon.noEvolve ? 'Off' : 'On'}</button>` : ''}
+          ${mon.data.evolves && mon.data.evolves.level ? `<button class="btn sm ${mon.noEvolve ? '' : 'primary'}" data-act="evotoggle" title="Like holding an Everstone">Evolution: ${mon.noEvolve ? 'Off' : 'On'}</button>` : ''}
         </div>`, { cls: 'wide' });
       const reopen = () => this.openSummary(game, mon, back);
       box.onclick = (ev) => {
@@ -623,6 +625,14 @@
       const s = game.state, item = ITEMS[id];
       if (!s.items[id] || !canUseItemOn(id, mon)) return;
       if (item.hold) { this.giveItem(game, mon, id); return; }
+      if (item.evolution) {
+        // chọn "Not now" thì giữ lại viên đá
+        this.closeModal();
+        if (!(await this.confirmEvolve(mon, mon.data.evolves.into))) return;
+        s.items[id]--;
+        await this.evolveMon(mon);
+        return;
+      }
       s.items[id]--;
       if (item.healHp) {
         const hpBefore = mon.hp;
@@ -1206,12 +1216,7 @@
           else if (ev.type === 'learn') await this.offerMove(mon, ev.move);
           else if (ev.type === 'evolve') {
             const ok = await this.confirmEvolve(mon, ev.into);
-            if (ok) {
-              const before = mon.name;
-              const offers = mon.evolve();
-              await this.message(`Congratulations! ${before} evolved into ${SPECIES[mon.species].name}!`, mon.species);
-              for (const m of offers) await this.offerMove(mon, m);
-            }
+            if (ok) await this.evolveMon(mon);
           }
         }
       }
@@ -1273,6 +1278,13 @@
           <div class="row center"><button class="btn primary" data-enter>OK <kbd>Enter</kbd></button></div>`);
         box.querySelector('button').onclick = () => { this.closeModal(); res(); };
       });
+    },
+
+    async evolveMon(mon) {
+      const before = mon.name;
+      const offers = mon.evolve();
+      await this.message(`Congratulations! ${before} evolved into ${SPECIES[mon.species].name}!`, mon.species);
+      for (const m of offers) await this.offerMove(mon, m);
     },
 
     confirmEvolve(mon, into) {

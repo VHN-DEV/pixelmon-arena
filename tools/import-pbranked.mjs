@@ -55,8 +55,9 @@ const norm = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
 
 const LEGENDARY = new Set([144, 145, 146, 639, 640, 721, 1017]);
 // pbranked has no evolution data: lines where both ends are in the roster (by id).
+// [into, level] tiến hoá khi lên cấp; [into, 'item_id'] chỉ tiến hoá bằng vật phẩm đó (như trong phim: Pikachu cần Thunder Stone).
 const EVOLVES = {
-  bulbasaur: ['venusaur', 32], squirtle: ['blastoise', 36], pikachu: ['raichu', 30], machoke: ['machamp', 40],
+  bulbasaur: ['venusaur', 32], squirtle: ['blastoise', 36], pikachu: ['raichu', 'thunder_stone'], machoke: ['machamp', 40],
   graveler: ['golem', 36], magneton: ['magnezone', 40], onix: ['steelix', 40], rhydon: ['rhyperior', 48],
   scyther: ['scizor', 40], electabuzz: ['electivire', 45], magikarp: ['gyarados', 20], dragonair: ['dragonite', 55],
   sneasel: ['weavile', 40], ursaring: ['ursaluna', 45], piloswine: ['mamoswine', 40], lairon: ['aggron', 42],
@@ -155,7 +156,7 @@ roster.forEach((x, i) => {
     base: { hp: s.hp, atk: Math.max(s.atk, s.spa), def: Math.round((s.def + s.spd) / 2), spd: s.spe },
     exp: Math.round(bst * (LEGENDARY.has(x.num) ? 0.5 : evo ? 0.22 : 0.42)),
     learnset: learnset(x, from && typesOf[from].includes('water')),
-    ...(evo && { evolves: { level: evo[1], into: evo[0] } }),
+    ...(evo && { evolves: typeof evo[1] === 'string' ? { item: evo[1], into: evo[0] } : { level: evo[1], into: evo[0] } }),
     habitat: [...new Set(x.types.flatMap(t => HABITAT[t]))],
     minLv: LEGENDARY.has(x.num) ? 40 : wildLevel(bst, !!evo),
     ...(LEGENDARY.has(x.num) ? { legendary: true } : bst >= 570 && { rare: true }),

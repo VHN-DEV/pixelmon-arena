@@ -69,6 +69,8 @@ PG.ITEMS = {
   // Quả mọng: Pokémon cầm và tự ăn trong trận khi máu còn một nửa (battle-engine.js, eatBerry). berry.healHp: máu hồi; berry.healRatio: phần máu tối đa
   oran_berry:   { name: 'Oran Berry',   pocket: 'berries', price: 150, hold: true, berry: { healHp: 10 },     desc: 'Hold it: eaten in battle when HP falls to half, restoring 10 HP.' },
   sitrus_berry: { name: 'Sitrus Berry', pocket: 'berries', price: 500, hold: true, berry: { healRatio: 0.25 }, desc: 'Hold it: eaten in battle when HP falls to half, restoring a quarter of max HP.' },
+  // Đá tiến hoá: dùng từ túi cho loài có evolves.item là viên đá này (roster.js, sinh bởi tools/import-pbranked.mjs)
+  thunder_stone: { name: 'Thunder Stone', pocket: 'items', price: 3000, use: true, evolution: true, desc: 'A peculiar stone that makes certain Pokémon evolve, like Pikachu into Raichu.' },
   exp_share:  { name: 'Exp. Share', pocket: 'items', price: 1500, hold: true,
     desc: 'Give it to a Pokémon. It earns full XP from every battle you win, even if it never fought.' },
   bicycle:    { name: 'Bicycle',    pocket: 'key', price: 5000, key: true, desc: 'Ride across the world much faster. Press C or tap 🚲 to get on and off.' },
