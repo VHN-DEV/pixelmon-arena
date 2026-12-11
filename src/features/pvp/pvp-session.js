@@ -6,8 +6,9 @@ import { sanitizeProfile, sanitizeCommand } from './pvp-rules.js';
 
 const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // bỏ I, O, 0, 1 cho khỏi đọc nhầm
 const ROOM_CODE_LENGTH = 6;
-// Bản cài Android không chạy trên website nên gọi thẳng máy chủ đã deploy
-const NATIVE_SERVER_HOST = 'pixelmon.vhnam.workers.dev';
+// Bản cài Android không chạy trên website, còn Vite lúc chạy thử (npm run dev) không có Worker: cả hai gọi thẳng máy chủ đã deploy
+const DEPLOYED_SERVER_HOST = 'pixelmon.vhnam.workers.dev';
+const USES_DEPLOYED_SERVER = isNativeApp || import.meta.env.DEV;
 // Lệnh bấm ở bước n được dùng ở bước n + INPUT_DELAY_STEPS (100 ms) để kịp tới máy bên kia trước khi cần
 const INPUT_DELAY_STEPS = 6;
 const CHECKSUM_EVERY_STEPS = 60;     // mỗi giây so trạng thái hai máy một lần để phát hiện trận lệch nhau
@@ -45,6 +46,13 @@ function calculateChecksum(battle) {
     hash = Math.imul(hash, 16777619);
   }
   return hash >>> 0;
+}
+
+// Địa chỉ máy chủ phòng đấu: website đã build (kể cả wrangler dev) dùng chính nơi đang mở
+export function createServerUrl(path) {
+  if (USES_DEPLOYED_SERVER) return `wss://${DEPLOYED_SERVER_HOST}${path}`;
+  const protocol = location.protocol === 'http:' ? 'ws:' : 'wss:';
+  return `${protocol}//${location.host}${path}`;
 }
 
 // Lệnh từng bước của cả hai bên. Battle.update hỏi prepareStep trước mỗi bước: chưa có lệnh đối thủ thì trận đứng chờ.
@@ -158,9 +166,7 @@ class PvpConnection {
     this.peerProfile = null;
     this.match = null;
     this.isClosed = false;
-    const host = isNativeApp ? NATIVE_SERVER_HOST : location.host;
-    const protocol = location.protocol === 'http:' && !isNativeApp ? 'ws:' : 'wss:';
-    this.socket = new WebSocket(`${protocol}//${host}/pvp/${code}?role=${role}`);
+    this.socket = new WebSocket(createServerUrl(`/pvp/${code}?role=${role}`));
     this.socket.onopen = () => {
       this.socket.send(JOIN_MESSAGE);
       if (role === 'host') this.handlers.onWaiting();
