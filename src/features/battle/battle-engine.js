@@ -29,6 +29,12 @@
   const FAINT_FALL_T = 0.8, FAINT_LIE_T = 0.4;
   const FAINT_TILT = 1.4;                  // góc nằm nghiêng (rad, gần 80°)
   const AFTER_FAINT_T = FAINT_FALL_T + FAINT_LIE_T + RECALL_T;   // thu về xong mới tung Pokémon kế tiếp
+  // Tư thế gục giống pbranked: loài có hoạt ảnh Faint thì phát nó rồi giữ khung cuối (đã nằm sẵn, mọi Faint đều ≤ FAINT_FALL_T);
+  // loài không có thì giữ khung Hurt thứ hai và ngã nghiêng (tilts). elapsed: số giây kể từ lúc gục.
+  function faintPose(mon, elapsed) {
+    const sprite = mon.data.sprite;
+    return sprite.faint ? { anim: 'faint', t: elapsed, tilts: false } : { anim: 'hurt', t: sprite.hurt[2][0] / 60, tilts: true };
+  }
   // The Pokémon's own sprite animation for each move kind (buffs, heals... charge up).
   const ACTION_ANIM = { melee: 'attack', dash: 'attack', projectile: 'shoot', area: 'shoot', strike: 'shoot' };
 
@@ -552,7 +558,8 @@
       const tr = this.trainers[f.side];
       if (!tr || f.hidden || f.summon) return;
       f.hidden = true;
-      this.recalls.push({ species: f.mon.species, x: f.x, y: f.y, flipK: f.flipK, tr, t: 0, tilt: f.mon.fainted ? f.fallDir * FAINT_TILT : 0 });
+      const pose = f.mon.fainted ? faintPose(f.mon, FAINT_FALL_T + FAINT_LIE_T) : null;
+      this.recalls.push({ species: f.mon.species, x: f.x, y: f.y, flipK: f.flipK, tr, t: 0, pose, tilt: pose && pose.tilts ? f.fallDir * FAINT_TILT : 0 });
       PG.Audio.sfx('sendOut');
     }
 
@@ -1949,10 +1956,14 @@
         const k = 1 - f.spawnT / 0.45;
         pop = k < 0.7 ? (k / 0.7) * 1.15 : 1.15 - ((k - 0.7) / 0.3) * 0.15;
       }
-      if (fk > 0) {
-        // đổ nghiêng quanh chân, nhanh dần như rơi tự do, chạm đất nảy nhẹ rồi nằm yên
-        const fall = fk < 0.75 ? (fk / 0.75) ** 2 : 1 - Math.sin(((fk - 0.75) / 0.25) * Math.PI) * 0.06;
-        sx = 1; sy = 1 - fall * 0.1; ox = 0; oy = 0; rot = f.fallDir * FAINT_TILT * fall;
+      const pose = f.mon.fainted ? faintPose(f.mon, FAINT_FALL_T + FAINT_LIE_T - f.faintT) : null;
+      if (pose) {
+        sx = 1; sy = 1; ox = 0; oy = 0; rot = 0;
+        if (pose.tilts) {
+          // không có hoạt ảnh Faint: đổ nghiêng quanh chân, nhanh dần như rơi tự do, chạm đất nảy nhẹ rồi nằm yên
+          const fall = fk < 0.75 ? (fk / 0.75) ** 2 : 1 - Math.sin(((fk - 0.75) / 0.25) * Math.PI) * 0.06;
+          sy = 1 - fall * 0.1; rot = f.fallDir * FAINT_TILT * fall;
+        }
       }
 
       ctx.save();
@@ -1968,7 +1979,7 @@
         ctx.shadowBlur = 14;
       }
       const act = f.act && f.act.t < PG.monAnimLength(f.mon.species, f.act.anim) ? f.act : null;
-      PG.drawMon(ctx, f.mon.species, 0, -(baseY - (f.y - 8)), size, false, act ? act.anim : !fk && moving ? 'walk' : 'idle', act && act.t);
+      PG.drawMon(ctx, f.mon.species, 0, -(baseY - (f.y - 8)), size, false, pose ? pose.anim : act ? act.anim : moving ? 'walk' : 'idle', pose ? pose.t : act && act.t);
       ctx.restore();
 
       // sweat drop when panting
@@ -2017,9 +2028,9 @@
         // the Pokémon turns red: drawn on a scratch canvas and painted over
         const tc = this.tintCv || (this.tintCv = document.createElement('canvas')), g = tc.getContext('2d');
         tc.width = tc.height = 200;
-        // Pokémon đã ngã thì vẫn nằm nghiêng (xoay quanh chân, thấp hơn tâm hình 32 px) khi bị kéo về
+        // Pokémon đã ngã thì giữ nguyên tư thế gục (nằm nghiêng: xoay quanh chân, thấp hơn tâm hình 32 px) khi bị kéo về
         if (r.tilt) { g.translate(100, 142); g.rotate(r.tilt); g.translate(-100, -142); }
-        PG.drawMon(g, r.species, 100, 110, 104, r.flipK < 0);
+        PG.drawMon(g, r.species, 100, 110, 104, r.flipK < 0, r.pose ? r.pose.anim : 'idle', r.pose && r.pose.t);
         g.setTransform(1, 0, 0, 1, 0, 0);
         g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(255,45,45,0.8)'; g.fillRect(0, 0, 200, 200);
         ctx.drawImage(tc, x - 100 * (1 - k), y - 110 * (1 - k), 200 * (1 - k), 200 * (1 - k));

@@ -1320,7 +1320,7 @@
   PG.monAnimLength = (speciesId, anim) => SPECIES[speciesId].sprite[anim][2].reduce((a, b) => a + b, 0) / 60;
 
   // Draws an animated Pokemon centred at (x, y), facing left (flip: right), or a typed blob until its sheet loads.
-  // anim: 'idle' | 'walk' loop; with t (seconds since it started) 'attack' | 'shoot' | 'charge' | 'hurt' play once.
+  // anim: 'idle' | 'walk' loop; with t (seconds since it started) 'attack' | 'shoot' | 'charge' | 'hurt' | 'faint' play once (faint: only species whose sprite has it).
   PG.drawMon = function (ctx, speciesId, x, y, size, flip, anim = 'idle', t) {
     const s = PG.getSprite(speciesId, anim);
     if (!s.ok && anim !== 'idle') return PG.drawMon(ctx, speciesId, x, y, size, flip); // still loading: stand

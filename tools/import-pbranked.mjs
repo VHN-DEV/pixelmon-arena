@@ -1,7 +1,7 @@
 // Builds the Pokémon roster from the pbranked download (tools/pbranked-source/: only the files this tool and bake-pbranked-arenas.mjs read):
 //   - src/data/pokemon/roster.js         PG.SPECIES: stats, types, learnsets, habitats, evolutions, sprite metadata
 //   - public/assets/sprites/pokemon/<id>/ one animated strip per action (idle, walk, attack, shoot, charge, hurt)
-//     and icon.png (still, for the UI)
+//     and icon.png (still, for the UI); faint.png only for species pbranked has a Faint animation for
 // Run from the project root: node tools/import-pbranked.mjs
 import fs from 'node:fs';
 import path from 'node:path';
@@ -152,6 +152,8 @@ function wildLevel(bst, nfe) {
 // ---------------------------------------------------------------- build
 // Sheets exported per species, with the pbranked animations to use, first available wins.
 const ACTIONS = { idle: ['Idle', 'Walk'], walk: ['Walk'], attack: ['Attack'], shoot: ['Shoot', 'Attack'], charge: ['Charge', 'Shoot', 'Attack'], hurt: ['Hurt'] };
+// Sheets only some species have; the game falls back when one is missing (no Faint: held Hurt frame and a tilt, as pbranked does).
+const OPTIONAL_ACTIONS = { faint: ['Faint'] };
 const roster = JSON.parse(fs.readFileSync(path.join(SRC, 'roster.json'), 'utf8'));
 const ids = roster.map(x => slug(x.name));
 assert.equal(new Set(ids).size, ids.length, 'duplicate species ids');
@@ -167,8 +169,9 @@ roster.forEach((x, i) => {
   const dir = path.join(OUT_SPRITES, id);
   fs.mkdirSync(dir, { recursive: true });
   const sprite = {};
-  for (const [key, names] of Object.entries(ACTIONS)) {
+  for (const [key, names] of Object.entries({ ...ACTIONS, ...OPTIONAL_ACTIONS })) {
     const a = names.map(get).find(Boolean);
+    if (!a && OPTIONAL_ACTIONS[key]) continue;
     assert.ok(a, `${id}: no ${names.join('/')} sprite`);
     const png = readPng(a.file);
     assert.ok(png.w % a.fw === 0 && png.h % a.fh === 0, `${id} ${a.name}: sheet ${png.w}x${png.h} vs frame ${a.fw}x${a.fh}`);
