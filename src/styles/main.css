@@ -826,25 +826,23 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
 
 /* ---------- start screen ---------- */
 .title-hero { display: flex; align-items: center; gap: 16px; margin: 22px 0 16px; }
-/* Poké Ball pixel 16x16 (assets/ui/pixel-ball.svg): cỡ luôn là bội số của 16 để các ô pixel to đều nhau */
-.logo-ball { width: 64px; height: 64px; flex: none; animation: wobble 2.4s ease-in-out infinite;
-  background: url(/assets/ui/pixel-ball.svg) center / contain no-repeat; filter: drop-shadow(0 4px 0 rgba(0,0,0,0.35)); }
-@keyframes wobble { 0%, 70%, 100% { transform: rotate(0); } 76% { transform: rotate(-14deg); } 84% { transform: rotate(10deg); } 92% { transform: rotate(-5deg); } }
-/* Chữ và biển phụ dùng chung một viền xanh đậm: 4 drop-shadow lệch thẳng 4 hướng nên góc viền ra bậc thang như pixel,
-   lớp cuối đậm hơn và lệch xuống tạo khối nổi */
+/* Logo "PIXELM●N": Poké Ball pixel (assets/ui/pixel-ball.svg) thay chữ O. */
 .logo { --ink: #1d2456; margin: 0; display: inline-flex; flex-direction: column; align-items: center;
-  font-family: var(--font-title); font-size: 46px; font-weight: 400; line-height: 1; text-transform: uppercase;
-  filter: drop-shadow(0.06em 0 0 var(--ink)) drop-shadow(-0.06em 0 0 var(--ink)) drop-shadow(0 0.06em 0 var(--ink))
-    drop-shadow(0 -0.06em 0 var(--ink)) drop-shadow(0 0.1em 0 #0b0f2a); }
-/* nền vàng chia 3 dải cắt cứng (sáng, vừa, tối) thay cho chuyển màu mượt để hợp chất pixel */
-.logo-word { letter-spacing: 0.03em; background: linear-gradient(180deg, #fff6bf 0 34%, #ffd43b 34% 64%, #f7a400 64%);
-  -webkit-background-clip: text; background-clip: text; color: transparent; }
-/* biển đỏ khuyết 4 góc kiểu pixel. letter-spacing chừa khoảng trống sau chữ cuối nên padding trái bù đúng khoảng đó để chữ nằm giữa */
-.logo-sub { --notch: 0.18em; margin-top: 0.12em; padding: 0.2em 0.6em 0.12em calc(0.6em + 0.32em); font-size: 0.34em; letter-spacing: 0.32em; color: #fff;
-  background: linear-gradient(180deg, #ff6060 0 50%, #e2303c 50%);
-  clip-path: polygon(0 var(--notch), var(--notch) var(--notch), var(--notch) 0, calc(100% - var(--notch)) 0, calc(100% - var(--notch)) var(--notch),
-    100% var(--notch), 100% calc(100% - var(--notch)), calc(100% - var(--notch)) calc(100% - var(--notch)), calc(100% - var(--notch)) 100%,
-    var(--notch) 100%, var(--notch) calc(100% - var(--notch)), 0 calc(100% - var(--notch))); }
+  font-family: var(--font-title); font-size: 46px; font-weight: 400; line-height: 1; text-transform: uppercase; }
+.logo-word { display: inline-flex; align-items: center; }
+/* Viền xanh đậm là 4 drop-shadow lệch thẳng 4 hướng nên góc viền ra bậc thang như pixel, lớp cuối lệch xuống tạo khối nổi.
+   Viền chỉ bọc chữ, không bọc bóng vì hình bóng đã có viền riêng */
+.logo-word > span { background: linear-gradient(180deg, #fff7c2 0%, #ffd83a 45%, #f5a000 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0.05em 0 0 var(--ink)) drop-shadow(-0.05em 0 0 var(--ink)) drop-shadow(0 0.05em 0 var(--ink))
+    drop-shadow(0 -0.05em 0 var(--ink)) drop-shadow(0 0.08em 0 #0b0f2a); }
+.logo-o { width: 0.62em; height: 0.62em; margin: 0 0.04em; background: url(/assets/ui/pixel-ball.svg) center / contain no-repeat;
+  filter: drop-shadow(0 0.06em 0 #0b0f2a); animation: wobble 2.4s ease-in-out infinite; }
+@keyframes wobble { 0%, 70%, 100% { transform: rotate(0); } 76% { transform: rotate(-14deg); } 84% { transform: rotate(10deg); } 92% { transform: rotate(-5deg); } }
+/* chữ phụ giãn rộng giữa hai vạch vàng. letter-spacing chừa khoảng trống sau chữ cuối nên vạch trái lùi thêm đúng khoảng đó để chữ nằm giữa */
+.logo-sub { --spacing: 0.45em; display: flex; align-items: center; gap: 0.5em; margin-top: 0.15em; font-size: 0.3em; letter-spacing: var(--spacing);
+  color: #fff; text-shadow: 0 2px 0 #0b0f2a; }
+.logo-sub::before, .logo-sub::after { content: ''; width: 2.2em; height: 3px; background: var(--accent); box-shadow: 0 2px 0 #0b0f2a; }
+.logo-sub::before { margin-right: var(--spacing); }
 .title-hero p { margin: 8px 0 0; color: #c9d1e6; }
 .starter { position: relative; overflow: hidden; border: 2px solid rgba(255,255,255,0.08); border-radius: 18px; padding: 12px 10px 14px;
   background: radial-gradient(120% 80% at 50% 0%, color-mix(in srgb, var(--c) 35%, transparent), var(--card) 70%);
@@ -1073,7 +1071,6 @@ img[src*="/sprites/pokemon/"] { image-rendering: pixelated; }
 @media (max-width: 640px) {
   .title-hero { margin-top: 14px; }
   .logo { font-size: 36px; }
-  .logo-ball { width: 48px; height: 48px; }
   .tc-stats { grid-template-columns: repeat(2, 1fr); }
   .hud-status span { padding: 6px 8px; font-size: 12px; }
   .area-ico { width: 28px; height: 28px; font-size: 16px; }
@@ -1154,8 +1151,7 @@ img[src*="/sprites/pokemon/"] { image-rendering: pixelated; }
   padding: max(28px, 7vh) 18px 18px; gap: 12px; pointer-events: none; }
 #title-screen > * { pointer-events: auto; }
 .title-logo { display: flex; align-items: center; gap: 18px; animation: title-drop 0.6s cubic-bezier(.2,.9,.3,1.2); }
-.title-logo .logo-ball { width: 80px; height: 80px; }
-.title-logo .logo { font-size: clamp(40px, 7vw, 68px); }
+.title-logo .logo { font-size: clamp(44px, 9vw, 80px); }
 .title-menu { margin-top: auto; display: flex; flex-direction: column; gap: 12px; width: min(100%, 380px); }
 /* nút menu, thẻ HLV và ô tài khoản dùng chung một khung (bo góc, viền, bóng, padding) để cả cột đều nhau */
 .title-btn, .title-card, .title-google { width: min(100%, 380px); min-height: 76px; display: flex; align-items: center; gap: 14px; padding: 12px 16px;
@@ -1184,6 +1180,8 @@ img[src*="/sprites/pokemon/"] { image-rendering: pixelated; }
 .title-foot { margin-top: 4px; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 10px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.14em;
   color: rgba(220,228,255,0.55); text-shadow: 0 1px 2px rgba(0,0,0,0.6); }
 .title-foot span + span::before { content: '•'; margin-right: 10px; color: var(--accent); }
+/* điện thoại hẹp (360px): giãn chữ ít lại để chân trang nằm gọn một dòng, không để dấu • rơi xuống đầu dòng sau */
+@media (max-width: 380px) { .title-foot { letter-spacing: 0.06em; } }
 /* nút chọn ngôn ngữ ở góc trên phải, nằm ngoài bố cục nên không đẩy logo và menu */
 .title-lang { position: absolute; top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); }
 .title-lang .tcard-toggle { background: rgba(17,20,31,0.82); }
@@ -1215,7 +1213,6 @@ button.title-google:hover, button.title-google:focus-visible { border-color: rgb
 @media (max-height: 500px) {
   #title-screen { padding-top: 14px; gap: 10px; }
   .title-menu { gap: 10px; }
-  .title-logo .logo-ball { width: 64px; height: 64px; }
   .title-btn, .title-card, .title-google { padding: 10px 14px; }
 }
 /* điện thoại nằm ngang: xếp một cột thì tràn khỏi màn, nên chia 2 cột: nút menu bên trái, thẻ HLV và tài khoản bên phải.
