@@ -92,6 +92,11 @@
   const BUBBLE_TIME = 1.4, BUBBLE_POP_TIME = 0.12, BUBBLE_FADE_TIME = 0.2;
   const BUBBLE_FONT = 17, BUBBLE_MIN_FONT = 13;
   const TRAINER_HEAD_LIFT = 90;          // đỉnh đầu trainer (hình 32 px × 3) cách chân chừng này
+  // Camera áp sát khi hai Pokémon lại gần nhau (chỉ là cách vẽ trên máy này, không thuộc mô phỏng trận)
+  const CAM_ZOOM = 1.35;                 // độ phóng to nhất, lúc hai bên đứng sát nhau
+  const CAM_NEAR = 200, CAM_FAR = 420;   // khoảng cách trên sân: gần hơn NEAR là phóng hết cỡ, xa hơn FAR là nhìn toàn sân
+  const CAM_EASE = 3;                    // tốc độ bám theo mỗi giây, để camera trôi mượt chứ không giật
+  const CAM_LIFT = 30;                   // nhắm vào giữa thân Pokémon thay vì chân
   // Pokémon kiệt sức ngã gục (FAINT_FALL_T giây), nằm yên một lúc rồi huấn luyện viên mới thu về bằng tia đỏ
   const FAINT_FALL_T = 0.8, FAINT_LIE_T = 0.4;
   const FAINT_TILT = 1.4;                  // góc nằm nghiêng (rad, gần 80°)
@@ -327,6 +332,7 @@
       this.time = 0;
       this.ai = { think: 0, moveDelay: 0.6, strafe: 1, strafeT: 0 };   // AI của đối thủ máy
       this.bubbles = {};        // lời huấn luyện viên theo phía: { text, from, until }
+      this.cam = { z: 1, x: ARENA_W / 2, y: ARENA_H / 2 };   // độ phóng và điểm nhìn của camera, xem updateCamera
       this.result = null;
 
       const lead = this.party.find(m => !m.fainted);
@@ -589,8 +595,8 @@
         this.fx.chargeBurst(f, mv, charge);
         this.fx.shake(3 + charge * 5);
       }
-      this.trainerSay(f.side, `${MOVES[id].name}!`);
-      this.floatText(f.x, f.y - 50, mv.name, PG.TYPES[mv.type].color);
+      f.lastMove = { name: mv.name };   // giao diện hiện thành nhãn dưới thẻ bên này (ui.js); mỗi lần tung là một vật mới
+      this.floatText(f.x, f.y - 50, mv.name, '#fff');   // chữ trắng viền đen như HUD; màu hệ đã có ở nút chiêu và hiệu ứng
       this.fx.cast(f, target, mv, ang);
       PG.Audio.sfx('move', mv);
 
@@ -969,6 +975,19 @@
         this.step(STEP_SECONDS);
         if (lockstep) lockstep.finishStep(this);
       }
+      this.updateCamera(frameDt);
+    }
+
+    // Camera của riêng máy này (không thuộc mô phỏng nên đấu với bạn hai máy không cần khớp): hai Pokémon áp sát thì
+    // phóng to dần vào giữa hai con; tách xa, ngất, ném bóng hay hết trận thì lùi về nhìn toàn sân.
+    updateCamera(dt) {
+      const p = this.player, e = this.enemy, cam = this.cam;
+      const fighting = this.state === 'fight' && this.introT <= 0 && !p.mon.fainted && !e.mon.fainted;
+      const near = fighting ? Math.min(1, Math.max(0, (CAM_FAR - Math.hypot(p.x - e.x, p.y - e.y)) / (CAM_FAR - CAM_NEAR))) : 0;
+      const ease = 1 - Math.exp(-CAM_EASE * dt);
+      cam.z += (1 + (CAM_ZOOM - 1) * near - cam.z) * ease;
+      cam.x += ((p.x + e.x) / 2 - cam.x) * ease;
+      cam.y += ((p.y + e.y) / 2 - CAM_LIFT - cam.y) * ease;
     }
 
     step(dt) {
@@ -1799,13 +1818,19 @@
     }
 
     // Where the field sits on screen. Stadiums leave room for the stands (they may run off the edges).
+    // Camera phóng to (cam.z > 1) thì điểm nhìn trượt từ giữa sân về giữa hai Pokémon, khung nhìn giữ trong sân + khán đài
+    // để không lộ khoảng trống ngoài sân. cam.z = 1 thì đúng bố cục toàn sân như cũ.
     layout(vw, vh) {
       const st = this.fx.stadium, top = st ? PG.Stadium.TOP : 0, bot = st ? PG.Stadium.BOT : 0;
-      const scale = Math.min(vw / ARENA_W, (vh - 10) / (ARENA_H + (st ? 110 : 0)));
-      const ox = (vw - ARENA_W * scale) / 2;
-      const oy = (vh - (ARENA_H + top + bot) * scale) / 2 + top * scale;
+      const cam = this.cam, k = (cam.z - 1) / (CAM_ZOOM - 1);
+      const scale = Math.min(vw / ARENA_W, (vh - 10) / (ARENA_H + (st ? 110 : 0))) * cam.z;
+      const midY = (ARENA_H + bot - top) / 2;   // giữa sân + khán đài: tâm khung hình lúc nhìn toàn sân
+      // khung rộng hơn sân thì đặt giữa, hẹp hơn thì cho trượt nhưng không ra quá mép
+      const keepInside = (c, half, lo, hi) => (hi - lo <= 2 * half ? (lo + hi) / 2 : Math.max(lo + half, Math.min(hi - half, c)));
+      const cx = keepInside(ARENA_W / 2 + (cam.x - ARENA_W / 2) * k, vw / 2 / scale, 0, ARENA_W);
+      const cy = keepInside(midY + (cam.y - midY) * k, vh / 2 / scale, -top, ARENA_H + bot);
       const [sx, sy] = this.fx.shakeOffset();
-      return { scale, x: ox + sx * scale, y: oy + sy * scale };
+      return { scale, x: vw / 2 - (cx - sx) * scale, y: vh / 2 - (cy - sy) * scale };
     }
 
     // Battles are drawn in two passes: the world (arena, crowd, Pokémon, effects) at a low resolution and

@@ -1503,7 +1503,8 @@
         <div class="bh-team">
           ${isWild ? '' : '<span class="bh-balls"></span>'}
           <b class="bh-owner">${escapeHtml(ownerName)}</b>
-        </div>`;
+        </div>
+        <div class="bh-callout" aria-hidden="true"></div>`;
     },
 
     updateBattleHud(battle) {
@@ -1547,6 +1548,14 @@
         const balls = ballsEl ? teamBalls(team, f.mon) : '';
         if (ballsEl && ballsEl.dataset.k !== balls) { ballsEl.dataset.k = balls; ballsEl.innerHTML = balls; }
         card.querySelector('.hptext').textContent = `${f.mon.hp}/${f.mon.maxHp}`;
+        // chiêu vừa tung: nhãn bật ra dưới thẻ rồi tự mờ (CSS). Nhớ theo phía nên dựng lại thẻ không bật lại chiêu cũ
+        r.callouts = r.callouts || {};
+        if (f.lastMove && r.callouts[key] !== f.lastMove) {
+          r.callouts[key] = f.lastMove;
+          const callout = card.querySelector('.bh-callout');
+          callout.textContent = `${f.lastMove.name}!`;
+          callout.classList.remove('show'); void callout.offsetWidth; callout.classList.add('show');
+        }
         card.querySelector('.cdbar').style.width = (f.cd > 0 ? (1 - f.cd / f.cdMax) : 1) * 100 + '%';
         card.querySelector('.cdbar').classList.toggle('ready', f.cd <= 0);
       }
