@@ -25,6 +25,10 @@
     electric: { icon: '⚡', color: '#ffe14a', sfx: 'hit' },
   };
   const THROW_T = 0.6, RECALL_T = 0.5;   // Poké Ball flight when sending out; red-beam recall
+  // Pokémon kiệt sức ngã gục (FAINT_FALL_T giây), nằm yên một lúc rồi huấn luyện viên mới thu về bằng tia đỏ
+  const FAINT_FALL_T = 0.8, FAINT_LIE_T = 0.4;
+  const FAINT_TILT = 1.4;                  // góc nằm nghiêng (rad, gần 80°)
+  const AFTER_FAINT_T = FAINT_FALL_T + FAINT_LIE_T + RECALL_T;   // thu về xong mới tung Pokémon kế tiếp
   // The Pokémon's own sprite animation for each move kind (buffs, heals... charge up).
   const ACTION_ANIM = { melee: 'attack', dash: 'attack', projectile: 'shoot', area: 'shoot', strike: 'shoot' };
 
@@ -509,18 +513,19 @@
     onFaint(f) {
       PG.Audio.sfx('faint');
       this.fx.cheer(1);
-      f.faintT = 0.8;
+      f.faintT = FAINT_FALL_T + FAINT_LIE_T;
+      f.fallDir = Math.cos(f.hitAng) >= 0 ? 1 : -1;   // ngã theo hướng bị đánh văng
       this.fx.faintFx(f);
       this.log(`${f.mon.name} fainted!`);
       if (f.side === 'enemy') {
         this.awardXp(f.mon);
         this.enemyIndex++;
-        if (this.enemyIndex < this.enemies.length) this.queuePending(() => this.sendNextEnemy(), 1.0, 1);
+        if (this.enemyIndex < this.enemies.length) this.queuePending(() => this.sendNextEnemy(), AFTER_FAINT_T, 1);
         else this.queuePending(() => this.finish('win'), 1.2, 0);
       } else {
         const left = this.party.filter(m => !m.fainted);
         if (!left.length) this.queuePending(() => this.finish('lose'), 1.2, 0);
-        else this.queuePending(() => this.promptSwitch(true), 0.9, 2);
+        else this.queuePending(() => this.promptSwitch(true), AFTER_FAINT_T, 2);
       }
     }
 
@@ -542,12 +547,12 @@
       f.summon = { t: -delay };
     }
 
-    // The trainer calls a Pokémon back in a red beam; the fighter stays hidden from then on.
+    // The trainer calls a Pokémon back in a red beam (a fainted one from where it lies); the fighter stays hidden from then on.
     recall(f) {
       const tr = this.trainers[f.side];
-      if (!tr || f.mon.fainted || f.hidden || f.summon) return;
+      if (!tr || f.hidden || f.summon) return;
       f.hidden = true;
-      this.recalls.push({ species: f.mon.species, x: f.x, y: f.y, flipK: f.flipK, tr, t: 0 });
+      this.recalls.push({ species: f.mon.species, x: f.x, y: f.y, flipK: f.flipK, tr, t: 0, tilt: f.mon.fainted ? f.fallDir * FAINT_TILT : 0 });
       PG.Audio.sfx('sendOut');
     }
 
@@ -768,7 +773,12 @@
         // turn around smoothly instead of snapping
         const wantFlip = Math.cos(f.facing) > 0 ? -1 : 1;
         f.flipK += (wantFlip - f.flipK) * Math.min(1, dt * 14);
-        if (f.mon.fainted) { f.faintT = Math.max(0, f.faintT - dt); f.vx *= 0.8; f.vy *= 0.8; continue; }
+        if (f.mon.fainted) {
+          const lying = f.faintT > 0;
+          f.faintT = Math.max(0, f.faintT - dt); f.vx *= 0.8; f.vy *= 0.8;
+          if (lying && f.faintT <= 0) this.recall(f);   // không có huấn luyện viên (Pokémon hoang dã) thì nằm lại đó
+          continue;
+        }
         if (f.dash) {
           const dash = f.dash, t = f === this.player ? this.enemy : this.player;
           // dashes curve slightly toward the target so a small sidestep doesn't fully dodge them
@@ -1799,10 +1809,8 @@
       if (f.hidden || f.summon) return;
       const caught = this.ball && this.ball.phase === 'shake' && f === this.enemy;
       if (caught) return;
-      if (f.mon.fainted && f.faintT <= 0) return;
       ctx.save();
-      const fk = f.mon.fainted ? 1 - f.faintT / 0.8 : 0;
-      if (f.mon.fainted) ctx.globalAlpha = Math.min(1, (f.faintT / 0.8) * 1.6);
+      const fk = f.mon.fainted ? Math.min(1, 1 - (f.faintT - FAINT_LIE_T) / FAINT_FALL_T) : 0;   // tiến độ ngã gục
       const sideCol = f.side === 'player' ? '#50aaff' : '#ff5a5a';
       const baseY = f.y + RADIUS * 0.8;
       const hop = f.hop > 0 ? Math.abs(Math.sin(f.hop * Math.PI * 3)) * 26 : 0;
@@ -1941,7 +1949,11 @@
         const k = 1 - f.spawnT / 0.45;
         pop = k < 0.7 ? (k / 0.7) * 1.15 : 1.15 - ((k - 0.7) / 0.3) * 0.15;
       }
-      if (fk > 0) { sx = 1 + fk * 0.25; sy = 1 - fk * 0.7; ox = 0; oy = 0; rot = 0; }
+      if (fk > 0) {
+        // đổ nghiêng quanh chân, nhanh dần như rơi tự do, chạm đất nảy nhẹ rồi nằm yên
+        const fall = fk < 0.75 ? (fk / 0.75) ** 2 : 1 - Math.sin(((fk - 0.75) / 0.25) * Math.PI) * 0.06;
+        sx = 1; sy = 1 - fall * 0.1; ox = 0; oy = 0; rot = f.fallDir * FAINT_TILT * fall;
+      }
 
       ctx.save();
       ctx.translate(f.x + ox, baseY + oy);
@@ -2005,7 +2017,10 @@
         // the Pokémon turns red: drawn on a scratch canvas and painted over
         const tc = this.tintCv || (this.tintCv = document.createElement('canvas')), g = tc.getContext('2d');
         tc.width = tc.height = 200;
+        // Pokémon đã ngã thì vẫn nằm nghiêng (xoay quanh chân, thấp hơn tâm hình 32 px) khi bị kéo về
+        if (r.tilt) { g.translate(100, 142); g.rotate(r.tilt); g.translate(-100, -142); }
         PG.drawMon(g, r.species, 100, 110, 104, r.flipK < 0);
+        g.setTransform(1, 0, 0, 1, 0, 0);
         g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(255,45,45,0.8)'; g.fillRect(0, 0, 200, 200);
         ctx.drawImage(tc, x - 100 * (1 - k), y - 110 * (1 - k), 200 * (1 - k), 200 * (1 - k));
         this.drawBall(ctx, { x: hx, y: hy });
