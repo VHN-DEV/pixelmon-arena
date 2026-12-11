@@ -86,7 +86,8 @@ kbd { font: 600 10px ui-monospace, monospace; background: rgba(0,0,0,0.35); bord
 .slot:hover { transform: translateY(-3px); border-color: rgba(255,255,255,0.3); }
 .slot.lead { border-color: var(--accent); background: rgba(255,203,5,0.12); }
 .slot.fainted img { filter: grayscale(1) brightness(0.6); }
-.slot img { width: 60px; height: 60px; image-rendering: pixelated; margin: -8px 0 -10px; }
+/* ảnh chân dung đã cắt sát hình nên không cần margin âm bù viền trống như icon cũ */
+.slot img { width: 44px; height: 44px; }
 .slot kbd { position: absolute; top: 3px; left: 3px; margin: 0; }
 .slot-lv { font-size: 11px; font-weight: 700; }
 .slot .bar { display: block; width: 100%; margin: 0; }
@@ -141,7 +142,7 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
 .list { display: flex; flex-direction: column; gap: 8px; }
 .mon-card { display: flex; gap: 10px; align-items: flex-start; background: #262c3c; border-radius: 12px; padding: 8px; flex: 1; text-align: left; }
 .mon-card.fainted { opacity: 0.5; }
-.mon-card img { width: 72px; height: 72px; image-rendering: pixelated; flex-shrink: 0; }
+.mon-card img { width: 72px; height: 72px; flex-shrink: 0; }
 .mon-info { flex: 1; min-width: 0; }
 .mon-title { font-size: 15px; }
 .mon-title span { color: var(--muted); font-size: 13px; }
@@ -317,7 +318,7 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
 @media (max-width: 640px) {
   .bh-actions kbd, .move-btn kbd { display: none; }
   .slot { width: 50px; }
-  .slot img { width: 48px; height: 48px; margin: -6px 0 -8px; }
+  .slot img { width: 36px; height: 36px; }
   .slot kbd { display: none; }
   .party-bar { gap: 4px; padding: 4px; left: auto; right: max(8px, env(safe-area-inset-right)); transform: none; }
   .moves { grid-template-columns: 1fr; }
@@ -369,7 +370,7 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
 .dex-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; }
 .dex-card { position: relative; background: #262c3c; border-radius: 12px; padding: 6px; display: flex; flex-direction: column; align-items: center; text-align: center; }
 .dex-card small { color: var(--muted); font-size: 10px; align-self: flex-start; }
-.dex-card img { width: 64px; height: 64px; image-rendering: pixelated; margin: -6px 0 -6px; }
+.dex-card img { width: 64px; height: 64px; margin: -6px 0 -6px; }
 .dex-card b { font-size: 12px; }
 .dex-card.seen img { filter: saturate(0.3) opacity(0.75); }
 .dex-card.unknown img { filter: brightness(0) opacity(0.2); }

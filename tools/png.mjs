@@ -1,4 +1,4 @@
-// Đọc/ghi PNG không cần thư viện, cho các tool trong thư mục này (chỉ ảnh 8 bit RGBA / RGB / bảng màu, không xen kẽ).
+// Đọc/ghi PNG không cần thư viện, cho các tool trong thư mục này (ảnh 8 bit RGBA / RGB, bảng màu 1/2/4/8 bit, không xen kẽ).
 import fs from 'node:fs';
 import zlib from 'node:zlib';
 import assert from 'node:assert/strict';
@@ -16,10 +16,11 @@ export function readPng(file) {
     else if (type === 'IEND') break; // some files carry extra bytes after it
     pos += 12 + len;
   }
-  assert.equal(depth, 8, `${file}: bit depth ${depth}`);
+  // bảng màu được phép ít hơn 8 bit (sprite shiny Gen 5 của Showdown dùng 4 bit); khi đó vài điểm ảnh chung một byte
+  assert.ok(depth === 8 || (ctype === 3 && [1, 2, 4].includes(depth)), `${file}: bit depth ${depth}`);
   const bpp = { 6: 4, 2: 3, 3: 1 }[ctype];
   assert.ok(bpp, `${file}: colour type ${ctype}`);
-  const raw = zlib.inflateSync(Buffer.concat(idat)), stride = w * bpp, px = Buffer.alloc(stride * h);
+  const raw = zlib.inflateSync(Buffer.concat(idat)), stride = Math.ceil(w * bpp * depth / 8), px = Buffer.alloc(stride * h);
   for (let y = 0; y < h; y++) {
     const f = raw[y * (stride + 1)], line = raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1));
     for (let x = 0; x < stride; x++) {
@@ -39,7 +40,11 @@ export function readPng(file) {
       const isTransparent = transparentRgb && transparentRgb.every((value, channel) => px[i * 3 + channel] === value);
       rgba[i * 4 + 3] = isTransparent ? 0 : 255;
     }
-    else { const k = px[i]; plte.copy(rgba, i * 4, k * 3, k * 3 + 3); rgba[i * 4 + 3] = trns && k < trns.length ? trns[k] : 255; }
+    else {
+      const y = Math.floor(i / w), bit = (i % w) * depth;
+      const k = (px[y * stride + (bit >> 3)] >> (8 - depth - (bit & 7))) & ((1 << depth) - 1);
+      plte.copy(rgba, i * 4, k * 3, k * 3 + 3); rgba[i * 4 + 3] = trns && k < trns.length ? trns[k] : 255;
+    }
   }
   return { w, h, rgba };
 }

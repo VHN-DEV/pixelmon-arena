@@ -114,10 +114,15 @@
 
   function hpColor(p) { return p > 0.5 ? '#4cd964' : p > 0.2 ? '#ffcc00' : '#ff3b30'; }
 
+  // Ảnh chân dung (sprite Gen 5) của loài, đúng ngoại hình của con mon nếu có; loài chưa có ảnh thì lùi về icon của bộ sprite động.
+  function portraitImg(speciesId, mon, attrs = '') {
+    return `<img src="${PG.portraitUrl(speciesId, mon)}" alt="" ${attrs} onerror="this.onerror=null; this.src='${PG.spriteUrl(speciesId, mon)}'">`;
+  }
+
   function monCard(mon, extra = '') {
     const hp = mon.hp / mon.maxHp;
     return `<div class="mon-card ${mon.fainted ? 'fainted' : ''}">
-      <img src="${PG.spriteUrl(mon.species, mon)}" alt="" onerror="this.style.visibility='hidden'">
+      ${portraitImg(mon.species, mon)}
       <div class="mon-info">
         <div class="mon-title"><b>${mon.name}</b>${genderMark(mon)} <span>Lv ${mon.level}</span> ${mon.types.map(typeBadge).join('')} ${statusPill(mon)}</div>
         <div class="bar"><div style="width:${hp * 100}%;background:${hpColor(hp)}"></div></div>
@@ -422,7 +427,7 @@
             ${i === 0 ? '<span class="lead-tag">LEAD</span>' : ''}
             ${m.item ? `<span class="slot-item" title="${ITEMS[m.item].name}">${itemIcon(m.item)}</span>` : ''}
             <kbd>${i + 1}</kbd>
-            <img src="${PG.spriteUrl(m.species, m)}" alt="" onerror="this.style.visibility='hidden'">
+            ${portraitImg(m.species, m)}
             <span class="slot-lv">Lv${m.level}</span>
             <span class="bar hp"><i></i></span>
             <span class="bar xp"><i></i></span>
@@ -881,7 +886,7 @@
           const caught = s.caught.includes(id), seen = s.seen.includes(id);
           return `<div class="dex-card ${caught ? 'caught' : seen ? 'seen' : 'unknown'} ${sp.legendary ? 'legend' : ''}">
             <small>#${String(sp.dex).padStart(3, '0')}${sp.legendary ? ' ★' : ''}</small>
-            <img src="${PG.spriteUrl(id)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">
+            ${portraitImg(id, null, 'loading="lazy"')}
             <b>${seen ? sp.name : '???'}</b>
             ${seen ? `<span>${sp.types.map(t => `<i class="tdot" style="background:${TYPES[t].color}"></i>`).join('')}</span>` : ''}
             ${caught ? '<span class="dex-ball">◓</span>' : ''}
@@ -1010,7 +1015,7 @@
       const ownerName = f.side === 'player' ? (battle.opts.playerName || 'You') : isWild ? wildLabel : battle.opts.gym.leader;
       return `
         <div class="bh-portrait" style="--type-color:${TYPES[m.types[0]].color}">
-          <img src="${PG.portraitUrl(m.species)}" alt="" onerror="this.onerror=null; this.src='${PG.spriteUrl(m.species)}'">
+          ${portraitImg(m.species, m)}
         </div>
         <div class="bh-body">
           <div class="bh-name"><b>${m.name}</b>${genderMark(m)}<span class="bh-lv">Lv${m.level}</span></div>

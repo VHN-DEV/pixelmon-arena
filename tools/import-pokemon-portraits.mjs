@@ -1,16 +1,25 @@
-// Ảnh chân dung Pokémon cho thẻ trận đấu -> public/assets/portraits/<id>.png, nét hơn icon của bộ sprite động.
-// Nguồn: sprite Gen 5 96×96 của Showdown (ảnh trong trang Pokédex) trong dự án D:\Projects\pokemon (assets/sprites/gen5),
-// có thể truyền đường dẫn khác làm tham số.
+// Ảnh chân dung Pokémon cho thẻ trận đấu, đội hình và Pokédex -> public/assets/portraits/<id>.png, nét hơn icon của bộ sprite động;
+// loài có ngoại hình riêng (public/assets/sprites/pokemon-variants/<id>/<biến thể>) có thêm <id>-<biến thể>.png.
+// Nguồn: sprite Gen 5 96×96 của Showdown (ảnh trong trang Pokédex) trong dự án D:\Projects\pokemon (assets/sprites, thư mục gen5
+// và gen5-shiny), có thể truyền đường dẫn thư mục sprites khác làm tham số.
 // Mỗi ảnh được cắt sát phần có hình (bỏ viền trong suốt) thành ô vuông rồi đưa về cùng một cỡ, để Pokémon nhỏ hay lớn đều lấp đầy khung.
-// Chạy từ thư mục gốc: node tools/import-pokemon-portraits.mjs [thư-mục-nguồn]
+// Chạy từ thư mục gốc (chạy lại mỗi khi thêm loài hoặc biến thể): node tools/import-pokemon-portraits.mjs [thư-mục-sprites]
 import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import { readPng, writePng } from './png.mjs';
 
 const ROOT = process.cwd();
-const SOURCE_DIR = process.argv[2] || 'D:/Projects/pokemon/assets/sprites/gen5';
+const SOURCE_DIR = process.argv[2] || 'D:/Projects/pokemon/assets/sprites';
 const SPECIES_DIR = path.join(ROOT, 'public/assets/sprites/pokemon');
+const VARIANTS_DIR = path.join(ROOT, 'public/assets/sprites/pokemon-variants');
+// ảnh thường và từng biến thể ngoại hình -> chỗ Showdown để sprite: shiny nằm ở thư mục riêng, con cái thêm hậu tố -f (pikachu-f.png)
+const NORMAL_SOURCE = { folder: 'gen5', suffix: '' };
+const VARIANT_SOURCES = {
+  female: { folder: 'gen5', suffix: '-f' },
+  shiny: { folder: 'gen5-shiny', suffix: '' },
+  'female-shiny': { folder: 'gen5-shiny', suffix: '-f' },
+};
 const OUTPUT_DIR = path.join(ROOT, 'public/assets/portraits');
 // khung chân dung trên HUD rộng 72 px CSS, gấp đôi cho màn hình mật độ điểm ảnh 2x
 const PORTRAIT_SIZE = 144;
@@ -22,10 +31,11 @@ const ALPHA_THRESHOLD = 16;
 const SAMPLES = 4;
 
 // Tên file theo kiểu Showdown: dạng vùng miền giữ gạch nối (arcanine-hisui), tên ghép thì viết liền (mrmime, ironhands).
-function sourceFile(id) {
-  const candidates = [id.replace(/_/g, '-'), id.replace(/_/g, '')].map(name => path.join(SOURCE_DIR, name + '.png'));
+function sourceFile(id, { folder, suffix }) {
+  const dir = path.join(SOURCE_DIR, folder);
+  const candidates = [id.replace(/_/g, '-'), id.replace(/_/g, '')].map(name => path.join(dir, name + suffix + '.png'));
   const found = candidates.find(file => fs.existsSync(file));
-  assert.ok(found, `${id}: no image in ${SOURCE_DIR}`);
+  assert.ok(found, `${id}${suffix}: no image in ${dir}`);
   return found;
 }
 
@@ -63,8 +73,16 @@ function portrait(image) {
 }
 
 fs.mkdirSync(OUTPUT_DIR, { recursive: true });
-const ids = fs.readdirSync(SPECIES_DIR, { withFileTypes: true }).filter(entry => entry.isDirectory()).map(entry => entry.name);
+const subdirs = dir => fs.existsSync(dir) ? fs.readdirSync(dir, { withFileTypes: true }).filter(entry => entry.isDirectory()).map(entry => entry.name) : [];
+const ids = subdirs(SPECIES_DIR);
 for (const id of ids) {
-  writePng(path.join(OUTPUT_DIR, id + '.png'), PORTRAIT_SIZE, PORTRAIT_SIZE, portrait(readPng(sourceFile(id))));
+  writePng(path.join(OUTPUT_DIR, id + '.png'), PORTRAIT_SIZE, PORTRAIT_SIZE, portrait(readPng(sourceFile(id, NORMAL_SOURCE))));
 }
-console.log(`${ids.length} portraits -> ${path.relative(ROOT, OUTPUT_DIR)}`);
+let variantCount = 0;
+for (const id of subdirs(VARIANTS_DIR)) for (const variant of subdirs(path.join(VARIANTS_DIR, id))) {
+  // biến thể mới chưa khai báo: báo lỗi để thêm vào VARIANT_SOURCES, thay vì lặng lẽ thiếu ảnh
+  assert.ok(VARIANT_SOURCES[variant], `${id}: unknown variant ${variant}, add it to VARIANT_SOURCES`);
+  writePng(path.join(OUTPUT_DIR, `${id}-${variant}.png`), PORTRAIT_SIZE, PORTRAIT_SIZE, portrait(readPng(sourceFile(id, VARIANT_SOURCES[variant]))));
+  variantCount++;
+}
+console.log(`${ids.length} portraits + ${variantCount} variants -> ${path.relative(ROOT, OUTPUT_DIR)}`);
