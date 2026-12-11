@@ -233,7 +233,7 @@
     ].map(([cls, title, list]) => `<div class="pd-rel-col ${cls}"><h4><i></i>${title}</h4><div class="pd-rel-list">${chips(list)}</div></div>`).join('');
   }
 
-  const STATUS_NAMES = { poison: PG.t('Poisoned'), burn: PG.t('Burned'), freeze: PG.t('Frozen') };
+  const STATUS_NAMES = { poison: PG.t('Poisoned'), burn: PG.t('Burned'), freeze: PG.t('Frozen'), paralysis: PG.t('Paralyzed'), sleep: PG.t('Asleep') };
   // Nhãn trạng thái (trúng độc / bỏng / đóng băng) của một Pokémon
   function statusPill(mon) {
     return mon.status ? `<span class="chip status-${mon.status}">${STATUS_NAMES[mon.status]}</span>` : '';
@@ -253,7 +253,8 @@
       if (v) out.push(`<span class="chip ${v > 0 ? 'up' : 'down'}">${label}${v > 0 ? '+' : ''}${v}</span>`);
     }
     if (f.mon.status) out.push(statusPill(f.mon));
-    if (f.stagger > 0 && f.mon.status !== 'freeze') out.push(`<span class="chip warn">${PG.t('Dizzy')}</span>`);
+    if (f.confusedT > 0) out.push(`<span class="chip status-confusion">${PG.t('Confused')}</span>`);
+    if (f.stagger > 0 && f.mon.status !== 'freeze' && f.mon.status !== 'sleep') out.push(`<span class="chip warn">${PG.t('Dizzy')}</span>`);
     if (f.brawler) out.push(`<span class="chip brawler" title="${PG.t('Mostly contact moves: 15% faster')}">${PG.t('Brawler')}</span>`);
     return out.join('');
   }
@@ -1609,6 +1610,10 @@
       if (ub) { ub.querySelector('.ultfill').style.width = p.meter + '%'; ub.classList.toggle('ready', p.meter >= 100); }
       const xf = document.querySelector('#bh-player .xpfill');
       if (xf) xf.style.width = p.mon.xpProgress() * 100 + '%';
+      // tự đổi Pokémon phải chờ (switchWaitLeft): hàng dự bị mờ đi, số giây còn lại ở cuối hàng
+      const switchWait = Math.ceil(battle.switchWaitLeft(p.side)), bench = $('#bh-bench');
+      bench.classList.toggle('locked', switchWait > 0);
+      if (bench.dataset.wait !== String(switchWait)) bench.dataset.wait = switchWait;
       const cdPct = p.cd > 0 ? p.cd / p.cdMax : 0;
       document.querySelectorAll('#bh-moves .move-btn').forEach(b => {
         b.querySelector('.cdfill').style.height = cdPct * 100 + '%';
@@ -1629,16 +1634,16 @@
         bondBtn.classList.toggle('on', battle.bond);
         bondBtn.querySelector('.bond-label').textContent = battle.bond ? PG.t('Bond ON') : PG.t('Bond');
       }
-      // PP left on each move button
-      const pp = battle.ppOf(p.mon), struggling = battle.outOfPP(p.mon);
+      // PP left on each move button; chiêu hồi máu / tăng chỉ số đã dùng đủ lượt thì xám như hết PP
+      const pp = battle.ppOf(p.mon), struggling = battle.outOfPP(p.mon, p);
       document.querySelectorAll('#bh-moves .move-btn').forEach(b => {
         const id = p.mon.moves[+b.dataset.i];
         if (!id) return;
-        const left = pp[id], max = PG.movePP(MOVES[id]);
+        const left = pp[id], max = PG.movePP(MOVES[id]), locked = battle.moveLocked(p, id);
         const el = b.querySelector('.mv-pp');
-        const txt = struggling ? 'Struggle!' : `PP ${left}/${max}`;
+        const txt = struggling ? 'Struggle!' : locked ? PG.t('Used up') : `PP ${left}/${max}`;
         if (el.textContent !== txt) el.textContent = txt;
-        b.classList.toggle('empty', !struggling && left <= 0);
+        b.classList.toggle('empty', !struggling && (left <= 0 || locked));
         el.classList.toggle('low', struggling || left <= Math.ceil(max / 4));
       });
     },

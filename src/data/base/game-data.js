@@ -67,7 +67,7 @@ PG.ITEMS = {
   // cures: trạng thái chữa được. Không có Ice Heal vì băng tự tan khi hết trận
   antidote:     { name: 'Antidote',     pocket: 'medicine', price: 200,  use: true, cures: ['poison'], desc: PG.t('Cures one Pokémon of poison.') },
   burn_heal:    { name: 'Burn Heal',    pocket: 'medicine', price: 300,  use: true, cures: ['burn'],   desc: PG.t('Heals one Pokémon of a burn.') },
-  full_heal:    { name: 'Full Heal',    pocket: 'medicine', price: 600,  use: true, cures: ['poison', 'burn', 'freeze'], desc: PG.t('Cures one Pokémon of any status problem.') },
+  full_heal:    { name: 'Full Heal',    pocket: 'medicine', price: 600,  use: true, cures: ['poison', 'burn', 'freeze', 'paralysis', 'sleep'], desc: PG.t('Cures one Pokémon of any status problem.') },
   rare_candy: { name: 'Rare Candy', pocket: 'medicine', price: 1200, use: true, desc: PG.t('Instantly raises a Pokémon by one level.') },
   // Kẹo kinh nghiệm: xp là số XP cho. Lên cấp bằng kẹo không có điểm nỗ lực như khi chiến đấu (growth-rules.js)
   exp_candy_xs: { name: 'Exp. Candy XS', pocket: 'medicine', price: 100,   use: true, xp: 100,   desc: PG.t('Gives a Pokémon {xp} XP.', { xp: 100 }) },
@@ -82,7 +82,7 @@ PG.ITEMS = {
   pecha_berry:  { name: 'Pecha Berry',  pocket: 'berries', price: 200, hold: true, berry: { cures: ['poison'] }, desc: PG.t('Hold it: eaten in battle as soon as its holder is poisoned, curing it.') },
   rawst_berry:  { name: 'Rawst Berry',  pocket: 'berries', price: 200, hold: true, berry: { cures: ['burn'] },   desc: PG.t('Hold it: eaten in battle as soon as its holder is burned, healing the burn.') },
   aspear_berry: { name: 'Aspear Berry', pocket: 'berries', price: 200, hold: true, berry: { cures: ['freeze'] }, desc: PG.t('Hold it: eaten in battle as soon as its holder is frozen, thawing it out.') },
-  lum_berry:    { name: 'Lum Berry',    pocket: 'berries', price: 800, hold: true, berry: { cures: ['poison', 'burn', 'freeze'] }, desc: PG.t('Hold it: eaten in battle to cure any status problem at once.') },
+  lum_berry:    { name: 'Lum Berry',    pocket: 'berries', price: 800, hold: true, berry: { cures: ['poison', 'burn', 'freeze', 'paralysis', 'sleep'] }, desc: PG.t('Hold it: eaten in battle to cure any status problem at once.') },
   // Vật phẩm tiến hoá: dùng từ túi cho loài có evolves.item là món này (src/data/pokemon/evolution-data.js).
   // Loài tiến hoá khi trao đổi trong game gốc thì dùng món đó từ túi; không cần món gì thì dùng Linking Cord như Legends: Arceus.
   thunder_stone: { name: 'Thunder Stone', pocket: 'items', price: 3000, use: true, evolution: true, desc: PG.t('A peculiar stone that makes certain Pokémon evolve, like Pikachu into Raichu.') },
@@ -178,7 +178,7 @@ PG.effectiveness = function (moveType, defTypes) {
 // drain: fraction of damage dealt returned as HP.
 // hazard: leaves a zone after landing ({ kind: 'poison'|'fire', dur s, r px, pct of max HP per 0.5s tick });
 //   only hurts the other side, and Poison / Fire types are immune to their own kind.
-// status: { kind: 'poison'|'burn'|'freeze', chance }: trạng thái gây ra khi trúng, tỉ lệ của bản gốc (battle-engine.js, inflictStatus).
+// status: { kind: 'poison'|'burn'|'freeze'|'paralysis'|'sleep'|'confusion', chance }: trạng thái gây ra khi trúng, tỉ lệ của bản gốc (battle-engine.js, inflictStatus).
 // pp: uses per battle (default from PG.movePP). recoil: fraction of damage dealt taken by the user.
 // special: chiêu Đặc biệt theo loại của bản gốc (Sp. Atk đánh vào Sp. Def); không ghi là chiêu Vật lý (Attack đánh vào Defense).
 // recharge: cooldown multiplier for heavy moves (Hyper Beam must recharge, big instant areas and heals are slow).
@@ -188,7 +188,7 @@ PG.MOVES = {
   quick_attack:  { name: 'Quick Attack',  type: 'normal',   power: 40,  kind: 'dash', dashSpeed: 900 },
   bite:          { name: 'Bite',          type: 'normal',   power: 60,  kind: 'melee' },
   hyper_fang:    { name: 'Hyper Fang',    type: 'normal',   power: 80,  kind: 'melee' },
-  body_slam:     { name: 'Body Slam',     type: 'normal',   power: 80,  kind: 'dash', dashSpeed: 650 },
+  body_slam:     { name: 'Body Slam',     type: 'normal',   power: 80,  kind: 'dash', dashSpeed: 650, status: { kind: 'paralysis', chance: 0.3 } },
   swift:         { name: 'Swift',         type: 'normal',   power: 60,  kind: 'projectile', special: true, speed: 420, homing: true, size: 9 },
   hyper_beam:    { name: 'Hyper Beam',    type: 'normal',   power: 120, kind: 'projectile', special: true, speed: 620, size: 16, recharge: 1.6 },
   growl:         { name: 'Growl',         type: 'normal',   power: 0,   kind: 'debuff', stat: 'atk', stages: -1 },
@@ -217,10 +217,10 @@ PG.MOVES = {
   mega_drain:    { name: 'Mega Drain',    type: 'grass',    power: 45,  kind: 'projectile', special: true, speed: 420, size: 10, drain: 0.5 },
   solar_beam:    { name: 'Solar Beam',    type: 'grass',    power: 120, kind: 'projectile', special: true, speed: 330, size: 22 },
 
-  thunder_shock: { name: 'Thunder Shock', type: 'electric', power: 40,  kind: 'projectile', special: true, speed: 560, size: 8 },
-  spark:         { name: 'Spark',         type: 'electric', power: 65,  kind: 'dash', dashSpeed: 800 },
-  thunderbolt:   { name: 'Thunderbolt',   type: 'electric', power: 90,  kind: 'projectile', special: true, speed: 650, size: 12 },
-  thunder:       { name: 'Thunder',       type: 'electric', power: 110, kind: 'strike', special: true, radius: 75, delay: 0.7 },
+  thunder_shock: { name: 'Thunder Shock', type: 'electric', power: 40,  kind: 'projectile', special: true, speed: 560, size: 8, status: { kind: 'paralysis', chance: 0.1 } },
+  spark:         { name: 'Spark',         type: 'electric', power: 65,  kind: 'dash', dashSpeed: 800, status: { kind: 'paralysis', chance: 0.3 } },
+  thunderbolt:   { name: 'Thunderbolt',   type: 'electric', power: 90,  kind: 'projectile', special: true, speed: 650, size: 12, status: { kind: 'paralysis', chance: 0.1 } },
+  thunder:       { name: 'Thunder',       type: 'electric', power: 110, kind: 'strike', special: true, radius: 75, delay: 0.7, status: { kind: 'paralysis', chance: 0.3 } },
 
   ice_beam:      { name: 'Ice Beam',      type: 'ice',      power: 90,  kind: 'projectile', special: true, speed: 560, size: 12, status: { kind: 'freeze', chance: 0.1 } },
   aurora_beam:   { name: 'Aurora Beam',   type: 'ice',      power: 65,  kind: 'projectile', special: true, speed: 500, size: 10 },
@@ -242,22 +242,22 @@ PG.MOVES = {
   gust:          { name: 'Gust',          type: 'flying',   power: 40,  kind: 'projectile', special: true, speed: 460, size: 12 },
   wing_attack:   { name: 'Wing Attack',   type: 'flying',   power: 60,  kind: 'melee', range: 95 },
   aerial_ace:    { name: 'Aerial Ace',    type: 'flying',   power: 65,  kind: 'dash', dashSpeed: 950 },
-  hurricane:     { name: 'Hurricane',     type: 'flying',   power: 95,  kind: 'area', special: true, radius: 150, recharge: 1.5 },
+  hurricane:     { name: 'Hurricane',     type: 'flying',   power: 95,  kind: 'area', special: true, radius: 150, recharge: 1.5, status: { kind: 'confusion', chance: 0.3 } },
 
-  confusion:     { name: 'Confusion',     type: 'psychic',  power: 50,  kind: 'projectile', special: true, speed: 440, size: 11, homing: true },
-  psybeam:       { name: 'Psybeam',       type: 'psychic',  power: 65,  kind: 'projectile', special: true, speed: 560, size: 11 },
+  confusion:     { name: 'Confusion',     type: 'psychic',  power: 50,  kind: 'projectile', special: true, speed: 440, size: 11, homing: true, status: { kind: 'confusion', chance: 0.1 } },
+  psybeam:       { name: 'Psybeam',       type: 'psychic',  power: 65,  kind: 'projectile', special: true, speed: 560, size: 11, status: { kind: 'confusion', chance: 0.1 } },
   psychic:       { name: 'Psychic',       type: 'psychic',  power: 90,  kind: 'strike', special: true, radius: 80, delay: 0.7 },
 
   string_shot:   { name: 'String Shot',   type: 'bug',      power: 0,   kind: 'debuff', stat: 'spd', stages: -2 },
   bug_bite:      { name: 'Bug Bite',      type: 'bug',      power: 60,  kind: 'melee' },
   leech_life:    { name: 'Leech Life',    type: 'bug',      power: 60,  kind: 'melee', drain: 0.5 },
-  signal_beam:   { name: 'Signal Beam',   type: 'bug',      power: 75,  kind: 'projectile', special: true, speed: 500, size: 11 },
+  signal_beam:   { name: 'Signal Beam',   type: 'bug',      power: 75,  kind: 'projectile', special: true, speed: 500, size: 11, status: { kind: 'confusion', chance: 0.1 } },
 
   rock_throw:    { name: 'Rock Throw',    type: 'rock',     power: 50,  kind: 'projectile', speed: 400, size: 13 },
   rock_slide:    { name: 'Rock Slide',    type: 'rock',     power: 75,  kind: 'strike', radius: 90, delay: 0.85 },
   stone_edge:    { name: 'Stone Edge',    type: 'rock',     power: 100, kind: 'projectile', speed: 520, size: 15, count: 2, spread: 0.15 },
 
-  lick:          { name: 'Lick',          type: 'ghost',    power: 30,  kind: 'melee' },
+  lick:          { name: 'Lick',          type: 'ghost',    power: 30,  kind: 'melee', status: { kind: 'paralysis', chance: 0.3 } },
   night_shade:   { name: 'Night Shade',   type: 'ghost',    power: 60,  kind: 'strike', special: true, radius: 70, delay: 0.6 },
   shadow_ball:   { name: 'Shadow Ball',   type: 'ghost',    power: 80,  kind: 'projectile', special: true, speed: 430, size: 15, homing: true },
 

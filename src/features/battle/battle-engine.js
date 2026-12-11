@@ -55,8 +55,13 @@
     poison: { label: PG.t('PSN'), message: (name) => PG.t('{name} was poisoned!', { name }), color: '#a040c0', tickRatio: 1 / 16, icon: '☠', fx: 'poison', sfx: 'poison' },
     burn: { label: PG.t('BRN'), message: (name) => PG.t('{name} was burned!', { name }), color: '#e0562a', tickRatio: 1 / 32, icon: '🔥', fx: 'fire', sfx: 'burn' },
     freeze: { label: PG.t('FRZ'), message: (name) => PG.t('{name} was frozen solid!', { name }), color: '#3aa8e0', fx: 'freeze' },
+    paralysis: { label: PG.t('PAR'), message: (name) => PG.t('{name} is paralyzed! It may be unable to move!', { name }), color: '#e8c020', fx: 'electric' },
+    sleep: { label: PG.t('SLP'), message: (name) => PG.t('{name} fell asleep!', { name }), color: '#8a90b0' },
+    // lú lẫn không phải trạng thái chính (không ghi vào mon.status): đi cùng độc / bỏng… được, mất khi về bóng
+    confusion: { label: PG.t('CNF'), message: (name) => PG.t('{name} became confused!', { name }), color: '#d070c0' },
   };
-  const STATUS_IMMUNE_TYPES = { poison: ['poison', 'steel'], burn: ['fire'], freeze: ['ice'] };
+  // hệ Điện không bị tê liệt như bản gốc (từ Gen 6)
+  const STATUS_IMMUNE_TYPES = { poison: ['poison', 'steel'], burn: ['fire'], freeze: ['ice'], paralysis: ['electric'], sleep: [], confusion: [] };
   // ánh tím (độc) / đỏ (bỏng) trên người Pokémon trong chốc lát sau mỗi lần mất máu
   const STATUS_TINT = { poison: 'sepia(1) hue-rotate(240deg) saturate(2.5)', burn: 'sepia(1) hue-rotate(-30deg) saturate(3)' };
   const STATUS_TINT_SECONDS = 0.4;
@@ -66,6 +71,23 @@
   const FREEZE_MIN_SECONDS = 2, FREEZE_MAX_SECONDS = 4;   // băng tự tan sau khoảng này; trúng chiêu hệ Lửa thì tan ngay
   const FREEZE_IMMUNE_SECONDS = 4;       // vừa tan băng thì chưa bị đóng băng lại, để không bị khoá cứng liên tục
   const randomFreezeTime = (rng) => FREEZE_MIN_SECONDS + rng() * (FREEZE_MAX_SECONDS - FREEZE_MIN_SECONDS);
+  // Tê liệt, ngủ, lú lẫn: số liệu theo Guide của pbranked (trận thời gian thực nên đổi lượt thành giây như các trạng thái khác)
+  const PARALYSIS_SPEED = 0.55;          // tê liệt: chạy còn 55% tốc độ, kéo dài tới khi được chữa
+  const PARALYSIS_FAIL_CHANCE = 0.22;    // tê liệt: chừng này phần lần ra chiêu bị cứng người, chiêu không ra
+  const PARALYSIS_STOP_SECONDS = 0.67;   // cứng người thì đứng khựng chừng này
+  const SLEEP_MIN_SECONDS = 2.5, SLEEP_MAX_SECONDS = 5;       // ngủ: không làm gì được, tự tỉnh sau khoảng này
+  const SLEEP_SNORE_SECONDS = 1;         // đang ngủ thì cứ chừng này giây hiện chữ Z một lần
+  const CONFUSE_MIN_SECONDS = 2.5, CONFUSE_MAX_SECONDS = 5;   // lú lẫn kéo dài khoảng này
+  const CONFUSE_SELF_HIT_CHANCE = 1 / 3; // lú lẫn: chừng này phần đòn tấn công tự đánh vào mình
+  const CONFUSE_SELF_HIT_POWER = 40;     // tự đánh mình: như đòn Vật lý 40 sức không hệ của bản gốc
+  const randomSleepTime = (rng) => SLEEP_MIN_SECONDS + rng() * (SLEEP_MAX_SECONDS - SLEEP_MIN_SECONDS);
+  const randomConfuseTime = (rng) => CONFUSE_MIN_SECONDS + rng() * (CONFUSE_MAX_SECONDS - CONFUSE_MIN_SECONDS);
+  const CRIT_CHANCE = 1 / 20, CRIT_MULT = 1.5;   // chí mạng (pbranked): 1 trong 20 đòn, mạnh gấp rưỡi
+  // Chống kéo dài trận (pbranked): mỗi con hồi máu 2 lần mỗi trận, tăng chỉ số 2 lần mỗi lần ra sân;
+  // tự đổi Pokémon cách nhau 10 giây và con vừa ra phải ở sân ít nhất 4 giây
+  const HEAL_USES_PER_BATTLE = 2;
+  const BUFF_USES_PER_STINT = 2;
+  const SWITCH_WAIT_SECONDS = 10, MIN_FIELD_SECONDS = 4;
   const BALL_RULES = {
     net_ball: (battle, mon) => (mon.types.includes('water') || mon.types.includes('bug') ? 3.5 : 1),
     nest_ball: (battle, mon) => Math.max(1, (41 - mon.level) / 10),
@@ -291,10 +313,14 @@
       this.statusT = STATUS_TICK_SECONDS;         // tới lần mất máu kế tiếp vì độc/bỏng
       this.frozenT = mon.status === 'freeze' ? randomFreezeTime(rng) : 0;   // còn bao lâu nữa thì tan băng
       this.freezeImmuneT = 0;
+      this.sleepT = mon.status === 'sleep' ? randomSleepTime(rng) : 0;     // còn bao lâu nữa thì tỉnh
+      this.confusedT = 0;   // còn lú lẫn bao lâu (mất khi về bóng: Fighter mới mỗi lần ra sân)
+      this.buffUses = 0;    // số lần dùng chiêu tăng chỉ số trong lần ra sân này
+      this.enteredAt = 0;   // battle.time lúc ra sân (bringIn ghi lại), để tính thời gian tối thiểu ở sân
     }
     get speed() {
       return (150 + this.mon.spd * 1.1) * stageMult(this.stages.spd) * (this.brawler ? CONFIG.BRAWLER_SPEED : 1) * (this.terrain || 1)
-        * (this.charge ? 0.6 : 1);
+        * (this.charge ? 0.6 : 1) * (this.mon.status === 'paralysis' ? PARALYSIS_SPEED : 1);
     }
     get atk() { return this.mon.atk * stageMult(this.stages.atk); }
     get def() { return this.mon.def * stageMult(this.stages.def); }
@@ -333,6 +359,8 @@
       this.hazards = [];        // lingering poison pools / burning ground
       this.texts = [];
       this.pp = new Map();      // mon uid -> { moveId: uses left }
+      this.healUses = new Map(); // mon uid -> số lần đã dùng chiêu hồi máu trong trận (moveLocked)
+      this.lastSwitchAt = { player: -Infinity, enemy: -Infinity };   // battle.time lần tự đổi Pokémon gần nhất mỗi bên
       for (const m of [...opts.party, ...opts.enemies]) m._meter = 0;
       this.cinematic = null;    // ultimate cut-in { t, max, name, by, color }
       this.introT = INTRO_TIME; // 'VS' splash; nobody can act until it ends
@@ -466,7 +494,8 @@
     // Chiêu thứ i của f với tới đối thủ ngay lúc này không: nút chiêu sáng viền khi vừa hết mệt vừa trong tầm
     moveInRange(f, i) {
       const target = this.opponentOf(f);
-      return isMoveInRange(MOVES[f.mon.moves[i]], Math.hypot(target.x - f.x, target.y - f.y));
+      const id = f.mon.moves[i];
+      return !this.moveLocked(f, id) && isMoveInRange(MOVES[id], Math.hypot(target.x - f.x, target.y - f.y));
     }
 
     // Nút Mega bấm được: đang đánh, chưa dùng trong trận này và Pokémon trên sân cầm đúng đá Mega của nó
@@ -506,20 +535,34 @@
     log(msg) { this.opts.ui.toast(msg); }
 
     // style: undefined (labels), 'dmg' (damage numbers) or 'big' (heavy / super-effective hits)
-    // Gây trạng thái nếu Pokémon chưa có trạng thái nào và không miễn nhiễm
-    // (hệ Độc/Thép không trúng độc, hệ Lửa không bỏng, hệ Băng không đóng băng, như bản gốc)
+    // Gây trạng thái nếu Pokémon chưa có trạng thái chính nào và không miễn nhiễm (mỗi lúc chỉ một: độc, bỏng, băng, tê liệt, ngủ)
+    // (hệ Độc/Thép không trúng độc, hệ Lửa không bỏng, hệ Băng không đóng băng, hệ Điện không tê liệt, như bản gốc).
+    // Lú lẫn tính riêng: có thể đi cùng trạng thái chính.
     inflictStatus(f, kind) {
       const mon = f.mon;
-      if (mon.fainted || mon.status || f.summon) return;
+      if (mon.fainted || f.summon) return;
       if (STATUS_IMMUNE_TYPES[kind].some(type => mon.types.includes(type))) return;
-      if (kind === 'freeze' && f.freezeImmuneT > 0) return;
-      mon.status = kind;
-      f.statusT = STATUS_TICK_SECONDS;
-      if (kind === 'freeze') { f.frozenT = randomFreezeTime(this.rng); f.dash = null; f.charge = null; }
+      if (kind === 'confusion') {
+        if (f.confusedT > 0) return;
+        f.confusedT = randomConfuseTime(this.rng);
+      } else {
+        if (mon.status) return;
+        if (kind === 'freeze' && f.freezeImmuneT > 0) return;
+        mon.status = kind;
+        f.statusT = STATUS_TICK_SECONDS;
+        if (kind === 'freeze') { f.frozenT = randomFreezeTime(this.rng); f.dash = null; f.charge = null; }
+        if (kind === 'sleep') { f.sleepT = randomSleepTime(this.rng); f.statusT = SLEEP_SNORE_SECONDS; f.dash = null; f.charge = null; }
+      }
       const look = STATUS_LOOK[kind];
-      this.fx.statusFx(f.x, f.y + 10, look.fx);
+      if (look.fx) this.fx.statusFx(f.x, f.y + 10, look.fx);
       this.floatText(f.x, f.y - 60, look.label, look.color, 'big');
       this.log(look.message(mon.name));
+    }
+
+    wakeUp(f) {
+      f.mon.status = null;
+      f.sleepT = 0; f.stagger = 0;
+      this.log(PG.t('{name} woke up!', { name: f.mon.name }));
     }
 
     thaw(f) {
@@ -531,16 +574,31 @@
     }
 
     // Mỗi khung: trúng độc/bỏng mất máu theo nhịp; đóng băng thì đứng im (dùng stagger: không đi, không đánh) tới khi tan
+    // Ngủ cũng đứng im như đóng băng. Tê liệt không mất máu (chỉ chậm lại và hay cứng người: speed, useMove). Lú lẫn đếm ngược riêng.
     updateStatus(f, dt) {
       f.freezeImmuneT = Math.max(0, f.freezeImmuneT - dt);
+      if (f.mon.fainted || f.summon || this.state !== 'fight') return;
+      if (f.confusedT > 0) {
+        f.confusedT -= dt;
+        if (f.confusedT <= 0) this.log(PG.t('{name} snapped out of its confusion!', { name: f.mon.name }));
+      }
       const kind = f.mon.status;
-      if (!kind || f.mon.fainted || f.summon || this.state !== 'fight') return;
+      if (!kind) return;
       if (kind === 'freeze') {
         f.frozenT -= dt;
         if (f.frozenT <= 0) this.thaw(f);
         else f.stagger = Math.max(f.stagger, f.frozenT);
         return;
       }
+      if (kind === 'sleep') {
+        f.sleepT -= dt;
+        if (f.sleepT <= 0) { this.wakeUp(f); return; }
+        f.stagger = Math.max(f.stagger, f.sleepT);
+        f.statusT -= dt;
+        if (f.statusT <= 0) { f.statusT = SLEEP_SNORE_SECONDS; this.floatText(f.x + 14, f.y - 50, 'Z', STATUS_LOOK.sleep.color); }
+        return;
+      }
+      if (kind === 'paralysis') return;
       f.statusT -= dt;
       if (f.statusT > 0) return;
       f.statusT = STATUS_TICK_SECONDS;
@@ -582,19 +640,52 @@
       for (const id of mon.moves) if (pp[id] === undefined) pp[id] = PG.movePP(MOVES[id]);
       return pp;
     }
-    outOfPP(mon) { const pp = this.ppOf(mon); return mon.moves.every(id => pp[id] <= 0); }
+    // f (không bắt buộc): tính cả chiêu đã hết lượt dùng (moveLocked); hết sạch thì Pokémon dùng Struggle
+    outOfPP(mon, f) { const pp = this.ppOf(mon); return mon.moves.every(id => pp[id] <= 0 || (f && this.moveLocked(f, id))); }
+
+    // Chiêu hồi máu đã dùng đủ số lần của trận, hoặc chiêu tăng chỉ số đã dùng đủ số lần của lượt ra sân này
+    moveLocked(f, id) {
+      const kind = MOVES[id].kind;
+      if (kind === 'heal') return (this.healUses.get(f.mon.uid) || 0) >= HEAL_USES_PER_BATTLE;
+      if (kind === 'buff') return f.buffUses >= BUFF_USES_PER_STINT;
+      return false;
+    }
+
+    // Lú lẫn: tự đánh vào mình bằng đòn Vật lý 40 sức không hệ, mất lượt ra chiêu như đã dùng chiêu
+    hurtItself(f, mv) {
+      const L = f.mon.level;
+      const base = (((2 * L) / 5 + 2) * CONFUSE_SELF_HIT_POWER * f.atk / f.def) / 50 + 2;
+      const dmg = Math.max(1, Math.round(base * (0.85 + this.rng() * 0.15)));
+      f.mon.hp = Math.max(0, f.mon.hp - dmg);
+      f.flash = 0.2;
+      f.cdMax = f.cd = moveCooldown(f.mon, mv);
+      this.floatText(f.x, f.y - 60, PG.t('It hurt itself in confusion!'), STATUS_LOOK.confusion.color);
+      this.floatText(f.x, f.y - 35, '-' + dmg, '#ff9a9a', 'dmg');
+      PG.Audio.sfx('hit', 1, true);
+      if (f.mon.fainted) this.onFaint(f);
+    }
 
     // charge: 0-1 from holding the move button (stronger, bigger, slower to recover).
     useMove(f, idx, charge = 0) {
       const target = f === this.player ? this.enemy : this.player;
       let id = f.mon.moves[idx];
       if (!id || f.cd > 0 || f.dash || f.roll || f.stagger > 0 || f.mon.fainted || target.mon.fainted) return false;
-      const pp = this.ppOf(f.mon);
-      if (this.outOfPP(f.mon)) id = 'struggle';
-      else if (pp[id] <= 0) {
-        if (f === this.player) this.floatText(f.x, f.y - 50, PG.t('No PP left!'), '#ff8080');
+      const pp = this.ppOf(f.mon), struggling = this.outOfPP(f.mon, f);
+      if (struggling) id = 'struggle';
+      else if (pp[id] <= 0 || this.moveLocked(f, id)) {
+        if (f === this.player) this.floatText(f.x, f.y - 50, pp[id] <= 0 ? PG.t('No PP left!') : PG.t('Used up!'), '#ff8080');
         return false;
-      } else pp[id]--;
+      }
+      // tê liệt: đôi khi cứng người, chiêu không ra (không mất PP) và đứng khựng một chút
+      if (f.mon.status === 'paralysis' && this.rng() < PARALYSIS_FAIL_CHANCE) {
+        f.stagger = Math.max(f.stagger, PARALYSIS_STOP_SECONDS);
+        this.fx.statusFx(f.x, f.y + 10, 'electric');
+        this.floatText(f.x, f.y - 50, PG.t('Fully paralyzed!'), STATUS_LOOK.paralysis.color);
+        return false;
+      }
+      // lú lẫn: đòn tấn công có thể quay sang đánh chính mình (không mất PP)
+      if (f.confusedT > 0 && MOVES[id].power > 0 && this.rng() < CONFUSE_SELF_HIT_CHANCE) { this.hurtItself(f, MOVES[id]); return true; }
+      if (!struggling) pp[id]--;
       let mv = MOVES[id];
       const ang = Math.atan2(target.y - f.y, target.x - f.x);
       f.facing = ang;
@@ -680,6 +771,7 @@
           break;
         }
         case 'buff': {
+          f.buffUses++;
           f.stages[mv.stat] = Math.max(-4, Math.min(4, f.stages[mv.stat] + mv.stages));
           this.floatText(f.x, f.y - 30, `${mv.stat.toUpperCase()} ↑`, '#7fdc7f');
           break;
@@ -690,6 +782,7 @@
           break;
         }
         case 'heal': {
+          this.healUses.set(f.mon.uid, (this.healUses.get(f.mon.uid) || 0) + 1);
           const amt = Math.round(f.mon.maxHp * mv.amount);
           f.mon.hp = Math.min(f.mon.maxHp, f.mon.hp + amt);
           this.floatText(f.x, f.y - 30, `+${amt}`, '#7fdc7f');
@@ -714,6 +807,8 @@
       target.combo = 0; target.comboT = 0;
       scale *= 1 + Math.min(0.4, 0.06 * (attacker.combo - 1));
       scale *= this.suddenDeath;   // phần tư cuối của trận có giới hạn giờ: đòn mạnh dần
+      const crit = this.rng() < CRIT_CHANCE;
+      if (crit) scale *= CRIT_MULT;
       const eff = PG.effectiveness(mv.type, target.mon.types);
       const stab = attacker.mon.types.includes(mv.type) ? 1.5 : 1;
       const L = attacker.mon.level;
@@ -744,6 +839,7 @@
       if (eff > 1) { col = '#ff9d2e'; this.floatText(target.x, target.y - 70, PG.t('Super effective!'), col); }
       else if (eff === 0) { this.floatText(target.x, target.y - 70, PG.t('No effect...'), '#aaa'); }
       else if (eff < 1) { col = '#bbb'; this.floatText(target.x, target.y - 70, PG.t('Not very effective'), col); }
+      if (crit && dmg > 0) this.floatText(target.x, target.y - 92, PG.t('Critical hit!'), '#ff5a5a');
       const heavy = eff > 1 || dmg >= target.mon.maxHp * 0.3;
       if (heavy || mv.ult) this.fx.cheer(mv.ult ? 1 : 0.5);
       this.floatText(target.x + (Math.random() - 0.5) * 20, target.y - 35, '-' + dmg, col, heavy ? 'big' : 'dmg');
@@ -867,13 +963,26 @@
       if (!this.player.mon.fainted) this.floatText(this.player.x, this.player.y - 80, PG.t('+{amount} XP', { amount: each }), '#7cc4ff');
     }
 
+    // Còn bao lâu nữa bên này mới được tự đổi Pokémon (0: đổi được ngay). Đổi vì con trên sân ngất thì không phải chờ.
+    switchWaitLeft(side) {
+      return Math.max(0, this.lastSwitchAt[side] + SWITCH_WAIT_SECONDS - this.time, this[side].enteredAt + MIN_FIELD_SECONDS - this.time);
+    }
+
+    // Báo cho người chơi trên máy này còn phải chờ bao lâu mới đổi được
+    sayWaitToSwitch(side) {
+      const f = this[side];
+      if (f === this.me) this.floatText(f.x, f.y - 50, PG.t('Switch in {seconds}s', { seconds: Math.ceil(this.switchWaitLeft(side)) }), '#ffcb05');
+    }
+
     promptSwitch(forced) {
       if (this.state === 'over') return;
       const options = this.party.filter(m => !m.fainted && m !== this.player.mon);
       if (!options.length) { if (!forced) this.log(PG.t('No other Pokémon can fight!')); return; }
+      if (!forced && this.switchWaitLeft('player') > 0) { this.sayWaitToSwitch('player'); return; }
       this.state = 'choose';
       this.opts.ui.chooseFighter(this.party, this.player.mon, forced, (mon) => {
         if (!mon) { this.state = 'fight'; return; }
+        if (!forced) this.lastSwitchAt.player = this.time;
         this.bringIn('player', mon);
         this.log(PG.t('Go, {name}!', { name: mon.name }));
         this.state = 'fight';
@@ -886,6 +995,7 @@
       this.recall(old);
       const fighter = new Fighter(mon, side, hasFainted ? (side === 'player' ? 180 : ARENA_W - 180) : old.x, hasFainted ? ARENA_H / 2 : old.y, this.rng);
       fighter.cd = fighter.cdMax = CONFIG.SWITCH_COOLDOWN;
+      fighter.enteredAt = this.time;
       this[side] = fighter;
       if (hasFainted) {
         const foe = this.opponentOf(fighter);
@@ -910,6 +1020,8 @@
     switchTo(side, index) {
       const current = this[side], mon = this.teamOf(side)[index];
       if (this.state !== 'fight' || !mon || mon.fainted || mon === current.mon || current.mon.fainted || current.summon) return;
+      if (this.switchWaitLeft(side) > 0) { this.sayWaitToSwitch(side); return; }
+      this.lastSwitchAt[side] = this.time;
       this.bringIn(side, mon);
       this.log(PG.t('{trainer} sent out {name}!', { trainer: this.ownerName(side), name: mon.name }));
     }
@@ -968,7 +1080,7 @@
     finish(result) {
       if (this.state === 'over') return;
       this.state = 'over';
-      for (const mon of [...this.party, ...this.enemies]) if (mon.status === 'freeze') mon.status = null;
+      for (const mon of [...this.party, ...this.enemies]) if (mon.status === 'freeze' || mon.status === 'sleep') mon.status = null;
       this.result = result;
       // trainers call back whoever is still standing
       this.recall(this.player);
@@ -1679,7 +1791,7 @@
       ai.think -= dt;
       if (ai.think > 0) return;
       const [best, bestScore] = this.chooseMove(e, p, dist, skill);
-      if (this.outOfPP(e.mon)) { if (dist < 200) this.useMove(e, 0); else ai.think = 0.25; return; } // Struggle
+      if (this.outOfPP(e.mon, e)) { if (dist < 200) this.useMove(e, 0); else ai.think = 0.25; return; } // Struggle
       if (best >= 0 && bestScore > 4) {
         const m = MOVES[e.mon.moves[best]];
         // smart trainers charge strong attacks when you are far away or too tired to punish them
@@ -1703,7 +1815,7 @@
       const contact = (k) => k === 'melee' || k === 'dash';
       const opts = [];
       e.mon.moves.forEach((id, i) => {
-        if (pp[id] <= 0) return;
+        if (pp[id] <= 0 || this.moveLocked(e, id)) return;
         const m = MOVES[id];
         let score;
         if (m.kind === 'heal') score = e.mon.hp < e.mon.maxHp * 0.45 ? 120 : 0;

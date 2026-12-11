@@ -254,6 +254,9 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
 .chip.status-poison { background: #a040c0; color: #fff; }
 .chip.status-burn { background: #e0562a; color: #fff; }
 .chip.status-freeze { background: #3aa8e0; color: #fff; }
+.chip.status-paralysis { background: #e8c020; color: #2a2000; }
+.chip.status-sleep { background: #8a90b0; color: #fff; }
+.chip.status-confusion { background: #d070c0; color: #fff; }
 /* ký hiệu giới tính cạnh tên */
 .gender { font-weight: 700; margin-left: 3px; }
 .gender.male { color: #4aa3ff; }
@@ -371,6 +374,10 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
 .bh-utils .mega-btn .item-icon.inline { margin: 0; }
 /* ảnh đổi nhanh (renderBench): chạm là đổi, vạch dưới là máu còn lại */
 .bh-bench:empty { display: none; }
+/* chưa được tự đổi Pokémon (battle.switchWaitLeft): ảnh mờ, số giây còn chờ ở cuối hàng */
+#bh-bench.locked .bench-btn { filter: grayscale(0.8) brightness(0.6); }
+#bh-bench.locked::after { content: attr(data-wait) "s"; align-self: center; padding: 2px 7px; border-radius: 8px;
+  background: rgba(16,19,28,0.85); font-size: 13px; font-weight: 700; color: #fff; }
 .bench-btn img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
 .bench-hp { position: absolute; left: 0; bottom: 0; height: 3px; background: #4cd964; }
 /* màn cảm ứng không có bàn phím: bỏ gợi ý phím cho gọn */

@@ -13,7 +13,7 @@
     submission:    { name: 'Submission',    type: 'fighting', power: 80,  kind: 'dash', dashSpeed: 700, recoil: 0.25 },
     fire_punch:    { name: 'Fire Punch',    type: 'fire',     power: 75,  kind: 'melee', status: { kind: 'burn', chance: 0.1 } },
     ice_punch:     { name: 'Ice Punch',     type: 'ice',      power: 75,  kind: 'melee', status: { kind: 'freeze', chance: 0.1 } },
-    thunder_punch: { name: 'Thunder Punch', type: 'electric', power: 75,  kind: 'melee' },
+    thunder_punch: { name: 'Thunder Punch', type: 'electric', power: 75,  kind: 'melee', status: { kind: 'paralysis', chance: 0.1 } },
     flame_wheel:   { name: 'Flame Wheel',   type: 'fire',     power: 60,  kind: 'dash', dashSpeed: 800, status: { kind: 'burn', chance: 0.1 } },
     waterfall:     { name: 'Waterfall',     type: 'water',    power: 80,  kind: 'dash', dashSpeed: 750 },
     crabhammer:    { name: 'Crabhammer',    type: 'water',    power: 100, kind: 'melee', recharge: 1.2 },
@@ -28,6 +28,6 @@
     twineedle:     { name: 'Twineedle',     type: 'bug',      power: 45,  kind: 'projectile', speed: 560, size: 6, count: 2, spread: 0.1, status: { kind: 'poison', chance: 0.2 } },
     future_sight:  { name: 'Future Sight',  type: 'psychic',  power: 100, kind: 'strike', radius: 80, delay: 1.4 },
     dragon_claw:   { name: 'Dragon Claw',   type: 'dragon',   power: 80,  kind: 'melee' },
-    dragon_breath: { name: 'Dragon Breath', type: 'dragon',   power: 60,  kind: 'projectile', speed: 480, size: 14 },
+    dragon_breath: { name: 'Dragon Breath', type: 'dragon',   power: 60,  kind: 'projectile', speed: 480, size: 14, status: { kind: 'paralysis', chance: 0.3 } },
   });
 })();
