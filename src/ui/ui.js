@@ -65,7 +65,7 @@
     const out = [];
     for (const [k, label] of [['atk', 'ATK'], ['def', 'DEF'], ['spd', 'SPD']]) {
       const v = f.stages[k];
-      if (v) out.push(`<span class="chip ${v > 0 ? 'up' : 'down'}">${label} ${v > 0 ? '▲' : '▼'}${Math.abs(v)}</span>`);
+      if (v) out.push(`<span class="chip ${v > 0 ? 'up' : 'down'}">${label}${v > 0 ? '+' : ''}${v}</span>`);
     }
     if (f.mon.status) out.push(statusPill(f.mon));
     if (f.stagger > 0 && f.mon.status !== 'freeze') out.push('<span class="chip warn">Dizzy</span>');
@@ -973,9 +973,16 @@
       wrap.innerHTML = mon.moves.map((id, i) => {
         const m = MOVES[id];
         const kind = KIND_LABEL[m.kind] || m.kind;
-        return `<button class="move-btn" data-i="${i}" style="--c:${TYPES[m.type].color}">
-          <i class="cdfill"></i><b>${m.name}</b><small>${m.power ? m.power + ' · ' : ''}${m.type}${m.recharge ? ` · ⏳×${m.recharge}` : ''}${m.hazard ? (m.hazard.kind === 'poison' ? ' · ☠ pool' : ' · 🔥 ground') : ''}</small>
-          <span class="mv-kind ${m.kind === 'melee' || m.kind === 'dash' ? 'contact' : ''}">${kind}</span>${effBadge(m, foe)}<span class="mv-pp"></span><kbd>${keys[i]}</kbd></button>`;
+        const [kindIcon] = kind.split(' ');   // nút gọn chỉ hiện biểu tượng loại chiêu ("✊ Melee" → "✊"), chữ đầy đủ ở tooltip
+        const extras = `${m.recharge ? ` · ⏳×${m.recharge}` : ''}${m.hazard ? (m.hazard.kind === 'poison' ? ' · ☠ pool' : ' · 🔥 ground') : ''}`;
+        const typeText = `${m.power ? ' · ' : ''}${m.type}`;
+        // tên hệ nằm riêng để màn nhỏ ẩn đi (màu nút đã cho biết hệ)
+        const details = `${m.power || ''}<span class="mv-type">${typeText}</span>${extras}`;
+        return `<button class="move-btn" data-i="${i}" style="--c:${TYPES[m.type].color}" title="${m.name} · ${kind} · ${m.power || ''}${typeText}${extras}">
+          <i class="cdfill"></i>
+          <span class="mv-line"><b>${m.name}</b>${effBadge(m, foe)}<kbd>${keys[i]}</kbd></span>
+          <span class="mv-line"><span class="mv-kind ${m.kind === 'melee' || m.kind === 'dash' ? 'contact' : ''}">${kindIcon}</span><small>${details}</small><span class="mv-pp"></span></span>
+        </button>`;
       }).join('');
       // tap to attack, hold to charge
       wrap.querySelectorAll('.move-btn').forEach(b => this.holdButton(b, 'move' + b.dataset.i));
@@ -987,8 +994,9 @@
       for (const evName of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(evName, () => PG.Input.release(action));
     },
 
-    // Thẻ một bên ở góc màn hình: ảnh Pokémon (nền màu hệ chính) và ảnh huấn luyện viên bên dưới;
-    // cạnh đó là tên, hệ + chỉ số, thanh máu có số, các thanh phụ và hàng Poké Ball của đội.
+    // Thẻ một bên ở góc màn hình, nổi thẳng trên sân (không khung nền): ảnh Pokémon vuông ở góc ngoài,
+    // cạnh đó là tên lớn, hệ + chỉ số, thanh máu có số và các thanh phụ; hàng dưới là ảnh huấn luyện viên
+    // thẳng dưới ảnh Pokémon, rồi hàng Poké Ball của đội và tên người cầm quân.
     fighterCard(battle, f) {
       const m = f.mon;
       const trainer = battle.trainers[f.side];
@@ -996,23 +1004,21 @@
       const wildLabel = battle.legendary ? '★ Legendary' : 'Wild';
       const ownerName = f.side === 'player' ? (battle.opts.playerName || 'You') : isWild ? wildLabel : battle.opts.gym.leader;
       return `
-        <div class="bh-portraits">
-          <div class="bh-portrait" style="--type-color:${TYPES[m.types[0]].color}">
-            <img src="${PG.spriteUrl(m.species)}" alt="" onerror="this.style.visibility='hidden'">
-          </div>
-          ${trainer ? `<img class="bh-trainer-face" src="${PG.trainerUrl(trainer.key, true)}" alt="" onerror="this.style.visibility='hidden'">` : ''}
+        <div class="bh-portrait" style="--type-color:${TYPES[m.types[0]].color}">
+          <img src="${PG.portraitUrl(m.species)}" alt="" onerror="this.onerror=null; this.src='${PG.spriteUrl(m.species)}'">
         </div>
         <div class="bh-body">
           <div class="bh-name"><b>${m.name}</b><span class="bh-lv">Lv${m.level}</span></div>
           <div class="bh-chips">${m.types.map(typeBadge).join('')}<span class="bh-status"></span></div>
           <div class="bar hp"><div class="hptrail"></div><div class="hpfill"></div><span class="hptext"></span></div>
-          <div class="bh-cd"><div class="bar cd"><div class="cdbar"></div></div><span class="tired"></span></div>
+          <div class="bar cd" title="Tired: the next move can be used when this bar is full"><div class="cdbar"></div></div>
           <div class="bar meter" title="Special meter: fills as you deal and take damage"><div class="meterfill"></div></div>
           ${f.side === 'player' ? '<div class="bar xp"><div class="xpfill"></div></div>' : ''}
-          <div class="bh-team">
-            ${isWild ? '' : '<span class="bh-balls"></span>'}
-            <b class="bh-owner">${escapeHtml(ownerName)}</b>
-          </div>
+        </div>
+        ${trainer ? `<img class="bh-trainer-face" src="${PG.trainerUrl(trainer.key, true)}" alt="" onerror="this.style.visibility='hidden'">` : ''}
+        <div class="bh-team">
+          ${isWild ? '' : '<span class="bh-balls"></span>'}
+          <b class="bh-owner">${escapeHtml(ownerName)}</b>
         </div>`;
     },
 
@@ -1054,8 +1060,6 @@
         const balls = ballsEl ? teamBalls(team, f.mon) : '';
         if (ballsEl && ballsEl.dataset.k !== balls) { ballsEl.dataset.k = balls; ballsEl.innerHTML = balls; }
         card.querySelector('.hptext').textContent = `${f.mon.hp}/${f.mon.maxHp}`;
-        const nextCd = PG.moveCooldown(f.mon);
-        card.querySelector('.tired').textContent = `tired ${nextCd.toFixed(1)}s`;
         card.querySelector('.cdbar').style.width = (f.cd > 0 ? (1 - f.cd / f.cdMax) : 1) * 100 + '%';
         card.querySelector('.cdbar').classList.toggle('ready', f.cd <= 0);
       }

@@ -239,6 +239,11 @@
     return `${LOCAL_SPRITE_BASE}${speciesId}/icon.png`;
   }
 
+  // Ảnh chân dung cho thẻ trận đấu (sprite Gen 5 trong Pokédex Showdown, nét hơn icon), tạo bằng tools/import-pokemon-portraits.mjs.
+  function portraitUrl(speciesId) {
+    return `${import.meta.env.BASE_URL}assets/portraits/${speciesId}.png`;
+  }
+
   // Sprite cache with local placeholder fallback. anim: one of the sheets in SPECIES[id].sprite (idle, walk, attack...).
   const spriteCache = {};
 
@@ -278,5 +283,6 @@
   PG.xpForLevel = xpForLevel;
   PG.moveInfo = moveInfo;
   PG.spriteUrl = spriteUrl;
+  PG.portraitUrl = portraitUrl;
   PG.getSprite = getSprite;
 })();
