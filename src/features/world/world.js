@@ -1146,7 +1146,9 @@
         const f = { right: 0, left: 3, down: 6, up: 9 }[dir] + (p.moving && !biking ? [0, 1, 0, 2][Math.floor(p.walk / (Math.PI / 2)) & 3] : 0);
         ctx.save();
         ctx.imageSmoothingEnabled = false;
-        ctx.drawImage(sheet, f * 32, 0, 32, 32, x - 16, y - 19 + bob, 32, 32);
+        // khung rộng 32px, cao theo sheet (đa số 32px, AZ và Roxie 48px): giữ chân cùng một chỗ, người cao mọc lên trên
+        const fh = sheet.naturalHeight;
+        ctx.drawImage(sheet, f * 32, 0, 32, fh, x - 16, y + 13 - fh + bob, 32, fh);
         ctx.restore();
       } else {
         if (!biking) {

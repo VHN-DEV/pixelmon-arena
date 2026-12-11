@@ -2396,7 +2396,8 @@
         ctx.fillStyle = 'rgba(0,0,0,0.3)';
         ctx.beginPath(); ctx.ellipse(tr.x, tr.y - 2, 9 * S, 3.5 * S, 0, 0, Math.PI * 2); ctx.fill();
         ctx.save(); ctx.imageSmoothingEnabled = false;
-        ctx.drawImage(img, frame * 32, 0, 32, 32, tr.x - 16 * S, tr.y - 31 * S, 32 * S, 32 * S);
+        const fh = img.naturalHeight;   // khung cao 32px, riêng AZ và Roxie 48px: giữ chân cùng một chỗ, người cao mọc lên trên
+        ctx.drawImage(img, frame * 32, 0, 32, fh, tr.x - 16 * S, tr.y + S - fh * S, 32 * S, fh * S);
         ctx.restore();
       }
     }
