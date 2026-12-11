@@ -30,7 +30,7 @@
     1: {
       key: 'oak',
       name: 'Oak',
-      starters: () => PG.STARTER_TEAM_POOL,
+      starters: () => PG.REGIONS[1].starters,
       greeting: () => [
         PG.t('Hello there! Welcome to the world of *Pokémon*! I am *Professor Oak*.'),
         PG.t('Pokémon live all over this world. Trainers catch them, raise them and battle side by side with them.'),
