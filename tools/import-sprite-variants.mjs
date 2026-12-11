@@ -23,8 +23,9 @@ const OUT_DATA = path.join(ROOT, 'src/data/pokemon/sprite-variants.js');
 const VARIANTS = { female: ['0000', '0002'], shiny: ['0001'], 'female-shiny': ['0001', '0002'] };
 const ANIM_NAMES = [...new Set(Object.values({ ...ACTIONS, ...OPTIONAL_ACTIONS }).flat())];
 // Loài mà SpriteCollab không có bản vẽ game dùng (Charizard của pbranked là bản vẽ cũ, Wailord là bản phóng to riêng,
-// Pyroar là bản vẽ lại v2 của pbranked):
-// bản shiny đổi màu từ sheet thường. palette: màu thường -> màu shiny, chỉnh tay theo sprite shiny Gen 5; phải có đủ mọi màu của sheet.
+// Pyroar là bản vẽ lại v2 của pbranked) hoặc không có bản shiny (Simipour, Carracosta, Brute Bonnet, Iron Jugulis):
+// bản shiny đổi màu từ sheet thường, chỉnh tay theo sprite shiny Gen 5. palette: màu thường -> màu shiny, phải có đủ mọi màu của sheet;
+// hueShift thay cho palette khi sheet có quá nhiều màu để liệt kê (Simipour tô bóng mịn, hàng chục nghìn màu), xem shiftHue.
 // Lửa giữ nguyên (nếu có): điểm ảnh mang màu trong flameColours cách một điểm flameCore không quá FLAME_RADIUS thì không đổi.
 const RECOLOURED_SHINY = {
   charizard: {
@@ -55,6 +56,30 @@ const RECOLOURED_SHINY = {
       '000000': '000000', e8e8f8: 'e8e8f8', '323334': '323334', '525252': '525252',
     },
   },
+  simipour: { hueShift: { from: [165, 225], by: 38, minSaturation: 0.2, saturation: 0.6 } }, // lông xanh dương -> xanh tím
+  carracosta: {
+    palette: {
+      '6a7887': '28464e', '2f3a45': '0e2124', '444c58': '132b2f', '536575': '194444', '202932': '001011', '021533': '000012', // mai xám -> xanh mòng két tối
+      '4994d5': '517ba4', '3d76a1': '354d80', '6d96bb': '7090b8', '23486d': '122f4c', c5dbe6: 'accbd2', // thân xanh -> xanh tối
+      '000000': '000000', de4860: 'de4860',
+    },
+  },
+  brute_bonnet: {
+    palette: {
+      a82428: '3d3a99', cd3538: '504bb5', '7d1b20': '3c2068', e2585a: '535ee4', // mũ đỏ -> xanh tím
+      ccd3c3: 'd2d3a9', a9b0a2: 'b5b384', '8d9488': '99976a', '99a094': 'a5a376', e8eee1: 'eeeec7', b9c0b0: 'bfc096', // mũ trắng -> kem
+      '4b2e26': '3d342d', '35211b': '36261e', '664037': '514644', '80564a': '6b5c57', // thân nâu -> nâu xám
+      '3f7c49': '3f7c49', '2c6238': '2c6238', '639e6a': '639e6a', '90c58c': '90c58c', '7d847a': '7d847a', // rêu giữ nguyên
+      '000000': '000000', '120f12': '120f12', '1d181d': '1d181d',
+    },
+  },
+  iron_jugulis: {
+    palette: {
+      '16171d': '57575e', '2a2c34': '8c8c96', '4b4e59': 'bebec4', // thân và cánh đen -> bạc
+      '7cb8d8': '7cb8d8', '4a80aa': '4a80aa', '27496b': '27496b', e8f4fa: 'e8f4fa', ffffff: 'ffffff', // đầu xanh giữ nguyên
+      c21f83: 'c21f83', '7d1255': '7d1255', f045a8: 'f045a8', ff6fd2: 'ff6fd2', ffaae6: 'ffaae6', '000000': '000000', // gai hồng giữ nguyên
+    },
+  },
 };
 const FLAME_RADIUS = 2;
 const RECOLOUR_DIR = path.join(os.tmpdir(), 'pixelmon-recoloured');
@@ -79,8 +104,25 @@ async function downloadSprite(node, keys) {
   return path.join(CACHE_DIR, dir);
 }
 
+// Màu (hex) sau khi xoay sắc độ HSL thêm `by` độ và nhân độ bão hoà với `saturation`;
+// màu có sắc độ ngoài khoảng from hoặc bão hoà dưới minSaturation (xám, trắng, đen) giữ nguyên
+function shiftHue(colour, { from: [lo, hi], by, minSaturation, saturation }) {
+  const [r, g, b] = [0, 2, 4].map(i => parseInt(colour.slice(i, i + 2), 16) / 255);
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2, d = max - min;
+  if (!d) return colour;
+  const s = d / (1 - Math.abs(2 * l - 1));
+  const h = ((max === r ? (g - b) / d % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4) * 60 + 360) % 360;
+  if (h < lo || h > hi || s < minSaturation) return colour;
+  const h2 = (h + by) % 360, c = (1 - Math.abs(2 * l - 1)) * s * saturation, x = c * (1 - Math.abs(h2 / 60 % 2 - 1)), m = l - c / 2;
+  const rgb = [[c, x, 0], [x, c, 0], [0, c, x], [0, x, c], [x, 0, c], [c, 0, x]][Math.floor(h2 / 60)];
+  return rgb.map(v => Math.round((v + m) * 255).toString(16).padStart(2, '0')).join('');
+}
+assert.equal(shiftHue('ff0000', { from: [0, 10], by: 120, minSaturation: 0, saturation: 1 }), '00ff00');
+assert.equal(shiftHue('3366cc', { from: [210, 230], by: 180, minSaturation: 0, saturation: 1 }), 'cc9933');
+assert.equal(shiftHue('808080', { from: [0, 360], by: 90, minSaturation: 0, saturation: 1 }), '808080');
+
 // Ghi AnimData.xml và mọi sheet của srcDir, đã đổi màu theo recolour, vào outDir; trả về outDir
-function recolourSheets(srcDir, outDir, { palette, flameCore, flameColours = [] }) {
+function recolourSheets(srcDir, outDir, { palette, hueShift, flameCore, flameColours = [] }) {
   fs.rmSync(outDir, { recursive: true, force: true });
   fs.mkdirSync(outDir, { recursive: true });
   for (const file of fs.readdirSync(srcDir)) {
@@ -100,9 +142,10 @@ function recolourSheets(srcDir, outDir, { palette, flameCore, flameColours = [] 
     for (let y = 0; y < png.h; y++) for (let x = 0; x < png.w; x++) {
       const colour = colourAt(x, y);
       if (!colour) continue;
-      assert.ok(palette[colour], `${srcDir} ${file}: colour ${colour} is not in the shiny palette`);
+      const shiny = palette ? palette[colour] : shiftHue(colour, hueShift);
+      assert.ok(shiny, `${srcDir} ${file}: colour ${colour} is not in the shiny palette`);
       if (flameColours.includes(colour) && nearFlame(x, y)) continue;
-      out.writeUIntBE(parseInt(palette[colour], 16), (y * png.w + x) * 4, 3);
+      out.writeUIntBE(parseInt(shiny, 16), (y * png.w + x) * 4, 3);
     }
     writePng(path.join(outDir, file), png.w, png.h, out);
   }
