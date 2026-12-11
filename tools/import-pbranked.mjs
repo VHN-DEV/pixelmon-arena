@@ -1,4 +1,4 @@
-// Builds the Pokémon roster from the pbranked download (tools/pbranked-source/: only the files it reads):
+// Builds the Pokémon roster from the pbranked download (tools/pbranked-source/: only the files this tool and bake-pbranked-arenas.mjs read):
 //   - src/data/pokemon/roster.js         PG.SPECIES: stats, types, learnsets, habitats, evolutions, sprite metadata
 //   - public/assets/sprites/pokemon/<id>/ one animated strip per action (idle, walk, attack, shoot, charge, hurt)
 //     and icon.png (still, for the UI)

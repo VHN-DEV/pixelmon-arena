@@ -1,5 +1,5 @@
 // Chụp các sàn đấu 2D của pbranked thành ảnh nền cho trận đấu của game.
-// Sàn của pbranked không có file ảnh: engine của họ (docs/pbranked/engine.bundle.js) vẽ từng sàn bằng code.
+// Sàn của pbranked không có file ảnh: engine của họ (tools/pbranked-source/engine.bundle.js) vẽ từng sàn bằng code.
 // Công cụ này chạy chính engine đó trong Edge/Chrome không giao diện, dựng một trận giả cho mỗi sàn,
 // ẩn trainer và Pokémon của họ, đặt camera cho sân của họ vừa khung sân 900x560 của game rồi lưu
 // public/assets/arenas/<key>.webp (1800x1120, gấp đôi để nét trên màn hình mật độ cao).
@@ -15,7 +15,8 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 
 const ROOT = process.cwd();
-const SOURCE_DIR = path.join(ROOT, 'docs/pbranked');
+// Chỉ chứa những file engine tải khi chụp (dùng chung với tools/import-pbranked.mjs), không phải cả bản tải pbranked
+const SOURCE_DIR = path.join(ROOT, 'tools/pbranked-source');
 const OUTPUT_DIR = path.join(ROOT, 'public/assets/arenas');
 const PROPS_DIR = path.join(OUTPUT_DIR, 'props');
 const PROPS_URL = 'assets/arenas/props';
