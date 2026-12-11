@@ -11,11 +11,13 @@ const SPRITE_OVERRIDES = {
   gyarados: 'tools/sprite-overrides/gyarados', kyogre: 'tools/sprite-overrides/kyogre', groudon: 'tools/sprite-overrides/groudon',
   charmander: 'tools/sprite-overrides/charmander', chikorita: 'tools/sprite-overrides/chikorita',
   cyndaquil: 'tools/sprite-overrides/cyndaquil', totodile: 'tools/sprite-overrides/totodile',
+  bayleef: 'tools/sprite-overrides/bayleef', quilava: 'tools/sprite-overrides/quilava', croconaw: 'tools/sprite-overrides/croconaw',
 };
 
 // Loài pbranked không có: import-pbranked.mjs lấy chỉ số, hệ, chiêu từ dữ liệu Showdown (tên như Pokédex Showdown -> số dex),
 // sheet sprite ở tools/sprite-overrides/<id> như trên
-export const SHOWDOWN_SPECIES = { Kyogre: 382, Groudon: 383, Charmander: 4, Chikorita: 152, Cyndaquil: 155, Totodile: 158 };
+export const SHOWDOWN_SPECIES = { Kyogre: 382, Groudon: 383, Charmander: 4, Chikorita: 152, Cyndaquil: 155, Totodile: 158,
+  Bayleef: 153, Quilava: 156, Croconaw: 159 };
 
 // Thư mục sheet sprite thường của một loài (dex: thư mục của nó trong pbranked)
 export function speciesSpriteDir(root, id, dex) {

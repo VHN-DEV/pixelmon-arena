@@ -278,6 +278,9 @@ PG.EVOLUTION_STAGES = {
   chikorita: 1,
   cyndaquil: 1,
   totodile: 1,
+  bayleef: 2,
+  quilava: 2,
+  croconaw: 2,
 };
 
 PG.EVOLUTION_RULES = {
@@ -304,4 +307,7 @@ PG.EVOLUTION_RULES = {
   chikorita: {"level":30},
   cyndaquil: {"level":30},
   totodile: {"level":30},
+  bayleef: {"level":55},
+  quilava: {"level":55},
+  croconaw: {"level":55},
 };

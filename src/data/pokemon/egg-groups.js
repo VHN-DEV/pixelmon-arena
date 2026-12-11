@@ -276,4 +276,7 @@ PG.EGG_GROUPS = {
   chikorita: ["monster","grass"],
   cyndaquil: ["field"],
   totodile: ["monster","water-1"],
+  bayleef: ["monster","grass"],
+  quilava: ["field"],
+  croconaw: ["monster","water-1"],
 };

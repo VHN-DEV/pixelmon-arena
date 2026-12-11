@@ -32,7 +32,8 @@ const EVOLVES = {
   scyther: ['scizor', 40], electabuzz: ['electivire', 45], magikarp: ['gyarados', 20], dragonair: ['dragonite', 55],
   sneasel: ['weavile', 40], ursaring: ['ursaluna', 45], piloswine: ['mamoswine', 40], lairon: ['aggron', 42],
   feebas: ['milotic', 30], bisharp: ['kingambit', 52], duraludon: ['archaludon', 45],
-  chikorita: ['meganium', 32], cyndaquil: ['typhlosion', 36], totodile: ['feraligatr', 30],
+  chikorita: ['bayleef', 16], bayleef: ['meganium', 32], cyndaquil: ['quilava', 14], quilava: ['typhlosion', 36],
+  totodile: ['croconaw', 18], croconaw: ['feraligatr', 30],
 };
 // Where each type spawns wild (biomes from world.js; 'ocean' = while swimming).
 const HABITAT = {
@@ -46,7 +47,7 @@ const HABITAT = {
 // Meowstic để nửa nửa: Showdown tách Meowstic cái thành một dạng riêng, game này dùng ngoại hình cái (import-sprite-variants.mjs).
 const FEMALE_RATIO = {
   0: ['nidoking', 'tauros', 'hitmontop', 'gallade', 'braviary', 'grimmsnarl'],
-  0.125: ['bulbasaur', 'venusaur', 'charmander', 'charizard', 'squirtle', 'blastoise', 'jolteon', 'omastar', 'aerodactyl', 'snorlax', 'chikorita', 'meganium', 'cyndaquil', 'totodile',
+  0.125: ['bulbasaur', 'venusaur', 'charmander', 'charizard', 'squirtle', 'blastoise', 'jolteon', 'omastar', 'aerodactyl', 'snorlax', 'chikorita', 'bayleef', 'meganium', 'cyndaquil', 'quilava', 'totodile', 'croconaw',
     'typhlosion', 'typhlosion_hisui', 'feraligatr', 'espeon', 'umbreon', 'sceptile', 'blaziken', 'swampert', 'cradily', 'armaldo',
     'relicanth', 'torterra', 'infernape', 'empoleon', 'lucario', 'togekiss', 'serperior', 'samurott', 'samurott_hisui', 'simipour',
     'carracosta', 'archeops', 'zoroark', 'chesnaught', 'delphox', 'greninja', 'tyrantrum', 'aurorus', 'sylveon', 'decidueye',
