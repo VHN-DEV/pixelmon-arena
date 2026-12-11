@@ -561,7 +561,7 @@
       const box = this.modal(`
         <div class="modal-head"><h2>${mon.name} ${genderMark(mon)}</h2><button class="btn" data-act="close">✕</button></div>
         <div class="sum-top">
-          <img src="${PG.spriteUrl(mon.species, mon)}" alt="" onerror="this.style.visibility='hidden'">
+          ${portraitImg(mon.species, mon)}
           <div class="mon-info">
             <div class="mon-title"><span>#${String(mon.data.dex).padStart(3, '0')}</span> <b>Lv ${mon.level}</b> ${mon.types.map(typeBadge).join('')} ${statusPill(mon)}</div>
             <div class="mon-sub">${partyIdx === 0 ? 'Lead of your party' : partyIdx > 0 ? `Party slot ${partyIdx + 1}` : 'In storage'}${mon.fainted ? ' · <b>Fainted</b>' : ''}</div>
@@ -706,7 +706,7 @@
         const m = s.party[i];
         slots.push(m
           ? `<button class="pc-slot filled" data-act="remove" data-uid="${m.uid}" title="Remove from party">
-               <img src="${PG.spriteUrl(m.species, m)}" alt="" onerror="this.style.visibility='hidden'"><small>Lv${m.level}</small>${i === 0 ? '<span class="lead-tag">LEAD</span>' : ''}</button>`
+               ${portraitImg(m.species, m)}<small>Lv${m.level}</small>${i === 0 ? '<span class="lead-tag">LEAD</span>' : ''}</button>`
           : `<div class="pc-slot empty">+</div>`);
       }
       const card = (m) => {
@@ -715,7 +715,7 @@
         return `<div class="pc-card ${inParty >= 0 ? 'in' : ''}" data-act="toggle" data-uid="${m.uid}">
           ${inParty >= 0 ? `<span class="pc-badge">${inParty + 1}</span>` : ''}
           ${m.item ? `<span class="pc-item" title="${ITEMS[m.item].name}">${itemIcon(m.item)}</span>` : ''}
-          <img src="${PG.spriteUrl(m.species, m)}" alt="" onerror="this.style.visibility='hidden'">
+          ${portraitImg(m.species, m)}
           <b>${m.name}</b>${genderMark(m)}
           <small>Lv ${m.level} ${m.types.map(t => `<i class="tdot" style="background:${TYPES[t].color}" title="${t}"></i>`).join('')}</small>
           <span class="bar"><span style="width:${hp * 100}%;background:${hpColor(hp)}"></span></span>

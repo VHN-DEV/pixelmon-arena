@@ -337,7 +337,7 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
   font: inherit; color: var(--text); }
 .pc-slot.filled { background: #2a3146; border: 2px solid #4a5574; cursor: pointer; }
 .pc-slot.filled:hover { border-color: var(--danger); }
-.pc-slot.filled img { width: 80%; height: 80%; image-rendering: pixelated; margin-bottom: -6px; }
+.pc-slot.filled img { width: 80%; height: 80%; margin-bottom: -6px; }
 .pc-slot.filled small { font-weight: 700; font-size: 11px; }
 .pc-slot.empty { border: 2px dashed #3a4258; color: #4a5574; font-size: 22px; }
 .pc-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
@@ -349,7 +349,7 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
   display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer; text-align: center; transition: transform 0.1s, border-color 0.1s; }
 .pc-card:hover { transform: translateY(-2px); border-color: #556; }
 .pc-card.in { border-color: var(--accent); background: linear-gradient(180deg, rgba(255,203,5,0.14), #262c3c 60%); }
-.pc-card img { width: 76px; height: 76px; image-rendering: pixelated; margin: -4px 0 -8px; }
+.pc-card img { width: 76px; height: 76px; margin: -4px 0 -8px; }
 .pc-card b { font-size: 13px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pc-card small { color: var(--muted); font-size: 11px; }
 .pc-card .bar { display: block; width: 100%; height: 4px; margin: 2px 0; }
@@ -413,7 +413,7 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
 .card-disabled { opacity: 0.45; border: 2px solid transparent; }
 .mon-sub.held { color: #7cd1ff; }
 .sum-top { display: flex; gap: 14px; align-items: center; background: #262c3c; border-radius: 14px; padding: 10px 14px; }
-.sum-top img { width: 120px; height: 120px; image-rendering: pixelated; flex-shrink: 0; }
+.sum-top img { width: 120px; height: 120px; flex-shrink: 0; }
 .sum-stats { display: grid; grid-template-columns: auto auto 1fr auto; gap: 6px 12px; align-items: center; background: #262c3c; border-radius: 12px; padding: 10px 14px; font-size: 14px; }
 .sum-stats > span:nth-child(4n+1), .sum-stats .sum-iv { color: var(--muted); }
 .sum-stats .sum-iv { font-size: 12px; }
