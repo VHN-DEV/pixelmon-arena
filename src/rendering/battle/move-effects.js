@@ -712,6 +712,7 @@
   const SHIELD_FADE_IN_TICKS = 3;
   const SHIELD_CELL_SIZE = 4;           // bán kính một ô lục giác (pixel sprite)
   const SHIELD_RIPPLE_SPEED = 1.6;      // gợn sáng lan bao nhiêu pixel sprite mỗi tick
+  const GUARD_SHIELD_RADIUS = 24;       // vòm Guard / Protect bao trọn Pokémon (sprite cỡ 50 pixel)
 
   // Lục giác đỉnh nhọn hướng lên, tâm (x, y)
   function traceHexagon(ctx, x, y, size) {
@@ -1502,6 +1503,15 @@
       const visual = this.visual('top', SHIELD_LIFE_TICKS, (ctx, age) => drawHexShield(ctx, x, y, radius, visual.impact, age));
       visual.impact = impact;
       this.trainerShields[side] = visual;
+    },
+
+    // Guard / Protect: vòm lục giác như lá chắn trainer, bám theo Pokémon và mờ dần tới lúc hết đỡ. seconds: thời gian đỡ
+    guardShield(f, seconds) {
+      const life = Math.round(seconds * TICKS_PER_SECOND);
+      this.visual('top', life, (ctx, age) => {
+        const c = getBodyCenter(f);
+        drawHexShield(ctx, c.x, c.y, GUARD_SHIELD_RADIUS, { x: c.x, y: c.y - GUARD_SHIELD_RADIUS }, age * SHIELD_LIFE_TICKS / life);
+      });
     },
 
     // Sát thương đã trúng. contact = đòn cận chiến/lao tới.

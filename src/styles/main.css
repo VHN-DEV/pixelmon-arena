@@ -351,11 +351,11 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
 .move-btn.cooling { filter: saturate(0.35) brightness(0.85); }
 .cdfill { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: rgba(0,0,0,0.55); pointer-events: none; }
 /* Cụm nút trận đấu, một lưới cho mọi màn hình: hàng trên nhỏ gồm ảnh đổi nhanh (trái) và Mega / Poké Ball / bỏ cuộc /
-   Bond (phải); dưới là 4 chiêu 2×2 và cột ★ ⤴ cao đúng bằng một hàng chiêu. Mọi nút là ô bo góc như nút chiêu nên
+   Bond (phải); dưới là 4 chiêu 2×2 và khối 2×2 bên phải: ★ trải hết hàng trên, ⬡ (Đỡ) và ⤴ (Né) cạnh nhau ở hàng dưới; mỗi hàng cao đúng bằng một hàng chiêu. Mọi nút là ô bo góc như nút chiêu nên
    thẳng hàng. Chỉ có kích cỡ đổi theo màn hình: --move-w bề ngang nút chiêu, --unit chiều cao hàng chiêu, --mini nút nhỏ.
    Cột có bề ngang cố định nên khung không nới ra che vùng điều khiển trên sân (khung này nhận chạm). */
 .bh-controls { --move-w: 150px; --unit: 50px; --mini: 38px; display: grid; gap: 6px;
-  grid-template-columns: var(--move-w) var(--move-w) var(--unit); grid-template-areas: "row row row" "moves moves main"; }
+  grid-template-columns: var(--move-w) var(--move-w) var(--unit) var(--unit); grid-template-areas: "row row row row" "moves moves main main"; }
 .bh-row { grid-area: row; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 6px; }
 .bh-bench, .bh-utils { display: flex; gap: 6px; }
 .bh-utils { margin-left: auto; }
@@ -363,10 +363,12 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
 .bh-moves .move-btn { justify-content: center; }
 /* ô chiêu trống (Pokémon chưa đủ 4 chiêu): khung mờ giữ lưới 2×2 cân đối */
 .move-empty { border-radius: 10px; border: 1.5px solid rgba(255,255,255,0.12); background: rgba(16,19,28,0.4); }
-.bh-main { grid-area: main; display: grid; grid-auto-rows: var(--unit); gap: 6px; }
+.bh-main { grid-area: main; display: grid; grid-template-columns: repeat(2, var(--unit)); grid-auto-rows: var(--unit); gap: 6px; }
 .bh-main .btn, .bh-utils .btn, .bench-btn { position: relative; overflow: hidden; margin: 0; padding: 0; border-radius: 10px;
   display: grid; place-items: center; align-content: center; line-height: 1; touch-action: none; }
 .bh-main .btn { width: var(--unit); height: var(--unit); font-size: 20px; }
+.bh-main .ult-btn { grid-column: span 2; width: auto; }
+.guard-btn.cooling { filter: saturate(0.35) brightness(0.7); }
 .bh-utils .btn, .bench-btn { width: var(--mini); height: var(--mini); font-size: 16px; }
 .bh-label { display: none; }
 /* phím tắt (chỉ máy tính) nằm nhỏ ở đáy nút */
@@ -421,7 +423,11 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
   #battle-hud .bh-owner { font-size: 11px; }
   #battle-hud .bh-card .bar.cd, #battle-hud #bh-player .bar.meter { display: none; }
   #battle-hud .bh-controls { --unit: 54px; --mini: 42px; left: max(10px, env(safe-area-inset-left));
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) var(--unit); }
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) var(--unit); grid-template-areas: "row row main" "moves moves main"; }
+  /* cầm dọc: ★ ⬡ ⤴ thành một cột bên phải để nút chiêu đủ rộng cho tên dài; ★ ngang hàng ảnh đổi nhanh, ⬡ ⤴ ngang hai hàng chiêu */
+  #battle-hud .bh-main { grid-template-columns: var(--unit); align-self: end; }
+  #battle-hud .bh-main .ult-btn { grid-column: auto; width: var(--unit); }
+  #battle-hud .bh-moves { align-self: end; }
 }
 /* Máy cầm dọc cao: sân chỉ rộng bằng bề ngang nên dưới sân còn trống, dùng chỗ đó cho nút chiêu to, dễ bấm hơn */
 @media (max-width: 640px) and (orientation: portrait) and (min-height: 740px) {

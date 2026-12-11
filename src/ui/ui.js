@@ -127,9 +127,9 @@
   // tên kiểu chiêu đã dịch; KIND_LABEL giữ dạng "ký hiệu + tên" vì nút chiêu tách ký hiệu ra bằng split(' ')
   const KIND_NAMES = {
     melee: PG.t('Melee'), dash: PG.t('Dash'), projectile: PG.t('Ranged'), area: PG.t('Area'), strike: PG.t('Strike'),
-    buff: PG.t('Buff'), debuff: PG.t('Debuff'), heal: PG.t('Heal'), none: PG.t('None'),
+    buff: PG.t('Buff'), debuff: PG.t('Debuff'), heal: PG.t('Heal'), protect: PG.t('Protect'), none: PG.t('None'),
   };
-  const KIND_SYMBOLS = { melee: '✊', dash: '➶', projectile: '➹', area: '◎', strike: '⊙', buff: '▲', debuff: '▼', heal: '✚', none: '·' };
+  const KIND_SYMBOLS = { melee: '✊', dash: '➶', projectile: '➹', area: '◎', strike: '⊙', buff: '▲', debuff: '▼', heal: '✚', protect: '⬡', none: '·' };
   const KIND_LABEL = Object.fromEntries(Object.keys(KIND_SYMBOLS).map(kind => [kind, `${KIND_SYMBOLS[kind]} ${KIND_NAMES[kind]}`]));
 
   // loại chiêu như bản gốc: chiêu không gây sát thương là Status
@@ -164,7 +164,7 @@
   }
   const STAT_NAMES = { hp: 'HP', atk: PG.t('Attack'), def: PG.t('Defense'), spAtk: PG.t('Sp. Atk'), spDef: PG.t('Sp. Def'), spd: PG.t('Speed') };
   // tầm của chiêu theo cách nó chạy trong battle-engine.js, ghi bằng chữ vì khoảng cách px không có nghĩa với người chơi
-  const MOVE_REACH = { melee: PG.t('Short'), dash: PG.t('Charge'), projectile: PG.t('Long'), strike: PG.t('Long'), area: PG.t('Around'), buff: PG.t('Self'), heal: PG.t('Self'), debuff: PG.t('Foe'), none: '—' };
+  const MOVE_REACH = { melee: PG.t('Short'), dash: PG.t('Charge'), projectile: PG.t('Long'), strike: PG.t('Long'), area: PG.t('Around'), buff: PG.t('Self'), heal: PG.t('Self'), protect: PG.t('Self'), debuff: PG.t('Foe'), none: '—' };
   const MULTIPLIER_LABEL = { 4: '×4', 2: '×2', 0.5: '×½', 0.25: '×¼', 0: '×0' };
 
   // Mô tả chiêu ghép từ chính dữ liệu chiêu (game-data.js), để chiêu mới tự có mô tả
@@ -180,6 +180,7 @@
         : PG.t("Lowers the user's {stat} by {stages}.", { stat: STAT_NAMES[stat], stages: -stages })).join(' '),
       debuff: Object.entries(m.boosts || {}).map(([stat, stages]) => PG.t("Lowers the target's {stat} by {stages}.", { stat: STAT_NAMES[stat], stages: -stages })).join(' '),
       heal: PG.t("Restores {percent}% of the user's max HP.", { percent: Math.round(m.amount * 100) }),
+      protect: PG.t('Blocks every attack for 1s. Then it needs 7s before it works again, 3s more after each further use; switching out resets this.'),
       none: PG.t('Does nothing at all.'),
     }[m.kind]];
     if (m.count > 1) lines.push(PG.t('Fires {count} shots at once.', { count: m.count }));
@@ -582,7 +583,7 @@
       return `<div class="controls"><h4>${PG.t('Controls')}</h4>
         <div class="ctl-grid">
           <span>${k('W', 'A', 'S', 'D')} ${PG.t('move')}</span><span>${k('1', '2', '3', '4')} ${PG.t('moves')}</span>
-          <span>${k('E')} ${PG.t('switch')}</span><span>${k('R')} ${PG.t('run')}</span><span>${k('C')} ${PG.t('bicycle')}</span><span>${k('M')} ${PG.t('map')}</span><span>${k('V')} ${PG.t('2.5D view')}</span><span>${PG.t('hold {key} charge', { key: k('1') })}</span><span>${k('Tab')} ${PG.t('dodge')}</span><span>${k('U')} ${PG.t('ultimate')}</span><span>${k('X')} mega</span><span>${k('P')} ${PG.t('pixel look')}</span><span>${k('Esc')} ${PG.t('menu')}</span><span>${k('Enter')} ${PG.t('use / talk')}</span>
+          <span>${k('E')} ${PG.t('switch')}</span><span>${k('R')} ${PG.t('run')}</span><span>${k('C')} ${PG.t('bicycle')}</span><span>${k('M')} ${PG.t('map')}</span><span>${k('V')} ${PG.t('2.5D view')}</span><span>${PG.t('hold {key} charge', { key: k('1') })}</span><span>${k('Tab')} ${PG.t('dodge')}</span><span>${k('Q')} ${PG.t('guard')}</span><span>${k('U')} ${PG.t('ultimate')}</span><span>${k('X')} mega</span><span>${k('P')} ${PG.t('pixel look')}</span><span>${k('Esc')} ${PG.t('menu')}</span><span>${k('Enter')} ${PG.t('use / talk')}</span>
         </div>
         <p>${uiIcon('phone')} ${PG.t('On a phone: drag on the left half of the screen to move and tap the buttons. After every move a Pokémon is tired for a moment, longer the more HP it has lost.')}</p></div>`;
     },
@@ -1533,6 +1534,7 @@
           <div class="bh-moves" id="bh-moves"></div>
           <div class="bh-main">
             <button class="btn act ult-btn" data-a="ult" aria-label="${PG.t('Ultimate')}" title="${PG.t('Ultimate (U), needs a full meter')}"><i class="ultfill"></i><span>★ <span class="bh-label">${PG.t('Ultimate')}</span></span> <kbd>U</kbd></button>
+            <button class="btn act guard-btn" data-a="guard" aria-label="${PG.t('Guard')}" title="${PG.t('Guard (Q): attacks that land in the next half second deal 65% less damage. Then it needs 3s to recover')}">⬡ <span class="bh-label">${PG.t('Guard')}</span> <kbd>Q</kbd></button>
             <button class="btn act" data-a="dodge" aria-label="${PG.t('Dodge')}" title="${PG.t("Dodge roll (Tab): you can't be hit while rolling")}">⤴ <span class="bh-label">${PG.t('Dodge')}</span> <kbd>Tab</kbd></button>
           </div>
         </div>`;
@@ -1693,6 +1695,8 @@
       }
       const ub = document.querySelector('#battle-hud .ult-btn');
       if (ub) { ub.querySelector('.ultfill').style.width = p.meter + '%'; ub.classList.toggle('ready', p.meter >= 100); }
+      // Guard đang chờ hồi (3 giây sau mỗi lần đỡ): nút mờ đi
+      document.querySelector('#battle-hud .guard-btn')?.classList.toggle('cooling', p.guardCd > 0);
       const xf = document.querySelector('#bh-player .xpfill');
       if (xf) xf.style.width = p.mon.xpProgress() * 100 + '%';
       // tự đổi Pokémon phải chờ (switchWaitLeft): hàng dự bị mờ đi, số giây còn lại ở cuối hàng

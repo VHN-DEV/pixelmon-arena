@@ -38,6 +38,8 @@ const STATUS = { psn: 'poison', tox: 'poison', brn: 'burn', frz: 'freeze', par: 
 // Chiêu tự hồi máu: như Recover của game (30% máu, hồi chiêu lâu, ít lượt)
 const SELF_HEALS = new Set(['recover', 'softboiled', 'milkdrink', 'slackoff', 'roost', 'healorder', 'shoreup', 'synthesis', 'moonlight',
   'morningsun', 'rest', 'wish', 'strengthsap', 'lifedew', 'junglehealing', 'lunarblessing']);
+// Chiêu che chắn: chặn hết đòn trong chốc lát (kind 'protect' trong battle-engine.js). Các bản có thêm hiệu ứng (King's Shield...) chưa có.
+const PROTECTS = new Set(['protect', 'detect']);
 // Chiêu tăng chỉ số cho phe mình (trong trận 1 đấu 1 là chính người dùng)
 const SELF_TARGETS = new Set(['self', 'allies', 'allySide', 'adjacentAllyOrSelf']);
 
@@ -73,6 +75,7 @@ function statusOf(m) {
 // Chiêu trạng thái: hồi máu, gây trạng thái (bắn ra, né được), tăng chỉ số mình, giảm chỉ số đối thủ. null: game chưa có cơ chế
 function statusMove(id, m) {
   if (SELF_HEALS.has(id)) return { kind: 'heal', amount: 0.3, recharge: 2, pp: 5 };
+  if (PROTECTS.has(id)) return { kind: 'protect' };
   const status = statusOf(m);
   if (status) return { kind: 'projectile', speed: 420, size: 10, status, ...(m.flags.powder && { powder: true }) };
   const boosts = boostsOf(m.boosts);

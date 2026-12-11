@@ -23,7 +23,7 @@
   const STEP_SECONDS = 1 / 60;
   const MAX_STEP_DEBT_SECONDS = 0.25;
   const MOVE_SLOTS = [0, 1, 2, 3];
-  const TAP_ACTIONS = ['move0', 'move1', 'move2', 'move3', 'bond', 'mega', 'dodge', 'ult', 'switch', 'run'];
+  const TAP_ACTIONS = ['move0', 'move1', 'move2', 'move3', 'bond', 'mega', 'dodge', 'guard', 'ult', 'switch', 'run'];
   // Lệnh người chơi trong một bước { x, y, held: [4 bool], taps: [hành động] } là JSON thuần, gửi qua mạng được.
   // Đây là nguồn lệnh từ bàn phím / cảm ứng của máy này; PvP sẽ thêm nguồn lệnh cùng dạng nhận từ đối thủ.
   let pendingSwitchTo = null;   // nút đổi nhanh trên HUD: số thứ tự con muốn đổi trong đội, đi kèm lệnh của bước kế tiếp
@@ -92,6 +92,12 @@
   const HEAL_USES_PER_BATTLE = 2;
   const BUFF_USES_PER_STINT = 2;
   const SWITCH_WAIT_SECONDS = 10, MIN_FIELD_SECONDS = 4;
+  // Guard (pbranked): bấm là đỡ trong GUARD_WINDOW giây, đòn trúng lúc đó mất 65% sát thương; mỗi lần đỡ phải chờ GUARD_WAIT giây.
+  // Đang tự đánh (không Hợp nhất) thì Pokémon tự đỡ chừng AUTO_GUARD_CHANCE số đòn trúng lúc Guard sẵn sàng.
+  const GUARD_WINDOW = 0.5, GUARD_DAMAGE_CUT = 0.65, GUARD_WAIT = 3, AUTO_GUARD_CHANCE = 0.3;
+  // Protect / Detect chặn hết đòn trong PROTECT_SECONDS (pbranked không ghi; gấp đôi Guard vì tốn lượt chiêu và chờ lâu hơn).
+  // Dùng xong phải chờ PROTECT_WAIT giây, mỗi lần dùng tiếp trong cùng lượt ra sân chờ thêm PROTECT_WAIT_STEP (pbranked)
+  const PROTECT_SECONDS = 1, PROTECT_WAIT = 7, PROTECT_WAIT_STEP = 3;
   const BALL_RULES = {
     net_ball: (battle, mon) => (mon.types.includes('water') || mon.types.includes('bug') ? 3.5 : 1),
     nest_ball: (battle, mon) => Math.max(1, (41 - mon.level) / 10),
@@ -338,6 +344,9 @@
       // Về bóng thì thành độc thường (Fighter mới), như Toxic ở Gen 1.
       this.toxicStep = 0;
       this.buffUses = 0;    // số lần dùng chiêu tăng chỉ số trong lần ra sân này
+      this.guardT = 0; this.guardCd = 0;   // còn đỡ (Guard) bao lâu; còn bao lâu mới đỡ lại được
+      this.protectT = 0;                   // còn được Protect che bao lâu
+      this.protectUses = 0; this.protectReadyAt = 0;   // số lần Protect trong lượt ra sân này; battle.time dùng lại được
       this.enteredAt = 0;   // battle.time lúc ra sân (bringIn ghi lại), để tính thời gian tối thiểu ở sân
     }
     get speed() {
@@ -468,6 +477,21 @@
       this.fx.dust(f.x, f.y + 22, 6, 1.2);
       PG.Audio.sfx('throwBall');
       return true;
+    }
+
+    // Guard: đỡ đòn trong GUARD_WINDOW giây (xem hit). Đang ngủ, đóng băng hay bị khựng thì không đỡ được.
+    startGuard(f) {
+      if (f.guardCd > 0 || f.roll || f.dash || f.stagger > 0 || f.mon.fainted || f.summon) return false;
+      f.guardT = GUARD_WINDOW; f.guardCd = GUARD_WAIT;
+      this.fx.guardShield(f, GUARD_WINDOW);
+      PG.Audio.sfx('shield');
+      return true;
+    }
+
+    // Tự đánh (không Hợp nhất): Pokémon tự đỡ một phần đòn khi Guard sẵn sàng
+    autoGuard(f) {
+      if (this.sides[f.side].bond || f.guardCd > 0 || this.rng() >= AUTO_GUARD_CHANCE) return false;
+      return this.startGuard(f);
     }
 
     // Ultimate: a huge type-based strike with a cinematic cut-in. Needs a full meter.
@@ -672,11 +696,12 @@
     // f (không bắt buộc): tính cả chiêu đã hết lượt dùng (moveLocked); hết sạch thì Pokémon dùng Struggle
     outOfPP(mon, f) { const pp = this.ppOf(mon); return mon.moves.every(id => pp[id] <= 0 || (f && this.moveLocked(f, id))); }
 
-    // Chiêu hồi máu đã dùng đủ số lần của trận, hoặc chiêu tăng chỉ số đã dùng đủ số lần của lượt ra sân này
+    // Chiêu hồi máu đã dùng đủ số lần của trận, chiêu tăng chỉ số đã dùng đủ số lần của lượt ra sân này, hay Protect chưa chờ xong
     moveLocked(f, id) {
       const kind = MOVES[id].kind;
       if (kind === 'heal') return (this.healUses.get(f.mon.uid) || 0) >= HEAL_USES_PER_BATTLE;
       if (kind === 'buff') return f.buffUses >= BUFF_USES_PER_STINT;
+      if (kind === 'protect') return this.time < f.protectReadyAt;
       return false;
     }
 
@@ -818,6 +843,12 @@
           this.floatText(f.x, f.y - 30, `+${amt}`, '#7fdc7f');
           break;
         }
+        case 'protect': {
+          f.protectT = PROTECT_SECONDS;
+          f.protectReadyAt = this.time + PROTECT_WAIT + PROTECT_WAIT_STEP * f.protectUses++;
+          this.fx.guardShield(f, PROTECT_SECONDS);
+          break;
+        }
         case 'none':
           this.floatText(f.x, f.y - 30, PG.t('But nothing happened!'), '#ccc');
           break;
@@ -830,6 +861,8 @@
       const fullHit = scale >= 0.5;   // đòn trọn vẹn (không phải đạn bay xa đã yếu đi): số sát thương chữ to
       // dodge roll: invulnerable
       if (target.roll) { this.floatText(target.x, target.y - 60, PG.t('Dodged!'), '#bfe6ff'); return; }
+      // Protect chặn hết, kể cả chiêu chỉ gây trạng thái
+      if (target.protectT > 0) { this.floatText(target.x, target.y - 60, PG.t('Protected!'), '#9fe8a8'); return; }
       // chiêu chỉ gây trạng thái: không gây sát thương
       if (!mv.power) {
         if (statusWouldLand(mv, target)) this.inflictStatus(target, mv.status.kind, mv.status.toxic);
@@ -838,6 +871,9 @@
       }
       const contact = isContact(mv);
       if (contact && attacker.mon.status === 'burn') scale *= BURN_CONTACT_POWER;
+      // đang đỡ (Guard), hoặc tự đỡ lúc đang tự đánh: bớt sát thương và không bị khựng
+      const guarded = target.guardT > 0 || this.autoGuard(target);
+      if (guarded) scale *= 1 - GUARD_DAMAGE_CUT;
       // combos: hits landed in quick succession build a damage bonus (up to +40%)
       attacker.combo = attacker.comboT > 0 ? attacker.combo + 1 : 1;
       attacker.comboT = 1.6;
@@ -867,7 +903,7 @@
       const kb = (contact ? 150 : 260) * (mv.ult ? 1.6 : 1);
       target.vx += Math.cos(ang) * kb; target.vy += Math.sin(ang) * kb;
       if (contact) this.applyElement(mv, target.x, target.y + 12, RADIUS, attacker, null);
-      if (contact && dmg > 0) {
+      if (contact && dmg > 0 && !guarded) {
         target.stagger = Math.max(target.stagger, CONFIG.CONTACT_STAGGER);
         target.dash = null;
         this.fx.hitStop = 0.06;
@@ -878,6 +914,7 @@
       else if (eff === 0) this.floatText(target.x, target.y - 70, PG.t('No effect...'), '#aaa');
       else if (eff < 1) this.floatText(target.x, target.y - 70, PG.t('Not very effective'), '#bbb');
       if (crit && dmg > 0) this.floatText(target.x, target.y - 92, PG.t('Critical hit!'), '#ff5a5a');
+      if (guarded) this.floatText(target.x, target.y - 50, PG.t('Guard!'), '#9fd8ff');
       const heavy = eff > 1 || dmg >= target.mon.maxHp * 0.3;
       if (heavy || mv.ult) this.fx.cheer(mv.ult ? 1 : 0.5);
       this.floatText(target.x + (Math.random() - 0.5) * 12, target.y - 35, String(dmg), undefined, fullHit || crit ? 'dmgBig' : 'dmg');
@@ -1242,6 +1279,8 @@
         f.castT = Math.max(0, f.castT - dt);
         f.hitT = Math.max(0, f.hitT - dt);
         f.rollCd = Math.max(0, f.rollCd - dt);
+        f.guardT = Math.max(0, f.guardT - dt); f.guardCd = Math.max(0, f.guardCd - dt);
+        f.protectT = Math.max(0, f.protectT - dt);
         f.comboT = Math.max(0, f.comboT - dt); if (f.comboT <= 0) f.combo = 0;
         this.updateStatus(f, dt);
         this.eatBerry(f);
@@ -1348,6 +1387,7 @@
       if (taps.has('mega')) this.megaEvolve(f);
       // dodge roll, ultimate
       if (taps.has('dodge')) this.startRoll(f, axis.x, axis.y);
+      if (taps.has('guard')) this.startGuard(f);
       if (taps.has('ult')) { if (!this.useUltimate(f) && f.meter < 100) this.floatText(f.x, f.y - 60, PG.t('Meter {percent}%', { percent: Math.floor(f.meter) }), '#aaa'); }
       if (taps.has('switch')) this.promptSwitch(false);
       // đấu với bạn: đổi Pokémon theo lệnh vì máy bên kia không mở được bảng chọn của máy này
@@ -1763,6 +1803,11 @@
           const tooTired = e.cd > moveCooldown(e.mon) * (1 - CONFIG.DODGE_TIREDNESS);   // startRoll would refuse anyway
           const chance = skill * 0.9 * worth / (1 + ai.rollHeat * 3);
           if (!tooTired && e.rollCd <= 0 && this.rng() < chance && this.startRoll(e, threat.dx, threat.dy)) ai.rollHeat += 1;
+          else if (!isPartner && e.cd <= 0) {
+            // không lăn né thì che bằng Protect nếu có (useMove tự bỏ qua khi Protect chưa chờ xong)
+            const slot = e.mon.moves.findIndex(id => MOVES[id].kind === 'protect');
+            if (slot >= 0 && this.rng() < worth) this.useMove(e, slot);
+          }
         }
       }
       if (e.roll) return;
@@ -1874,6 +1919,7 @@
         const m = MOVES[id];
         let score;
         if (m.kind === 'heal') score = e.mon.hp < e.mon.maxHp * 0.45 ? 120 : 0;
+        else if (m.kind === 'protect') score = 0;   // chỉ dùng khi có đòn sắp trúng (updateAI)
         else if (m.kind === 'buff') score = Object.entries(m.boosts).some(([stat, n]) => n > 0 && e.stages[stat] < 2) && dist > 200 ? 35 : 5;
         else if (m.kind === 'debuff') score = Object.keys(m.boosts).some(stat => p.stages[stat] > -2) ? 25 : 3;
         else if (!m.power) score = statusWouldLand(m, p) ? 30 : 2;

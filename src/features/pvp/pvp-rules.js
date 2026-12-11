@@ -6,7 +6,7 @@ import { readFriendship } from '../pokemon/growth-rules.js';
 
 // Nút gửi được qua mạng. Ném bóng không dùng được với Pokémon của trainer; đổi Pokémon gửi bằng switchTo;
 // bỏ chạy thành đầu hàng (forfeit) sau khi người chơi xác nhận.
-export const PVP_TAP_ACTIONS = ['move0', 'move1', 'move2', 'move3', 'bond', 'mega', 'dodge', 'ult', 'forfeit'];
+export const PVP_TAP_ACTIONS = ['move0', 'move1', 'move2', 'move3', 'bond', 'mega', 'dodge', 'guard', 'ult', 'forfeit'];
 const MOVE_SLOT_COUNT = 4;
 const PLAYER_NAME_MAX_LENGTH = 12;   // khớp với ô nhập tên trong intro-ui.js
 // tên hiện trong thông báo dựng bằng HTML: bỏ ký tự đặc biệt của HTML và ký tự điều khiển
