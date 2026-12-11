@@ -18,6 +18,19 @@
     dark: ['Black Hole Eclipse', 'night_shade'], steel: ['Corkscrew Crash', 'generic'], fairy: ['Twinkle Tackle', 'generic'],
   };
   const INTRO_TIME = 1.5;
+  // Trận mô phỏng theo bước cố định, không theo tần số màn hình, để hai máy (PvP) chạy ra cùng kết quả
+  const STEP_SECONDS = 1 / 60;
+  const MOVE_SLOTS = [0, 1, 2, 3];
+  const TAP_ACTIONS = ['move0', 'move1', 'move2', 'move3', 'bond', 'mega', 'dodge', 'ult', 'ball', 'ballnext', 'switch', 'run'];
+  // Lệnh người chơi trong một bước { x, y, held: [4 bool], taps: [hành động] } là JSON thuần, gửi qua mạng được.
+  // Đây là nguồn lệnh từ bàn phím / cảm ứng của máy này; PvP sẽ thêm nguồn lệnh cùng dạng nhận từ đối thủ.
+  const localControls = {
+    read() {
+      const I = PG.Input, a = I.axis();
+      return { x: a.x, y: a.y, held: MOVE_SLOTS.map(i => I.held('move' + i)), taps: TAP_ACTIONS.filter(action => I.consume(action)) };
+    },
+    discard() { PG.Input.clear(); },
+  };
   // Chữ, màu và âm thanh khi vùng nguy hiểm gây sát thương
   const HAZARD_LOOK = {
     poison: { icon: '☠', color: '#c86cd8', sfx: 'poison' },
@@ -48,7 +61,7 @@
   const BURN_CONTACT_POWER = 0.5;        // bỏng: đòn cận chiến chỉ còn một nửa sức (bản gốc: đòn vật lý)
   const FREEZE_MIN_SECONDS = 2, FREEZE_MAX_SECONDS = 4;   // băng tự tan sau khoảng này; trúng chiêu hệ Lửa thì tan ngay
   const FREEZE_IMMUNE_SECONDS = 4;       // vừa tan băng thì chưa bị đóng băng lại, để không bị khoá cứng liên tục
-  const randomFreezeTime = () => FREEZE_MIN_SECONDS + Math.random() * (FREEZE_MAX_SECONDS - FREEZE_MIN_SECONDS);
+  const randomFreezeTime = (rng) => FREEZE_MIN_SECONDS + rng() * (FREEZE_MAX_SECONDS - FREEZE_MIN_SECONDS);
   const BALL_RULES = {
     net_ball: (battle, mon) => (mon.types.includes('water') || mon.types.includes('bug') ? 3.5 : 1),
     nest_ball: (battle, mon) => Math.max(1, (41 - mon.level) / 10),
@@ -150,9 +163,9 @@
   // Bờ hồ không tròn đều: bán kính dao động theo vài sóng sin có pha ngẫu nhiên (méo nhẹ, chỗ lồi chỗ lõm như vũng nước thật).
   const POOL_SQUASH = 0.75;                 // hồ nhìn nghiêng nên dẹt theo chiều dọc
   const POOL_OUTLINE_POINTS = 48;
-  function makePoolWobble() {
+  function makePoolWobble(rng) {
     return [[2, 0.08, 0.16], [3, 0.05, 0.12], [5, 0.03, 0.06]].map(([k, minAmp, maxAmp]) =>
-      ({ k, amp: minAmp + Math.random() * (maxAmp - minAmp), phase: Math.random() * Math.PI * 2 }));
+      ({ k, amp: minAmp + rng() * (maxAmp - minAmp), phase: rng() * Math.PI * 2 }));
   }
   function poolRadiusAt(o, angle) {
     let k = 1;
@@ -201,7 +214,7 @@
   }
 
   // Place terrain features for a tournament stage, keeping both start spots and the middle lane clear.
-  function makeObstacles(kinds, count, existing = []) {
+  function makeObstacles(rng, kinds, count, existing = []) {
     const out = [];
     const clear = [[180, ARENA_H / 2], [ARENA_W - 180, ARENA_H / 2]];
     const counts = { rock: 6, pool: 4, grass: 5 };
@@ -209,12 +222,12 @@
       let tries = 0, placed = 0;
       const n = count || (kinds.length > 1 ? Math.ceil(counts[kind] / 2) + 1 : counts[kind]);
       while (placed < n && tries++ < 200) {
-        const r = kind === 'rock' ? 26 + Math.random() * 16 : 55 + Math.random() * 30;
-        const x = 90 + Math.random() * (ARENA_W - 180), y = 80 + Math.random() * (ARENA_H - 150);
+        const r = kind === 'rock' ? 26 + rng() * 16 : 55 + rng() * 30;
+        const x = 90 + rng() * (ARENA_W - 180), y = 80 + rng() * (ARENA_H - 150);
         if (clear.some(([cx, cy]) => Math.hypot(cx - x, cy - y) < r + 90)) continue;
         if ([...existing, ...out].some(o => Math.hypot(o.x - x, o.y - y) < o.r + r + (kind === 'rock' || o.kind === 'rock' ? 50 : 10))) continue;
         const hp = isSolid({ kind }) ? r * OBSTACLE_RULES[kind].hpPerRadius : 0;
-        out.push({ kind, x, y, r, seed: Math.random() * 10, hp, maxHp: hp, hitT: 0, wobble: kind === 'pool' ? makePoolWobble() : null });
+        out.push({ kind, x, y, r, seed: Math.random() * 10, hp, maxHp: hp, hitT: 0, wobble: kind === 'pool' ? makePoolWobble(rng) : null });
         placed++;
       }
     }
@@ -229,7 +242,7 @@
   }
 
   class Fighter {
-    constructor(mon, side, x, y) {
+    constructor(mon, side, x, y, rng) {
       this.mon = mon;
       this.side = side; // 'player' | 'enemy'
       this.x = x; this.y = y;
@@ -257,7 +270,7 @@
       this.combo = 0; this.comboT = 0;            // consecutive hits landed
       this.meter = mon._meter || 0;               // special meter (0-100), kept when switching out
       this.statusT = STATUS_TICK_SECONDS;         // tới lần mất máu kế tiếp vì độc/bỏng
-      this.frozenT = mon.status === 'freeze' ? randomFreezeTime() : 0;   // còn bao lâu nữa thì tan băng
+      this.frozenT = mon.status === 'freeze' ? randomFreezeTime(rng) : 0;   // còn bao lâu nữa thì tan băng
       this.freezeImmuneT = 0;
     }
     get speed() {
@@ -274,6 +287,12 @@
     // opts: { kind: 'wild'|'gym', party: Pokemon[], enemies: Pokemon[], gym, aiSkill, onEnd(result) , ui }
     constructor(opts) {
       this.opts = opts;
+      // Cùng seed + cùng chuỗi lệnh thì trận diễn ra y hệt: cần cho PvP (hai máy cùng mô phỏng một trận)
+      this.seed = opts.seed ?? Math.floor(Math.random() * 2 ** 32);
+      this.rng = seededRand(this.seed);
+      this.controls = opts.controls || localControls;
+      // thời gian khung hình chưa mô phỏng; bắt đầu từ nửa bước để khung 60 Hz lệch vài phần nghìn giây vẫn đúng một bước
+      this.stepDebt = STEP_SECONDS / 2;
       this.kind = opts.kind;
       this.party = opts.party;
       this.enemies = opts.enemies;
@@ -304,21 +323,21 @@
       this.result = null;
 
       const lead = this.party.find(m => !m.fainted);
-      this.player = new Fighter(lead, 'player', 180, ARENA_H / 2);
+      this.player = new Fighter(lead, 'player', 180, ARENA_H / 2, this.rng);
       this.participants.add(lead);
-      this.enemy = new Fighter(this.enemies[0], 'enemy', ARENA_W - 180, ARENA_H / 2);
+      this.enemy = new Fighter(this.enemies[0], 'enemy', ARENA_W - 180, ARENA_H / 2, this.rng);
       this.boostEnemy(this.enemy);
       this.player.cd = 0.5; this.player.cdMax = 0.5;
       this.enemy.cd = 1.0; this.enemy.cdMax = 1.0;
       this.stage = opts.stage || null; // tournament stage: { name, theme, terrain: ['rock'|'pool'|'grass'] }
-      this.obstacles = this.stage ? makeObstacles(this.stage.terrain || []) : [];
+      this.obstacles = this.stage ? makeObstacles(this.rng, this.stage.terrain || []) : [];
       // gym and tournament battles are played in a stadium: stands, a match-up banner and a couple of boulders
       this.stadium = this.kind === 'gym';
       this.fx = new PG.BattleFx(this.stage ? this.stage.theme : this.kind === 'gym' ? 'gym:' + opts.gym.type : (opts.arena || 'grass'),
         Object.assign({}, opts.tod, { stadium: this.stadium && (opts.tournament ? '#c9a227' : true) }));
       this.obstacles = withArenaProps(this.fx.arenaKey, this.obstacles);
       this.debris = [];   // vật cản đã vỡ còn để lại đá vụn trên sàn
-      if (this.stadium && !this.fx.arena.water && !this.obstacles.some(isSolid)) this.obstacles.push(...makeObstacles(['rock'], 2, this.obstacles));
+      if (this.stadium && !this.fx.arena.water && !this.obstacles.some(isSolid)) this.obstacles.push(...makeObstacles(this.rng, ['rock'], 2, this.obstacles));
       // Trainers stand at the ends of the field (a wild Pokémon has none) and send their Pokémon out in Poké Balls.
       const trainerAt = (key, side) => key && { key, side, x: side === 'player' ? 44 : ARENA_W - 44, y: ARENA_H / 2 + RADIUS * 0.8, throwAt: -9 };
       this.trainers = { player: trainerAt(opts.trainer, 'player'), enemy: this.kind === 'gym' ? trainerAt(opts.enemyTrainer || PG.trainerFor(opts.gym.leader, opts.trainer), 'enemy') : null };
@@ -462,7 +481,7 @@
       if (kind === 'freeze' && f.freezeImmuneT > 0) return;
       mon.status = kind;
       f.statusT = STATUS_TICK_SECONDS;
-      if (kind === 'freeze') { f.frozenT = randomFreezeTime(); f.dash = null; f.charge = null; }
+      if (kind === 'freeze') { f.frozenT = randomFreezeTime(this.rng); f.dash = null; f.charge = null; }
       const look = STATUS_LOOK[kind];
       this.fx.statusFx(f.x, f.y + 10, look.fx);
       this.floatText(f.x, f.y - 60, look.label, look.color, 'big');
@@ -665,7 +684,7 @@
       // như bản gốc: chiêu Vật lý lấy Attack đánh vào Defense, chiêu Đặc biệt lấy Sp. Atk đánh vào Sp. Def
       const statRatio = mv.special ? attacker.spAtk / target.spDef : attacker.atk / target.def;
       const base = (((2 * L) / 5 + 2) * mv.power * statRatio) / 50 + 2;
-      const dmg = eff === 0 ? 0 : Math.max(1, Math.round(base * stab * eff * scale * (0.85 + Math.random() * 0.15)));
+      const dmg = eff === 0 ? 0 : Math.max(1, Math.round(base * stab * eff * scale * (0.85 + this.rng() * 0.15)));
       target.mon.hp = Math.max(0, target.mon.hp - dmg);
       target.flash = 0.2;
       // special meter: dealing and taking damage both charge it
@@ -704,7 +723,7 @@
         this.floatText(attacker.x, attacker.y - 35, '+' + heal, '#7fdc7f');
       }
       if (dmg > 0 && target.mon.status === 'freeze' && mv.type === 'fire') this.thaw(target);
-      else if (dmg > 0 && mv.status && Math.random() < mv.status.chance) this.inflictStatus(target, mv.status.kind);
+      else if (dmg > 0 && mv.status && this.rng() < mv.status.chance) this.inflictStatus(target, mv.status.kind);
       if (target.mon.fainted) this.onFaint(target);
     }
 
@@ -731,7 +750,7 @@
     sendNextEnemy() {
       const next = this.enemies[this.enemyIndex];
       if (!next || !this.enemy.mon.fainted) return;
-      this.enemy = new Fighter(next, 'enemy', ARENA_W - 180, ARENA_H / 2);
+      this.enemy = new Fighter(next, 'enemy', ARENA_W - 180, ARENA_H / 2, this.rng);
       this.ai.recent = [];   // a fresh Pokémon, a fresh move history
       this.boostEnemy(this.enemy);
       this.enemy.cd = this.enemy.cdMax = 1.2;
@@ -813,7 +832,7 @@
         if (!mon) { this.state = 'fight'; return; }
         const old = this.player;
         this.recall(old);
-        this.player = new Fighter(mon, 'player', old.mon.fainted ? 180 : old.x, old.mon.fainted ? ARENA_H / 2 : old.y);
+        this.player = new Fighter(mon, 'player', old.mon.fainted ? 180 : old.x, old.mon.fainted ? ARENA_H / 2 : old.y, this.rng);
         this.player.cd = this.player.cdMax = CONFIG.SWITCH_COOLDOWN;
         if (old.mon.fainted) {
           this.resetArena();
@@ -863,7 +882,7 @@
       const rarity = m.data.legendary ? 0.15 : m.data.rare ? 0.5 : 1;
       const base = m.data.legendary ? 0.12 * rarity : 0.12;
       const chance = Math.min(0.95, (base + hpFactor * 0.85 * levelFactor * rarity) * mult);
-      return Math.random() < chance;
+      return this.rng() < chance;
     }
 
     run() {
@@ -888,7 +907,14 @@
     }
 
     // ---------- simulation ----------
-    update(dt) {
+    // Mỗi khung hình: đổi kiểu vẽ (chỉ riêng máy này, không phải lệnh trận) rồi chạy đủ số bước cố định cho thời gian đã trôi.
+    update(frameDt) {
+      if (PG.Input.consume('pixel')) { PG.setBattlePixel(!PG.battlePixel()); this.log(PG.battlePixel() ? 'Pixel-art battle view' : 'Smooth battle view'); }
+      this.stepDebt += frameDt;
+      while (this.stepDebt >= STEP_SECONDS) { this.stepDebt -= STEP_SECONDS; this.step(STEP_SECONDS); }
+    }
+
+    step(dt) {
       // brief freeze-frame on heavy contact hits
       if (this.fx.hitStop > 0) { this.fx.hitStop -= dt; dt *= 0.15; }
       // ultimate cut-in: the world slows right down
@@ -912,7 +938,7 @@
       }
       this.updateFx(dt);
       if (this.introT > 0) {
-        this.introT -= dt; PG.Input.clear();
+        this.introT -= dt; this.controls.discard();
         // Pokémon không ai thả (hoang dã) đứng sẵn trên sân từ đầu: lấp lánh lúc màn VS vừa tắt cho người chơi thấy
         if (this.introT <= 0) for (const f of [this.player, this.enemy]) if (!this.trainers[f.side]) this.shinyEntrance(f);
         return;
@@ -920,11 +946,11 @@
       if (this.state !== 'fight' && this.state !== 'catching') return;
 
       // Player controls
-      const I = PG.Input;
       const p = this.player;
       const summoning = p.summon || this.enemy.summon;   // nobody acts while a Poké Ball is in the air
       if (this.state === 'fight' && !p.mon.fainted && !this.pending && !summoning) {
-        const a = p.stagger > 0 ? { x: 0, y: 0 } : I.axis();
+        const cmd = this.controls.read(), taps = new Set(cmd.taps);
+        const a = p.stagger > 0 ? { x: 0, y: 0 } : cmd;
         // chỉ khi Hợp nhất người chơi mới tự đi; bình thường Pokémon tự di chuyển (updateAI bên dưới)
         if (!p.dash && this.bond) {
           p.vx += (a.x * p.speed - p.vx) * Math.min(1, dt * 12 * p.grip);
@@ -932,34 +958,33 @@
         }
         // moves: tap to use, hold to charge (release to fire)
         for (let i = 0; i < 4; i++) {
-          const tapped = I.consume('move' + i);
+          const tapped = taps.has('move' + i);
           if (p.charge || !MOVES[p.mon.moves[i]]) continue;   // empty slot: nothing to use or charge
           // đang mệt thì chưa gồng được: lệnh vẫn được ghi nhận (Hợp nhất thì useMove tự từ chối như trước)
-          if (I.held('move' + i) && p.cd <= 0 && !p.roll && p.stagger <= 0 && !p.dash) p.charge = { i, t: 0, full: false };
+          if (cmd.held[i] && p.cd <= 0 && !p.roll && p.stagger <= 0 && !p.dash) p.charge = { i, t: 0, full: false };
           else if (tapped) this.orderMove(p, i, 0);
         }
         if (p.charge) {
           p.charge.t += dt;
           if (p.charge.t >= CHARGE_FULL + 0.15 && !p.charge.full) { p.charge.full = true; PG.Audio.sfx('shake'); }
-          if (!I.held('move' + p.charge.i)) {
+          if (!cmd.held[p.charge.i]) {
             const lvl = Math.max(0, Math.min(1, (p.charge.t - 0.15) / CHARGE_FULL));
             const i = p.charge.i; p.charge = null;
             this.orderMove(p, i, lvl);
           }
         }
         if (!this.bond) this.followCommand(p);
-        if (I.consume('bond')) this.toggleBond();
-        if (I.consume('mega')) this.megaEvolve();
+        if (taps.has('bond')) this.toggleBond();
+        if (taps.has('mega')) this.megaEvolve();
         // dodge roll, ultimate
-        if (I.consume('dodge')) this.startRoll(p, a.x, a.y);
-        if (I.consume('pixel')) { PG.setBattlePixel(!PG.battlePixel()); this.log(PG.battlePixel() ? 'Pixel-art battle view' : 'Smooth battle view'); }
-        if (I.consume('ult')) { if (!this.useUltimate(p) && p.meter < 100) this.floatText(p.x, p.y - 60, `Meter ${Math.floor(p.meter)}%`, '#aaa'); }
-        if (I.consume('ball')) this.throwBall();
-        if (I.consume('ballnext')) this.cycleBall(false);
-        if (I.consume('switch')) this.promptSwitch(false);
-        if (I.consume('run')) { this.run(); return; }
+        if (taps.has('dodge')) this.startRoll(p, a.x, a.y);
+        if (taps.has('ult')) { if (!this.useUltimate(p) && p.meter < 100) this.floatText(p.x, p.y - 60, `Meter ${Math.floor(p.meter)}%`, '#aaa'); }
+        if (taps.has('ball')) this.throwBall();
+        if (taps.has('ballnext')) this.cycleBall(false);
+        if (taps.has('switch')) this.promptSwitch(false);
+        if (taps.has('run')) { this.run(); return; }
       } else {
-        I.clear();
+        this.controls.discard();
       }
 
       if (this.state === 'fight' && !this.enemy.mon.fainted && !this.pending && !summoning) this.updateAI(dt, this.enemy, p, this.ai, this.aiSkill, false);
@@ -1320,7 +1345,7 @@
         PG.Audio.sfx(look.sfx);
         this.floatText(victim.x + (Math.random() - 0.5) * 16, victim.y - 30, `-${dmg} ${look.icon}`, look.color);
         this.fx.statusFx(victim.x, victim.y + 10, z.kind);
-        if (HAZARD_STATUS[z.kind] && Math.random() < HAZARD_STATUS_CHANCE) this.inflictStatus(victim, HAZARD_STATUS[z.kind]);
+        if (HAZARD_STATUS[z.kind] && this.rng() < HAZARD_STATUS_CHANCE) this.inflictStatus(victim, HAZARD_STATUS[z.kind]);
         if (victim.mon.fainted) this.onFaint(victim);
       }
       this.hazards = this.hazards.filter(z => z.t > 0);
@@ -1410,7 +1435,7 @@
         if (Math.hypot(e.x - b.x, e.y - b.y) < RADIUS + 8) {
           b.phase = 'shake'; b.t = 0; b.x = e.x; b.y = e.y + 10;
           b.success = this.resolveCatch(b.type);
-          b.shakes = b.success ? 3 : 1 + Math.floor(Math.random() * 3);
+          b.shakes = b.success ? 3 : 1 + Math.floor(this.rng() * 3);
           this.state = 'catching';
           this.enemy.vx = this.enemy.vy = 0;
           this.enemy.dash = null;
@@ -1484,13 +1509,13 @@
           const worth = threat.ult ? 1 : Math.min(1, Math.max(0.15, ((threat.power || 60) - 30) / 70));
           const tooTired = e.cd > moveCooldown(e.mon) * (1 - CONFIG.DODGE_TIREDNESS);   // startRoll would refuse anyway
           const chance = skill * 0.9 * worth / (1 + ai.rollHeat * 3);
-          if (!tooTired && e.rollCd <= 0 && Math.random() < chance && this.startRoll(e, threat.dx, threat.dy)) ai.rollHeat += 1;
+          if (!tooTired && e.rollCd <= 0 && this.rng() < chance && this.startRoll(e, threat.dx, threat.dy)) ai.rollHeat += 1;
         }
       }
       if (e.roll) return;
 
       // ---------- ultimate: fire it when you are tired, stunned or cornered ----------
-      if (!isPartner && e.meter >= 100 && !p.roll && e.cd <= 0 && (p.cd > 0.4 || p.stagger > 0 || Math.random() < 0.01 + skill * 0.01)) {
+      if (!isPartner && e.meter >= 100 && !p.roll && e.cd <= 0 && (p.cd > 0.4 || p.stagger > 0 || this.rng() < 0.01 + skill * 0.01)) {
         if (this.useUltimate(e)) return;
       }
 
@@ -1520,7 +1545,7 @@
       else if (dist < preferred - 40) { mx -= Math.cos(toP); my -= Math.sin(toP); }
       // strafe around the player
       ai.strafeT -= dt;
-      if (ai.strafeT <= 0) { ai.strafe = Math.random() < 0.5 ? -1 : 1; ai.strafeT = 1 + Math.random() * 2; }
+      if (ai.strafeT <= 0) { ai.strafe = this.rng() < 0.5 ? -1 : 1; ai.strafeT = 1 + this.rng() * 2; }
       mx += Math.cos(toP + Math.PI / 2) * ai.strafe * 0.6;
       my += Math.sin(toP + Math.PI / 2) * ai.strafe * 0.6;
 
@@ -1532,7 +1557,7 @@
         const along = (rx * pr.vx + ry * pr.vy) / sp;
         if (along <= 0 || along > 260) continue;
         const perp = (rx * pr.vy - ry * pr.vx) / sp;
-        if (Math.abs(perp) < RADIUS + pr.size + 15 && Math.random() < skill + 0.2) {
+        if (Math.abs(perp) < RADIUS + pr.size + 15 && this.rng() < skill + 0.2) {
           const side = perp >= 0 ? 1 : -1;
           mx += (pr.vy / sp) * side * 2.5; my += (-pr.vx / sp) * side * 2.5;
         }
@@ -1564,7 +1589,7 @@
 
       // attack decisions
       if (isPartner || e.charge) return;
-      if (e.cd > 0) { ai.think = (punish ? 0.02 : 0.15) + (1 - skill) * 0.6 * Math.random(); return; }
+      if (e.cd > 0) { ai.think = (punish ? 0.02 : 0.15) + (1 - skill) * 0.6 * this.rng(); return; }
       ai.think -= dt;
       if (ai.think > 0) return;
       const [best, bestScore] = this.chooseMove(e, p, dist, skill);
@@ -1572,7 +1597,7 @@
       if (best >= 0 && bestScore > 4) {
         const m = MOVES[e.mon.moves[best]];
         // smart trainers charge strong attacks when you are far away or too tired to punish them
-        if (smart && !e.charge && m.power >= 60 && (dist > 260 || p.cd > 0.8) && Math.random() < skill * 0.7) {
+        if (smart && !e.charge && m.power >= 60 && (dist > 260 || p.cd > 0.8) && this.rng() < skill * 0.7) {
           e.charge = { i: best, t: 0, hold: 0.35 + skill * 0.7 };
           this.rememberMove(e.mon.moves[best]);
           return;
@@ -1610,7 +1635,7 @@
         const n = recent.length;
         if (n && recent[n - 1] === id) score *= n >= 2 && recent[n - 2] === id ? 0.25 : 0.55;
         else if (n >= 2 && recent[n - 2] === id) score *= 0.8;
-        score *= 0.85 + Math.random() * 0.3;
+        score *= 0.85 + this.rng() * 0.3;
         opts.push({ i, score });
       });
       if (!opts.length) return [-1, 0];
@@ -1618,7 +1643,7 @@
       // weighted draw among moves close to the best (sharper trainers keep the cut-off tighter)
       const pool = opts.filter(o => o.score >= top * (0.35 + skill * 0.25) && o.score > 4);
       if (!pool.length) return [-1, top];
-      let r = Math.random() * pool.reduce((a, o) => a + o.score, 0);
+      let r = this.rng() * pool.reduce((a, o) => a + o.score, 0);
       for (const o of pool) { r -= o.score; if (r <= 0) return [o.i, o.score]; }
       return [pool[0].i, pool[0].score];
     }
