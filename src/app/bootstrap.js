@@ -365,15 +365,22 @@
       PG.Audio.sfx('levelUp');
       const R = PG.region();
       if (!s.party.length) {
-        UI.chooseStarter((id) => {
-          s.party = [new PG.Pokemon(id, 5)];
+        const receiveStarter = (id) => {
+          s.party = [new PG.Pokemon(id, PG.STARTER_LEVEL)];
           this.markCaught(id);
           this.enterWorld();
           this.save();
           UI.toast(PG.t('Welcome to {region}! {name}, I choose you!', { region: R.name, name: s.party[0].name }));
           UI.toast(PG.t('Earn all {count} {region} badges to enter the {league}. Use the Poké Center portal to visit {otherRegion} any time.',
             { count: R.gyms.length, region: R.name, league: R.leagueName, otherRegion: PG.REGIONS[from].name }));
-        }, to);
+        };
+        // Lần đầu tới vùng mới: giáo sư của vùng chào trong phòng thí nghiệm và tặng Pokémon khởi đầu (intro-ui.js)
+        UI.playIntro(s, to).then(({ starterId }) => receiveStarter(starterId)).catch((error) => {
+          // Màn chào lỗi thì vẫn tặng con đầu danh sách, để người chơi không kẹt ở vùng mới mà không có Pokémon nào
+          console.error('The region welcome failed.', error);
+          UI.closeModal();
+          receiveStarter(R.starters[0]);
+        });
       } else {
         this.enterWorld();
         this.save();

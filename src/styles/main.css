@@ -850,7 +850,6 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
 .help { background: rgba(255,255,255,0.04); border: 1px solid var(--line); border-radius: 14px; }
 
 /* ---------- start screen ---------- */
-.title-hero { display: flex; align-items: center; gap: 16px; margin: 22px 0 16px; }
 /* Logo "PIXELM●N": Poké Ball pixel (assets/ui/pixel-ball.svg) thay chữ O. */
 .logo { --ink: #1d2456; margin: 0; display: inline-flex; flex-direction: column; align-items: center;
   font-family: var(--font-title); font-size: 46px; font-weight: 400; line-height: 1; text-transform: uppercase; }
@@ -868,7 +867,6 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
   color: #fff; text-shadow: 0 2px 0 #0b0f2a; }
 .logo-sub::before, .logo-sub::after { content: ''; width: 2.2em; height: 3px; background: var(--accent); box-shadow: 0 2px 0 #0b0f2a; }
 .logo-sub::before { margin-right: var(--spacing); }
-.title-hero p { margin: 8px 0 0; color: #c9d1e6; }
 .starter { position: relative; overflow: hidden; border: 2px solid rgba(255,255,255,0.08); border-radius: 18px; padding: 12px 10px 14px;
   background: radial-gradient(120% 80% at 50% 0%, color-mix(in srgb, var(--c) 35%, transparent), var(--card) 70%);
   transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s; }
@@ -878,9 +876,6 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
 @keyframes bob { 50% { transform: translateY(-6px); } }
 img[src*="/sprites/pokemon/"] { image-rendering: pixelated; }
 .starter b { font-size: 16px; }
-.starter .choose { margin-top: 6px; font-size: 12px; font-weight: 800; color: #1a1a1a; background: var(--c); border-radius: 999px; padding: 3px 14px;
-  opacity: 0; transform: translateY(4px); transition: 0.15s; }
-.starter:hover .choose { opacity: 1; transform: none; }
 .controls h4 { margin: 0 0 8px; color: #fff; }
 .controls p { margin: 8px 0 0; }
 .ctl-grid { display: flex; flex-wrap: wrap; gap: 6px 14px; }
@@ -1102,7 +1097,6 @@ img[src*="/sprites/pokemon/"] { image-rendering: pixelated; }
 .shop-buy { flex-direction: row; flex-wrap: wrap; width: 100%; padding-left: 64px; }
 
 @media (max-width: 640px) {
-  .title-hero { margin-top: 14px; }
   .logo { font-size: 36px; }
   .tc-stats { grid-template-columns: repeat(2, 1fr); }
   /* thẻ đầu menu: avatar + chỉ số chiếm dòng trên, các nút xuống dòng dưới chia đều (chen chung một dòng thì tràn ra ngoài) */

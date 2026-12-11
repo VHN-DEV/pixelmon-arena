@@ -403,30 +403,6 @@
       PG.Input.clear();
     },
 
-    // ---------- starter ----------
-    // region: which region's starters to offer (2 = Johto, when first arriving there)
-    chooseStarter(onPick, region = 1) {
-      const R = PG.REGIONS[region];
-      const box = this.modal(`
-        <div class="title-hero">
-          <div>
-            ${gameLogo(region === 1 ? 'Arena' : PG.t('Johto Journey'))}
-            <p>${region === 1 ? PG.t('Pick your first partner. Explore a huge world, battle in real time, earn every badge and win the Pokémon League.') : PG.t('Welcome to {home}! Your Kanto Pokémon stayed behind, so Professor Elm offers you a new partner. Earn all {count} Johto badges and win the {league}.', { home: R.home, count: R.gyms.length, league: R.leagueName })}</p>
-          </div>
-        </div>
-        <div class="starter-grid">${R.starters.map((id, i) => `
-          <button class="starter" data-id="${id}" style="--c:${TYPES[SPECIES[id].types[0]].color}; --d:${i * 0.15}s">
-            <small>#${String(SPECIES[id].dex).padStart(3, '0')}</small>
-            ${portraitImg(id)}
-            <b>${SPECIES[id].name}</b>
-            <div>${SPECIES[id].types.map(typeBadge).join('')}</div>
-            <span class="choose">${PG.t('Choose')}</span>
-          </button>`).join('')}
-        </div>
-        <div class="help">${this.controlsHelp()}</div>`, { cls: 'wide' });
-      box.querySelectorAll('.starter').forEach(b => b.onclick = () => { this.closeModal(); onPick(b.dataset.id); });
-    },
-
     // ---------- title screen ----------
     // Menu chính nằm trên cảnh động của màn tiêu đề. Người chơi mới chỉ thấy nút New Game.
     showTitleMenu(game) {

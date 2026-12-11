@@ -1,5 +1,6 @@
 // Màn mở đầu cho người chơi mới, dựng như một đoạn phim ngắn trong phòng thí nghiệm của Giáo sư Oak:
 // Giáo sư Oak chào hỏi, người chơi chọn trainer, đặt tên, rồi mở các Poké Ball trên bệ để chọn Pokémon đầu tiên.
+// Lần đầu tới Johto cũng dùng màn này: Giáo sư Elm chào trong phòng thí nghiệm của ông rồi tặng Pokémon Johto.
 // Màn này chỉ hiển thị và trả lựa chọn về; bootstrap.js mới ghi vào hồ sơ và tạo Pokémon.
 // Hộp thoại dùng chữ của hộp thoại gym (.dlg-who, .dlg-text); thẻ Pokémon nhận được dùng khung màn bắt Pokémon (.catch-stage); phần riêng ở intro.css.
 (function () {
@@ -8,7 +9,6 @@
   const { escapeHtml, typeBadge, animatedPortraitImg, tradeHead, tradeView } = UI.markup;
 
   const PLAYER_NAME_MAX_LENGTH = 12;   // khớp với pvp-rules.js, nơi server cắt tên người chơi
-  const PROFESSOR_KEY = 'oak';
   // nhịp gõ chữ như hộp thoại gym: mỗi nhịp hiện thêm 2 ký tự, cứ 4 ký tự kêu một tiếng
   const TYPING_INTERVAL_MS = 22;
   const CHARACTERS_PER_TICK = 2;
@@ -18,8 +18,36 @@
   const CARD_MODAL = 'tcard-modal trade-modal rank-popup catch-modal';
 
   const artUrl = (trainerKey) => PG.trainerArt(trainerKey) || PG.trainerUrl(trainerKey, true);
+  // giáo sư không có trong danh sách trainer chọn được (Elm) nên lấy thẳng ảnh toàn thân <key>_art.png
+  const professorArtUrl = (key) => `${import.meta.env.BASE_URL}assets/sprites/trainers/${key}_art.png`;
   // Dấu * đánh dấu từ khoá tô vàng trong lời thoại nên phải bỏ khỏi tên người chơi tự nhập
   const plainName = (name) => name.replace(/\*/g, '');
+
+  // Giáo sư chào người chơi ở từng vùng: phòng thí nghiệm (class lab-<key>, ảnh nền trong intro.css), lời chào
+  // và các Pokémon đặt trên bệ. Kanto là màn mở đầu của game mới; Johto là lần đầu tới Johto,
+  // khi Pokémon Kanto đã ở lại nên Giáo sư Elm tặng một bạn đồng hành mới.
+  const PROFESSORS = {
+    1: {
+      key: 'oak',
+      name: 'Oak',
+      starters: () => PG.STARTER_TEAM_POOL,
+      greeting: () => [
+        PG.t('Hello there! Welcome to the world of *Pokémon*! I am *Professor Oak*.'),
+        PG.t('Pokémon live all over this world. Trainers catch them, raise them and battle side by side with them.'),
+        PG.t('Before your journey begins, I would like to know a little about you.'),
+      ],
+      partnerLine: () => PG.t('Your very own *Pokémon* adventure is about to begin! But first, you need a partner.'),
+    },
+    2: {
+      key: 'elm',
+      name: 'Elm',
+      starters: () => PG.REGIONS[2].starters,
+      greeting: (state) => [
+        PG.t('Welcome to *Johto*! I am *Professor Elm*. Professor Oak told me all about you, *{name}*!', { name: plainName(state.playerName) }),
+      ],
+      partnerLine: () => PG.t('Your Kanto Pokémon stayed behind, so let me give you a new partner!'),
+    },
+  };
 
   // Hộp thoại gõ từng chữ; đoạn nằm giữa hai dấu * là từ khoá tô vàng.
   // Bấm khi đang gõ thì hiện hết dòng; bấm lần nữa thì sang dòng kế (chỉ với dòng cần bấm để đi tiếp).
@@ -153,12 +181,12 @@
   }
 
   // Các bệ đỡ có Poké Ball: bấm một quả để mở xem Pokémon bên trong, bấm Choose để nhận nó.
-  async function pickStarter(stage, dialog, panel) {
+  async function pickStarter(stage, dialog, panel, professor) {
     stage.classList.add('is-starter');
-    stage.querySelector('.intro-heading').textContent = PG.t('Professor Oak is offering you a Pokémon!');
+    stage.querySelector('.intro-heading').textContent = PG.t('Professor {name} is offering you a Pokémon!', { name: professor.name });
     dialog.show(PG.t('Tap a *Poké Ball* to see who is inside!'), { waitForTap: false });
     panel.innerHTML = `
-      <div class="intro-pedestals">${PG.STARTER_TEAM_POOL.map((id, index) => `
+      <div class="intro-pedestals">${professor.starters().map((id, index) => `
         <button class="intro-pedestal" type="button" data-id="${id}" style="--drop-delay:${index * BALL_DROP_STAGGER_MS}ms" aria-label="Poké Ball">
           <i class="pb"></i>${animatedPortraitImg(id)}
         </button>`).join('')}
@@ -202,25 +230,26 @@
         <b>${species.name}</b>
         <small>No. ${String(species.dex).padStart(3, '0')} · Lv ${PG.STARTER_LEVEL}</small>
         <div>${species.types.map(typeBadge).join('')}</div>
-        <p class="catch-note">${PG.t('{name} is your first partner! Catch more Pokémon in Adventure.', { name: species.name })}</p>
+        <p class="catch-note">${PG.t('{name} joined your team! Catch more Pokémon in Adventure.', { name: species.name })}</p>
       </section>`,
       `<button class="btn primary" data-act="done" data-enter>${PG.t('Awesome!')}</button>`), { cls: CARD_MODAL });
     return waitForClick(box, '[data-act="done"]');
   }
 
   Object.assign(UI, {
+    // region: vùng có giáo sư chào (1 = Kanto khi bắt đầu game mới, 2 = lần đầu tới Johto).
     // Trả về promise { trainer, playerName, starterId }; bước nào hồ sơ đã có (trainer, tên, đội) thì bỏ qua.
     // starterId là null khi người chơi đã có Pokémon.
-    async playIntro(state) {
-      const professor = PG.TRAINERS.find(trainer => trainer.key === PROFESSOR_KEY);
+    async playIntro(state, region = 1) {
+      const professor = PROFESSORS[region];
       const box = this.modal(`
         <div class="intro-stage">
           <h2 class="intro-heading"></h2>
-          <img class="intro-professor" src="${artUrl(PROFESSOR_KEY)}" alt="">
+          <img class="intro-professor" src="${professorArtUrl(professor.key)}" alt="">
           <div class="intro-panel"></div>
-          <button class="intro-dialog" type="button"><span class="dlg-who">${professor.name}</span><span class="dlg-text"></span></button>
+          <button class="intro-dialog" type="button"><span class="dlg-who">Prof. ${professor.name}</span><span class="dlg-text"></span></button>
           <button class="intro-skip" type="button">${PG.t('Skip')} ⏭</button>
-        </div>`, { cls: 'intro-modal' });
+        </div>`, { cls: `intro-modal lab-${professor.key}` });
       const stage = box.querySelector('.intro-stage');
       const panel = box.querySelector('.intro-panel');
       const skipButton = box.querySelector('.intro-skip');
@@ -229,12 +258,7 @@
       // Lời chào có thể bỏ qua bằng nút Skip; các bước chọn thì không
       let isSkipped = false;
       skipButton.onclick = () => { isSkipped = true; dialog.cancel(); };
-      const greeting = [
-        PG.t('Hello there! Welcome to the world of *Pokémon*! I am *Professor Oak*.'),
-        PG.t('Pokémon live all over this world. Trainers catch them, raise them and battle side by side with them.'),
-        PG.t('Before your journey begins, I would like to know a little about you.'),
-      ];
-      for (const line of greeting) {
+      for (const line of professor.greeting(state)) {
         if (isSkipped) break;
         await dialog.show(line);
       }
@@ -250,8 +274,8 @@
       panel.replaceChildren();
       let starterId = null;
       if (!state.party.length) {
-        await dialog.show(PG.t('Your very own *Pokémon* adventure is about to begin! But first, you need a partner.'));
-        starterId = await pickStarter(stage, dialog, panel);
+        await dialog.show(professor.partnerLine());
+        starterId = await pickStarter(stage, dialog, panel, professor);
         await showPartnerCard(starterId);
       }
       // dòng hỏi cuối có thể vẫn đang gõ nếu người chơi bấm nhanh: dừng bộ gõ trước khi đóng màn
