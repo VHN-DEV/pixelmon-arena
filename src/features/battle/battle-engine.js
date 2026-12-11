@@ -2027,7 +2027,7 @@
     // Result banner shown in the moment between the battle ending and the results screen.
     drawResult(ctx, vw, vh) {
       const spec = {
-        win: [this.opts.tournament ? PG.t('MATCH WON!') : this.opts.gymTrainer || this.pvp ? PG.t('VICTORY!') : this.kind === 'gym' ? PG.t('GYM CLEARED!') : PG.t('VICTORY!'), '#ffcb05'],
+        win: [this.opts.tournament ? PG.t('MATCH WON!') : this.opts.gymTrainer || this.opts.quickMatch || this.pvp ? PG.t('VICTORY!') : this.kind === 'gym' ? PG.t('GYM CLEARED!') : PG.t('VICTORY!'), '#ffcb05'],
         caught: [PG.t('GOTCHA!'), '#7be07b'],
         lose: [PG.t('DEFEATED'), '#ff5a5a'],
         run: [PG.t('GOT AWAY!'), '#9ec5ff'],
