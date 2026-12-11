@@ -148,12 +148,12 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
 .starter { font: inherit; color: var(--text); background: #262c3c; border: 2px solid #3a4258; border-radius: 14px;
   padding: 10px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .starter:hover { border-color: var(--accent); }
-.starter img { width: 96px; height: 96px; image-rendering: pixelated; }
+.starter > img { width: 96px; height: 96px; image-rendering: pixelated; }
 
 .list { display: flex; flex-direction: column; gap: 8px; }
 .mon-card { display: flex; gap: 10px; align-items: flex-start; background: #262c3c; border-radius: 12px; padding: 8px; flex: 1; text-align: left; }
 .mon-card.fainted { opacity: 0.5; }
-.mon-card img { width: 72px; height: 72px; flex-shrink: 0; }
+.mon-card > img { width: 72px; height: 72px; flex-shrink: 0; }
 .mon-info { flex: 1; min-width: 0; }
 .mon-title { font-size: 15px; }
 .mon-title span { color: var(--muted); font-size: 13px; }
@@ -761,7 +761,7 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
   transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s; }
 .starter:hover { transform: translateY(-4px); border-color: var(--c); box-shadow: 0 12px 30px color-mix(in srgb, var(--c) 35%, transparent); }
 .starter small { align-self: flex-start; color: var(--muted); font-size: 11px; }
-.starter img { width: 112px; height: 112px; margin: -6px 0 -4px; animation: bob 1.8s ease-in-out infinite; animation-delay: var(--d); filter: drop-shadow(0 6px 4px rgba(0,0,0,0.35)); }
+.starter > img { width: 112px; height: 112px; margin: -6px 0 -4px; animation: bob 1.8s ease-in-out infinite; animation-delay: var(--d); filter: drop-shadow(0 6px 4px rgba(0,0,0,0.35)); }
 @keyframes bob { 50% { transform: translateY(-6px); } }
 img[src*="/sprites/pokemon/"] { image-rendering: pixelated; }
 .trainer-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; }
@@ -995,7 +995,7 @@ img[src*="/sprites/pokemon/"] { image-rendering: pixelated; }
 @media (max-width: 720px) { .team-pick { grid-template-columns: repeat(4, 1fr); } }
 @media (max-width: 440px) { .team-pick { grid-template-columns: repeat(3, 1fr); } }
 .team-pick .starter { padding: 8px 4px 10px; gap: 2px; }
-.team-pick .starter img { width: 72px; height: 72px; margin: 0; }
+.team-pick .starter > img { width: 72px; height: 72px; margin: 0; }
 .team-pick .starter b { font-size: 14px; }
 .team-pick .starter .type { font-size: 9px; padding: 1px 5px; }
 .team-pick .starter > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; }
