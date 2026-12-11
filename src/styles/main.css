@@ -244,6 +244,10 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
 .chip.down { background: rgba(255,59,48,0.25); color: #ffaba5; }
 .chip.warn { background: #ffe066; color: #5a4300; animation: blink 0.4s steps(2) infinite; }
 .chip.brawler { background: rgba(192,48,40,0.35); color: #ffc9c4; }
+/* trạng thái: cùng màu với nhãn PSN/BRN/FRZ trên sân */
+.chip.status-poison { background: #a040c0; color: #fff; }
+.chip.status-burn { background: #e0562a; color: #fff; }
+.chip.status-freeze { background: #3aa8e0; color: #fff; }
 @keyframes blink { 50% { opacity: 0.55; } }
 
 /* hit shake and low-HP pulse */

@@ -149,6 +149,7 @@ PG.effectiveness = function (moveType, defTypes) {
 // drain: fraction of damage dealt returned as HP.
 // hazard: leaves a zone after landing ({ kind: 'poison'|'fire', dur s, r px, pct of max HP per 0.5s tick });
 //   only hurts the other side, and Poison / Fire types are immune to their own kind.
+// status: { kind: 'poison'|'burn'|'freeze', chance }: trạng thái gây ra khi trúng, tỉ lệ của bản gốc (battle-engine.js, inflictStatus).
 // pp: uses per battle (default from PG.movePP). recoil: fraction of damage dealt taken by the user.
 // recharge: cooldown multiplier for heavy moves (Hyper Beam must recharge, big instant areas and heals are slow).
 PG.MOVES = {
@@ -167,12 +168,12 @@ PG.MOVES = {
   // Used automatically once every move is out of PP. Hurts the user too.
   struggle:      { name: 'Struggle',      type: 'normal',   power: 50,  kind: 'melee', recoil: 0.25, pp: Infinity },
 
-  ember:         { name: 'Ember',         type: 'fire',     power: 40,  kind: 'projectile', speed: 480, size: 9 },
-  fire_fang:     { name: 'Fire Fang',     type: 'fire',     power: 65,  kind: 'melee' },
-  flamethrower:  { name: 'Flamethrower',  type: 'fire',     power: 90,  kind: 'projectile', speed: 560, size: 13, count: 3, spread: 0.12 },
+  ember:         { name: 'Ember',         type: 'fire',     power: 40,  kind: 'projectile', speed: 480, size: 9, status: { kind: 'burn', chance: 0.1 } },
+  fire_fang:     { name: 'Fire Fang',     type: 'fire',     power: 65,  kind: 'melee', status: { kind: 'burn', chance: 0.1 } },
+  flamethrower:  { name: 'Flamethrower',  type: 'fire',     power: 90,  kind: 'projectile', speed: 560, size: 13, count: 3, spread: 0.12, status: { kind: 'burn', chance: 0.1 } },
   fire_spin:     { name: 'Fire Spin',     type: 'fire',     power: 55,  kind: 'area', radius: 130 },
   // Fire Blast: the classic five-armed "大" flame, shot from the user; it only hits if it touches the target.
-  fire_blast:    { name: 'Fire Blast',    type: 'fire',     power: 110, kind: 'projectile', speed: 400, size: 20, hazard: { kind: 'fire', dur: 2.5, r: 65, pct: 0.02 } },
+  fire_blast:    { name: 'Fire Blast',    type: 'fire',     power: 110, kind: 'projectile', speed: 400, size: 20, hazard: { kind: 'fire', dur: 2.5, r: 65, pct: 0.02 }, status: { kind: 'burn', chance: 0.1 } },
 
   water_gun:     { name: 'Water Gun',     type: 'water',    power: 40,  kind: 'projectile', speed: 480, size: 9 },
   bubble_beam:   { name: 'Bubble Beam',   type: 'water',    power: 65,  kind: 'projectile', speed: 400, size: 8, count: 3, spread: 0.25 },
@@ -191,7 +192,7 @@ PG.MOVES = {
   thunderbolt:   { name: 'Thunderbolt',   type: 'electric', power: 90,  kind: 'projectile', speed: 650, size: 12 },
   thunder:       { name: 'Thunder',       type: 'electric', power: 110, kind: 'strike', radius: 75, delay: 0.7 },
 
-  ice_beam:      { name: 'Ice Beam',      type: 'ice',      power: 90,  kind: 'projectile', speed: 560, size: 12 },
+  ice_beam:      { name: 'Ice Beam',      type: 'ice',      power: 90,  kind: 'projectile', speed: 560, size: 12, status: { kind: 'freeze', chance: 0.1 } },
   aurora_beam:   { name: 'Aurora Beam',   type: 'ice',      power: 65,  kind: 'projectile', speed: 500, size: 10 },
 
   karate_chop:   { name: 'Karate Chop',   type: 'fighting', power: 50,  kind: 'melee' },
@@ -199,9 +200,9 @@ PG.MOVES = {
   cross_chop:    { name: 'Cross Chop',    type: 'fighting', power: 100, kind: 'dash', dashSpeed: 700 },
   bulk_up:       { name: 'Bulk Up',       type: 'fighting', power: 0,   kind: 'buff', stat: 'atk', stages: 1 },
 
-  poison_sting:  { name: 'Poison Sting',  type: 'poison',   power: 30,  kind: 'projectile', speed: 520, size: 6 },
+  poison_sting:  { name: 'Poison Sting',  type: 'poison',   power: 30,  kind: 'projectile', speed: 520, size: 6, status: { kind: 'poison', chance: 0.3 } },
   acid:          { name: 'Acid',          type: 'poison',   power: 45,  kind: 'projectile', speed: 420, size: 10, count: 2, spread: 0.2, hazard: { kind: 'poison', dur: 2, r: 40, pct: 0.02 } },
-  sludge_bomb:   { name: 'Sludge Bomb',   type: 'poison',   power: 90,  kind: 'strike', radius: 80, delay: 0.8, hazard: { kind: 'poison', dur: 2.5, r: 75, pct: 0.02 } },
+  sludge_bomb:   { name: 'Sludge Bomb',   type: 'poison',   power: 90,  kind: 'strike', radius: 80, delay: 0.8, hazard: { kind: 'poison', dur: 2.5, r: 75, pct: 0.02 }, status: { kind: 'poison', chance: 0.3 } },
 
   sand_attack:   { name: 'Sand Attack',   type: 'ground',   power: 0,   kind: 'debuff', stat: 'spd', stages: -1 },
   mud_slap:      { name: 'Mud-Slap',      type: 'ground',   power: 40,  kind: 'projectile', speed: 460, size: 10 },

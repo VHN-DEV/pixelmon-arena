@@ -54,6 +54,12 @@
     return `<span class="mv-eff ${e > 1 ? 'good' : e === 0 ? 'none' : 'bad'}">${label}</span>`;
   }
 
+  const STATUS_NAMES = { poison: 'Poisoned', burn: 'Burned', freeze: 'Frozen' };
+  // Nhãn trạng thái (trúng độc / bỏng / đóng băng) của một Pokémon
+  function statusPill(mon) {
+    return mon.status ? `<span class="chip status-${mon.status}">${STATUS_NAMES[mon.status]}</span>` : '';
+  }
+
   // Stat stages and conditions on a fighter, as chips under its HP bar.
   function statusChips(f) {
     const out = [];
@@ -61,7 +67,8 @@
       const v = f.stages[k];
       if (v) out.push(`<span class="chip ${v > 0 ? 'up' : 'down'}">${label} ${v > 0 ? '▲' : '▼'}${Math.abs(v)}</span>`);
     }
-    if (f.stagger > 0) out.push('<span class="chip warn">Dizzy</span>');
+    if (f.mon.status) out.push(statusPill(f.mon));
+    if (f.stagger > 0 && f.mon.status !== 'freeze') out.push('<span class="chip warn">Dizzy</span>');
     if (f.brawler) out.push('<span class="chip brawler" title="Mostly contact moves: 15% faster">Brawler</span>');
     return out.join('');
   }
@@ -105,7 +112,7 @@
     return `<div class="mon-card ${mon.fainted ? 'fainted' : ''}">
       <img src="${PG.spriteUrl(mon.species)}" alt="" onerror="this.style.visibility='hidden'">
       <div class="mon-info">
-        <div class="mon-title"><b>${mon.name}</b> <span>Lv ${mon.level}</span> ${mon.types.map(typeBadge).join('')}</div>
+        <div class="mon-title"><b>${mon.name}</b> <span>Lv ${mon.level}</span> ${mon.types.map(typeBadge).join('')} ${statusPill(mon)}</div>
         <div class="bar"><div style="width:${hp * 100}%;background:${hpColor(hp)}"></div></div>
         <div class="mon-sub">HP ${mon.hp}/${mon.maxHp} · ATK ${mon.atk} · DEF ${mon.def} · SPD ${mon.spd}</div>
         <div class="bar xp"><div style="width:${mon.xpProgress() * 100}%"></div></div>
@@ -544,7 +551,7 @@
         <div class="sum-top">
           <img src="${PG.spriteUrl(mon.species)}" alt="" onerror="this.style.visibility='hidden'">
           <div class="mon-info">
-            <div class="mon-title"><span>#${String(mon.data.dex).padStart(3, '0')}</span> <b>Lv ${mon.level}</b> ${mon.types.map(typeBadge).join('')}</div>
+            <div class="mon-title"><span>#${String(mon.data.dex).padStart(3, '0')}</span> <b>Lv ${mon.level}</b> ${mon.types.map(typeBadge).join('')} ${statusPill(mon)}</div>
             <div class="mon-sub">${partyIdx === 0 ? 'Lead of your party' : partyIdx > 0 ? `Party slot ${partyIdx + 1}` : 'In storage'}${mon.fainted ? ' · <b>Fainted</b>' : ''}</div>
             <div class="bar"><div style="width:${hp * 100}%;background:${hpColor(hp)}"></div></div>
             <div class="mon-sub">HP ${mon.hp}/${mon.maxHp}</div>

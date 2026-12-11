@@ -57,6 +57,9 @@
     timid: { name: 'Timid', up: 'spd', down: 'atk' },
     hasty: { name: 'Hasty', up: 'spd', down: 'def' },
   };
+  // Trạng thái như trong phim: trúng độc và bỏng ở lại sau trận tới khi được chữa, đóng băng tan khi hết trận (battle-engine.js)
+  const STATUSES = ['poison', 'burn', 'freeze'];
+
   const NATURE_BOOST = 1.1;
   const NATURE_DROP = 0.9;
 
@@ -86,6 +89,7 @@
       // save cũ chưa có IV/tính cách: tung ngẫu nhiên một lần, lần lưu sau sẽ giữ lại
       this.ivs = createIvs(opts.ivs);
       this.nature = NATURES[opts.nature] ? opts.nature : pickRandomNature();
+      this.status = STATUSES.includes(opts.status) ? opts.status : null;
       if (opts.moves) {
         this.moves = opts.moves.slice(0, CONFIG.MAX_MOVES);
       } else {
@@ -114,7 +118,8 @@
       }
     }
 
-    heal() { this.hp = this.maxHp; }
+    // hồi đầy máu ở Trung tâm/gym cũng chữa luôn trạng thái
+    heal() { this.hp = this.maxHp; this.status = null; }
 
     xpToNext() { return xpForLevel(this.level + 1) - this.xp; }
     xpProgress() {
@@ -216,7 +221,7 @@
     }
 
     toJSON() {
-      return { uid: this.uid, species: this.species, level: this.level, xp: this.xp, hp: this.hp, moves: this.moves, nickname: this.nickname, item: this.item, noEvolve: this.noEvolve, ivs: this.ivs, nature: this.nature };
+      return { uid: this.uid, species: this.species, level: this.level, xp: this.xp, hp: this.hp, moves: this.moves, nickname: this.nickname, item: this.item, noEvolve: this.noEvolve, ivs: this.ivs, nature: this.nature, status: this.status };
     }
 
     static fromJSON(o) {

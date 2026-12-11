@@ -971,6 +971,7 @@
     statusFx(x, y, kind) {
       x /= SPRITE_SCALE; y /= SPRITE_SCALE;
       if (kind === 'electric') this.hitAt('elec', x, y - 8, 0.4);
+      else if (kind === 'freeze') this.hitAt('ice', x, y - 12, 0.7);   // đóng băng hoặc tan băng: mảnh băng bắn ra
       else if (kind === 'poison') for (let i = 0; i < 3; i++) this.add({ x: x + random.range(-6, 6), y: y + random.range(-4, 4), vy: -random.range(0.3, 0.7), life: random.int(20, 30), size: 1.5, size1: 4, stops: PALETTES.poison, shape: 'pxpuff', add: false });
       else {
         for (let i = 0; i < 3; i++) this.add({ x: x + random.range(-6, 6), y, vx: random.range(-0.3, 0.3), vy: -random.range(0.6, 1.2), life: random.int(14, 22), size: 1, stops: PALETTES.ember, shape: 'px', glow: 3 });

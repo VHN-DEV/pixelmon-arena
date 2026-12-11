@@ -31,6 +31,24 @@
   const TIMER_BALL_FULL_SECONDS = 30;    // Timer Ball tăng dần tới ×4 sau ngần này giây
   const FAST_BALL_MIN_SPEED = 100;       // Fast Ball: loài có chỉ số Tốc gốc từ mức này
   const BERRY_EAT_HP_RATIO = 0.5;        // quả mọng được ăn khi máu còn từ một nửa trở xuống
+  // Trạng thái như trong phim: chiêu có status { kind, chance } gây ra khi trúng (tỉ lệ của bản gốc), vùng độc/lửa trên sàn cũng có thể gây.
+  // Trận diễn ra liên tục nên "mỗi lượt" của bản gốc đổi thành mỗi STATUS_TICK_SECONDS giây; độc mất máu gấp đôi bỏng như bản gốc.
+  const STATUS_TICK_SECONDS = 2;
+  const STATUS_LOOK = {
+    poison: { label: 'PSN', verb: 'was poisoned', color: '#a040c0', tickRatio: 1 / 16, icon: '☠', fx: 'poison', sfx: 'poison' },
+    burn: { label: 'BRN', verb: 'was burned', color: '#e0562a', tickRatio: 1 / 32, icon: '🔥', fx: 'fire', sfx: 'burn' },
+    freeze: { label: 'FRZ', verb: 'was frozen solid', color: '#3aa8e0', fx: 'freeze' },
+  };
+  const STATUS_IMMUNE_TYPES = { poison: ['poison', 'steel'], burn: ['fire'], freeze: ['ice'] };
+  // ánh tím (độc) / đỏ (bỏng) trên người Pokémon trong chốc lát sau mỗi lần mất máu
+  const STATUS_TINT = { poison: 'sepia(1) hue-rotate(240deg) saturate(2.5)', burn: 'sepia(1) hue-rotate(-30deg) saturate(3)' };
+  const STATUS_TINT_SECONDS = 0.4;
+  const HAZARD_STATUS = { poison: 'poison', fire: 'burn' };   // vùng độc làm trúng độc, nền lửa làm bỏng
+  const HAZARD_STATUS_CHANCE = 0.1;      // cơ hội mỗi lần vùng nguy hiểm gây sát thương
+  const BURN_CONTACT_POWER = 0.5;        // bỏng: đòn cận chiến chỉ còn một nửa sức (bản gốc: đòn vật lý)
+  const FREEZE_MIN_SECONDS = 2, FREEZE_MAX_SECONDS = 4;   // băng tự tan sau khoảng này; trúng chiêu hệ Lửa thì tan ngay
+  const FREEZE_IMMUNE_SECONDS = 4;       // vừa tan băng thì chưa bị đóng băng lại, để không bị khoá cứng liên tục
+  const randomFreezeTime = () => FREEZE_MIN_SECONDS + Math.random() * (FREEZE_MAX_SECONDS - FREEZE_MIN_SECONDS);
   const BALL_RULES = {
     net_ball: (battle, mon) => (mon.types.includes('water') || mon.types.includes('bug') ? 3.5 : 1),
     nest_ball: (battle, mon) => Math.max(1, (41 - mon.level) / 10),
@@ -229,6 +247,9 @@
       this.charge = null;                         // holding a move to charge it { i, t }
       this.combo = 0; this.comboT = 0;            // consecutive hits landed
       this.meter = mon._meter || 0;               // special meter (0-100), kept when switching out
+      this.statusT = STATUS_TICK_SECONDS;         // tới lần mất máu kế tiếp vì độc/bỏng
+      this.frozenT = mon.status === 'freeze' ? randomFreezeTime() : 0;   // còn bao lâu nữa thì tan băng
+      this.freezeImmuneT = 0;
     }
     get speed() {
       return (150 + this.mon.spd * 1.1) * stageMult(this.stages.spd) * (this.brawler ? CONFIG.BRAWLER_SPEED : 1) * (this.terrain || 1)
@@ -359,6 +380,53 @@
     log(msg) { this.opts.ui.toast(msg); }
 
     // style: undefined (labels), 'dmg' (damage numbers) or 'big' (heavy / super-effective hits)
+    // Gây trạng thái nếu Pokémon chưa có trạng thái nào và không miễn nhiễm
+    // (hệ Độc/Thép không trúng độc, hệ Lửa không bỏng, hệ Băng không đóng băng, như bản gốc)
+    inflictStatus(f, kind) {
+      const mon = f.mon;
+      if (mon.fainted || mon.status || f.summon) return;
+      if (STATUS_IMMUNE_TYPES[kind].some(type => mon.types.includes(type))) return;
+      if (kind === 'freeze' && f.freezeImmuneT > 0) return;
+      mon.status = kind;
+      f.statusT = STATUS_TICK_SECONDS;
+      if (kind === 'freeze') { f.frozenT = randomFreezeTime(); f.dash = null; f.charge = null; }
+      const look = STATUS_LOOK[kind];
+      this.fx.statusFx(f.x, f.y + 10, look.fx);
+      this.floatText(f.x, f.y - 60, look.label, look.color, 'big');
+      this.log(`${mon.name} ${look.verb}!`);
+    }
+
+    thaw(f) {
+      f.mon.status = null;
+      f.frozenT = 0; f.stagger = 0;
+      f.freezeImmuneT = FREEZE_IMMUNE_SECONDS;
+      this.fx.statusFx(f.x, f.y + 10, 'freeze');
+      this.log(`${f.mon.name} thawed out!`);
+    }
+
+    // Mỗi khung: trúng độc/bỏng mất máu theo nhịp; đóng băng thì đứng im (dùng stagger: không đi, không đánh) tới khi tan
+    updateStatus(f, dt) {
+      f.freezeImmuneT = Math.max(0, f.freezeImmuneT - dt);
+      const kind = f.mon.status;
+      if (!kind || f.mon.fainted || f.summon || this.state !== 'fight') return;
+      if (kind === 'freeze') {
+        f.frozenT -= dt;
+        if (f.frozenT <= 0) this.thaw(f);
+        else f.stagger = Math.max(f.stagger, f.frozenT);
+        return;
+      }
+      f.statusT -= dt;
+      if (f.statusT > 0) return;
+      f.statusT = STATUS_TICK_SECONDS;
+      const look = STATUS_LOOK[kind];
+      const damage = Math.max(1, Math.floor(f.mon.maxHp * look.tickRatio));
+      f.mon.hp = Math.max(0, f.mon.hp - damage);
+      PG.Audio.sfx(look.sfx);
+      this.floatText(f.x + (Math.random() - 0.5) * 16, f.y - 30, `-${damage} ${look.icon}`, look.color);
+      this.fx.statusFx(f.x, f.y + 10, look.fx);
+      if (f.mon.fainted) this.onFaint(f);
+    }
+
     // Quả mọng đang cầm: Pokémon tự ăn khi máu còn một nửa trở xuống (như Pokémon của Ash trong phim), ăn xong là hết
     eatBerry(f) {
       const mon = f.mon, berry = mon.item && PG.ITEMS[mon.item].berry;
@@ -506,6 +574,7 @@
       // dodge roll: invulnerable
       if (target.roll) { this.floatText(target.x, target.y - 60, 'Dodged!', '#bfe6ff'); return; }
       const contact = isContact(mv);
+      if (contact && attacker.mon.status === 'burn') scale *= BURN_CONTACT_POWER;
       // combos: hits landed in quick succession build a damage bonus (up to +40%)
       attacker.combo = attacker.comboT > 0 ? attacker.combo + 1 : 1;
       attacker.comboT = 1.6;
@@ -554,11 +623,14 @@
         attacker.mon.hp = Math.min(attacker.mon.maxHp, attacker.mon.hp + heal);
         this.floatText(attacker.x, attacker.y - 35, '+' + heal, '#7fdc7f');
       }
+      if (dmg > 0 && target.mon.status === 'freeze' && mv.type === 'fire') this.thaw(target);
+      else if (dmg > 0 && mv.status && Math.random() < mv.status.chance) this.inflictStatus(target, mv.status.kind);
       if (target.mon.fainted) this.onFaint(target);
     }
 
     onFaint(f) {
       PG.Audio.sfx('faint');
+      f.mon.status = null;
       this.fx.cheer(1);
       f.faintT = FAINT_FALL_T + FAINT_LIE_T;
       f.fallDir = Math.cos(f.hitAng) >= 0 ? 1 : -1;   // ngã theo hướng bị đánh văng
@@ -717,6 +789,7 @@
     finish(result) {
       if (this.state === 'over') return;
       this.state = 'over';
+      for (const mon of [...this.party, ...this.enemies]) if (mon.status === 'freeze') mon.status = null;
       this.result = result;
       // trainers call back whoever is still standing
       this.recall(this.player);
@@ -812,6 +885,7 @@
         f.hitT = Math.max(0, f.hitT - dt);
         f.rollCd = Math.max(0, f.rollCd - dt);
         f.comboT = Math.max(0, f.comboT - dt); if (f.comboT <= 0) f.combo = 0;
+        this.updateStatus(f, dt);
         this.eatBerry(f);
         if (f.roll && !f.mon.fainted) {
           f.x += f.roll.vx * dt; f.y += f.roll.vy * dt; f.roll.t -= dt;
@@ -1147,6 +1221,7 @@
         PG.Audio.sfx(look.sfx);
         this.floatText(victim.x + (Math.random() - 0.5) * 16, victim.y - 30, `-${dmg} ${look.icon}`, look.color);
         this.fx.statusFx(victim.x, victim.y + 10, z.kind);
+        if (HAZARD_STATUS[z.kind] && Math.random() < HAZARD_STATUS_CHANCE) this.inflictStatus(victim, HAZARD_STATUS[z.kind]);
         if (victim.mon.fainted) this.onFaint(victim);
       }
       this.hazards = this.hazards.filter(z => z.t > 0);
@@ -1927,8 +2002,8 @@
       }
       if (fk > 0) { ctx.restore(); return; }
 
-      // dizzy stars while staggered
-      if (f.stagger > 0) {
+      // dizzy stars while staggered (bị băng giữ thì không)
+      if (f.stagger > 0 && f.mon.status !== 'freeze') {
         for (let i = 0; i < 3; i++) {
           const a = this.time * 7 + (i / 3) * Math.PI * 2;
           const x = f.x + Math.cos(a) * 24, y = f.y - 48 + Math.sin(a) * 7;
@@ -1975,6 +2050,12 @@
       ctx.fillStyle = sideCol; ctx.beginPath(); ctx.roundRect(px + pw - lw - 3, py + 2.5, lw, 9, 4.5); ctx.fill();
       ctx.font = 'bold 9px system-ui, sans-serif'; ctx.fillStyle = '#fff'; ctx.textAlign = 'center';
       ctx.fillText(lv, px + pw - lw / 2 - 3, py + 7.5);
+      const status = STATUS_LOOK[f.mon.status];
+      if (status) {
+        const sw = ctx.measureText(status.label).width + 8;
+        ctx.fillStyle = status.color; ctx.beginPath(); ctx.roundRect(px + pw + 3, py + 2, sw, 10, 5); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.fillText(status.label, px + pw + 3 + sw / 2, py + 7.5);
+      }
       ctx.textBaseline = 'alphabetic';
       ctx.restore();
     }
@@ -2010,7 +2091,8 @@
         rot += Math.cos(f.hitAng) * 0.25 * k;
         sx *= 1 + 0.15 * k; sy *= 1 - 0.15 * k;
       }
-      if (f.stagger > 0) ox += Math.sin(this.time * 40) * 3;
+      const frozen = f.mon.status === 'freeze' && !fk;
+      if (f.stagger > 0 && !frozen) ox += Math.sin(this.time * 40) * 3;
       let pop = 1;
       if (f.spawnT > 0) {
         // grow out of the ball with a little overshoot
@@ -2034,14 +2116,19 @@
       if (f.flash > 0) ctx.filter = 'brightness(2.5)';
       else if (f.spawnT > 0.15) ctx.filter = `brightness(${1 + (f.spawnT - 0.15) * 6})`;
       else if (fk > 0) ctx.filter = `grayscale(${fk}) brightness(${1 - fk * 0.4})`;
+      else if (frozen) ctx.filter = 'grayscale(0.5) brightness(1.3) sepia(0.4) hue-rotate(160deg)';
+      else if (STATUS_TINT[f.mon.status] && f.statusT > STATUS_TICK_SECONDS - STATUS_TINT_SECONDS) ctx.filter = STATUS_TINT[f.mon.status];
       if (!fk) {
         // soft type-coloured rim light
         ctx.shadowColor = hexA(PG.TYPES[f.mon.types[0]].color, 0.85);
         ctx.shadowBlur = 14;
       }
       const act = f.act && f.act.t < PG.monAnimLength(f.mon.species, f.act.anim) ? f.act : null;
-      PG.drawMon(ctx, f.mon.species, 0, -(baseY - (f.y - 8)), size, false, pose ? pose.anim : act ? act.anim : moving ? 'walk' : 'idle', pose ? pose.t : act && act.t);
+      // bị băng giữ: đứng im ở khung đầu của tư thế nghỉ
+      const anim = pose ? pose.anim : frozen ? 'idle' : act ? act.anim : moving ? 'walk' : 'idle';
+      PG.drawMon(ctx, f.mon.species, 0, -(baseY - (f.y - 8)), size, false, anim, pose ? pose.t : frozen ? 0 : act && act.t);
       ctx.restore();
+      if (frozen) this.drawIceBlock(ctx, f, size, baseY + oy);
 
       // sweat drop when panting
       if (low && !fk && f.mon.hp > 0) {
@@ -2050,6 +2137,20 @@
         const dx = f.x + 26 * -f.flipK, dy = f.y - 40 + k * 14 - hop;
         ctx.beginPath(); ctx.arc(dx, dy, 3.5, 0, Math.PI * 2); ctx.lineTo(dx, dy - 8); ctx.fill();
       }
+    }
+
+    // Khối băng trong suốt bọc lấy Pokémon đang đóng băng, có vệt sáng chéo
+    drawIceBlock(ctx, f, size, baseY) {
+      const w = size * 0.7, h = size * 0.78, x = f.x - w / 2, y = baseY - h + 4;
+      ctx.save();
+      ctx.fillStyle = 'rgba(170,225,255,0.38)';
+      ctx.strokeStyle = 'rgba(235,250,255,0.9)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.roundRect(x, y, w, h, 8); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(x + w * 0.18, y + h * 0.3); ctx.lineTo(x + w * 0.38, y + h * 0.1); ctx.stroke();
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(x + w * 0.2, y + h * 0.5); ctx.lineTo(x + w * 0.55, y + h * 0.15); ctx.stroke();
+      ctx.restore();
     }
 
     // Trainers at the ends of the field (overworld sheet, 3x), in their step frame just after a throw.
