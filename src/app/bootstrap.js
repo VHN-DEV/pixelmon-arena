@@ -156,13 +156,17 @@
             ? 'Your cloud save was changed on another device. Go to the main menu to choose which one to keep.'
             : 'Could not save to the cloud. Your progress is still saved on this device.');
         },
-      }).catch((error) => console.warn('Cloud save unavailable: Firebase could not load.', error));
+      }).catch((error) => {
+        console.warn('Cloud save unavailable: Firebase could not load.', error);
+        // mở game lúc mất mạng: có mạng lại thì nạp Firebase lần nữa để bật đăng nhập và lưu cloud
+        window.addEventListener('online', () => this.startCloudSave(), { once: true });
+      });
     },
 
     // Đối chiếu với cloud. Chỉ chạy ở màn tiêu đề khi không mở hộp thoại, để không cắt ngang trận đấu hay bước tạo hồ sơ.
     async syncCloudSave() {
       const cloud = PG.CloudSave;
-      if (!cloud.user || cloud.isSynced || this.isCloudSyncing || UI.modalOpen) return;
+      if (!navigator.onLine || !cloud.user || cloud.isSynced || this.isCloudSyncing || UI.modalOpen) return;
       this.isCloudSyncing = true;
       try {
         // Bản lưu từ trước khi có cloud chưa có savedAt: lưu lại một lần để có dấu thời gian.

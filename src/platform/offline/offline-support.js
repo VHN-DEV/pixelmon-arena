@@ -1,0 +1,28 @@
+// Chơi offline: đăng ký service worker (public/sw.js) để game mở được khi mất mạng,
+// và báo cho người chơi khi mất mạng / có mạng lại (các tính năng online như trao đổi, lưu cloud tạm dừng).
+// Chỉ bật ở bản build: lúc dev, Vite phục vụ file kiểu khác và không nên bị lưu đệm.
+(function () {
+  async function registerServiceWorker() {
+    try {
+      await navigator.serviceWorker.register('/sw.js');
+      const registration = await navigator.serviceWorker.ready;
+      // file đã tải trước khi service worker hoạt động: nhờ nó lưu lại để lần mở offline đầu tiên vẫn đủ
+      const urls = performance.getEntriesByType('resource').map((entry) => entry.name);
+      registration.active.postMessage({ type: 'cache-urls', urls: [location.href, ...urls] });
+    } catch (error) {
+      console.warn('Offline play unavailable: the service worker could not be registered.', error);
+    }
+  }
+
+  if (import.meta.env.PROD && 'serviceWorker' in navigator) window.addEventListener('load', registerServiceWorker);
+
+  // màn tiêu đề vẽ lại để ẩn/hiện nút tài khoản Google; có mạng lại thì lần vẽ lại này cũng đồng bộ cloud
+  function refreshTitleScreen() {
+    if (PG.game.scene === 'title' && !PG.UI.modalOpen) PG.game.showTitle();
+  }
+
+  const OFFLINE_MESSAGE = 'You are offline. Trading and cloud saves pause until you reconnect.';
+  window.addEventListener('load', () => { if (!navigator.onLine) PG.UI.toast(OFFLINE_MESSAGE); });
+  window.addEventListener('offline', () => { PG.UI.toast(OFFLINE_MESSAGE); refreshTitleScreen(); });
+  window.addEventListener('online', () => { PG.UI.toast('Back online.'); refreshTitleScreen(); });
+})();

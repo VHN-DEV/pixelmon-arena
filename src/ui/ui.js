@@ -404,10 +404,10 @@
       root.classList.add('hidden');
       root.innerHTML = '';
     },
-    // Nút đăng nhập Google để lưu tiến độ lên cloud. Ẩn khi bản build chưa cấu hình Firebase hoặc SDK chưa nạp xong.
+    // Nút đăng nhập Google để lưu tiến độ lên cloud. Ẩn khi bản build chưa cấu hình Firebase, SDK chưa nạp xong hoặc đang mất mạng.
     titleAccount() {
       const cloud = PG.CloudSave;
-      if (!cloud.isReady) return '';
+      if (!cloud.isReady || !navigator.onLine) return '';
       if (!cloud.user) return `<button class="title-google" data-act="signin">${GOOGLE_LOGO}<span><b>Sign in with Google</b><small>Save your progress to the cloud</small></span></button>`;
       return `<div class="title-google">${GOOGLE_LOGO}<span><b>${escapeHtml(cloud.user.name)}</b><small>Progress saved to the cloud</small></span><button class="title-signout" data-act="signout">Sign out</button></div>`;
     },

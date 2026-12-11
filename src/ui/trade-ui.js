@@ -94,9 +94,10 @@
   Object.assign(UI, {
     async openTrade(game, back) {
       if (!PG.Trade.isAvailable()) {
-        const reason = PG.CloudSave.user
+        let reason = PG.CloudSave.user
           ? 'Your save is not synced with the cloud yet. Open the main menu to finish syncing, then try again.'
           : 'Sign in with Google on the main menu to trade with other trainers.';
+        if (!navigator.onLine) reason = 'You are offline. Trading comes back when you reconnect.';
         const box = this.modal(tradeView(tradeHead('Trade'), `<p>${reason}</p>`), { cls: 'tcard-modal trade-modal' });
         box.onclick = (ev) => { if (ev.target.closest('[data-act="back"]')) back(); };
         return;
