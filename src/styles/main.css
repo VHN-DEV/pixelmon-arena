@@ -387,7 +387,7 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
 /* nền Poké Ball mờ sau hình như thẻ Pokédex trong game; z-index -1 trong thẻ (isolation) để nằm dưới ảnh */
 .dex-card::before { content: ''; position: absolute; top: 9px; left: 50%; width: 72px; height: 72px; margin-left: -36px; z-index: -1; opacity: 0.1; pointer-events: none;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' fill='none' stroke='%23fff' stroke-width='6'%3E%3Ccircle cx='50' cy='50' r='46'/%3E%3Cpath d='M4 50H35M65 50H96'/%3E%3Ccircle cx='50' cy='50' r='15'/%3E%3C/svg%3E") center / contain no-repeat; }
-.dex-card small { color: var(--muted); font-size: 10px; align-self: flex-start; }
+.dex-card small { color: rgba(255,255,255,0.7); font-size: 10px; align-self: flex-start; }
 .dex-card img { width: 64px; height: 64px; margin: -6px 0 -6px; }
 /* Tên dài (dạng vùng miền) giữ 1 dòng, cắt bằng "…" để các thẻ cao đều nhau */
 .dex-card b { font-size: 12px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -399,12 +399,19 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
 .dex-shiny { font-size: 14px; line-height: 1; color: #ffd84a; filter: drop-shadow(0 0 3px rgba(255,216,74,0.9)); }
 /* hệ: ký hiệu hệ trong vòng tròn màu hệ, như Pokédex trong game */
 .dex-types { display: flex; gap: 3px; margin-top: 3px; }
-.dex-types .type-dot { width: 18px; height: 18px; }
+/* viền trắng mảnh để ký hiệu không chìm vào nền cùng màu hệ */
+.dex-types .type-dot { width: 18px; height: 18px; box-shadow: 0 0 0 1.5px rgba(255,255,255,0.6), inset 0 -2px 0 rgba(0,0,0,0.25); }
 .dex-types .type-ico { width: 12px; height: 12px; }
 .dex-card.seen img { filter: saturate(0.3) opacity(0.75); }
 .dex-card.unknown img { filter: brightness(0) opacity(0.2); }
 .dex-card.unknown b { color: var(--muted); }
-.dex-card.caught { background: linear-gradient(180deg, rgba(255,203,5,0.12), #262c3c 70%); }
+/* nền theo màu hệ như card chi tiết: hệ chính góc trên trái, hệ phụ góc dưới phải, ánh sáng nhẹ từ trên xuống;
+   mới thấy thì nhạt, đã bắt thì đậm; chưa thấy giữ nền tối để không lộ hệ */
+.dex-card.seen, .dex-card.caught { border-color: color-mix(in srgb, var(--c1) 45%, transparent);
+  background: radial-gradient(120% 70% at 50% 0%, rgba(255,255,255,0.14), transparent 60%),
+    linear-gradient(145deg, color-mix(in srgb, var(--c1) var(--tint), #1b2030), color-mix(in srgb, var(--c2) var(--tint), #1b2030)); }
+.dex-card.seen { --tint: 16%; }
+.dex-card.caught { --tint: 45%; }
 
 @media (max-width: 640px) {
   .pc-party { grid-template-columns: repeat(3, 1fr); }
@@ -645,7 +652,6 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
 .dex-progress span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; text-shadow: 0 1px 2px #000; }
 .dex-filter { margin-bottom: 8px; flex-wrap: wrap; }
 .dex-card.legend { box-shadow: inset 0 0 0 2px rgba(255,215,106,0.55); }
-.dex-card.legend.caught { background: linear-gradient(180deg, rgba(255,215,106,0.3), #262c3c 75%); }
 @media (max-width: 640px) { .dex-stats { grid-template-columns: repeat(2, 1fr); } }
 
 /* ---------- battle: ball picker and PP ---------- */
