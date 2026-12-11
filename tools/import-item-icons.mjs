@@ -5,6 +5,8 @@
 //   - pokeapi/<tên>.png: toàn bộ icon pixel của PokeAPI/sprites (sprites/items ở commit d7b009d, bỏ ảnh vẽ mịn lớn hơn 64 px);
 //     game chỉ chép những món Showdown không có (thuốc, Rare Candy, Exp. Share, Bicycle), chép nguyên;
 //     thêm vài vật phẩm chìa khoá chỉ dùng làm icon giao diện (bản đồ, túi, Pokédex, lưu, âm thanh, rời nhà)
+//   - pogo/<tên>.png: ảnh vẽ mịn của Pokémon GO (PokeMiners/pogo_assets, Images/Items) cho món game gốc không có,
+//     thu nhỏ vừa ô 30×30; bản lớn của các lồng ấp nằm ở public/assets/eggs cho màn Trứng
 // Chạy từ thư mục gốc: node tools/import-item-icons.mjs
 import fs from 'node:fs';
 import path from 'node:path';
@@ -32,6 +34,8 @@ const POKEAPI_ICONS = {
   potion: 'potion', super_potion: 'super-potion', hyper_potion: 'hyper-potion', max_potion: 'max-potion', revive: 'revive',
   antidote: 'antidote', burn_heal: 'burn-heal', full_heal: 'full-heal',
   rare_candy: 'rare-candy', exp_share: 'exp-share', bicycle: 'bicycle',
+  // trứng (features/eggs); lồng ấp lấy từ Pokémon GO, xem POGO_ICONS
+  mystery_egg: 'mystery-egg',
   // chỉ làm icon giao diện: Town Map cho bản đồ, Seal Bag cho Túi, Poké Radar (giống máy Pokédex) cho Pokédex,
   // Journal cho Lưu (mục "Report" của game gốc), GB Sounds cho âm thanh, Escape Rope cho rời nhà, Explorer Kit cho phiêu lưu
   town_map: 'town-map', seal_bag: 'seal-bag', poke_radar: 'poke-radar', journal: 'journal', gb_sounds: 'gb-sounds',
@@ -39,6 +43,36 @@ const POKEAPI_ICONS = {
   // thẻ huấn luyện viên: Pokémon Box cho số Pokémon đang có, Relic Crown cho số lần vô địch League
   pokemon_box: 'pokemon-box', relic_crown: 'relic-crown',
 };
+// id vật phẩm trong game -> tên file trong pogo/
+const POGO_ICONS = { egg_incubator: 'egg-incubator', super_incubator: 'super-incubator', timed_incubator: 'timed-incubator' };
+
+// Thu ảnh lớn về ô ICON_SIZE giữ tỉ lệ, đặt giữa ô: mỗi điểm ảnh mới là trung bình vùng ảnh gốc nó phủ,
+// màu tính theo độ đục để viền trong suốt không làm tối mép hình
+function shrinkToIcon(image) {
+  const scale = Math.max(image.w, image.h) / ICON_SIZE;
+  const width = Math.round(image.w / scale), height = Math.round(image.h / scale);
+  const left = Math.floor((ICON_SIZE - width) / 2), top = Math.floor((ICON_SIZE - height) / 2);
+  const icon = Buffer.alloc(ICON_SIZE * ICON_SIZE * 4);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const sum = [0, 0, 0, 0];
+      const fromX = Math.floor(x * scale), toX = Math.min(image.w, Math.floor((x + 1) * scale));
+      const fromY = Math.floor(y * scale), toY = Math.min(image.h, Math.floor((y + 1) * scale));
+      for (let sourceY = fromY; sourceY < toY; sourceY++) {
+        for (let sourceX = fromX; sourceX < toX; sourceX++) {
+          const i = (sourceY * image.w + sourceX) * 4, alpha = image.rgba[i + 3];
+          for (let channel = 0; channel < 3; channel++) sum[channel] += image.rgba[i + channel] * alpha;
+          sum[3] += alpha;
+        }
+      }
+      if (!sum[3]) continue;
+      const out = ((top + y) * ICON_SIZE + left + x) * 4;
+      for (let channel = 0; channel < 3; channel++) icon[out + channel] = Math.round(sum[channel] / sum[3]);
+      icon[out + 3] = Math.round(sum[3] / ((toX - fromX) * (toY - fromY)));
+    }
+  }
+  return icon;
+}
 
 fs.mkdirSync(OUTPUT_DIR, { recursive: true });
 const sheet = readPng(path.join(SOURCE_DIR, 'showdown-itemicons-sheet.png'));
@@ -57,4 +91,8 @@ for (const [id, cellIndex] of Object.entries(SHEET_ICONS)) {
 for (const [id, name] of Object.entries(POKEAPI_ICONS)) {
   fs.copyFileSync(path.join(SOURCE_DIR, 'pokeapi', name + '.png'), path.join(OUTPUT_DIR, id + '.png'));
 }
-console.log(`${Object.keys(SHEET_ICONS).length + Object.keys(POKEAPI_ICONS).length} icons -> ${path.relative(ROOT, OUTPUT_DIR)}`);
+for (const [id, name] of Object.entries(POGO_ICONS)) {
+  writePng(path.join(OUTPUT_DIR, id + '.png'), ICON_SIZE, ICON_SIZE, shrinkToIcon(readPng(path.join(SOURCE_DIR, 'pogo', name + '.png'))));
+}
+const iconCount = Object.keys(SHEET_ICONS).length + Object.keys(POKEAPI_ICONS).length + Object.keys(POGO_ICONS).length;
+console.log(`${iconCount} icons -> ${path.relative(ROOT, OUTPUT_DIR)}`);

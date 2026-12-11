@@ -842,6 +842,7 @@
           </div>
           <button class="btn sm" data-act="card">${itemIcon('journal')} ${PG.t('Trainer Card')}</button>
           <button class="btn sm" data-act="dex">${itemIcon('poke_radar')} Pokédex</button>
+          <button class="btn sm" data-act="eggs">${itemIcon('mystery_egg')} ${PG.t('Eggs')}</button>
           ${PG.CloudSave.isConfigured ? `<button class="btn sm" data-act="trade">${uiIcon('trade')} ${PG.t('Trade')}</button>` : ''}
         </div>
         <div class="tabs">${tabs.map(([k, ic, l]) => `<button class="${k === tab ? 'on' : ''}" data-act="tab" data-tab="${k}">${ic} ${l}</button>`).join('')}</div>
@@ -894,6 +895,7 @@
             return;
           case 'card': this.openTrainerCard(game, () => this.openMenu(game)); return;
           case 'dex': this.openDex(game, () => this.openMenu(game)); return;
+          case 'eggs': this.openEggs(game, () => this.openMenu(game)); return;
           case 'trade': this.openTrade(game, () => this.openMenu(game)); return;
           case 'offline-download': this.startOfflineDownload(); return;
           case 'info': this.openSummary(game, m, () => this.openMenu(game)); return;

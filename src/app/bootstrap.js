@@ -42,6 +42,10 @@
         badges: this.state.badges,
         money: this.state.money,
         items: this.state.items,
+        // trứng, lồng ấp và nhà trẻ (features/eggs/egg-service.js); Pokémon ở nhà trẻ tự ghi bằng toJSON
+        eggs: this.state.eggs,
+        incubators: this.state.incubators,
+        daycare: this.state.daycare,
         seen: this.state.seen,
         caught: this.state.caught,
         tournament: this.state.tournament || null,
@@ -59,6 +63,7 @@
         // the other region's team, box and tournament, kept while you are away
         stash: Object.fromEntries(Object.entries(this.state.stash || {}).map(([r, st]) => [r, {
           party: st.party.map(m => m.toJSON()), box: st.box.map(m => m.toJSON()), tournament: st.tournament || null, pos: st.pos || null,
+          daycare: st.daycare || null,
         }])),
         pos: { x: p.x, y: p.y },
         mapW: this.world.W, mapH: this.world.H,
@@ -96,6 +101,9 @@
         this.state.badges = d.badges || [];
         this.state.money = d.money ?? CONFIG.START_MONEY;
         this.state.items = d.items || {};
+        this.state.eggs = PG.Eggs.readEggs(d.eggs);
+        this.state.incubators = PG.Eggs.readIncubators(d.incubators);
+        this.state.daycare = PG.Eggs.readDaycare(d.daycare);
         const owned = [...this.state.party, ...this.state.box].map(m => m.species);
         this.state.caught = (d.caught || [...new Set(owned)]).filter(id => PG.SPECIES[id]);
         this.state.seen = (d.seen || [...this.state.caught]).filter(id => PG.SPECIES[id]);
@@ -115,7 +123,8 @@
         this.state.seasonRewardSeason = Number.isInteger(d.seasonRewardSeason) ? d.seasonRewardSeason : 0;
         this.state.stash = {};
         for (const [r, st] of Object.entries(d.stash || {})) {
-          this.state.stash[r] = { party: (st.party || []).filter(known).map(PG.Pokemon.fromJSON), box: (st.box || []).filter(known).map(PG.Pokemon.fromJSON), tournament: st.tournament || null, pos: st.pos || null };
+          this.state.stash[r] = { party: (st.party || []).filter(known).map(PG.Pokemon.fromJSON), box: (st.box || []).filter(known).map(PG.Pokemon.fromJSON), tournament: st.tournament || null, pos: st.pos || null,
+            daycare: PG.Eggs.readDaycare(st.daycare) };
         }
         // older saves: a won Kanto tournament counts as being Kanto Champion
         const kantoT = PG.currentRegion === 1 ? this.state.tournament : this.state.stash[1] && this.state.stash[1].tournament;
@@ -149,6 +158,8 @@
     },
 
     begin() {
+      // trứng, lồng ấp và nhà trẻ của game mới; load() thay bằng bản trong save nếu có
+      Object.assign(this.state, { eggs: [], incubators: PG.Eggs.createIncubators(), daycare: PG.Eggs.createDaycare() });
       this.load();
       this.titleScene = new PG.TitleScene();
       this.showTitle();
@@ -336,10 +347,12 @@
       if (to === from) return;
       const p = this.world.player;
       s.stash = s.stash || {};
-      s.stash[from] = { party: s.party, box: s.box, tournament: s.tournament || null, pos: { x: p.x, y: p.y } };
+      s.stash[from] = { party: s.party, box: s.box, tournament: s.tournament || null, pos: { x: p.x, y: p.y }, daycare: s.daycare };
       const dest = s.stash[to] || { party: [], box: [], tournament: null, pos: null };
       delete s.stash[to];
       s.party = dest.party; s.box = dest.box; s.tournament = dest.tournament;
+      // mỗi vùng một nhà trẻ như đội và Box, để không chuyển được Pokémon sang vùng khác qua nhà trẻ
+      s.daycare = dest.daycare || PG.Eggs.createDaycare();
       PG.currentRegion = to; s.region = to;
       this.world = this.getWorld(to);
       // arrive outside the home town Poké Center
@@ -403,6 +416,25 @@
       }
       this.state.box.push(mon);
       return false;
+    },
+
+    // Thưởng một Mystery Egg (thắng Gym, vô địch League, thắng trận xếp hạng): trứng vào túi, ấp ở mục Trứng trong Menu
+    async giveMysteryEgg() {
+      PG.Eggs.addMysteryEgg(this.state);
+      this.save();
+      await UI.message(PG.t('You received a Mystery Egg! Open Eggs in the Menu to put it in an incubator.'));
+    },
+
+    // Gọi mỗi giây khi đang ngoài thế giới hoặc trong nhà: lồng Daily Adventure nhận trứng tặng khi sang ngày,
+    // trứng ấp xong thì nở ngay (trứng ấp theo giờ thật nên có thể xong cả lúc tắt game)
+    checkEggs() {
+      const now = Date.now();
+      if (PG.Eggs.refreshIncubators(this.state, now)) {
+        UI.toast(PG.t('Your Daily Adventure Incubator started a new Egg for today!'));
+        this.save();
+      }
+      const ready = PG.Eggs.findReadyIncubator(this.state, now);
+      if (ready >= 0) UI.hatchEgg(this, ready);
     },
 
     openGym(i) { UI.openGym(this, i); },
@@ -583,6 +615,7 @@
       const rival = battle.ownerName(battle.foe.side);
       const headline = hasWon ? PG.t('You beat {rival}!', { rival }) : battle.localResult === 'draw' ? PG.t('A draw with {rival}!', { rival }) : PG.t('{rival} won this time', { rival });
       await UI.processXp(this, headline, 0);
+      if (hasWon && Math.random() < PG.Eggs.rewardChance.rankedWin) await this.giveMysteryEgg();
       if (rank) {
         await UI.showRankChange(rank);
         await this.giveRankRewards(rank);
@@ -658,6 +691,7 @@
         this.state.balls.master_ball = this.ballCount('master_ball') + 1;
         await UI.message(PG.t('🏆 You won the Final! You are the {league} Champion! (+1 Master Ball)', { league: PG.region().leagueName }));
         if (PG.currentRegion === 1 && firstTitle) await UI.message(PG.t('A shimmering portal has opened in every Poké Center. Step into it to travel to New Bark Town in the Johto region!'));
+        await this.giveMysteryEgg();
       }
       const headline = result === 'win' ? PG.t('{round} won!', { round: T.roundName(round, t) }) : PG.t('Knocked out in the {round}', { round: T.roundName(round, t) });
       await UI.processXp(this, headline, prize);
@@ -697,8 +731,10 @@
             await UI.message(PG.t('You collected all {count} {region} badges! The {league} at {town} (the gold ★ on the map) is now open to you.',
               { count: PG.gyms().length, region: R.name, league: R.leagueName, town: R.leagueTown }));
           }
+          await this.giveMysteryEgg();
         } else {
           UI.toast(PG.t('You beat {leader} again!', { leader: g.leader }));
+          if (Math.random() < PG.Eggs.rewardChance.gymRematch) await this.giveMysteryEgg();
         }
         // The gym restores your team after a leader battle (a loss already heals you at the Poké Center).
         for (const m of s.party) m.heal();
@@ -762,6 +798,8 @@
       if (this.scene === 'title') { this.titleScene.update(dt); return; }
       // đấu với bạn không dừng được: máy bên kia vẫn đánh tiếp trong lúc mình mở bảng đổi Pokémon
       if (UI.modalOpen && !(this.scene === 'battle' && this.battle && this.battle.pvp)) return;
+      const isNewSecond = Math.floor(this.time) !== Math.floor(this.time - dt);
+      if ((this.scene === 'world' || this.scene === 'interior') && isNewSecond) this.checkEggs();
       if (this.scene === 'world') {
         if (PG.Input.consume('menu')) { UI.openMenu(this); return; }
         PG.Input.consume('interact');

@@ -1,0 +1,85 @@
+/* Màn Trứng, cảnh nở trứng và quầy nhà trẻ (ui/egg-ui.js). Khung, ô, nút và tiêu đề mục dùng chung với màn trao đổi
+   (trade.css) và thẻ trainer (.tcard-* trong main.css); file này chỉ thêm phần riêng.
+   Ảnh lồng ấp và trứng là ảnh vẽ mịn của Pokémon GO nên để trình duyệt thu nhỏ bình thường, không vẽ kiểu pixel. */
+.egg-modal img.egg-art { image-rendering: auto; object-fit: contain; }
+.egg-modal .trade-chip > img.egg-art { padding: 2px; }
+
+/* Lồng ấp: thẻ dọc phẳng, ảnh lồng có quả trứng đặt trên đế */
+.egg-incubators { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.egg-incubator {
+  display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 10px; text-align: center;
+  background: rgba(255, 255, 255, 0.05); border: 2px solid rgba(255, 255, 255, 0.06); border-radius: 14px;
+}
+.egg-incubator > b { font-size: 16px; line-height: 1.15; }
+.egg-incubator > small { font-size: 13px; line-height: 1.25; }
+.egg-incubator > .btn { margin-top: 4px; }
+.egg-incubator.ready { border-color: #5fd47a; box-shadow: 0 0 18px rgba(95, 212, 122, 0.22); }
+.egg-incubator.empty .egg-time { color: var(--muted); }
+.egg-time { color: #e6eaf5; }
+.egg-bar { width: 100%; margin: 2px 0; }
+.egg-bar > div { background: linear-gradient(90deg, #5fd47a, #b6f07a); }
+
+/* --egg-bottom: chỗ đặt trứng, đo từ đáy khung tới giữa đế của từng ảnh lồng */
+.egg-incubator-art { --egg-bottom: 16%; position: relative; width: 84px; height: 112px; margin-bottom: 4px; }
+.egg-incubator-art .incubator { width: 100%; height: 100%; }
+.egg-incubator-art .inside { position: absolute; left: 50%; bottom: var(--egg-bottom); width: 56%; transform: translateX(-50%); }
+.egg-incubator-art.basic { --egg-bottom: 10%; }
+.egg-incubator-art.super { --egg-bottom: 7%; }
+.egg-incubator-art.timed { --egg-bottom: 24%; }
+/* lồng Daily Adventure là cái đĩa: đĩa nằm ở đáy khung, trứng đặt lên trên */
+.egg-incubator-art.daily { --egg-bottom: 21%; }
+.egg-incubator-art.daily .incubator { position: absolute; left: 0; bottom: 0; height: 40%; }
+.egg-incubator.ready .inside { animation: egg-wobble 1.6s ease-in-out infinite; transform-origin: 50% 85%; }
+
+/* Ô trứng, lồng mới và bố mẹ ở nhà trẻ có thêm nút bên phải nên cần cột rộng hơn ô trao đổi để tên không bị cắt */
+.egg-grid { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.egg-card > .btn { flex: none; }
+
+/* Đang chọn lồng cho một quả trứng */
+.egg-choose { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 10px; color: #ffd84a; }
+
+/* Ô trống ở nhà trẻ */
+.egg-plus {
+  flex: none; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 10px;
+  font-size: 30px; color: var(--muted); background: rgba(255, 255, 255, 0.05);
+}
+
+/* Cảnh nở trứng: trứng lắc trên quầng sáng màu hệ của con sắp nở, rồi con Pokémon nảy ra */
+.egg-hatch {
+  position: relative; display: grid; justify-items: center; gap: 4px; margin-top: 14px; padding: 22px 16px 20px;
+  overflow: hidden; text-align: center; border-radius: 14px; border: 2px solid rgba(255, 255, 255, 0.06); background: rgba(255, 255, 255, 0.05);
+}
+.egg-hatch::before {
+  content: ''; position: absolute; top: 18px; left: 50%; width: 220px; height: 180px; transform: translateX(-50%);
+  border-radius: 50%; background: var(--c, #ffd84a); opacity: 0.22; filter: blur(42px);
+}
+.egg-hatch > * { position: relative; }
+.egg-hatch .egg-wobble { width: 128px; height: 128px; animation: egg-wobble-center 0.8s ease-in-out infinite; transform-origin: 50% 85%; }
+.egg-hatch p { margin: 4px 0; }
+.egg-hatch small { color: var(--muted); font-size: 14px; }
+.egg-hatch-mon { width: 128px; height: 128px; object-fit: contain; image-rendering: pixelated; animation: rank-pop 0.55s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+.egg-hatch.revealed b { font-family: var(--font-title); font-size: 32px; font-weight: 400; line-height: 1.05; text-shadow: 0 3px 0 rgba(0, 0, 0, 0.35); }
+/* trứng trong lồng đã được dời giữa bằng translateX nên cần bản lắc riêng giữ nguyên phép dời đó */
+@keyframes egg-wobble {
+  0%, 100% { transform: translateX(-50%) rotate(0); }
+  20% { transform: translateX(-50%) rotate(-12deg); }
+  40% { transform: translateX(-50%) rotate(10deg); }
+  60% { transform: translateX(-50%) rotate(-6deg); }
+  80% { transform: translateX(-50%) rotate(4deg); }
+}
+@keyframes egg-wobble-center {
+  0%, 100% { transform: rotate(0); }
+  20% { transform: rotate(-12deg); }
+  40% { transform: rotate(10deg); }
+  60% { transform: rotate(-6deg); }
+  80% { transform: rotate(4deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .egg-hatch .egg-wobble, .egg-incubator.ready .inside, .egg-hatch-mon { animation: none; }
+}
+
+@media (max-width: 560px) {
+  .egg-incubators { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+  .egg-incubator-art { width: 72px; height: 96px; }
+  .egg-grid { grid-template-columns: 1fr; }
+}

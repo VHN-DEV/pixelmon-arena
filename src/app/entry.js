@@ -21,6 +21,7 @@ import "../data/pokemon/sprite-variants.js";
 import "../data/pokemon/mega-forms.js";
 import "../data/regions/johto.js";
 import "../data/pokemon/learnsets.js";
+import "../data/pokemon/egg-groups.js";
 import "../data/trainers.js";
 import "../data/arenas/pbranked-arena-props.js";
 
@@ -56,12 +57,14 @@ import "../features/league/tournament-system.js";
 import "../features/world/map-view.js";
 import "../features/trainer/trainer-card.js";
 import "../features/trade/trade-service.js";
+import "../features/eggs/egg-service.js";
 
 // 10. User interface
 import "../ui/ui.js";
 import "../ui/trade-ui.js";
 // Màn bắt Pokémon sau khi hạ nó, dùng khung của màn trao đổi nên nạp sau trade-ui.js
 import "../ui/catch-ui.js";
+import "../ui/egg-ui.js";
 import "../ui/pvp-ui.js";
 import "../ui/ranked-ui.js";
 import "../ui/offline-ui.js";

@@ -17,12 +17,15 @@
         [4, 2, 7, 1.4],                   // nurse counter
         [11.6, 2, 2.4, 1.3],              // PC desk
         [0.6, 2, 2.6, 1.2],               // Pokédex board base
+        [0.6, 4.5, 2.6, 0.9],             // Day Care counter
         [0.5, 7.3, 2.4, 1], [12.1, 7.3, 2.4, 1], // benches
       ],
       stations: [
         { id: 'heal', x: 7.5, y: 4.1, label: PG.t('Heal your Pokémon'), icon: '✚' },
         { id: 'pc', x: 12.8, y: 4.0, label: PG.t('Use the PC (storage)'), icon: '🖥' },
         { id: 'dex', x: 1.9, y: 3.9, label: PG.t('Check the Pokédex'), icon: '📖' },
+        // nhà trẻ: gửi hai Pokémon để chúng đẻ trứng (ui/egg-ui.js)
+        { id: 'daycare', x: 1.9, y: 6.1, label: PG.t('Day Care (leave Pokémon, get Eggs)'), icon: '🥚' },
       ],
     },
     mart: {
@@ -108,6 +111,7 @@
           break;
         case 'pc': game.openPC(); break;
         case 'dex': UI.openDex(game); break;
+        case 'daycare': UI.openDaycare(game); break;
         case 'shop': game.openMart(); break;
         case 'portal': {
           const R = PG.REGIONS[st.to], here = PG.region();
@@ -249,6 +253,14 @@
       ctx.fillStyle = '#3c4864'; ctx.fillRect(0.85 * TS, 2.5 * TS, 2.4 * TS, 6);
       ctx.fillStyle = '#7be07b'; ctx.fillRect(0.85 * TS, 2.5 * TS, 2.4 * TS * (st.caught / st.total), 6);
 
+      // Day Care: cô trông nhà trẻ sau quầy xanh lá; nhà trẻ có trứng chờ nhận thì quả trứng nằm trên quầy
+      this.drawNurse(ctx, 1.9 * TS, 4.4 * TS, '#7cb342');
+      ctx.fillStyle = '#7cb342'; roundRect(ctx, 0.6 * TS, 4.5 * TS, 2.6 * TS, 0.9 * TS, 8); ctx.fill();
+      ctx.fillStyle = '#fff'; roundRect(ctx, 0.6 * TS, 4.4 * TS, 2.6 * TS, 0.3 * TS, 6); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 10px system-ui'; ctx.textAlign = 'center';
+      ctx.fillText('DAY CARE', 1.9 * TS, 5.2 * TS);
+      if (PG.Eggs.isDaycareEggReady(game.state.daycare, Date.now())) this.drawEgg(ctx, 2.8 * TS, 4.25 * TS);
+
       // benches and plants
       for (const bx of [0.5, 12.1]) { ctx.fillStyle = '#b5835a'; roundRect(ctx, bx * TS, 7.3 * TS, 2.4 * TS, 0.7 * TS, 6); ctx.fill(); }
       this.drawPlant(ctx, 0.95 * TS, 6.6 * TS); this.drawPlant(ctx, 14.05 * TS, 6.6 * TS);
@@ -283,6 +295,14 @@
       ctx.beginPath(); ctx.arc(x, y - 28, 11, Math.PI, 0); ctx.fill();
       if (coat === '#ff8fb0') { ctx.fillStyle = '#fff'; roundRect(ctx, x - 8, y - 41, 16, 7, 3); ctx.fill(); ctx.fillStyle = '#e2524a'; ctx.fillRect(x - 1.5, y - 40, 3, 5); ctx.fillRect(x - 3.5, y - 38, 7, 1.5); }
       ctx.fillStyle = '#333'; ctx.fillRect(x - 5, y - 25, 2, 3); ctx.fillRect(x + 3, y - 25, 2, 3);
+    }
+
+    // Quả trứng nhỏ màu kem chấm xanh như trứng trong game gốc
+    drawEgg(ctx, x, y) {
+      ctx.fillStyle = '#fdf6e3'; ctx.strokeStyle = '#8a7f62'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.ellipse(x, y, 7, 9, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#7cb342';
+      for (const [dx, dy, r] of [[-2, -3, 2.2], [3, 1, 1.8], [-1, 4, 1.5]]) { ctx.beginPath(); ctx.arc(x + dx, y + dy, r, 0, Math.PI * 2); ctx.fill(); }
     }
 
     drawPlant(ctx, x, y) {
