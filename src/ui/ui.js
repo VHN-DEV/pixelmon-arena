@@ -4,6 +4,8 @@
   const regionBadges = (s) => PG.gyms().filter(g => s.badges.includes(g.id)).length;
   const $ = (sel) => document.querySelector(sel);
   const ITEM_ICON_BASE = `${import.meta.env.BASE_URL}assets/items/`;
+  // icon 32×32 viền đậm cho các mục của Menu (tools/import-ui-icons.mjs, lấy từ menu của PokéCatch Online)
+  const MENU_ICON_BASE = `${import.meta.env.BASE_URL}assets/icons/menu/`;
 
   // Icon vật phẩm (ảnh 30×30 từ tools/import-item-icons.mjs); size: 'inline' trong dòng chữ, 'large' ở cửa hàng
   // card trang chi tiết dùng bản động <id>.gif của cùng ảnh chân dung (tools/import-pokemon-portraits.mjs); lỗi thì về ảnh tĩnh
@@ -56,16 +58,36 @@
   function uiIcon(name) {
     return `<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${UI_ICONS[name]}</svg>`;
   }
-  // Nút chọn ngôn ngữ dùng ở tab Options và góc màn tiêu đề; mỗi nút mang data-act="language"
-  // Cờ thay cho tên ngôn ngữ ở màn tiêu đề trên điện thoại (CSS chọn hiện cờ hay tên). Vẽ SVG vì Windows không hiện emoji cờ
-  const LANGUAGE_FLAGS = {
-    en: '<svg viewBox="0 0 60 30" preserveAspectRatio="none" aria-hidden="true"><rect width="60" height="30" fill="#012169"/><path d="M0,0 60,30M60,0 0,30" stroke="#fff" stroke-width="6"/><path d="M0,0 60,30M60,0 0,30" stroke="#c8102e" stroke-width="2"/><path d="M30,0v30M0,15h60" stroke="#fff" stroke-width="10"/><path d="M30,0v30M0,15h60" stroke="#c8102e" stroke-width="6"/></svg>',
-    vi: '<svg viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#da251d"/><polygon fill="#ff0" points="15,4 16.35,8.15 20.71,8.15 17.18,10.71 18.53,14.85 15,12.29 11.47,14.85 12.82,10.71 9.29,8.15 13.65,8.15"/></svg>',
-  };
+  // Nút chọn ngôn ngữ; mỗi nút mang data-act="language"
   function languageToggle() {
     const buttons = Object.entries(PG.LANGUAGES).map(([lang, label]) =>
-      `<button class="${lang === PG.lang ? 'on' : ''}" data-act="language" data-lang="${lang}" lang="${lang}" aria-label="${label}" title="${label}"><span class="lang-flag">${LANGUAGE_FLAGS[lang]}</span><span class="lang-name">${label}</span></button>`).join('');
+      `<button class="${lang === PG.lang ? 'on' : ''}" data-act="language" data-lang="${lang}" lang="${lang}">${label}</button>`).join('');
     return `<div class="tcard-toggle" role="group" aria-label="${PG.t('Language')}">${buttons}</div>`;
+  }
+  // Ngôn ngữ và âm thanh, dùng chung cho tab Options của Menu và nút cài đặt ở màn tiêu đề.
+  // Nơi dùng tự xử lý data-act="language" / "sound" (gọi setSoundOn) và gọi bindVolumeSliders cho hai thanh âm lượng
+  function languageAndSoundPanels() {
+    const soundButtons = [[false, PG.t('Off')], [true, PG.t('On')]].map(([on, label]) => {
+      const pressed = PG.Audio.settings.muted !== on;
+      return `<button class="${pressed ? 'on' : ''}" data-act="sound" data-on="${on}" aria-pressed="${pressed}">${label}</button>`;
+    }).join('');
+    return `
+      <div class="sound-panel">
+        <h4>${uiIcon('languages')} ${PG.t('Language')}</h4>
+        ${languageToggle()}
+      </div>
+      <div class="sound-panel">
+        <h4>${itemIcon('gb_sounds')} ${PG.t('Sound')}</h4>
+        <div class="tcard-toggle" role="group" aria-label="${PG.t('Sound')}">${soundButtons}</div>
+        <label>${PG.t('Music')} <input type="range" min="0" max="1" step="0.05" data-vol="music" value="${PG.Audio.settings.music}"></label>
+        <label>${PG.t('Effects')} <input type="range" min="0" max="1" step="0.05" data-vol="sfx" value="${PG.Audio.settings.sfx}"></label>
+      </div>`;
+  }
+  function setSoundOn(on) {
+    if (on === PG.Audio.settings.muted) PG.Audio.toggleMute();
+  }
+  function bindVolumeSliders(box) {
+    box.querySelectorAll('[data-vol]').forEach(r => r.addEventListener('input', () => { PG.Audio.set(r.dataset.vol, +r.value); if (r.dataset.vol === 'sfx') PG.Audio.sfx('click'); }));
   }
   // Logo "PIXELM●N" với Poké Ball thay chữ O; aria-label giữ tên đầy đủ cho trình đọc màn hình
   function gameLogo(subtitle) {
@@ -75,6 +97,9 @@
   const GOOGLE_LOGO = `<svg class="google-logo" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>`;
   function itemIcon(id, size = 'inline') {
     return `<img class="item-icon ${size}" src="${ITEM_ICON_BASE}${id}.png" alt="">`;
+  }
+  function menuIcon(name) {
+    return `<img class="item-icon inline menu-icon" src="${MENU_ICON_BASE}${name}.png" alt="">`;
   }
   // Mặt trainer trong khung avatar (mặc định là khung đang đeo); khung vẽ bằng CSS theo class frame-<id>, cỡ đặt bằng --size
   function trainerAvatar(s, frame = PG.TrainerCard.equipped(s)) {
@@ -410,7 +435,7 @@
       const root = $('#title-screen');
       root.classList.remove('hidden');
       root.innerHTML = `
-        <div class="title-lang">${languageToggle()}</div>
+        <button class="tcard-close title-settings" data-act="settings" aria-label="${PG.t('Options')}" title="${PG.t('Options')}">${uiIcon('settings')}</button>
         <div class="title-logo">
           ${gameLogo('Arena')}
         </div>
@@ -444,8 +469,7 @@
         else if (b.dataset.act === 'adventure') game.enterAdventure();
         else if (b.dataset.act === 'new') game.setupProfile(() => game.showTitle());
         else if (b.dataset.act === 'card') this.openTrainerCard(game, () => this.showTitleMenu(game));
-        // ở màn tiêu đề chưa có gì để lưu nên đổi ngôn ngữ là nạp lại luôn
-        else if (b.dataset.act === 'language') { if (b.dataset.lang !== PG.lang) PG.setLanguage(b.dataset.lang); }
+        else if (b.dataset.act === 'settings') this.openTitleSettings();
         else if (b.dataset.act === 'signin') PG.CloudSave.signIn().catch((error) => {
           // Người chơi tự đóng cửa sổ đăng nhập thì không phải lỗi
           if (error.code === 'auth/popup-closed-by-user' || error.code === 'auth/cancelled-popup-request') return;
@@ -455,6 +479,23 @@
         else if (b.dataset.act === 'signout') PG.CloudSave.signOut().catch((error) => this.toast(PG.t('Could not sign out: {error}', { error: error.message })));
       };
       if (!this.modalOpen) root.querySelector('.title-btn').focus();
+    },
+    // Nút bánh răng ở màn tiêu đề: ngôn ngữ và âm thanh, giống tab Options của Menu
+    openTitleSettings() {
+      const box = this.modal(`
+        <div class="modal-head"><h2>${PG.t('Options')}</h2>
+          <button class="tcard-close" data-act="close" aria-label="${PG.t('Close')}">${uiIcon('close')}</button></div>
+        ${languageAndSoundPanels()}`, { cls: 'tcard-modal' });
+      bindVolumeSliders(box);
+      box.onclick = (ev) => {
+        const b = ev.target.closest('[data-act]');
+        if (!b) return;
+        PG.Audio.sfx('click');
+        if (b.dataset.act === 'close') this.closeModal();
+        else if (b.dataset.act === 'sound') { setSoundOn(b.dataset.on === 'true'); this.openTitleSettings(); }
+        // ở màn tiêu đề chưa có gì để lưu nên đổi ngôn ngữ là nạp lại luôn
+        else if (b.dataset.act === 'language' && b.dataset.lang !== PG.lang) PG.setLanguage(b.dataset.lang);
+      };
     },
     hideTitleMenu() {
       const root = $('#title-screen');
@@ -801,7 +842,7 @@
         return rows ? `<h3>${title}</h3><div class="bag">${rows}</div>` : '';
       }).join('') || `<p class="muted">${PG.t('Your bag is empty. Buy items at the Poké Mart.')}</p>`;
       const tab = this.menuTab || 'party';
-      const tabs = [['party', itemIcon('poke_ball'), PG.t('Party')], ['bag', itemIcon('seal_bag'), PG.t('Bag')], ['badges', badgeIcon(PG.gyms()[0]), PG.t('Badges')], ['options', uiIcon('settings'), PG.t('Options')]];
+      const tabs = [['party', menuIcon('team'), PG.t('Party')], ['bag', itemIcon('seal_bag'), PG.t('Bag')], ['badges', menuIcon('achievements'), PG.t('Badges')], ['options', uiIcon('settings'), PG.t('Options')]];
       const badgesHtml = PG.gyms().map((g, i) => {
         const got = s.badges.includes(g.id);
         return `<div class="badge-card ${got ? 'got' : ''}" style="--c:${TYPES[g.type].color}">
@@ -818,10 +859,10 @@
             <span><b>${s.caught.length}/${Object.keys(SPECIES).length}</b><small>${PG.t('Caught')}</small></span>
             <span><b>${s.party.length + s.box.length}</b><small>${PG.t('Owned')}</small></span>
           </div>
-          <button class="btn sm" data-act="card">${itemIcon('journal')} ${PG.t('Trainer Card')}</button>
-          <button class="btn sm" data-act="dex">${itemIcon('poke_radar')} Pokédex</button>
-          <button class="btn sm" data-act="eggs">${itemIcon('mystery_egg')} ${PG.t('Eggs')}</button>
-          ${PG.CloudSave.isConfigured ? `<button class="btn sm" data-act="trade">${uiIcon('trade')} ${PG.t('Trade')}</button>` : ''}
+          <button class="btn sm" data-act="card">${menuIcon('appearance')} ${PG.t('Trainer Card')}</button>
+          <button class="btn sm" data-act="dex">${menuIcon('pokedex')} Pokédex</button>
+          <button class="btn sm" data-act="eggs">${menuIcon('day-care')} ${PG.t('Eggs')}</button>
+          ${PG.CloudSave.isConfigured ? `<button class="btn sm" data-act="trade">${menuIcon('friends')} ${PG.t('Trade')}</button>` : ''}
         </div>
         <div class="tabs">${tabs.map(([k, ic, l]) => `<button class="${k === tab ? 'on' : ''}" data-act="tab" data-tab="${k}">${ic} ${l}</button>`).join('')}</div>
         <section class="tab-panel" ${tab === 'party' ? '' : 'hidden'}>
@@ -834,16 +875,7 @@
             ? `${ribbonIcon()} ${PG.t('All badges earned: the {league} at {town} is open!', { league: PG.region().leagueName, town: PG.region().leagueTown })}`
             : PG.t('Earn all {count} badges to enter the {league} at {town} (gold ★ on the map).', { count: PG.gyms().length, league: PG.region().leagueName, town: PG.region().leagueTown })}</p></section>
         <section class="tab-panel" ${tab === 'options' ? '' : 'hidden'}>
-          <div class="sound-panel">
-            <h4>${uiIcon('languages')} ${PG.t('Language')}</h4>
-            ${languageToggle()}
-          </div>
-          <div class="sound-panel">
-            <h4>${itemIcon('gb_sounds')} ${PG.t('Sound')}</h4>
-            <label>${PG.t('Music')} <input type="range" min="0" max="1" step="0.05" data-vol="music" value="${PG.Audio.settings.music}"></label>
-            <label>${PG.t('Effects')} <input type="range" min="0" max="1" step="0.05" data-vol="sfx" value="${PG.Audio.settings.sfx}"></label>
-            <button class="btn sm" data-act="mute">${itemIcon('gb_sounds')} ${PG.Audio.settings.muted ? PG.t('Sound off: turn on') : PG.t('Sound on: mute')}</button>
-          </div>
+          ${languageAndSoundPanels()}
           <div class="sound-panel">
             <h4>${uiIcon('swords')} ${PG.t('Battle screen')}</h4>
             <span class="opt-label">${PG.t('Calm camera')}<small>${PG.t('No screen shake or zoom in battles')}</small></span>
@@ -854,7 +886,7 @@
           <div class="help">${this.controlsHelp()}</div>
           <div class="row"><button class="btn" data-act="title">${uiIcon('home')} ${PG.t('Main menu')}</button><button class="btn" data-act="save">${itemIcon('journal')} ${PG.t('Save')}</button><button class="btn danger" data-act="reset">${PG.t('Reset game')}</button></div>
         </section>`, { cls: 'wide' });
-      box.querySelectorAll('[data-vol]').forEach(r => r.addEventListener('input', () => { PG.Audio.set(r.dataset.vol, +r.value); if (r.dataset.vol === 'sfx') PG.Audio.sfx('click'); }));
+      bindVolumeSliders(box);
       if (tab === 'options') this.refreshOfflinePanel();
       box.onclick = async (ev) => {
         const b = ev.target.closest('[data-act]');
@@ -864,7 +896,7 @@
         switch (b.dataset.act) {
           case 'close': this.closeModal(); return;
           case 'tab': this.menuTab = b.dataset.tab; this.openMenu(game); return;
-          case 'mute': PG.Audio.toggleMute(); this.openMenu(game); return;
+          case 'sound': setSoundOn(b.dataset.on === 'true'); this.openMenu(game); return;
           case 'calm-camera': PG.setCalmCamera(b.dataset.on === 'true'); this.openMenu(game); return;
           case 'language':
             if (b.dataset.lang === PG.lang) return;
