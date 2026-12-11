@@ -52,6 +52,10 @@
   function itemIcon(id, size = 'inline') {
     return `<img class="item-icon ${size}" src="${ITEM_ICON_BASE}${id}.png" alt="">`;
   }
+  // Mặt trainer trong khung avatar (mặc định là khung đang đeo); khung vẽ bằng CSS theo class frame-<id>, cỡ đặt bằng --size
+  function trainerAvatar(s, frame = PG.TrainerCard.equipped(s)) {
+    return `<span class="avatar frame-${frame.id}" title="${frame.name} frame">${s.trainer ? `<img class="avatar-face" src="${PG.trainerUrl(s.trainer, true)}" alt="">` : ''}</span>`;
+  }
 
   function el(tag, cls, html) {
     const e = document.createElement(tag);
@@ -381,6 +385,7 @@
         if (b.dataset.act === 'battle') game.startQuickMatch();
         else if (b.dataset.act === 'adventure') game.enterAdventure();
         else if (b.dataset.act === 'new') game.setupProfile(() => game.showTitle());
+        else if (b.dataset.act === 'card') this.openTrainerCard(game, () => this.showTitleMenu(game));
         else if (b.dataset.act === 'signin') PG.CloudSave.signIn().catch((error) => {
           // Người chơi tự đóng cửa sổ đăng nhập thì không phải lỗi
           if (error.code === 'auth/popup-closed-by-user' || error.code === 'auth/cancelled-popup-request') return;
@@ -420,8 +425,8 @@
       box.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => { this.closeModal(); onPick(b.dataset.pick); });
     },
     titleTrainerCard(s) {
-      return `<div class="title-card">
-        ${s.trainer ? `<img class="title-face" src="${PG.trainerUrl(s.trainer, true)}" alt="">` : ''}
+      return `<div class="title-card" data-act="card" title="Trainer Card">
+        ${trainerAvatar(s)}
         <div class="title-card-info">
           <b>${escapeHtml(s.playerName || 'Trainer')}</b>
           <small>₽ ${s.money.toLocaleString()} · ${s.badges.length} badges · ${s.caught.length} caught</small>
@@ -629,6 +634,79 @@
       if ($('#hud-bike')) $('#hud-bike').classList.toggle('on', !!game.world.player.biking);
     },
 
+    // ---------- trainer card: mặt trước (hồ sơ), mặt sau (số liệu), khung avatar ----------
+    openTrainerCard(game, back, side = 'front') {
+      const s = game.state, TC = PG.TrainerCard, r = TC.record(s), frames = TC.frames(s), worn = TC.equipped(s);
+      const lead = s.party[0];
+      const hours = Math.floor(r.playTime / 3600), minutes = Math.floor((r.playTime % 3600) / 60);
+      const dexPercent = Math.floor((r.caught / r.total) * 100);
+      const stat = (icon, label, value) => `<div class="tcard-stat"><span class="tcard-stat-ico">${icon}</span><span><small>${label}</small><b>${value}</b></span></div>`;
+      const front = `
+        <div class="tcard-front">
+          <div class="tcard-hero">
+            ${s.trainer ? `<img class="tcard-trainer" src="${PG.trainerUrl(s.trainer, true)}" alt="">` : ''}
+            ${lead ? `<img class="tcard-partner" src="${PG.spriteUrl(lead.species, lead)}" alt="" title="${escapeHtml(lead.name)}">` : ''}
+          </div>
+          <div class="tcard-info">
+            <div class="tcard-name">${trainerAvatar(s)}<b>${escapeHtml(s.playerName || 'Trainer')}</b></div>
+            <div class="tcard-facts">
+              <span><small>Started</small><b>${new Date(r.startedAt).toLocaleDateString()}</b></span>
+              <span><small>Play time</small><b>${hours} h ${String(minutes).padStart(2, '0')}</b></span>
+            </div>
+            <div class="tcard-dex">
+              <div class="tcard-ring" style="--p:${dexPercent}"><b>${dexPercent}%</b></div>
+              <span><b>Caught ${r.caught} / ${r.total}</b><small><span class="shiny-mark">${SHINY_STAR}</span> ${r.shinies} shiny · Seen ${r.seen}</small></span>
+            </div>
+          </div>
+        </div>
+        <h3 class="tcard-head">Party <span>${s.party.length} / ${CONFIG.PARTY_SIZE}</span></h3>
+        <div class="tcard-party">${Array.from({ length: CONFIG.PARTY_SIZE }, (_, i) => s.party[i]
+          ? `<span title="${escapeHtml(s.party[i].name)}"><img src="${PG.spriteUrl(s.party[i].species, s.party[i])}" alt=""><b>${s.party[i].level}</b></span>`
+          : '<span class="empty"></span>').join('')}</div>
+        <h3 class="tcard-head">${PG.region().name} badges <span>${regionBadges(s)} / ${PG.gyms().length}</span></h3>
+        <div class="tcard-badges">${PG.gyms().map(g => `<span class="${s.badges.includes(g.id) ? 'got' : ''}" title="${g.badge}">${badgeIcon(g)}</span>`).join('')}</div>`;
+      const backSide = `
+        <h3 class="tcard-head">Battles</h3>
+        <div class="tcard-grid">
+          ${stat('<b class="tcard-vs">VS</b>', 'Total battles', r.battles)}
+          ${stat(ribbonIcon(), 'Wins', `${r.wins} · ${r.battles ? Math.round((r.wins / r.battles) * 100) : 0}%`)}
+          ${stat(itemIcon('poke_ball'), 'Balls thrown', r.ballsThrown)}
+          ${stat(itemIcon('ultra_ball'), 'Pokémon caught', r.catches)}
+          ${stat(r.best ? portraitImg(r.best.species, r.best) : '', 'Highest level', r.best ? `${escapeHtml(r.best.name)} ${r.best.level}` : '-')}
+        </div>
+        <h3 class="tcard-head">Collection</h3>
+        <div class="tcard-grid">
+          ${stat(itemIcon('poke_radar'), 'Pokémon', r.owned)}
+          ${stat(`<span class="shiny-mark">${SHINY_STAR}</span>`, 'Shiny', r.shinies)}
+          ${stat(itemIcon('master_ball'), 'Legendary', `${r.legendsCaught} / ${r.legendsTotal}`)}
+          ${stat(itemIcon('thunder_stone'), 'Evolutions', r.evolutions)}
+        </div>`;
+      const framesSide = `
+        <p class="muted small">Unlocked ${frames.filter(f => f.unlocked).length} / ${frames.length} · frames are earned through battles, badges and catches</p>
+        <div class="frame-list">${frames.map(f => `
+          <div class="frame-row ${f.unlocked ? '' : 'locked'} ${f.id === worn.id ? 'worn' : ''}">
+            ${trainerAvatar(s, f)}
+            <span class="frame-info"><b>${f.name}</b><small>${f.desc}</small>
+              <span class="frame-progress"><span class="bar"><div style="width:${(f.have / f.need) * 100}%"></div></span><small>${f.have} / ${f.need}</small></span></span>
+            ${f.id === worn.id ? '<span class="pill gold">Equipped</span>'
+              : f.unlocked ? `<button class="btn sm" data-act="equip" data-id="${f.id}">Equip</button>` : '<span class="pill">Locked</span>'}
+          </div>`).join('')}</div>`;
+      const sides = [['front', 'Front'], ['back', 'Back'], ['frames', 'Frames']];
+      const box = this.modal(`
+        <div class="modal-head"><h2>Trainer Card</h2>
+          <div class="seg">${sides.map(([k, l]) => `<button class="${k === side ? 'on' : ''}" data-act="side" data-side="${k}">${l}</button>`).join('')}</div>
+          <button class="btn" data-act="close" aria-label="Close">${uiIcon('close')}</button></div>
+        ${{ front, back: backSide, frames: framesSide }[side]}`, { cls: 'wide' });
+      box.onclick = (ev) => {
+        const b = ev.target.closest('[data-act]');
+        if (!b) return;
+        PG.Audio.sfx('click');
+        if (b.dataset.act === 'close') { this.closeModal(); if (back) back(); }
+        if (b.dataset.act === 'side') this.openTrainerCard(game, back, b.dataset.side);
+        if (b.dataset.act === 'equip') { s.frame = b.dataset.id; game.save(); this.openTrainerCard(game, back, 'frames'); }
+      };
+    },
+
     // ---------- menu: party, bag, badges ----------
     openMenu(game) {
       const s = game.state;
@@ -659,13 +737,14 @@
       const box = this.modal(`
         <div class="modal-head"><h2>${escapeHtml(s.playerName || 'Trainer')}</h2><button class="btn" data-act="close" aria-label="Close">${uiIcon('close')}</button></div>
         <div class="trainer-card">
-          <div class="tc-ava"><i class="pb"></i></div>
+          <div class="tc-ava">${trainerAvatar(s)}</div>
           <div class="tc-stats">
             <span><b>₽ ${s.money.toLocaleString()}</b><small>Money</small></span>
             <span><b>${regionBadges(s)}/${PG.gyms().length}</b><small>${PG.region().name} badges</small></span>
             <span><b>${s.caught.length}/${Object.keys(SPECIES).length}</b><small>Caught</small></span>
             <span><b>${s.party.length + s.box.length}</b><small>Owned</small></span>
           </div>
+          <button class="btn sm" data-act="card">${itemIcon('journal')} Trainer Card</button>
           <button class="btn sm" data-act="dex">${itemIcon('poke_radar')} Pokédex</button>
           ${PG.CloudSave.isConfigured ? `<button class="btn sm" data-act="trade">${uiIcon('trade')} Trade</button>` : ''}
         </div>
@@ -697,6 +776,7 @@
           case 'close': this.closeModal(); return;
           case 'tab': this.menuTab = b.dataset.tab; this.openMenu(game); return;
           case 'mute': PG.Audio.toggleMute(); this.openMenu(game); return;
+          case 'card': this.openTrainerCard(game, () => this.openMenu(game)); return;
           case 'dex': this.openDex(game, () => this.openMenu(game)); return;
           case 'trade': this.openTrade(game, () => this.openMenu(game)); return;
           case 'info': this.openSummary(game, m, () => this.openMenu(game)); return;
@@ -923,7 +1003,7 @@
         this.closeModal();
         if (!(await this.confirmEvolve(mon, mon.data.evolves.into))) return;
         s.items[id]--;
-        await this.evolveMon(mon);
+        await this.evolveMon(game, mon);
         return;
       }
       s.items[id]--;
@@ -1551,7 +1631,7 @@
           else if (ev.type === 'learn') await this.offerMove(mon, ev.move);
           else if (ev.type === 'evolve') {
             const ok = await this.confirmEvolve(mon, ev.into);
-            if (ok) await this.evolveMon(mon);
+            if (ok) await this.evolveMon(game, mon);
           }
         }
       }
@@ -1615,9 +1695,10 @@
       });
     },
 
-    async evolveMon(mon) {
+    async evolveMon(game, mon) {
       const before = mon.name;
       const offers = mon.evolve();
+      game.state.stats.evolutions++;
       await this.message(`Congratulations! ${before} evolved into ${SPECIES[mon.species].name}!`, mon.species);
       for (const m of offers) await this.offerMove(mon, m);
     },

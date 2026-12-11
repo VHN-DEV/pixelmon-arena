@@ -46,6 +46,7 @@ import "../features/gyms/gym-system.js";
 import "../data/gyms/johto-gyms.js";
 import "../features/league/tournament-system.js";
 import "../features/world/map-view.js";
+import "../features/trainer/trainer-card.js";
 import "../features/trade/trade-service.js";
 
 // 10. User interface

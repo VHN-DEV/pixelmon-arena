@@ -22,7 +22,7 @@
     scene: 'title',
     world: new PG.World(1),
     battle: null,
-    state: { playerName: '', party: [], box: [], balls: { poke_ball: CONFIG.START_BALLS }, badges: [], money: CONFIG.START_MONEY, items: {}, seen: [], caught: [], fixes: { raichuReverted: true }, gymProgress: {}, region: 1, stash: {}, champions: {} },
+    state: { playerName: '', party: [], box: [], balls: { poke_ball: CONFIG.START_BALLS }, badges: [], money: CONFIG.START_MONEY, items: {}, seen: [], caught: [], fixes: { raichuReverted: true }, gymProgress: {}, region: 1, stash: {}, champions: {}, stats: PG.TrainerCard.newStats(), frame: 'rookie' },
     time: 0,
     saveTimer: 0,
     adventureTipsShown: false,   // mẹo chơi chỉ hiện ở lần vào Phiêu lưu đầu tiên mỗi phiên
@@ -30,6 +30,8 @@
     save() {
       if (!this.state.party.length) return;
       const p = this.world.player;
+      // Giờ chơi tăng liên tục nên để ngoài phần so sánh bên dưới: chỉ riêng nó đổi thì không cần ghi lại.
+      const { playTime, ...stats } = this.state.stats;
       const data = {
         party: this.state.party.map(m => m.toJSON()),
         box: this.state.box.map(m => m.toJSON()),
@@ -46,6 +48,8 @@
         champions: this.state.champions || {},
         trainer: this.state.trainer || null,
         playerName: this.state.playerName || '',
+        stats,
+        frame: this.state.frame,
         // the other region's team, box and tournament, kept while you are away
         stash: Object.fromEntries(Object.entries(this.state.stash || {}).map(([r, st]) => [r, {
           party: st.party.map(m => m.toJSON()), box: st.box.map(m => m.toJSON()), tournament: st.tournament || null, pos: st.pos || null,
@@ -57,7 +61,7 @@
       const body = JSON.stringify(data);
       if (body === this.lastSavedBody) return;
       this.lastSavedBody = body;
-      const json = JSON.stringify({ ...data, savedAt: Date.now() });
+      const json = JSON.stringify({ ...data, playTime: Math.round(playTime), savedAt: Date.now() });
       try { localStorage.setItem(SAVE_KEY, json); } catch (e) { /* storage unavailable */ }
       PG.CloudSave.queueUpload(json);
     },
@@ -95,6 +99,8 @@
         this.state.champions = d.champions || {};
         this.state.trainer = d.trainer || null;
         this.state.playerName = typeof d.playerName === 'string' ? d.playerName : '';
+        this.state.stats = { ...PG.TrainerCard.newStats(), ...d.stats, playTime: d.playTime || 0 };
+        this.state.frame = d.frame || 'rookie';
         this.state.stash = {};
         for (const [r, st] of Object.entries(d.stash || {})) {
           this.state.stash[r] = { party: (st.party || []).filter(known).map(PG.Pokemon.fromJSON), box: (st.box || []).filter(known).map(PG.Pokemon.fromJSON), tournament: st.tournament || null, pos: st.pos || null };
@@ -437,7 +443,7 @@
         fullParty: this.state.party,
         getBalls: (id) => this.ballCount(id),
         hasCaught: (species) => this.state.caught.includes(species),
-        useBall: (id) => { this.state.balls[id] = this.ballCount(id) - 1; },
+        useBall: (id) => { this.state.balls[id] = this.ballCount(id) - 1; this.state.stats.ballsThrown++; },
         onEnd: (result, battle) => this.endBattle(result, battle),
       });
       UI.showBattleHud(this.battle);
@@ -482,6 +488,11 @@
     },
 
     async endBattle(result, battle) {
+      // Thẻ huấn luyện viên: bỏ chạy không tính là một trận
+      const stats = this.state.stats;
+      if (result !== 'run') stats.battles++;
+      if (result === 'win') stats.wins++;
+      if (result === 'caught') stats.catches++;
       if (battle.opts.tournament) return this.endTournamentBattle(result, battle);
       if (battle.opts.quickMatch) return this.endQuickMatch(result, battle);
       const s = this.state;
@@ -549,6 +560,7 @@
 
     update(dt) {
       this.time += dt;
+      if (this.scene !== 'title') this.state.stats.playTime += dt;
       // background music follows the scene (and time of day outdoors)
       PG.Audio.music(this.scene === 'battle' && this.battle
         ? (this.battle.opts.tournament ? 'league' : this.battle.kind === 'gym' ? 'gym' : 'battle')

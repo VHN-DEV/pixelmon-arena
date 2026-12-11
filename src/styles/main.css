@@ -828,13 +828,93 @@ img[src*="/sprites/pokemon/"] { image-rendering: pixelated; }
 /* ---------- trainer menu ---------- */
 .trainer-card { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 18px; margin-bottom: 12px;
   background: linear-gradient(120deg, #3a1e2a, #23294a 55%, #1d3350); border: 1px solid rgba(255,255,255,0.1); }
-.tc-ava { width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; background: rgba(255,255,255,0.08); flex: none; }
-.tc-ava .pb { width: 30px; height: 30px; margin: 0; }
-.tc-ava .pb::after { width: 9px; height: 9px; }
+.tc-ava { flex: none; line-height: 0; }
+.tc-ava .avatar { --size: 64px; }
 .tc-stats { flex: 1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .tc-stats span { display: flex; flex-direction: column; }
 .tc-stats b { font-size: 16px; }
 .tc-stats small { font-size: 11px; color: var(--muted); }
+
+/* ---------- trainer card + khung avatar ---------- */
+/* Khung avatar vẽ bằng CSS kiểu thẻ Pokémon: ô vuông bo góc, góc dưới-trái bo nhiều hơn ba góc kia.
+   Mọi kích thước tính theo --size để khung to nhỏ chỗ nào cũng giữ đúng tỉ lệ; màu viền đặt bằng --frame-a/--frame-b. */
+.avatar { --size: 56px; --frame-a: #7a84a3; --frame-b: #3a4158;
+  --border: calc(var(--size) * 0.09); --corner: calc(var(--size) * 0.14); --corner-big: calc(var(--size) * 0.38);
+  position: relative; display: inline-block; flex: none; width: var(--size); height: var(--size); padding: var(--border);
+  border-radius: var(--corner) var(--corner) var(--corner) var(--corner-big);
+  background: linear-gradient(145deg, var(--frame-a), var(--frame-b));
+  box-shadow: 0 0 0 2px #141826, inset 0 2px 0 rgba(255,255,255,0.45), inset 0 -2px 0 rgba(0,0,0,0.25), 0 3px 0 1px rgba(0,0,0,0.35); }
+.avatar-face { display: block; width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; background: #2a3048;
+  border-radius: calc(var(--corner) - var(--border)) calc(var(--corner) - var(--border)) calc(var(--corner) - var(--border)) calc(var(--corner-big) - var(--border));
+  box-shadow: 0 0 0 2px rgba(0,0,0,0.4); }
+.avatar.frame-bronze_victor { --frame-a: #f0b27a; --frame-b: #8a4a22; }
+.avatar.frame-silver_victor { --frame-a: #f4f7fb; --frame-b: #8792a3; }
+.avatar.frame-gold_victor { --frame-a: #ffe680; --frame-b: #c98a00; }
+.avatar.frame-gym_challenger { --frame-a: #9be3ff; --frame-b: #2368d1; }
+.avatar.frame-badge_master { --frame-a: #dcbcff; --frame-b: #6a3fd1; }
+.avatar.frame-dex_explorer { --frame-a: #ff6b6b; --frame-b: #a3182a; }
+.avatar.frame-shiny_hunter { --frame-a: #fff2a8; --frame-b: #ff8fc8; }
+.avatar.frame-legend_keeper { background: conic-gradient(from 200deg, #ff6b6b, #ffd84a, #6bea8f, #5ec8ff, #b06bff, #ff6b6b); }
+/* Pokédex: ống kính xanh ở góc trên-trái như máy Pokédex */
+.avatar.frame-dex_explorer::before { content: ''; position: absolute; left: -6%; top: -6%; width: 30%; height: 30%; border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #d8f3ff, #2a8cff 55%, #0d3f8f); box-shadow: 0 0 0 2px #fff, 0 0 0 4px #141826; }
+/* Shiny: ngôi sao 4 cánh ở góc trên-phải */
+.avatar.frame-shiny_hunter::after { content: ''; position: absolute; right: -8%; top: -8%; width: 34%; height: 34%; background: #ffd84a;
+  clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%); }
+.modal-head .seg { margin-left: auto; margin-right: 10px; }
+.tcard-front { display: grid; grid-template-columns: 200px 1fr; gap: 16px; }
+.tcard-hero { position: relative; min-height: 190px; border-radius: 18px; overflow: hidden; background: rgba(255,255,255,0.05); }
+/* ảnh mặt trainer có sẵn nền: bo góc thành ô chân dung, Pokémon dẫn đầu đứng chồng ở góc dưới */
+.tcard-trainer { position: absolute; left: 12px; top: 12px; width: 132px; height: 132px; border-radius: 16px 16px 16px 44px; image-rendering: pixelated;
+  box-shadow: 0 0 0 3px rgba(255,255,255,0.12); }
+.tcard-partner { position: absolute; right: 4px; bottom: 4px; width: 100px; height: 100px; object-fit: contain; image-rendering: pixelated; }
+.tcard-info { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.tcard-name { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.tcard-name .avatar { --size: 72px; }
+.tcard-name b { font-family: var(--font-title); font-size: 30px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tcard-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.tcard-facts > span, .tcard-dex, .tcard-stat { background: rgba(255,255,255,0.05); border-radius: 12px; padding: 8px 12px; }
+.tcard-facts small, .tcard-dex small, .tcard-stat small { display: block; color: var(--muted); font-size: 12px; }
+.tcard-facts b { font-size: 17px; }
+.tcard-dex { display: flex; align-items: center; gap: 12px; }
+.tcard-dex > span > b { font-size: 17px; }
+/* vòng % Pokédex: conic-gradient tô theo --p (0–100) */
+.tcard-ring { width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; flex: none;
+  background: radial-gradient(closest-side, #1d2230 76%, transparent 77%), conic-gradient(var(--danger) calc(var(--p) * 1%), rgba(255,255,255,0.1) 0); }
+.modal h3.tcard-head { display: flex; justify-content: space-between; margin: 16px 0 8px; }
+.tcard-head span { color: var(--text); }
+.tcard-party { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+.tcard-party > span { position: relative; aspect-ratio: 1; border-radius: 12px; background: rgba(255,255,255,0.06); display: grid; place-items: center; }
+.tcard-party > span.empty { background: rgba(255,255,255,0.025); }
+.tcard-party img { width: 80%; height: 80%; object-fit: contain; image-rendering: pixelated; }
+.tcard-party b { position: absolute; left: 0; right: 0; bottom: 2px; text-align: center; font-size: 15px; text-shadow: 0 1px 0 #000, 0 0 3px #000; }
+.tcard-badges { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px; border-radius: 14px; background: rgba(255,255,255,0.04); }
+.tcard-badges > span { width: 40px; height: 40px; display: grid; place-items: center; }
+.tcard-badges .badge-ico { width: 32px; height: 32px; image-rendering: pixelated; }
+.tcard-badges > span:not(.got) > * { filter: grayscale(1) brightness(0.5); opacity: 0.5; }
+.tcard-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; }
+.tcard-stat { display: flex; align-items: center; gap: 10px; }
+.tcard-stat b { font-size: 19px; }
+.tcard-stat-ico { width: 40px; height: 40px; display: grid; place-items: center; flex: none; font-size: 24px; }
+.tcard-stat-ico img { max-width: 40px; max-height: 40px; image-rendering: pixelated; }
+.tcard-stat-ico .shiny-mark { margin: 0; font-size: 26px; line-height: 0; }
+.tcard-vs { font-family: var(--font-title); font-size: 24px; color: #ffcb05; text-shadow: 2px 2px 0 #c0392b; }
+.frame-list { display: flex; flex-direction: column; gap: 8px; }
+.frame-row { display: flex; align-items: center; gap: 12px; padding: 6px 12px; border-radius: 14px; background: rgba(255,255,255,0.05); border: 2px solid transparent; }
+.frame-row.worn { border-color: var(--accent); }
+.frame-row .avatar { --size: 76px; }
+.frame-row.locked .avatar { filter: grayscale(1) brightness(0.6); }
+.frame-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.frame-info b { font-size: 17px; }
+.frame-info small { color: var(--muted); font-size: 12px; }
+.frame-progress { display: flex; align-items: center; gap: 8px; }
+.frame-progress .bar { flex: 1; max-width: 240px; }
+@media (max-width: 640px) {
+  .tcard-front { grid-template-columns: 1fr; }
+  .tcard-hero { min-height: 140px; }
+  .tcard-trainer { width: 100px; height: 100px; }
+  .modal-head .seg button { padding: 5px 7px; }
+}
 .tabs { display: flex; gap: 4px; background: rgba(0,0,0,0.25); border-radius: 14px; padding: 4px; margin-bottom: 12px; position: sticky; top: 66px; z-index: 2; }
 .tabs button { flex: 1; font: inherit; font-size: 13px; font-weight: 700; color: var(--muted); background: none; border: 0; padding: 8px 6px; border-radius: 10px; cursor: pointer; }
 .tabs button.on { background: linear-gradient(180deg, #3a4466, #2c3452); color: #fff; box-shadow: 0 2px 8px rgba(0,0,0,0.3); }
@@ -978,7 +1058,8 @@ img[src*="/sprites/pokemon/"] { image-rendering: pixelated; }
 .title-icon .item-icon.large { width: 40px; height: 40px; }
 .title-card { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 16px; width: min(100%, 380px);
   background: rgba(12,16,30,0.72); border: 1px solid rgba(255,255,255,0.1); backdrop-filter: blur(6px); }
-.title-face { width: 52px; height: 52px; image-rendering: pixelated; border-radius: 10px; background: rgba(255,255,255,0.08); flex: none; }
+.title-card { cursor: pointer; }
+.title-card .avatar { --size: 64px; }
 .title-card-info { min-width: 0; }
 .title-card-info b { font-size: 16px; }
 .title-card-info small { display: block; color: var(--muted); font-size: 12px; }
