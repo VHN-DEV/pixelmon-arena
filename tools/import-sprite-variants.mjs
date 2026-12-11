@@ -2,7 +2,7 @@
 //   - public/assets/sprites/pokemon-variants/<id>/<biến thể>/  dải hoạt hình và icon.png (thiếu Faint thì game vẽ Faint của bản thường)
 //   - src/data/pokemon/sprite-variants.js                     PG.SPRITE_VARIANTS: loài nào có biến thể nào, kèm khung hình của nó
 // Nguồn: PMD SpriteCollab (github.com/PMDCollab/SpriteCollab, CC BY-NC 4.0), nơi sprite thường của pbranked được lấy ra, ghim ở một commit.
-// Chỉ nhận biến thể của loài mà Idle-Anim.png bản thường trên SpriteCollab giống từng byte với sprite thường game dùng (speciesSpriteDir)
+// Chỉ nhận biến thể của loài mà sheet dáng đứng (Idle-Anim.png, thiếu thì Walk-Anim.png như ACTIONS.idle) bản thường trên SpriteCollab giống từng byte với sprite thường game dùng (speciesSpriteDir)
 // (cùng bản vẽ); không khớp thì bỏ qua và in ra, trừ loài có trong RECOLOURED_SHINY (bản shiny tự đổi màu từ sprite thường).
 // File tải về được giữ ở thư mục tạm của máy để chạy lại không phải tải lại.
 // Chạy từ thư mục gốc: node tools/import-sprite-variants.mjs
@@ -22,7 +22,8 @@ const OUT_DATA = path.join(ROOT, 'src/data/pokemon/sprite-variants.js');
 // biến thể -> đường dẫn con tính từ dạng (form) của loài trên SpriteCollab
 const VARIANTS = { female: ['0000', '0002'], shiny: ['0001'], 'female-shiny': ['0001', '0002'] };
 const ANIM_NAMES = [...new Set(Object.values({ ...ACTIONS, ...OPTIONAL_ACTIONS }).flat())];
-// Loài mà SpriteCollab không có bản vẽ game dùng (Charizard của pbranked là bản vẽ cũ, Wailord là bản phóng to riêng):
+// Loài mà SpriteCollab không có bản vẽ game dùng (Charizard của pbranked là bản vẽ cũ, Wailord là bản phóng to riêng,
+// Pyroar là bản vẽ lại v2 của pbranked):
 // bản shiny đổi màu từ sheet thường. palette: màu thường -> màu shiny, chỉnh tay theo sprite shiny Gen 5; phải có đủ mọi màu của sheet.
 // Lửa giữ nguyên (nếu có): điểm ảnh mang màu trong flameColours cách một điểm flameCore không quá FLAME_RADIUS thì không đổi.
 const RECOLOURED_SHINY = {
@@ -41,6 +42,17 @@ const RECOLOURED_SHINY = {
       '7fcfff': 'cd9ce6', '1f9fe7': 'a473c5', '0067b7': '834293', '00509f': '6a2a80', '00407f': '5a2073', // thân xanh -> tím
       d7dfdf: 'd7dfdf', afb7bf: 'afb7bf', ffffff: 'ffffff', '7f8f97': '7f8f97', '000000': '000000', // bụng và mắt giữ nguyên
       f7afbf: 'f7afbf', d7778f: 'd7778f', ef8f9f: 'ef8f9f', c75f7f: 'c75f7f', '8f2f4f': '8f2f4f', '6f1f3f': '6f1f3f', // miệng giữ nguyên
+    },
+  },
+  pyroar: {
+    palette: {
+      dc3a2f: 'c43c58', dc342d: 'c43656', de332c: 'c63555', a82b29: '972c47', '551515': '49162a', // bờm đỏ -> đỏ hồng
+      f7cd4b: 'ecd073', e1ae2c: 'e9bd4b', e2ae2d: 'eabd4c', '95732e': 'b58f40', // bờm vàng -> vàng nhạt
+      '634936': 'b59951', '483024': '7a6635', '37281e': '695e2f', '4d392b': '7f6f3c', '5e3820': '906e31', '594841': 'ab985c',
+      '804e2b': 'a06a3d', '8e6147': 'ae7d59', // thân nâu -> vàng nâu
+      dfc17b: 'f5df96', c09456: 'b9ac69', ac7b52: 'a59365', bd865f: 'b69e72', // mặt và chân -> kem
+      '3c92a0': 'e71814', // mắt xanh -> đỏ
+      '000000': '000000', e8e8f8: 'e8e8f8', '323334': '323334', '525252': '525252',
     },
   },
 };
@@ -116,14 +128,14 @@ for (const x of roster) {
     Object.keys(species.subgroups || {}).some(form => hasSprite(child(species, [form, ...keys]))));
   if (!wanted.length) continue;
   // dạng (form) trên SpriteCollab có bản thường giống hệt sprite thường của loài này
-  const ourIdle = path.join(speciesSpriteDir(ROOT, id, x.dex), 'Idle-Anim.png');
-  if (!fs.existsSync(ourIdle)) { skipped.push(`${id}: its sprite has no Idle-Anim.png to compare`); continue; }
-  const ours = fs.readFileSync(ourIdle);
+  const ourDir = speciesSpriteDir(ROOT, id, x.dex), sheet = ACTIONS.idle.map(name => `${name}-Anim.png`).find(file => fs.existsSync(path.join(ourDir, file)));
+  if (!sheet) { skipped.push(`${id}: its sprite has no ${ACTIONS.idle.join('/')}-Anim.png to compare`); continue; }
+  const ours = fs.readFileSync(path.join(ourDir, sheet));
   let form = null;
   for (const key of Object.keys(species.subgroups)) {
     const keys = key === '0000' ? [dex] : [dex, key];
     if (!hasSprite(key === '0000' ? species : child(species, [key]))) continue;
-    const theirs = await download(['sprite', ...keys, 'Idle-Anim.png'].join('/'));
+    const theirs = await download(['sprite', ...keys, sheet].join('/'));
     if (theirs && fs.readFileSync(theirs).equals(ours)) { form = key; break; }
   }
   if (!form) { skipped.push(`${id}: no SpriteCollab form matches the game's sprite`); continue; }
