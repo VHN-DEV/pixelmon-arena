@@ -1,5 +1,6 @@
 // Lưu tiến độ lên cloud: đăng nhập Google (Firebase Auth), mỗi tài khoản một bản lưu trong Firestore (saves/{uid}).
 // Chỉ nạp Firebase từ CDN khi bản build có cấu hình. Nhờ vậy game không thêm dependency và vẫn chạy như cũ khi chưa cấu hình.
+import { registerPlugin } from '@capacitor/core';
 import { chooseSyncAction } from './sync-decision.js';
 import { isNativeApp } from '../native-app.js';
 
@@ -13,6 +14,10 @@ import { isNativeApp } from '../native-app.js';
     projectId: env.VITE_FIREBASE_PROJECT_ID,
     appId: env.VITE_FIREBASE_APP_ID,
   };
+  // App Android đăng nhập bằng hộp chọn tài khoản của Android (android/.../GoogleSignInPlugin.java), cần Web client ID của dự án Firebase.
+  const googleWebClientId = env.VITE_GOOGLE_WEB_CLIENT_ID;
+  const GoogleSignIn = registerPlugin('GoogleSignIn');
+  const SIGN_IN_CANCELED = 'CANCELED';   // phải trùng CANCELED_CODE trong GoogleSignInPlugin.java
 
   // Máy khác đã ghi lên cloud sau lần đồng bộ gần nhất của máy này.
   class SyncConflictError extends Error {
@@ -28,8 +33,8 @@ import { isNativeApp } from '../native-app.js';
   let hasReportedUploadError = false;
 
   const CloudSave = {
-    // Bản Android tắt đăng nhập (kéo theo ẩn Trade): Google chặn đăng nhập trong WebView nhúng, cần plugin đăng nhập native mới bật được.
-    isConfigured: Object.values(firebaseConfig).every(Boolean) && !isNativeApp,
+    // App Android thiếu Web client ID thì không đăng nhập được: ẩn nút đăng nhập (kéo theo ẩn Trade).
+    isConfigured: Object.values(firebaseConfig).every(Boolean) && (!isNativeApp || Boolean(googleWebClientId)),
     isReady: false,           // SDK đã nạp và đã biết trạng thái đăng nhập: lúc này mới hiện nút đăng nhập
     user: null,               // { uid, name } khi đã đăng nhập
     isSynced: false,          // đã đối chiếu xong với cloud: từ đây mỗi lần lưu đều được đẩy lên
@@ -56,10 +61,19 @@ import { isNativeApp } from '../native-app.js';
       });
     },
 
-    // Phải gọi ngay trong sự kiện bấm nút, nếu không trình duyệt sẽ chặn cửa sổ đăng nhập.
-    signIn() {
+    // Web: phải gọi ngay trong sự kiện bấm nút, nếu không trình duyệt sẽ chặn cửa sổ đăng nhập.
+    // App Android: Google chặn cửa sổ đó trong WebView, nên lấy ID token từ hộp chọn tài khoản của Android rồi đăng nhập Firebase bằng token.
+    async signIn() {
       const { authApi, auth } = firebase;
-      return authApi.signInWithPopup(auth, new authApi.GoogleAuthProvider());
+      if (!isNativeApp) return authApi.signInWithPopup(auth, new authApi.GoogleAuthProvider());
+      let idToken;
+      try {
+        ({ idToken } = await GoogleSignIn.signIn({ webClientId: googleWebClientId }));
+      } catch (error) {
+        if (error.code === SIGN_IN_CANCELED) return null;   // người chơi tự đóng hộp chọn tài khoản
+        throw error;
+      }
+      return authApi.signInWithCredential(auth, authApi.GoogleAuthProvider.credential(idToken));
     },
 
     signOut() {

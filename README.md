@@ -182,9 +182,15 @@ Cần Node 22+, JDK 21 và Android SDK (cài cùng Android Studio).
 npm run apk
 ```
 
-File cài đặt: `android/app/build/outputs/apk/debug/app-debug.apk`. Mọi file game nằm sẵn trong APK nên web có sập thì app vẫn chơi được. Bản Android chưa có đăng nhập Google, lưu cloud và Trade.
+File cài đặt: `android/app/build/outputs/apk/debug/app-debug.apk`. Mọi file game nằm sẵn trong APK nên web có sập thì app vẫn chơi được.
 
-APK được ký bằng khoá debug của máy build. Muốn cập nhật đè lên bản đã cài thì phải build trên cùng máy. Gỡ app ra sẽ mất bản lưu.
+Đăng nhập Google trong app (để lưu cloud, gỡ app cài lại vẫn còn bản lưu) cần làm một lần:
+
+1. Firebase console > Project settings > General > Add app > Android: package `com.vhnam.pixelmon`, kèm SHA-1 của khoá ký APK. Xem SHA-1 bằng `cd android && .\gradlew signingReport` (dòng SHA1 của variant debug).
+2. Firebase console > Authentication > Sign-in method > Google > Web SDK configuration: chép Web client ID vào `.env.local` dưới tên `VITE_GOOGLE_WEB_CLIENT_ID`.
+3. Chạy lại `npm run apk`.
+
+APK được ký bằng khoá debug của máy build. Build trên máy khác thì phải thêm SHA-1 của máy đó vào Firebase, và phải gỡ bản cũ trước khi cài (bản lưu trên cloud vẫn còn).
 
 ---
 
