@@ -66,6 +66,12 @@
     return out.join('');
   }
 
+  // Đội của một bên thành hàng Poké Ball: con đã gục xám đi (kể cả con vừa gục trên sân), con đang đấu có vòng vàng,
+  // còn lại là chưa ra sân.
+  function teamBalls(team, activeMon) {
+    return team.map(mon => `<i class="team-ball ${mon.fainted ? 'fainted' : mon === activeMon ? 'active' : ''}"></i>`).join('');
+  }
+
   // Pokédex completion numbers (also shown on the board inside Poké Centers).
   PG.dexStats = function (state) {
     const all = Object.entries(SPECIES);
@@ -967,18 +973,32 @@
       for (const evName of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(evName, () => PG.Input.release(action));
     },
 
-    fighterCard(f, label) {
+    // Thẻ một bên ở góc màn hình: ảnh Pokémon (nền màu hệ chính) và ảnh huấn luyện viên bên dưới;
+    // cạnh đó là tên, hệ + chỉ số, thanh máu có số, các thanh phụ và hàng Poké Ball của đội.
+    fighterCard(battle, f) {
       const m = f.mon;
-      return `<img class="bh-portrait" src="${PG.spriteUrl(m.species)}" alt="" onerror="this.style.visibility='hidden'">
+      const trainer = battle.trainers[f.side];
+      const isWild = f.side === 'enemy' && battle.kind === 'wild';
+      const wildLabel = battle.legendary ? '★ Legendary' : 'Wild';
+      const ownerName = f.side === 'player' ? (battle.opts.playerName || 'You') : isWild ? wildLabel : battle.opts.gym.leader;
+      return `
+        <div class="bh-portraits">
+          <div class="bh-portrait" style="--type-color:${TYPES[m.types[0]].color}">
+            <img src="${PG.spriteUrl(m.species)}" alt="" onerror="this.style.visibility='hidden'">
+          </div>
+          ${trainer ? `<img class="bh-trainer-face" src="${PG.trainerUrl(trainer.key, true)}" alt="" onerror="this.style.visibility='hidden'">` : ''}
+        </div>
         <div class="bh-body">
-        <div class="bh-name"><b>${m.name}</b> <span class="bh-lv">Lv${m.level}</span> ${m.types.map(typeBadge).join('')}</div>
-        <div class="bar hp"><div class="hptrail"></div><div class="hpfill"></div></div>
-        <div class="bh-sub"><span class="hptext"></span><span class="tired"></span></div>
-        <div class="bar cd"><div class="cdbar"></div></div>
-        <div class="bar meter" title="Special meter: fills as you deal and take damage"><div class="meterfill"></div></div>
-        ${f.side === 'player' ? '<div class="bar xp"><div class="xpfill"></div></div>' : ''}
-        <div class="bh-chips"></div>
-        ${label ? `<div class="bh-label">${label}</div>` : ''}
+          <div class="bh-name"><b>${m.name}</b><span class="bh-lv">Lv${m.level}</span></div>
+          <div class="bh-chips">${m.types.map(typeBadge).join('')}<span class="bh-status"></span></div>
+          <div class="bar hp"><div class="hptrail"></div><div class="hpfill"></div><span class="hptext"></span></div>
+          <div class="bh-cd"><div class="bar cd"><div class="cdbar"></div></div><span class="tired"></span></div>
+          <div class="bar meter" title="Special meter: fills as you deal and take damage"><div class="meterfill"></div></div>
+          ${f.side === 'player' ? '<div class="bar xp"><div class="xpfill"></div></div>' : ''}
+          <div class="bh-team">
+            ${isWild ? '' : '<span class="bh-balls"></span>'}
+            <b class="bh-owner">${escapeHtml(ownerName)}</b>
+          </div>
         </div>`;
     },
 
@@ -988,23 +1008,17 @@
       const p = battle.player, e = battle.enemy;
       if (r.monUid !== p.mon.uid || r.monLevel !== p.mon.level) {
         r.monUid = p.mon.uid; r.monLevel = p.mon.level;
-        $('#bh-player').innerHTML = this.fighterCard(p, 'You');
+        $('#bh-player').innerHTML = this.fighterCard(battle, p);
         r.lastHp = null;
         this.renderMoveButtons(battle);
       }
       if (r.enemyUid !== e.mon.uid) {
         r.enemyUid = e.mon.uid;
-        const label = battle.kind === 'gym'
-          ? `${battle.opts.gym.leader} ${battle.enemies.map((m, i) => `<span class="dot ${i < battle.enemyIndex || m.fainted ? 'out' : ''}"></span>`).join('')}`
-          : 'Wild';
-        $('#bh-enemy').innerHTML = this.fighterCard(e, label);
+        $('#bh-enemy').innerHTML = this.fighterCard(battle, e);
         r.lastHp = null;
         this.renderMoveButtons(battle);
       }
-      if (battle.kind === 'gym') {
-        $('#bh-enemy').querySelectorAll('.dot').forEach((d, i) => d.classList.toggle('out', battle.enemies[i].fainted));
-      }
-      for (const [f, id] of [[p, '#bh-player'], [e, '#bh-enemy']]) {
+      for (const [f, id, team] of [[p, '#bh-player', battle.party], [e, '#bh-enemy', battle.enemies]]) {
         const card = $(id);
         const hp = Math.max(0, f.mon.hp / f.mon.maxHp);
         const fill = card.querySelector('.hpfill');
@@ -1020,8 +1034,11 @@
         r.lastHp[key] = f.mon.hp;
         card.classList.toggle('low', hp > 0 && hp <= 0.25);
         const chips = statusChips(f);
-        const chipEl = card.querySelector('.bh-chips');
+        const chipEl = card.querySelector('.bh-status');
         if (chipEl.dataset.k !== chips) { chipEl.dataset.k = chips; chipEl.innerHTML = chips; }
+        const ballsEl = card.querySelector('.bh-balls');
+        const balls = ballsEl ? teamBalls(team, f.mon) : '';
+        if (ballsEl && ballsEl.dataset.k !== balls) { ballsEl.dataset.k = balls; ballsEl.innerHTML = balls; }
         card.querySelector('.hptext').textContent = `${f.mon.hp}/${f.mon.maxHp}`;
         const nextCd = PG.moveCooldown(f.mon);
         card.querySelector('.tired').textContent = `tired ${nextCd.toFixed(1)}s`;

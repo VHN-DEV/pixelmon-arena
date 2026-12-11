@@ -705,11 +705,65 @@
     };
   }
 
+  // ---------------------------------------------------------------- lá chắn của huấn luyện viên
+  // Vòm lưới lục giác xanh băng: ô gần điểm va sáng nhất, một gợn sáng lan ra từ đó rồi cả vòm mờ dần.
+  const SHIELD_RGB = [150, 225, 255];
+  const SHIELD_LIFE_TICKS = 30;         // vòm còn hiện nửa giây sau cú va cuối
+  const SHIELD_FADE_IN_TICKS = 3;
+  const SHIELD_CELL_SIZE = 4;           // bán kính một ô lục giác (pixel sprite)
+  const SHIELD_RIPPLE_SPEED = 1.6;      // gợn sáng lan bao nhiêu pixel sprite mỗi tick
+
+  // Lục giác đỉnh nhọn hướng lên, tâm (x, y)
+  function traceHexagon(ctx, x, y, size) {
+    ctx.beginPath();
+    for (let corner = 0; corner < 6; corner++) {
+      const angle = Math.PI / 6 + corner * Math.PI / 3;
+      ctx.lineTo(x + Math.cos(angle) * size, y + Math.sin(angle) * size);
+    }
+    ctx.closePath();
+  }
+
+  // x, y, radius, impact: pixel sprite; age: số tick kể từ cú va gần nhất
+  function drawHexShield(ctx, x, y, radius, impact, age) {
+    const alpha = Math.min(1, (age + 1) / SHIELD_FADE_IN_TICKS) * (1 - age / SHIELD_LIFE_TICKS);
+    if (alpha <= 0) return;
+    const dome = ctx.createRadialGradient(x, y, radius * 0.3, x, y, radius);
+    dome.addColorStop(0, `rgba(${SHIELD_RGB},0)`);
+    dome.addColorStop(1, `rgba(${SHIELD_RGB},${0.4 * alpha})`);
+    ctx.fillStyle = dome;
+    ctx.beginPath(); ctx.arc(x, y, radius, 0, TAU); ctx.fill();
+
+    const columnStep = SHIELD_CELL_SIZE * Math.sqrt(3), rowStep = SHIELD_CELL_SIZE * 1.5;
+    const rows = Math.ceil(radius / rowStep), columns = Math.ceil(radius / columnStep) + 1;
+    const rippleRadius = age * SHIELD_RIPPLE_SPEED;
+    ctx.lineWidth = 0.8;
+    for (let row = -rows; row <= rows; row++) {
+      const cellY = y + row * rowStep;
+      const rowOffset = row % 2 === 0 ? 0 : columnStep / 2;   // hàng lẻ lệch nửa ô để các ô khít nhau
+      for (let column = -columns; column <= columns; column++) {
+        const cellX = x + column * columnStep + rowOffset;
+        if (Math.hypot(cellX - x, cellY - y) > radius - SHIELD_CELL_SIZE * 0.6) continue;
+        const distanceToImpact = Math.hypot(cellX - impact.x, cellY - impact.y);
+        const nearImpact = Math.max(0, 1 - distanceToImpact / (radius * 1.6));
+        const onRipple = Math.max(0, 1 - Math.abs(distanceToImpact - rippleRadius) / (SHIELD_CELL_SIZE * 1.5));
+        traceHexagon(ctx, cellX, cellY, SHIELD_CELL_SIZE * 0.92);
+        if (onRipple > 0) { ctx.fillStyle = `rgba(${SHIELD_RGB},${0.35 * onRipple * alpha})`; ctx.fill(); }
+        ctx.strokeStyle = `rgba(225,248,255,${Math.min(1, alpha * (0.45 + 0.4 * nearImpact + 0.6 * onRipple))})`;
+        ctx.stroke();
+      }
+    }
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = `rgba(230,250,255,${0.85 * alpha})`;
+    ctx.beginPath(); ctx.arc(x, y, radius, 0, TAU); ctx.stroke();
+    drawGlow(ctx, impact.x, impact.y, SHIELD_CELL_SIZE * 3, SHIELD_RGB, alpha);
+  }
+
   // ---------------------------------------------------------------- các hook, gắn thêm vào BattleFx
   Object.assign(PG.BattleFx.prototype, {
     initMoveFx() {
       this.particleSystem = new ParticleSystem();
       this.lights = [];
+      this.trainerShields = {};   // lá chắn đang hiện của từng trainer, theo phía 'player' | 'enemy'
       this.visuals = [];       // mảnh vẽ ngắn (sét, hàm răng, roi): { layer, life, age, draw(ctx, age) }
       this.jobs = [];      // bộ phát theo tick (vòng lặp chiêu của pbranked): { n, i, fn(i) }
       this.tickAccumulator = 0; this.tick = 0;
@@ -720,7 +774,11 @@
 
     add(o) { return this.particleSystem.add(o); },
     light(x, y, r, rgb, a, life = 1) { this.lights.push({ x, y, r, rgb, a, life, t: 0 }); },
-    visual(layer, life, draw) { this.visuals.push({ layer, life, age: 0, draw }); },
+    visual(layer, life, draw) {
+      const visual = { layer, life, age: 0, draw };
+      this.visuals.push(visual);
+      return visual;
+    },
     run(n, fn) { this.jobs.push({ n, i: 0, fn }); },
     bolt(pts, life = 8, w = 1.5, rgb = [255, 236, 120]) {
       this.visual('top', life, (ctx, age) => drawBolt(ctx, pts, w, rgb, (1 - age / life) * (age % 2 === 0 ? 1 : 0.7)));
@@ -1420,6 +1478,25 @@
         this.add({ x, y, life: 12, size: 2, size1: 18, stops: typeRamp(getTypeRgb(win.type)), shape: 'ring', width: 2, squash: 1 });
         this.shake(5);
       }
+    },
+
+    // Chiêu va vào lá chắn của trainer. side: phía của trainer; shield { x, y, r } và hitX, hitY: đơn vị sân đấu.
+    // Trúng liên tiếp thì làm mới vòm đang hiện thay vì chồng thêm lớp mới.
+    trainerShield(side, shield, hitX, hitY, type) {
+      const x = shield.x / SPRITE_SCALE, y = shield.y / SPRITE_SCALE, radius = shield.r / SPRITE_SCALE;
+      const angle = Math.atan2(hitY / SPRITE_SCALE - y, hitX / SPRITE_SCALE - x);
+      const impact = { x: x + Math.cos(angle) * radius, y: y + Math.sin(angle) * radius };
+      this.hitAt(HIT_KIND[type] || 'spark', impact.x, impact.y, 0.7, angle);
+      this.light(impact.x, impact.y, radius, SHIELD_RGB, 0.7, 10);
+      const current = this.trainerShields[side];
+      if (current && this.visuals.includes(current)) {
+        current.age = 0;
+        current.impact = impact;
+        return;
+      }
+      const visual = this.visual('top', SHIELD_LIFE_TICKS, (ctx, age) => drawHexShield(ctx, x, y, radius, visual.impact, age));
+      visual.impact = impact;
+      this.trainerShields[side] = visual;
     },
 
     // Sát thương đã trúng. contact = đòn cận chiến/lao tới.

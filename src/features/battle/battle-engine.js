@@ -47,6 +47,9 @@
     lure_ball: (battle) => (battle.opts.arena === 'ocean' ? 3 : 1),
     fast_ball: (battle, mon) => (mon.data.base.spd >= FAST_BALL_MIN_SPEED ? 4 : 1),
   };
+  // Lá chắn của huấn luyện viên: chiêu đánh tới chỗ trainer đứng thì bị chặn lại (trainer không có máu, chỉ là hình ảnh).
+  const TRAINER_SHIELD_RADIUS = 52;      // đủ bao trọn hình trainer cao 96 px
+  const TRAINER_SHIELD_LIFT = 42;        // tâm lá chắn ở giữa thân, cao hơn chân trainer
   // Pokémon kiệt sức ngã gục (FAINT_FALL_T giây), nằm yên một lúc rồi huấn luyện viên mới thu về bằng tia đỏ
   const FAINT_FALL_T = 0.8, FAINT_LIE_T = 0.4;
   const FAINT_TILT = 1.4;                  // góc nằm nghiêng (rad, gần 80°)
@@ -462,6 +465,7 @@
           // xét che chắn trước: đá hứng trọn đợt sóng rồi mới vỡ, đối thủ nấp sau vẫn an toàn
           const shielded = this.solidBetween(f.x, f.y, target.x, target.y);
           this.hitObstaclesInRadius(f.x, f.y, mv.radius, mv);
+          this.shieldTrainers(f.x, f.y, mv.radius, mv);
           this.applyElement(mv, f.x, f.y, mv.radius, f, null);
           if (Math.hypot(target.x - f.x, target.y - f.y) <= mv.radius + RADIUS && !shielded) this.hit(f, target, mv);
           break;
@@ -1055,10 +1059,26 @@
           if (pr.move.hazard) this.addHazard(target.x, target.y + 12, pr.move, pr.owner);
           pr.life = 0;
         }
+        // Chỉ chặn đạn đã bay quá mục tiêu, để lá chắn không bao giờ đỡ đòn thay cho Pokémon đứng sát trainer.
+        const hasPassedTarget = (target.x - pr.x) * pr.vx + (target.y - pr.y) * pr.vy < 0;
+        if (pr.life > 0 && hasPassedTarget && this.shieldTrainers(pr.x, pr.y, pr.size, pr.move)) pr.life = 0;
         if (pr.x < -50 || pr.y < -50 || pr.x > ARENA_W + 50 || pr.y > ARENA_H + 50) pr.life = 0;
       }
       this.resolveClashes();
       this.projectiles = this.projectiles.filter(p => p.life > 0);
+    }
+
+    // Chiêu (vòng tròn x, y, radius) chạm lá chắn của trainer nào thì lá chắn đó bật lên. Trả về true nếu có lá chắn bị chạm.
+    shieldTrainers(x, y, radius, mv) {
+      let isBlocked = false;
+      for (const tr of [this.trainers.player, this.trainers.enemy]) {
+        if (!tr) continue;
+        const shield = { x: tr.x, y: tr.y - TRAINER_SHIELD_LIFT, r: TRAINER_SHIELD_RADIUS };
+        if (Math.hypot(x - shield.x, y - shield.y) > shield.r + radius) continue;
+        this.fx.trainerShield(tr.side, shield, x, y, mv.type);
+        isBlocked = true;
+      }
+      return isBlocked;
     }
 
     // Opposing projectiles that meet in mid-air clash: the type that beats the other survives
@@ -1194,6 +1214,7 @@
         if (s.t <= 0) {
           const target = s.owner === this.player ? this.enemy : this.player;
           this.fx.strikeLand(s);
+          this.shieldTrainers(s.x, s.y, s.r, s.move);
           if (s.move.power >= 90) PG.Audio.sfx('boom');
           if (s.move.hazard) this.addHazard(s.x, s.y, s.move, s.owner);
           const shielded = this.solidBetween(s.x, s.y, target.x, target.y);
