@@ -40,6 +40,7 @@ import "../features/world/world.js";
 // 7. Battle rendering
 import "../rendering/battle/battle-fx.js";
 import "../rendering/battle/move-effects.js";
+import "../rendering/battle/battle-atmosphere.js";
 import "../rendering/battle/battle-sprites.js";
 
 // 8. Battle engine

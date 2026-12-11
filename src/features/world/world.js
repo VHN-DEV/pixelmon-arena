@@ -84,6 +84,17 @@ import { findWildLevelBand, findWildLevelRange, rollWildLevel } from '../pokemon
     return `rgb(${out[0]},${out[1]},${out[2]})`;
   }
 
+  // Pokémon hoạt động theo giờ: loài đêm (hệ Ma, hệ Bóng tối, và vài loài như dơi, mèo, Clefable dưới trăng) ban ngày hiếm gặp,
+  // loài ngày (chim, bướm, ong, loài ưa nắng) ban đêm hiếm gặp. Lúc bình minh và hoàng hôn gặp cả hai như thường.
+  const NIGHT_SPECIES = new Set(['crobat', 'noivern', 'clefable', 'gliscor', 'persian']);
+  const DAY_SPECIES = new Set(['espeon', 'butterfree', 'pidgeot', 'swellow', 'staraptor', 'unfezant', 'solrock', 'volcarona', 'roserade', 'lucario', 'ribombee']);
+  const OFF_HOURS_WEIGHT = 0.15;   // ngoài giờ hoạt động chỉ còn chừng này phần cơ hội gặp
+  function activeTimeOf(id) {
+    if (DAY_SPECIES.has(id)) return 'day';
+    if (NIGHT_SPECIES.has(id) || SPECIES[id].types.some(type => type === 'ghost' || type === 'dark')) return 'night';
+    return null;
+  }
+
   class World {
     // regionId: 1 = Kanto, 2 = Johto (see PG.REGIONS).
     constructor(regionId = 1) {
@@ -300,7 +311,7 @@ import { findWildLevelBand, findWildLevelRange, rollWildLevel } from '../pokemon
       return false;
     }
 
-    // Loài gặp được ở vùng cấp zoneLevel: đúng sinh cảnh, vùng đủ cấp minLv của loài, và khoảng cấp theo dạng tiến hoá của loài
+    // Loài gặp được ở vùng cấp zoneLevel: đúng sinh cảnh, đúng giờ hoạt động (activeTimeOf), vùng đủ cấp minLv của loài, và khoảng cấp theo dạng tiến hoá của loài
     // chạm khoảng cấp của vùng. Huyền thoại không theo dạng tiến hoá: luôn ở Lv 95-100 (makeWild).
     pickWildSpecies(biome, zoneLevel) {
       let b = biome;
@@ -310,7 +321,8 @@ import { findWildLevelBand, findWildLevelRange, rollWildLevel } from '../pokemon
       for (const [id, s] of Object.entries(SPECIES)) {
         if (!s.habitat.includes(b) || (s.minLv || 1) > zoneLevel) continue;
         if (!s.legendary && !findWildLevelRange(zoneLevel, wildLevelBand(id))) continue;
-        pool.push({ id, w: s.legendary ? 0.004 : s.rare ? 0.12 : 1 }); // legendaries: roughly 1 in a few hundred spawns
+        const offHours = this.period === 'day' || this.period === 'night' ? activeTimeOf(id) && activeTimeOf(id) !== this.period : false;
+        pool.push({ id, w: (s.legendary ? 0.004 : s.rare ? 0.12 : 1) * (offHours ? OFF_HOURS_WEIGHT : 1) }); // legendaries: roughly 1 in a few hundred spawns
       }
       if (!pool.length) return null;
       let total = pool.reduce((a, p) => a + p.w, 0);
@@ -351,6 +363,7 @@ import { findWildLevelBand, findWildLevelRange, rollWildLevel } from '../pokemon
     }
 
     update(dt, game) {
+      this.period = PG.timeOfDay(game.time).period;   // giờ trong ngày cho loài hoang dã (pickWildSpecies)
       const p = this.player;
       p.immune = Math.max(0, p.immune - dt);
       const a = PG.Input.axis();

@@ -108,13 +108,18 @@
     sand: { label: PG.t('SANDSTORM'), color: '#e0b878', power: {}, chipImmune: ['rock', 'ground', 'steel'], icon: '≋' },
     hail: { label: PG.t('HAIL'), color: '#c8ecff', power: {}, chipImmune: ['ice'], icon: '❄' },
   };
-  // Hình thời tiết trên sân (chỉ để vẽ): màu phủ, và hạt mưa / cát / đá rơi theo vận tốc (đơn vị sân mỗi giây)
-  const WEATHER_LOOK = {
-    rain: { tint: 'rgba(40,70,130,0.16)', drops: 80, vx: -140, vy: 950, length: 20, width: 1.5, color: 'rgba(180,210,255,0.6)' },
-    sun: { tint: 'rgba(255,190,80,0.17)', drops: 0 },
-    sand: { tint: 'rgba(205,160,85,0.32)', drops: 70, vx: 760, vy: 70, length: 30, width: 2.5, color: 'rgba(245,215,155,0.85)' },
-    hail: { tint: 'rgba(200,230,255,0.10)', drops: 45, vx: -60, vy: 430, length: 3, width: 3, color: 'rgba(240,250,255,0.9)' },
-  };
+  // Ngày đêm: chỉ trận hoang dã ngoài trời có giờ (opts.tod, PG.timeOfDay). Ban đêm chiêu hệ Bóng tối / Ma mạnh hơn, ban ngày
+  // hệ Tiên / Siêu Linh. Bản gốc không có luật này; chỉ thêm một chút để giờ chơi có ý nghĩa mà không lật kèo.
+  const TIME_TYPE_BOOST = 1.1;
+  const TIME_TYPES = { night: ['dark', 'ghost'], day: ['fairy', 'psychic'] };
+  // Chiêu hồi máu theo giờ như Gen 2 (Morning Sun lúc bình minh, Synthesis ban ngày, Moonlight chiều tối và đêm): đúng giờ thì hồi
+  // nhiều hơn TIME_HEAL_BONUS lần. Theo thời tiết như từ Gen 3: nắng gắt hồi 2/3 thay vì 1/2 máu; mưa, bão cát, mưa đá chỉ 1/4.
+  const TIME_HEALS = { morning_sun: ['dawn'], synthesis: ['day'], moonlight: ['dusk', 'night'] };
+  const TIME_HEAL_BONUS = 1.5, SUN_HEAL_MULT = 4 / 3, DIM_WEATHER_HEAL_MULT = 0.5;
+  // Trời tối thì quanh Pokémon và đạn đang bay còn sáng (bán kính, đơn vị sân); thẻ giờ / thời tiết giữa mép trên sân
+  const FIGHTER_LIGHT_RADIUS = 150, PROJECTILE_LIGHT_RADIUS = 70;
+  const TIME_COLORS = { dawn: '#ffb27a', day: '#ffe08a', dusk: '#ff9a6a', night: '#aab8ff' };
+  const BADGE_FONT = 10, BADGE_MIN_FONT = 8;
   const BALL_RULES = {
     net_ball: (battle, mon) => (mon.types.includes('water') || mon.types.includes('bug') ? 3.5 : 1),
     nest_ball: (battle, mon) => Math.max(1, (41 - mon.level) / 10),
@@ -449,6 +454,7 @@
       this.stadium = this.kind === 'gym';
       this.fx = new PG.BattleFx(this.stage ? this.stage.theme : this.kind === 'gym' ? 'gym:' + opts.gym.type : (opts.arena || 'grass'),
         { stadium: this.stadium, rng: this.rng });
+      this.atmosphere = new PG.BattleAtmosphere(opts.tod);   // thời tiết và ánh sáng theo giờ trên sân (chỉ để vẽ)
       this.obstacles = withArenaProps(this.fx.arenaKey, this.obstacles);
       this.debris = [];   // vật cản đã vỡ còn để lại đá vụn trên sàn
       if (this.stadium && !this.fx.arena.water && !this.obstacles.some(isSolid)) this.obstacles.push(...makeObstacles(this.rng, ['rock'], 2, this.obstacles));
@@ -730,6 +736,14 @@
       return false;
     }
 
+    // Morning Sun, Synthesis, Moonlight hồi theo giờ và thời tiết (TIME_HEALS); chiêu hồi máu khác luôn như nhau
+    healMultiplier(id) {
+      if (!TIME_HEALS[id]) return 1;
+      let multiplier = this.opts.tod && TIME_HEALS[id].includes(this.opts.tod.period) ? TIME_HEAL_BONUS : 1;
+      if (this.weather) multiplier *= this.weather.kind === 'sun' ? SUN_HEAL_MULT : DIM_WEATHER_HEAL_MULT;
+      return multiplier;
+    }
+
     // Lú lẫn: tự đánh vào mình bằng đòn Vật lý 40 sức không hệ, mất lượt ra chiêu như đã dùng chiêu
     hurtItself(f, mv) {
       const L = f.mon.level;
@@ -863,7 +877,7 @@
         }
         case 'heal': {
           this.healUses.set(f.mon.uid, (this.healUses.get(f.mon.uid) || 0) + 1);
-          const amt = Math.round(f.mon.maxHp * mv.amount);
+          const amt = Math.round(f.mon.maxHp * mv.amount * this.healMultiplier(id));
           f.mon.hp = Math.min(f.mon.maxHp, f.mon.hp + amt);
           this.floatText(f.x, f.y - 30, `+${amt}`, '#7fdc7f');
           break;
@@ -916,6 +930,8 @@
         scale *= WEATHER_RULES[this.weather.kind].power[mv.type] || 1;
         if (this.weather.kind === 'sand' && mv.special && target.mon.types.includes('rock')) scale /= SAND_ROCK_SPDEF;
       }
+      const period = this.opts.tod && this.opts.tod.period;
+      if (TIME_TYPES[period] && TIME_TYPES[period].includes(mv.type)) scale *= TIME_TYPE_BOOST;
       const eff = PG.effectiveness(mv.type, target.mon.types);
       const stab = attacker.mon.types.includes(mv.type) ? 1.5 : 1;
       const L = attacker.mon.level;
@@ -1250,6 +1266,7 @@
       if (this.cinematic) { this.cinematic.t -= dt; if (this.cinematic.t <= 0) this.cinematic = null; else dt *= 0.18; }
       this.time += dt;
       this.fx.update(dt);
+      this.atmosphere.update(dt, this.weather && this.weather.kind);
       for (const r of this.recalls) r.t += dt;
       this.recalls = this.recalls.filter(r => r.t < RECALL_T);
       if (this.pending) {
@@ -2029,6 +2046,7 @@
       this.drawTerrain(ctx, false);
       for (const s of this.strikes) fx.drawStrikeGround(ctx, s);
       this.drawHazards(ctx);
+      this.atmosphere.drawGround(ctx);
       fx.drawGhosts(ctx);
 
       this.drawTerrain(ctx, true);
@@ -2041,7 +2059,7 @@
       for (const s of this.strikes) fx.drawStrikeAir(ctx, s);
       fx.drawAnims(ctx);
       fx.drawParticles(ctx);
-      this.drawWeather(ctx);
+      this.atmosphere.drawAir(ctx, this.lightSources());
 
       fx.drawFlash(ctx);
       ctx.restore();
@@ -2127,7 +2145,7 @@
       this.drawTexts(ctx);
       ctx.restore();
       this.drawTrainerCalls(ctx, L, vw);
-      this.drawWeatherBadge(ctx, L, vw);
+      this.drawAtmosphereBadge(ctx, L, vw);
 
       if (this.cinematic) this.drawCinematic(ctx, vw, vh);
     }
@@ -2388,43 +2406,40 @@
 
     // Lời trainer hô tên chiêu như pbranked: chữ pixel trắng viền tối cạnh vai trainer, phía hướng ra sân.
     // Vẽ theo pixel màn hình và không tràn ra ngoài khung hình.
-    // Thời tiết phủ lên sân. Vị trí hạt tính từ số thứ tự và thời gian trận nên không cần lưu hạt; hiện dần lúc đầu, mờ dần giây cuối.
-    drawWeather(ctx) {
-      const weather = this.weather;
-      if (!weather) return;
-      const look = WEATHER_LOOK[weather.kind];
-      ctx.save();
-      ctx.globalAlpha = Math.min(1, weather.t, (WEATHER_SECONDS - weather.t) * 2);
-      ctx.fillStyle = look.tint;
-      ctx.fillRect(0, 0, ARENA_W, ARENA_H);
-      if (look.drops) {
-        const speed = Math.hypot(look.vx, look.vy), tailX = look.vx / speed * look.length, tailY = look.vy / speed * look.length;
-        const wrap = (value, size) => ((value % size) + size) % size;
-        ctx.strokeStyle = look.color; ctx.lineWidth = look.width; ctx.lineCap = 'round';
-        ctx.beginPath();
-        for (let i = 0; i < look.drops; i++) {
-          // hai số nguyên tố lớn rải điểm xuất phát của từng hạt khắp sân
-          const x = wrap(i * 7919 + this.time * look.vx, ARENA_W), y = wrap(i * 104729 + this.time * look.vy, ARENA_H);
-          ctx.moveTo(x, y); ctx.lineTo(x - tailX, y - tailY);
-        }
-        ctx.stroke();
-      }
-      ctx.restore();
+    // Chỗ còn sáng khi trời tối: quanh Pokémon trên sân và đạn đang bay
+    lightSources() {
+      const lights = [this.player, this.enemy].filter(f => !f.summon && !f.hidden).map(f => ({ x: f.x, y: f.y, r: FIGHTER_LIGHT_RADIUS }));
+      for (const pr of this.projectiles) lights.push({ x: pr.x, y: pr.y, r: PROJECTILE_LIGHT_RADIUS });
+      return lights;
     }
 
-    // Tên thời tiết và số giây còn lại, giữa mép trên sân (ngay dưới đồng hồ trận)
-    drawWeatherBadge(ctx, L, vw) {
-      const weather = this.weather;
-      if (!weather) return;
-      const rule = WEATHER_RULES[weather.kind], fontSize = Math.round(Math.max(CALL_MIN_FONT, CALL_FONT * L.scale));
-      const text = `${rule.label} ${Math.ceil(weather.t)}`;
-      const top = Math.max(L.y, this.hudInsets ? this.hudInsets.top : 0);
+    // Giữa mép trên sân, ngay dưới đồng hồ: thẻ giờ trong ngày (trận có giờ) và thẻ thời tiết có vạch thời gian còn lại
+    drawAtmosphereBadge(ctx, L, vw) {
+      const tod = this.opts.tod, weather = this.weather;
+      if (!tod && !weather) return;
+      const pills = [];
+      if (tod) pills.push({ text: tod.label.toUpperCase(), color: TIME_COLORS[tod.period] });
+      if (weather) {
+        const rule = WEATHER_RULES[weather.kind];
+        pills.push({ text: `${rule.label} ${Math.ceil(weather.t)}`, color: rule.color, share: weather.t / WEATHER_SECONDS });
+      }
+      const fontSize = Math.round(Math.max(BADGE_MIN_FONT, BADGE_FONT * L.scale));
+      const paddingX = fontSize * 0.8, height = fontSize * 2.2, gap = fontSize * 0.5;
       ctx.save();
       ctx.font = `${fontSize}px ${PIXEL_FONT}`;
-      ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-      ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(3, fontSize * 0.32); ctx.strokeStyle = '#120c10';
-      ctx.strokeText(text, vw / 2, top + fontSize * 0.6);
-      ctx.fillStyle = rule.color; ctx.fillText(text, vw / 2, top + fontSize * 0.6);
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      for (const pill of pills) pill.width = ctx.measureText(pill.text).width + paddingX * 2;
+      let x = vw / 2 - (pills.reduce((sum, pill) => sum + pill.width, 0) + gap * (pills.length - 1)) / 2;
+      const y = Math.max(L.y, this.hudInsets ? this.hudInsets.top : 0) + fontSize * 0.6;
+      for (const pill of pills) {
+        ctx.beginPath(); ctx.roundRect(x, y, pill.width, height, height * 0.3);
+        ctx.fillStyle = 'rgba(16,19,28,0.82)'; ctx.fill();
+        ctx.lineWidth = 1.5; ctx.strokeStyle = pill.color; ctx.globalAlpha = 0.7; ctx.stroke(); ctx.globalAlpha = 1;
+        ctx.fillStyle = pill.color;
+        ctx.fillText(pill.text, x + pill.width / 2, y + height / 2 + 1);
+        if (pill.share !== undefined) ctx.fillRect(x + paddingX, y + height - 4, (pill.width - paddingX * 2) * pill.share, 2);
+        x += pill.width + gap;
+      }
       ctx.restore();
     }
 

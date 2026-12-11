@@ -189,6 +189,9 @@
       protect: PG.t('Blocks every attack for 1s. Then it needs 7s before it works again, 3s more after each further use; switching out resets this.'),
       none: PG.t('Does nothing at all.'),
     }[m.kind]];
+    // Morning Sun, Synthesis, Moonlight hồi theo giờ và thời tiết (TIME_HEALS trong battle-engine.js)
+    const healTime = { morning_sun: PG.t('Heals more at dawn.'), synthesis: PG.t('Heals more during the day.'), moonlight: PG.t('Heals more at dusk and at night.') }[m.id];
+    if (healTime) lines.push(healTime, PG.t('Heals more in harsh sun, less in rain, sandstorm or hail.'));
     if (m.count > 1) lines.push(PG.t('Fires {count} shots at once.', { count: m.count }));
     if (m.drain) lines.push(PG.t('Heals the user by {percent}% of the damage dealt.', { percent: Math.round(m.drain * 100) }));
     if (m.recoil) lines.push(PG.t('The user takes {percent}% of the damage dealt.', { percent: Math.round(m.recoil * 100) }));
