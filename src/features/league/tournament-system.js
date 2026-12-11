@@ -9,7 +9,7 @@
   // 'Round of 64', 'Round of 32', ..., 'Quarter-finals', 'Semi-finals', 'Final'
   function roundNames(size) {
     const out = [];
-    for (let n = size; n >= 2; n /= 2) out.push(n === 2 ? 'Final' : n === 4 ? 'Semi-finals' : n === 8 ? 'Quarter-finals' : `Round of ${n}`);
+    for (let n = size; n >= 2; n /= 2) out.push(n === 2 ? PG.t('Final') : n === 4 ? PG.t('Semi-finals') : n === 8 ? PG.t('Quarter-finals') : PG.t('Round of {count}', { count: n }));
     return out;
   }
 

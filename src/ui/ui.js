@@ -1394,23 +1394,23 @@
       hud.innerHTML = `
         <div class="bh-top">
           <div class="bh-card" id="bh-player"></div>
-          <div class="bh-timer" id="bh-timer" role="timer" aria-label="Battle time">0:00</div>
+          <div class="bh-timer" id="bh-timer" role="timer" aria-label="${PG.t('Battle time')}">0:00</div>
           <div class="bh-card enemy" id="bh-enemy"></div>
         </div>
         <div class="bh-controls">
           <div class="bh-row">
             <div class="bh-bench" id="bh-bench"></div>
             <div class="bh-utils">
-              <button class="btn act mega-btn hidden" data-a="mega" aria-label="Mega Evolve" title="Mega Evolve (X): once per battle, when your Pokémon holds its Mega Stone"><span class="mega-ico"></span><span class="bh-label">Mega</span> <kbd>X</kbd></button>
-              ${battle.kind === 'wild' ? `<button class="btn act ball-btn" data-ball aria-label="Throw a ball, hold to change ball type" title="Throw a ball (Q). Hold to change ball type (B)"><img class="bicon" src="${ITEM_ICON_BASE}poke_ball.png" alt=""> <span class="bcount"></span> <kbd>Q</kbd><i class="cdfill"></i></button>` : ''}
-              ${battle.pvp ? '<button class="btn act" data-a="run" aria-label="Give up" title="Give up (R)"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><path d="M4 22v-7"/></svg> <span class="bh-label">Give up</span> <kbd>R</kbd></button>' : ''}
-              <button class="btn act bond-btn" data-a="bond" aria-label="Bond" title="Bond (G): fight as one and steer your Pokémon yourself. Off: it moves on its own and waits for your orders">◈ <span class="bond-label bh-label">Bond</span> <kbd>G</kbd></button>
+              <button class="btn act mega-btn hidden" data-a="mega" aria-label="${PG.t('Mega Evolve')}" title="${PG.t('Mega Evolve (X): once per battle, when your Pokémon holds its Mega Stone')}"><span class="mega-ico"></span><span class="bh-label">Mega</span> <kbd>X</kbd></button>
+              ${battle.kind === 'wild' ? `<button class="btn act ball-btn" data-ball aria-label="${PG.t('Throw a ball, hold to change ball type')}" title="${PG.t('Throw a ball (Q). Hold to change ball type (B)')}"><img class="bicon" src="${ITEM_ICON_BASE}poke_ball.png" alt=""> <span class="bcount"></span> <kbd>Q</kbd><i class="cdfill"></i></button>` : ''}
+              ${battle.pvp ? `<button class="btn act" data-a="run" aria-label="${PG.t('Give up')}" title="${PG.t('Give up (R)')}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><path d="M4 22v-7"/></svg> <span class="bh-label">${PG.t('Give up')}</span> <kbd>R</kbd></button>` : ''}
+              <button class="btn act bond-btn" data-a="bond" aria-label="${PG.t('Bond')}" title="${PG.t('Bond (G): fight as one and steer your Pokémon yourself. Off: it moves on its own and waits for your orders')}">◈ <span class="bond-label bh-label">${PG.t('Bond')}</span> <kbd>G</kbd></button>
             </div>
           </div>
           <div class="bh-moves" id="bh-moves"></div>
           <div class="bh-main">
-            <button class="btn act ult-btn" data-a="ult" aria-label="Ultimate" title="Ultimate (U), needs a full meter"><i class="ultfill"></i><span>★ <span class="bh-label">Ultimate</span></span> <kbd>U</kbd></button>
-            <button class="btn act" data-a="dodge" aria-label="Dodge" title="Dodge roll (Tab): you can't be hit while rolling">⤴ <span class="bh-label">Dodge</span> <kbd>Tab</kbd></button>
+            <button class="btn act ult-btn" data-a="ult" aria-label="${PG.t('Ultimate')}" title="${PG.t('Ultimate (U), needs a full meter')}"><i class="ultfill"></i><span>★ <span class="bh-label">${PG.t('Ultimate')}</span></span> <kbd>U</kbd></button>
+            <button class="btn act" data-a="dodge" aria-label="${PG.t('Dodge')}" title="${PG.t("Dodge roll (Tab): you can't be hit while rolling")}">⤴ <span class="bh-label">${PG.t('Dodge')}</span> <kbd>Tab</kbd></button>
           </div>
         </div>`;
       hud.querySelectorAll('[data-a]').forEach(b => {
@@ -1444,7 +1444,7 @@
     renderBench(battle) {
       const me = battle.me;
       $('#bh-bench').innerHTML = battle.teamOf(me.side).map((m, i) => m.fainted || m === me.mon ? '' :
-        `<button class="btn bench-btn" data-switch="${i}" aria-label="Switch to ${escapeHtml(m.name)}" title="Switch to ${escapeHtml(m.name)} · HP ${m.hp}/${m.maxHp}">${portraitImg(m.species, m)}<i class="bench-hp" style="width:${(m.hp / m.maxHp) * 100}%"></i></button>`).join('');
+        `<button class="btn bench-btn" data-switch="${i}" aria-label="${PG.t('Switch to {name}', { name: escapeHtml(m.name) })}" title="${PG.t('Switch to {name} · HP {hp}/{maxHp}', { name: escapeHtml(m.name), hp: m.hp, maxHp: m.maxHp })}">${portraitImg(m.species, m)}<i class="bench-hp" style="width:${(m.hp / m.maxHp) * 100}%"></i></button>`).join('');
     },
 
     renderMoveButtons(battle) {

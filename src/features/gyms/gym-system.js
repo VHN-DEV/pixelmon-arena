@@ -36,14 +36,14 @@
         '#....G........#',
         '#######_#######',
       ],
-      intro: ["Hey, champ in the making! Welcome to Pewter Gym.", "Brock trains rock-hard Pokémon. Water and Grass moves crack them open!", "His trainers guard the stone gate. Beat them both and it will roll aside."],
-      hint: ['Beat both trainers and the stone gate opens. Water and Grass moves work wonders here.'],
+      intro: [PG.t("Hey, champ in the making! Welcome to Pewter Gym."), PG.t("Brock trains rock-hard Pokémon. Water and Grass moves crack them open!"), PG.t("His trainers guard the stone gate. Beat them both and it will roll aside.")],
+      hint: [PG.t('Beat both trainers and the stone gate opens. Water and Grass moves work wonders here.')],
       trainers: [
-        { title: 'Camper', name: 'Liam', team: [['lairon', 10]], lines: ['Brock taught me that a rock never runs. Neither do I!'] },
-        { title: 'Hiker', name: 'Dan', team: [['graveler', 11], ['lairon', 11]], lines: ["I climbed every mountain around here. You're just a pebble!"] },
+        { title: 'Camper', name: 'Liam', team: [['lairon', 10]], lines: [PG.t('Brock taught me that a rock never runs. Neither do I!')] },
+        { title: 'Hiker', name: 'Dan', team: [['graveler', 11], ['lairon', 11]], lines: [PG.t("I climbed every mountain around here. You're just a pebble!")] },
       ],
-      leaderIntro: ["I'm Brock, Pewter's Gym Leader.", 'My rock-hard willpower is shown in my Pokémon. Show me what you’ve got!'],
-      leaderLose: ['I took you for granted... As proof of your victory, here is the Boulder Badge!'],
+      leaderIntro: [PG.t("I'm Brock, Pewter's Gym Leader."), PG.t('My rock-hard willpower is shown in my Pokémon. Show me what you’ve got!')],
+      leaderLose: [PG.t('I took you for granted... As proof of your victory, here is the Boulder Badge!')],
     },
     cerulean: {
       puzzle: 'valves', floor: ['#cfe6f5', '#c3ddef'], wall: '#3c7fb8',
@@ -61,15 +61,15 @@
         '#....G........#',
         '#######_#######',
       ],
-      intro: ['Welcome to Cerulean Gym! Misty fights from behind a flooded channel.', 'Turn the two valves on the far left and right to drain it.', 'Electric and Grass moves will make her Water Pokémon sweat.'],
-      hint: ['Both valves (left and right walls) must be open to drain the channel.'],
+      intro: [PG.t('Welcome to Cerulean Gym! Misty fights from behind a flooded channel.'), PG.t('Turn the two valves on the far left and right to drain it.'), PG.t('Electric and Grass moves will make her Water Pokémon sweat.')],
+      hint: [PG.t('Both valves (left and right walls) must be open to drain the channel.')],
       trainers: [
-        { title: 'Swimmer', name: 'Luis', team: [['magikarp', 16]], lines: ['Splash! You walked right into my lane!'] },
-        { title: 'Swimmer', name: 'Diana', team: [['luvdisc', 16], ['luvdisc', 17]], lines: ["Misty's the best swimmer around. I'm second best!"] },
-        { title: 'Picnicker', name: 'Ana', team: [['magikarp', 17]], lines: ['My Psyduck has a headache... and so will you!'] },
+        { title: 'Swimmer', name: 'Luis', team: [['magikarp', 16]], lines: [PG.t('Splash! You walked right into my lane!')] },
+        { title: 'Swimmer', name: 'Diana', team: [['luvdisc', 16], ['luvdisc', 17]], lines: [PG.t("Misty's the best swimmer around. I'm second best!")] },
+        { title: 'Picnicker', name: 'Ana', team: [['magikarp', 17]], lines: [PG.t('My Psyduck has a headache... and so will you!')] },
       ],
-      leaderIntro: ["So you drained my pool, huh? I'm Misty!", "My policy is an all-out offensive with Water-type Pokémon. Let's go!"],
-      leaderLose: ["Wow! You're too much! All right, you can have the Cascade Badge."],
+      leaderIntro: [PG.t("So you drained my pool, huh? I'm Misty!"), PG.t("My policy is an all-out offensive with Water-type Pokémon. Let's go!")],
+      leaderLose: [PG.t("Wow! You're too much! All right, you can have the Cascade Badge.")],
     },
     vermilion: {
       puzzle: 'trash', floor: ['#d9d6c8', '#cfccbd'], wall: '#5a5a62',
@@ -87,15 +87,15 @@
         '#....G........#',
         '#######_#######',
       ],
-      intro: ["Lt. Surge locked himself behind an electric barrier. Classic Surge.", 'He hid the two power switches in these trash cans. Search them!', 'Ground moves shrug off his Electric attacks completely.'],
-      hint: ['Two of the twelve trash cans hide switches. Find both to cut the power.'],
+      intro: [PG.t("Lt. Surge locked himself behind an electric barrier. Classic Surge."), PG.t('He hid the two power switches in these trash cans. Search them!'), PG.t('Ground moves shrug off his Electric attacks completely.')],
+      hint: [PG.t('Two of the twelve trash cans hide switches. Find both to cut the power.')],
       trainers: [
-        { title: 'Engineer', name: 'Bob', team: [['pikachu', 22], ['pikachu', 22]], lines: ['I wired this whole gym. Watch your step... ZAP!'] },
-        { title: 'Gentleman', name: 'Tucker', team: [['pikachu', 23]], lines: ['A true gentleman always carries a Pikachu.'] },
-        { title: 'Rocker', name: 'Luca', team: [['pikachu', 23], ['electabuzz', 24]], lines: ['Turn it up to eleven, baby!'] },
+        { title: 'Engineer', name: 'Bob', team: [['pikachu', 22], ['pikachu', 22]], lines: [PG.t('I wired this whole gym. Watch your step... ZAP!')] },
+        { title: 'Gentleman', name: 'Tucker', team: [['pikachu', 23]], lines: [PG.t('A true gentleman always carries a Pikachu.')] },
+        { title: 'Rocker', name: 'Luca', team: [['pikachu', 23], ['electabuzz', 24]], lines: [PG.t('Turn it up to eleven, baby!')] },
       ],
-      leaderIntro: ["Hey, kid! You found my switches? Not bad for a little twerp!", "I'm Lt. Surge! Electric Pokémon saved me during the war. They'll zap you just the same!"],
-      leaderLose: ["Whoa! You're the real deal, kid! Take the Thunder Badge!"],
+      leaderIntro: [PG.t("Hey, kid! You found my switches? Not bad for a little twerp!"), PG.t("I'm Lt. Surge! Electric Pokémon saved me during the war. They'll zap you just the same!")],
+      leaderLose: [PG.t("Whoa! You're the real deal, kid! Take the Thunder Badge!")],
     },
     celadon: {
       puzzle: 'none', floor: ['#cfe8c0', '#c4e0b4'], wall: '#4a7d3a',
@@ -113,14 +113,14 @@
         '#B...G.....B.B#',
         '#######_#######',
       ],
-      intro: ['Welcome to the Celadon Gym garden. Mind the hedges, they make a maze.', "Erika's Grass Pokémon wilt against Fire, Ice, Flying and Poison moves.", 'Beat her trainers and the flower gate before her will open.'],
-      hint: ['Find a way through the hedges and beat both trainers to open the flower gate.'],
+      intro: [PG.t('Welcome to the Celadon Gym garden. Mind the hedges, they make a maze.'), PG.t("Erika's Grass Pokémon wilt against Fire, Ice, Flying and Poison moves."), PG.t('Beat her trainers and the flower gate before her will open.')],
+      hint: [PG.t('Find a way through the hedges and beat both trainers to open the flower gate.')],
       trainers: [
-        { title: 'Beauty', name: 'Lola', team: [['wormadam', 27], ['bulbasaur', 27]], lines: ['Flowers are lovely, but their thorns hurt!'] },
-        { title: 'Lass', name: 'Kay', team: [['wormadam', 28], ['tropius', 28]], lines: ['Erika says a garden needs patience. I have none!'] },
+        { title: 'Beauty', name: 'Lola', team: [['wormadam', 27], ['bulbasaur', 27]], lines: [PG.t('Flowers are lovely, but their thorns hurt!')] },
+        { title: 'Lass', name: 'Kay', team: [['wormadam', 28], ['tropius', 28]], lines: [PG.t('Erika says a garden needs patience. I have none!')] },
       ],
-      leaderIntro: ['Hello... Lovely weather, isn’t it? I’m Erika.', 'I am a student of the art of flower arranging. Shall we?'],
-      leaderLose: ['Oh! I concede defeat. You are remarkably strong. Please take the Rainbow Badge.'],
+      leaderIntro: [PG.t('Hello... Lovely weather, isn’t it? I’m Erika.'), PG.t('I am a student of the art of flower arranging. Shall we?')],
+      leaderLose: [PG.t('Oh! I concede defeat. You are remarkably strong. Please take the Rainbow Badge.')],
     },
     fuchsia: {
       puzzle: 'invisible', floor: ['#d9cde3', '#cfc2da'], wall: '#5d3f72',
@@ -138,14 +138,14 @@
         '#.III.G...III.#',
         '#######_#######',
       ],
-      intro: ['Fuchsia Gym is full of invisible walls. Ninja stuff!', 'Bump into one and it shows itself. Feel your way to Koga.', 'Psychic and Ground moves hit his Poison Pokémon hard.'],
-      hint: ['The walls are invisible until you bump into them. Try the outer edges.'],
+      intro: [PG.t('Fuchsia Gym is full of invisible walls. Ninja stuff!'), PG.t('Bump into one and it shows itself. Feel your way to Koga.'), PG.t('Psychic and Ground moves hit his Poison Pokémon hard.')],
+      hint: [PG.t('The walls are invisible until you bump into them. Try the outer edges.')],
       trainers: [
-        { title: 'Juggler', name: 'Kirk', team: [['victreebel', 32], ['bulbasaur', 32]], lines: ['Now you see me, now you poison!'] },
-        { title: 'Tamer', name: 'Edgar', team: [['weezing', 33], ['toxtricity', 33]], lines: ['My snakes never miss a meal.'] },
+        { title: 'Juggler', name: 'Kirk', team: [['victreebel', 32], ['bulbasaur', 32]], lines: [PG.t('Now you see me, now you poison!')] },
+        { title: 'Tamer', name: 'Edgar', team: [['weezing', 33], ['toxtricity', 33]], lines: [PG.t('My snakes never miss a meal.')] },
       ],
-      leaderIntro: ['Fwahahaha! A mere child found the way through my walls?', 'I am Koga. Despair at my poison techniques!'],
-      leaderLose: ['Humph! You have proven your worth. Here, take the Soul Badge!'],
+      leaderIntro: [PG.t('Fwahahaha! A mere child found the way through my walls?'), PG.t('I am Koga. Despair at my poison techniques!')],
+      leaderLose: [PG.t('Humph! You have proven your worth. Here, take the Soul Badge!')],
     },
     saffron: {
       puzzle: 'teleport', floor: ['#ecd3e2', '#e4c8d9'], wall: '#7a3f66',
@@ -163,14 +163,14 @@
         '#....G........#',
         '#######_#######',
       ],
-      intro: ["Saffron Gym is a maze of warp pads. Sabrina sees everything that happens here.", 'Step on a glowing pad and you appear at its twin. Only one route reaches her.', 'Bug, Ghost and Dark-ish moves rattle her Psychic Pokémon.'],
-      hint: ['Each pad has a matching twin of the same colour. Explore the side rooms to find the route up.'],
+      intro: [PG.t("Saffron Gym is a maze of warp pads. Sabrina sees everything that happens here."), PG.t('Step on a glowing pad and you appear at its twin. Only one route reaches her.'), PG.t('Bug, Ghost and Dark-ish moves rattle her Psychic Pokémon.')],
+      hint: [PG.t('Each pad has a matching twin of the same colour. Explore the side rooms to find the route up.')],
       trainers: [
-        { title: 'Psychic', name: 'Johan', team: [['hypno', 37]], lines: ['I saw you coming three warps ago.'] },
-        { title: 'Channeler', name: 'Amy', team: [['dusclops', 37], ['wobbuffet', 37]], lines: ['The spirits whisper your name...'] },
+        { title: 'Psychic', name: 'Johan', team: [['hypno', 37]], lines: [PG.t('I saw you coming three warps ago.')] },
+        { title: 'Channeler', name: 'Amy', team: [['dusclops', 37], ['wobbuffet', 37]], lines: [PG.t('The spirits whisper your name...')] },
       ],
-      leaderIntro: ['I had a vision of your arrival.', 'I am Sabrina. I dislike fighting, but if you wish, I will show you my powers!'],
-      leaderLose: ["I'm shocked... but a loss is a loss. Take the Marsh Badge."],
+      leaderIntro: [PG.t('I had a vision of your arrival.'), PG.t('I am Sabrina. I dislike fighting, but if you wish, I will show you my powers!')],
+      leaderLose: [PG.t("I'm shocked... but a loss is a loss. Take the Marsh Badge.")],
     },
     cinnabar: {
       puzzle: 'quiz', floor: ['#ead0b8', '#e2c4aa'], wall: '#8a3a1c',
@@ -188,20 +188,20 @@
         '#....G........#',
         '#######_#######',
       ],
-      intro: ["Blaine is a hothead and a quizmaster. Answer his three statues to put out the fire wall.", 'Get one wrong and a trainer jumps out to fight you!', 'Water, Ground and Rock moves douse his Fire Pokémon.'],
-      hint: ['All three statues must be answered correctly to put out the fire wall.'],
+      intro: [PG.t("Blaine is a hothead and a quizmaster. Answer his three statues to put out the fire wall."), PG.t('Get one wrong and a trainer jumps out to fight you!'), PG.t('Water, Ground and Rock moves douse his Fire Pokémon.')],
+      hint: [PG.t('All three statues must be answered correctly to put out the fire wall.')],
       trainers: [
-        { title: 'Super Nerd', name: 'Erik', team: [['torkoal', 42], ['camerupt', 42]], lines: ['I memorised every answer! ...I think.'] },
-        { title: 'Burglar', name: 'Quinn', team: [['camerupt', 43], ['magmar', 43]], lines: ['Hand over your Badges... I mean, battle me!'] },
+        { title: 'Super Nerd', name: 'Erik', team: [['torkoal', 42], ['camerupt', 42]], lines: [PG.t('I memorised every answer! ...I think.')] },
+        { title: 'Burglar', name: 'Quinn', team: [['camerupt', 43], ['magmar', 43]], lines: [PG.t('Hand over your Badges... I mean, battle me!')] },
       ],
-      quizTrainer: { title: 'Burglar', name: 'Ramon', team: [['camerupt', 42], ['torkoal', 42]], lines: ['Wrong answer! Time to pay up!'] },
+      quizTrainer: { title: 'Burglar', name: 'Ramon', team: [['camerupt', 42], ['torkoal', 42]], lines: [PG.t('Wrong answer! Time to pay up!')] },
       quiz: [
-        { q: 'Which type is super effective against Fire?', options: ['Water', 'Grass', 'Ice'], answer: 0 },
-        { q: 'Which Pokémon evolves into Arcanine?', options: ['Ponyta', 'Growlithe', 'Vulpix'], answer: 1 },
-        { q: 'Fire moves are NOT very effective against which type?', options: ['Bug', 'Ice', 'Rock'], answer: 2 },
+        { q: PG.t('Which type is super effective against Fire?'), options: [PG.t('Water'), PG.t('Grass'), PG.t('Ice')], answer: 0 },
+        { q: PG.t('Which Pokémon evolves into Arcanine?'), options: ['Ponyta', 'Growlithe', 'Vulpix'], answer: 1 },
+        { q: PG.t('Fire moves are NOT very effective against which type?'), options: [PG.t('Bug'), PG.t('Ice'), PG.t('Rock')], answer: 2 },
       ],
-      leaderIntro: ['Hah! You answered my quiz? Then you have the brains. But do you have the fire?', "I am Blaine! Red-hot leader of Cinnabar Gym! You'd better have Burn Heal!"],
-      leaderLose: ['I have burned down to nothing! Not even ashes remain! You have earned the Volcano Badge!'],
+      leaderIntro: [PG.t('Hah! You answered my quiz? Then you have the brains. But do you have the fire?'), PG.t("I am Blaine! Red-hot leader of Cinnabar Gym! You'd better have Burn Heal!")],
+      leaderLose: [PG.t('I have burned down to nothing! Not even ashes remain! You have earned the Volcano Badge!')],
     },
     viridian: {
       puzzle: 'order', floor: ['#c9b894', '#bfae89'], wall: '#4a3b26',
@@ -219,18 +219,18 @@
         '#....G........#',
         '#######_#######',
       ],
-      intro: ['This is the Viridian Gym... the last one. Its leader is a mystery.', 'Three switches open the earth gate, but only in the right order. The notice board knows it.', 'Water, Grass and Ice moves bury his Ground Pokémon.'],
-      hint: ['Read the notice board in the corner, then press the switches in that order. A mistake resets them.'],
+      intro: [PG.t('This is the Viridian Gym... the last one. Its leader is a mystery.'), PG.t('Three switches open the earth gate, but only in the right order. The notice board knows it.'), PG.t('Water, Grass and Ice moves bury his Ground Pokémon.')],
+      hint: [PG.t('Read the notice board in the corner, then press the switches in that order. A mistake resets them.')],
       symbols: ['◆', '▲', '●'],      // switches in reading order (top-left first)
       order: [2, 0, 1],              // press ●, then ◆, then ▲
-      notice: 'Ground rules: ● comes first, then ◆, and ▲ last.',
+      notice: PG.t('Ground rules: ● comes first, then ◆, and ▲ last.'),
       trainers: [
-        { title: 'Cooltrainer', name: 'Yuji', team: [['golurk', 48], ['camerupt', 48]], lines: ['The boss is watching. I will not lose!'] },
-        { title: 'Black Belt', name: 'Kiyo', team: [['machoke', 49], ['onix', 48]], lines: ['Hyaaah! My fists are harder than the ground!'] },
-        { title: 'Cooltrainer', name: 'Warren', team: [['camerupt', 49], ['nidoqueen', 49]], lines: ['You made it this far? Impressive. It ends here.'] },
+        { title: 'Cooltrainer', name: 'Yuji', team: [['golurk', 48], ['camerupt', 48]], lines: [PG.t('The boss is watching. I will not lose!')] },
+        { title: 'Black Belt', name: 'Kiyo', team: [['machoke', 49], ['onix', 48]], lines: [PG.t('Hyaaah! My fists are harder than the ground!')] },
+        { title: 'Cooltrainer', name: 'Warren', team: [['camerupt', 49], ['nidoqueen', 49]], lines: [PG.t('You made it this far? Impressive. It ends here.')] },
       ],
-      leaderIntro: ['Fwahaha! Welcome to my hideout... I mean, my gym.', "I am Giovanni, the strongest Gym Leader of all. Now, let's see what you're made of!"],
-      leaderLose: ['Ha! That was a truly intense fight. You have won! As proof, here is the Earth Badge!'],
+      leaderIntro: [PG.t('Fwahaha! Welcome to my hideout... I mean, my gym.'), PG.t("I am Giovanni, the strongest Gym Leader of all. Now, let's see what you're made of!")],
+      leaderLose: [PG.t('Ha! That was a truly intense fight. You have won! As proof, here is the Earth Badge!')],
     },
   };
 
@@ -368,7 +368,7 @@
       this.cooldown = Math.max(0, this.cooldown - dt);
       this.flash = Math.max(0, this.flash - dt);
       if (this.busy) return;
-      if (!this.prog.introSeen) { this.prog.introSeen = true; this.run(() => say(this.plan.intro, 'Gym Guide')); return; }
+      if (!this.prog.introSeen) { this.prog.introSeen = true; this.run(() => say(this.plan.intro, PG.t('Gym Guide'))); return; }
       if (game.pendingGymLines) { const l = game.pendingGymLines; game.pendingGymLines = null; this.run(() => say(l, this.gym.leader)); return; }
 
       const I = PG.Input, p = this.p, a = I.axis();
@@ -413,13 +413,13 @@
     findNear() {
       const p = this.p, cands = [];
       const add = (pos, st) => { if (!pos) return; const d = Math.hypot((pos.x + 0.5) * TS - p.x, (pos.y + 0.5) * TS - p.y); if (d < TS * 1.4) cands.push({ d, ...st, x: pos.x, y: pos.y }); };
-      add(this.leader, { id: 'leader', icon: '🏅', label: `Talk to ${this.gym.leader}` });
-      add(this.guide, { id: 'guide', icon: '💬', label: 'Talk to the Gym Guide' });
-      add(this.noticeAt, { id: 'notice', icon: '📜', label: 'Read the notice board' });
+      add(this.leader, { id: 'leader', icon: '🏅', label: PG.t('Talk to {leader}', { leader: this.gym.leader }) });
+      add(this.guide, { id: 'guide', icon: '💬', label: PG.t('Talk to the Gym Guide') });
+      add(this.noticeAt, { id: 'notice', icon: '📜', label: PG.t('Read the notice board') });
       const pz = this.plan.puzzle;
       this.switches.forEach((s, i) => add(s, { id: 'switch', i, icon: pz === 'trash' ? '🗑️' : pz === 'valves' ? '🔧' : '🔘',
-        label: pz === 'trash' ? (this.plan.searchLabel || 'Search the trash can') : pz === 'valves' ? 'Turn the valve' : `Press the ${this.plan.symbols[i]} switch` }));
-      this.quizzes.forEach((q, i) => { if (!this.prog.quiz.includes(i)) add(q, { id: 'quiz', i, icon: '❓', label: 'Answer the quiz statue' }); });
+        label: pz === 'trash' ? (this.plan.searchLabel || PG.t('Search the trash can')) : pz === 'valves' ? PG.t('Turn the valve') : PG.t('Press the {symbol} switch', { symbol: this.plan.symbols[i] }) }));
+      this.quizzes.forEach((q, i) => { if (!this.prog.quiz.includes(i)) add(q, { id: 'quiz', i, icon: '❓', label: PG.t('Answer the quiz statue') }); });
       cands.sort((a, b) => a.d - b.d);
       return cands[0] || null;
     }
@@ -470,15 +470,15 @@
     use(st) {
       const g = this.game, plan = this.plan, pz = plan.puzzle, prog = this.prog;
       switch (st.id) {
-        case 'guide': this.run(() => say(prog.solved && this.trainersDone() ? ['The way is clear! Go show the leader what you can do.'] : plan.hint, 'Gym Guide')); break;
-        case 'notice': this.run(() => say([plan.notice], 'Notice board')); break;
+        case 'guide': this.run(() => say(prog.solved && this.trainersDone() ? [PG.t('The way is clear! Go show the leader what you can do.')] : plan.hint, PG.t('Gym Guide'))); break;
+        case 'notice': this.run(() => say([plan.notice], PG.t('Notice board'))); break;
         case 'leader':
           this.run(async () => {
             if (g.state.badges.includes(this.gym.id)) {
-              const pick = await choose(`You already have the ${this.gym.badge}. Want a rematch?`, ['Rematch!', 'Not now'], this.gym.leader);
+              const pick = await choose(PG.t('You already have the {badge}. Want a rematch?', { badge: this.gym.badge }), [PG.t('Rematch!'), PG.t('Not now')], this.gym.leader);
               if (pick !== 0) return;
             } else if (!this.trainersDone()) {
-              await say(['Not so fast! Defeat my gym trainers first, then we can talk.'], this.gym.leader); return;
+              await say([PG.t('Not so fast! Defeat my gym trainers first, then we can talk.')], this.gym.leader); return;
             } else await say(plan.leaderIntro, this.gym.leader);
             g.openGym(this.gymIndex);
           });
@@ -490,27 +490,27 @@
 
     async useSwitch(i) {
       const pz = this.plan.puzzle, prog = this.prog;
-      if (prog.solved && pz !== 'valves') { await say(['It has already done its job.']); return; }
+      if (prog.solved && pz !== 'valves') { await say([PG.t('It has already done its job.')]); return; }
       if (pz === 'valves') {
-        if (prog.on.includes(i)) { await say(['This valve is already open. Water is gushing out!']); return; }
+        if (prog.on.includes(i)) { await say([PG.t('This valve is already open. Water is gushing out!')]); return; }
         prog.on.push(i);
-        if (prog.on.length >= this.switches.length) { prog.solved = true; this.flash = 0.35; await say(['You turned the valve... The channel drains with a great WHOOSH! The way to Misty is open.']); }
-        else await say(['You turned the valve. The water level dropped a little... one more to go!']);
+        if (prog.on.length >= this.switches.length) { prog.solved = true; this.flash = 0.35; await say([PG.t('You turned the valve... The channel drains with a great WHOOSH! The way to Misty is open.')]); }
+        else await say([PG.t('You turned the valve. The water level dropped a little... one more to go!')]);
       } else if (pz === 'trash') {
         const which = prog.trash.indexOf(i);
-        if (which < 0 || prog.found.includes(i)) { await say([prog.found.includes(i) ? 'You already flipped this switch.' : "Nope! There's only trash here."]); return; }
+        if (which < 0 || prog.found.includes(i)) { await say([prog.found.includes(i) ? PG.t('You already flipped this switch.') : PG.t("Nope! There's only trash here.")]); return; }
         prog.found.push(i);
-        if (prog.found.length >= 2) { prog.solved = true; this.flash = 0.35; await say(['There\'s a switch under the trash! You pressed it... The second electric lock opened. The barrier is down!']); }
-        else await say(["There's a switch under the trash! You pressed it. The first electric lock opened! Find the other one."]);
+        if (prog.found.length >= 2) { prog.solved = true; this.flash = 0.35; await say([PG.t("There's a switch under the trash! You pressed it... The second electric lock opened. The barrier is down!")]); }
+        else await say([PG.t("There's a switch under the trash! You pressed it. The first electric lock opened! Find the other one.")]);
       } else if (pz === 'order') {
         const want = this.plan.order[prog.seq.length];
         if (i === want) {
           prog.seq.push(i);
-          if (prog.seq.length >= this.plan.order.length) { prog.solved = true; this.flash = 0.35; await say([`You pressed ${this.plan.symbols[i]}... The ground rumbles and the earth gate sinks away!`]); }
-          else await say([`You pressed ${this.plan.symbols[i]}. Click! Something moved deep underground.`]);
+          if (prog.seq.length >= this.plan.order.length) { prog.solved = true; this.flash = 0.35; await say([PG.t('You pressed {symbol}... The ground rumbles and the earth gate sinks away!', { symbol: this.plan.symbols[i] })]); }
+          else await say([PG.t('You pressed {symbol}. Click! Something moved deep underground.', { symbol: this.plan.symbols[i] })]);
         } else {
           prog.seq = [];
-          await say([`You pressed ${this.plan.symbols[i]}... BZZT! Wrong order. All the switches reset.`]);
+          await say([PG.t('You pressed {symbol}... BZZT! Wrong order. All the switches reset.', { symbol: this.plan.symbols[i] })]);
         }
       }
       this.game.save();
@@ -518,16 +518,16 @@
 
     async useQuiz(i) {
       const q = this.plan.quiz[i];
-      const pick = await choose(q.q, q.options, 'Quiz statue');
+      const pick = await choose(q.q, q.options, PG.t('Quiz statue'));
       if (pick === q.answer) {
         this.prog.quiz.push(i);
         const left = this.plan.quiz.length - this.prog.quiz.length;
-        if (!left) { this.prog.solved = true; this.flash = 0.35; await say(['Correct! The fire wall flickers... and goes out! The way to Blaine is open.']); }
-        else await say([`Correct! ${left} statue${left > 1 ? 's' : ''} left.`]);
+        if (!left) { this.prog.solved = true; this.flash = 0.35; await say([PG.t('Correct! The fire wall flickers... and goes out! The way to Blaine is open.')]); }
+        else await say([left === 1 ? PG.t('Correct! {count} statue left.', { count: left }) : PG.t('Correct! {count} statues left.', { count: left })]);
         this.game.save();
       } else {
         const t = this.plan.quizTrainer;
-        await say(['Wrong answer!', ...t.lines], `${t.title} ${t.name}`);
+        await say([PG.t('Wrong answer!'), ...t.lines], `${t.title} ${t.name}`);
         if (!this.game.startGymTrainerBattle(this, t, -1)) this.cooldown = 3;
       }
     }
@@ -571,7 +571,7 @@
           }
           case '_':
             ctx.fillStyle = type; ctx.fillRect(px + 2, py + 6, TS - 4, TS - 6);
-            ctx.fillStyle = '#fff'; ctx.font = 'bold 10px system-ui'; ctx.textAlign = 'center'; ctx.fillText('EXIT', px + TS / 2, py + TS / 2 + 6);
+            ctx.fillStyle = '#fff'; ctx.font = 'bold 10px system-ui'; ctx.textAlign = 'center'; ctx.fillText(PG.t('EXIT'), px + TS / 2, py + TS / 2 + 6);
             break;
           case 'R': rock(ctx, px, py); break;
           case 'M':
@@ -727,9 +727,10 @@
     // little checklist in the corner: trainers beaten, challenge solved
     drawProgress(ctx) {
       const plan = this.plan, prog = this.prog;
-      const items = [`Trainers ${prog.beaten.filter(i => i >= 0).length}/${plan.trainers.length}`];
-      const goal = { valves: `Valves ${prog.on.length}/${this.switches.length}`, trash: `Switches ${prog.found.length}/2`, quiz: `Quiz ${prog.quiz.length}/${plan.quiz && plan.quiz.length}`,
-        order: `Switch order ${prog.solved ? 'solved' : prog.seq.length + '/3'}` }[plan.puzzle];
+      const items = [PG.t('Trainers {done}/{total}', { done: prog.beaten.filter(i => i >= 0).length, total: plan.trainers.length })];
+      const goal = { valves: PG.t('Valves {done}/{total}', { done: prog.on.length, total: this.switches.length }), trash: PG.t('Switches {done}/2', { done: prog.found.length }),
+        quiz: PG.t('Quiz {done}/{total}', { done: prog.quiz.length, total: plan.quiz && plan.quiz.length }),
+        order: prog.solved ? PG.t('Switch order solved') : PG.t('Switch order {done}/3', { done: prog.seq.length }) }[plan.puzzle];
       if (goal) items.push(goal);
       ctx.font = 'bold 11px system-ui'; ctx.textAlign = 'left';
       const w = Math.max(...items.map(s => ctx.measureText(s).width)) + 30;
