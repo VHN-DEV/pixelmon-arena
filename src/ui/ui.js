@@ -1361,48 +1361,57 @@
       hud.innerHTML = `
         <div class="bh-top">
           <div class="bh-card" id="bh-player"></div>
+          <div class="bh-timer" id="bh-timer" role="timer" aria-label="Battle time">0:00</div>
           <div class="bh-card enemy" id="bh-enemy"></div>
         </div>
         <div class="bh-controls">
-          <div class="bh-fight">
-            <button class="btn act ult-btn" data-a="ult" aria-label="Ultimate" title="Ultimate (U), needs a full meter"><i class="ultfill"></i><span>★ <span class="bh-label">Ultimate</span></span> <kbd>U</kbd></button>
-            <button class="btn act" data-a="dodge" aria-label="Dodge" title="Dodge roll (Tab): you can't be hit while rolling">⤴ <span class="bh-label">Dodge</span> <kbd>Tab</kbd></button>
-            <button class="btn act mega-btn hidden" data-a="mega" aria-label="Mega Evolve" title="Mega Evolve (X): once per battle, when your Pokémon holds its Mega Stone"><span class="mega-ico"></span><span class="bh-label">Mega</span> <kbd>X</kbd></button>
-            <button class="btn act bond-btn" data-a="bond" aria-label="Bond" title="Bond (G): fight as one and steer your Pokémon yourself. Off: it moves on its own and waits for your orders">◈ <span class="bond-label bh-label">Bond</span> <kbd>G</kbd></button>
+          <div class="bh-row">
+            <div class="bh-bench" id="bh-bench"></div>
+            <div class="bh-utils">
+              <button class="btn act mega-btn hidden" data-a="mega" aria-label="Mega Evolve" title="Mega Evolve (X): once per battle, when your Pokémon holds its Mega Stone"><span class="mega-ico"></span><span class="bh-label">Mega</span> <kbd>X</kbd></button>
+              ${battle.kind === 'wild' ? `<button class="btn act ball-btn" data-ball aria-label="Throw a ball, hold to change ball type" title="Throw a ball (Q). Hold to change ball type (B)"><img class="bicon" src="${ITEM_ICON_BASE}poke_ball.png" alt=""> <span class="bcount"></span> <kbd>Q</kbd><i class="cdfill"></i></button>` : ''}
+              ${battle.pvp ? '<button class="btn act" data-a="run" aria-label="Give up" title="Give up (R)"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><path d="M4 22v-7"/></svg> <span class="bh-label">Give up</span> <kbd>R</kbd></button>' : ''}
+              <button class="btn act bond-btn" data-a="bond" aria-label="Bond" title="Bond (G): fight as one and steer your Pokémon yourself. Off: it moves on its own and waits for your orders">◈ <span class="bond-label bh-label">Bond</span> <kbd>G</kbd></button>
+            </div>
           </div>
           <div class="bh-moves" id="bh-moves"></div>
-          <div class="bh-actions">
-            ${battle.kind === 'wild' ? `<div class="ball-row"><button class="btn act ball-btn" data-ball aria-label="Throw a ball, hold to change ball type" title="Throw a ball (Q). Hold to change ball type (B)"><img class="bicon" src="${ITEM_ICON_BASE}poke_ball.png" alt=""> <span class="bcount"></span> <kbd>Q</kbd><i class="cdfill"></i></button></div>` : ''}
-            <button class="btn act" data-a="switch" aria-label="Switch Pokémon" title="Switch Pokémon (E)">⇄ <span class="bh-label">Switch</span> <kbd>E</kbd></button>
-            ${battle.pvp ? '<button class="btn act" data-a="run" aria-label="Give up" title="Give up (R)"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><path d="M4 22v-7"/></svg> <span class="bh-label">Give up</span> <kbd>R</kbd></button>' : ''}
+          <div class="bh-main">
+            <button class="btn act ult-btn" data-a="ult" aria-label="Ultimate" title="Ultimate (U), needs a full meter"><i class="ultfill"></i><span>★ <span class="bh-label">Ultimate</span></span> <kbd>U</kbd></button>
+            <button class="btn act" data-a="dodge" aria-label="Dodge" title="Dodge roll (Tab): you can't be hit while rolling">⤴ <span class="bh-label">Dodge</span> <kbd>Tab</kbd></button>
           </div>
-          <button class="btn bh-more" aria-label="More actions" aria-expanded="false">⋯</button>
         </div>`;
-      // Nút ⋯ (chỉ hiện khi cầm dọc, xem main.css) mở danh sách Bond, Switch
-      const controls = hud.querySelector('.bh-controls'), more = hud.querySelector('.bh-more');
-      const setMoreOpen = (open) => { controls.classList.toggle('more-open', open); more.setAttribute('aria-expanded', open); };
-      more.addEventListener('pointerdown', (ev) => { ev.preventDefault(); ev.stopPropagation(); setMoreOpen(!controls.classList.contains('more-open')); });
       hud.querySelectorAll('[data-a]').forEach(b => {
-        b.addEventListener('pointerdown', (ev) => {
-          ev.preventDefault(); ev.stopPropagation(); PG.Input.trigger(b.dataset.a);
-          setMoreOpen(false);
-        });
+        b.addEventListener('pointerdown', (ev) => { ev.preventDefault(); ev.stopPropagation(); PG.Input.trigger(b.dataset.a); });
       });
       // Poké Ball: chạm để ném, nhấn giữ để đổi loại bóng (thay cho nút ⇅ riêng). Giữ con trỏ để nhả ngoài nút vẫn nhận pointerup.
       const ballBtn = hud.querySelector('.ball-btn');
       if (ballBtn) {
         let holdTimer = null;
         ballBtn.addEventListener('pointerdown', (ev) => {
-          ev.preventDefault(); ev.stopPropagation(); setMoreOpen(false);
+          ev.preventDefault(); ev.stopPropagation();
           try { ballBtn.setPointerCapture(ev.pointerId); } catch (e) { /* ignore */ }
           holdTimer = setTimeout(() => { holdTimer = null; PG.Input.trigger('ballnext'); }, BALL_HOLD_MS);
         });
         ballBtn.addEventListener('pointerup', () => { if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; PG.Input.trigger('ball'); } });
         ballBtn.addEventListener('pointercancel', () => { clearTimeout(holdTimer); holdTimer = null; });
       }
+      // Đổi nhanh: chạm ảnh một con trong hàng là đổi luôn, trận không dừng chờ chọn như bảng đổi (phím E)
+      $('#bh-bench').addEventListener('pointerdown', (ev) => {
+        const b = ev.target.closest('[data-switch]');
+        if (!b) return;
+        ev.preventDefault(); ev.stopPropagation(); PG.Battle.requestSwitch(+b.dataset.switch);
+      });
       hud.querySelectorAll('[data-hold]').forEach(b => this.holdButton(b, b.dataset.hold));
       this.battleRefs = { monUid: null, enemyUid: null };
       this.updateBattleHud(battle);
+    },
+
+    // Hàng đổi nhanh: mỗi con còn đánh được (trừ con đang ở sân) là một nút ảnh, vạch dưới là máu còn lại.
+    // Không còn con nào để đổi thì hàng trống và CSS ẩn đi. Dựng lại khi con trên sân đổi (đổi, ngất, lên cấp).
+    renderBench(battle) {
+      const me = battle.me;
+      $('#bh-bench').innerHTML = battle.teamOf(me.side).map((m, i) => m.fainted || m === me.mon ? '' :
+        `<button class="btn bench-btn" data-switch="${i}" aria-label="Switch to ${escapeHtml(m.name)}" title="Switch to ${escapeHtml(m.name)} · HP ${m.hp}/${m.maxHp}">${portraitImg(m.species, m)}<i class="bench-hp" style="width:${(m.hp / m.maxHp) * 100}%"></i></button>`).join('');
     },
 
     renderMoveButtons(battle) {
@@ -1473,6 +1482,7 @@
         $('#bh-player').innerHTML = this.fighterCard(battle, p);
         r.lastHp = null;
         this.renderMoveButtons(battle);
+        this.renderBench(battle);
       }
       if (r.enemyUid !== e.mon.uid) {
         r.enemyUid = e.mon.uid;
@@ -1506,6 +1516,10 @@
         card.querySelector('.cdbar').classList.toggle('ready', f.cd <= 0);
       }
       $('#battle-hud').classList.toggle('danger', !p.mon.fainted && p.mon.hp / p.mon.maxHp <= 0.25);
+      // đồng hồ trận: thời gian đã đánh theo giờ của trận (tạm dừng thì đứng yên), tính từ lúc hết màn mở đầu VS
+      if (r.fightStart == null && battle.introT <= 0) r.fightStart = battle.time;
+      const secs = r.fightStart == null ? 0 : Math.floor(battle.time - r.fightStart);
+      if (r.clock !== secs) { r.clock = secs; $('#bh-timer').textContent = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`; }
       // đấu với bạn: trận đứng chờ khi lệnh của bạn chưa tới (mạng chậm, bạn chuyển sang app khác)
       $('#battle-hud').classList.toggle('pvp-waiting', !!battle.opts.lockstep && battle.opts.lockstep.isWaiting());
       for (const [f, id] of [[p, '#bh-player'], [e, '#bh-enemy']]) {

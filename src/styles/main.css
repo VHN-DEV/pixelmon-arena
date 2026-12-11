@@ -206,6 +206,10 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
   position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "portrait body" "face body" "face team";
   column-gap: 10px; row-gap: 6px; align-items: start; width: min(32vw, 400px); }
 .bh-card.enemy { --side-color: #fff; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "body portrait" "body face" "team face"; text-align: right; }
+/* đồng hồ trận ở giữa hai thẻ: thời gian đã đánh (trận không giới hạn giờ) */
+.bh-timer { flex: none; align-self: flex-start; min-width: 64px; padding: 5px 10px 6px; border-radius: 10px;
+  background: rgba(16,19,28,0.78); border: 1px solid rgba(255,255,255,0.14); box-shadow: 0 3px 0 rgba(0,0,0,0.3);
+  color: #fff; font: 900 28px/1 var(--font-title); text-align: center; font-variant-numeric: tabular-nums; }
 
 /* ảnh Pokémon vuông trên nền màu hệ chính; ảnh huấn luyện viên nằm thẳng bên dưới */
 .bh-portrait { grid-area: portrait; width: 72px; height: 72px; border-radius: 10px; overflow: hidden; display: grid; place-items: center;
@@ -309,9 +313,8 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
 .mv-eff.none { background: #3a3a3a; color: #ff8a80; }
 
 .bh-controls { position: absolute; right: max(10px, env(safe-area-inset-right)); bottom: max(10px, env(safe-area-inset-bottom));
-  display: flex; gap: 6px; align-items: flex-end; pointer-events: auto; }
+  pointer-events: auto; }
 /* Nút chiêu dạng thẻ hai dòng: tên + hiệu quả hệ + phím; loại chiêu + sức mạnh/hệ + PP */
-.bh-moves { display: grid; grid-template-columns: repeat(2, 150px); gap: 5px; }
 .move-btn { position: relative; overflow: hidden; font: inherit; color: #fff; text-align: left; cursor: pointer;
   background: radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--c) 85%, #fff) 0%, var(--c) 35%, color-mix(in srgb, var(--c) 45%, #000) 100%);
   border: 1.5px solid color-mix(in srgb, var(--c) 50%, #fff); border-radius: 10px; padding: 6px 8px 7px; display: flex; flex-direction: column; gap: 3px;
@@ -329,91 +332,79 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
 .move-btn kbd { flex: none; margin: 0; font-size: 9px; padding: 0 4px; }
 .move-btn.cooling { filter: saturate(0.35) brightness(0.85); }
 .cdfill { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: rgba(0,0,0,0.55); pointer-events: none; }
-/* Ngoài 4 chiêu, các nút chỉ có icon tròn cho gọn: tên đầy đủ nằm ở title/aria-label, chữ .bh-label chỉ hiện trong
-   menu ⋯ khi cầm dọc. Mỗi cụm tối đa 2 cột (★ ⤴ / ◈ Mega bên trái, ● ⇄ bên phải) để cao vừa 2 hàng chiêu. */
-.bh-controls { --round: 46px; }
-.bh-fight, .bh-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; max-width: calc(var(--round) * 2 + 6px); }
-.ball-row { display: contents; }
-.bh-fight .btn, .bh-actions .btn { position: relative; overflow: hidden; width: var(--round); height: var(--round); padding: 0;
-  border-radius: 50%; display: grid; place-items: center; align-content: center; font-size: 19px; line-height: 1; touch-action: none; }
+/* Cụm nút trận đấu, một lưới cho mọi màn hình: hàng trên nhỏ gồm ảnh đổi nhanh (trái) và Mega / Poké Ball / bỏ cuộc /
+   Bond (phải); dưới là 4 chiêu 2×2 và cột ★ ⤴ cao đúng bằng một hàng chiêu. Mọi nút là ô bo góc như nút chiêu nên
+   thẳng hàng. Chỉ có kích cỡ đổi theo màn hình: --move-w bề ngang nút chiêu, --unit chiều cao hàng chiêu, --mini nút nhỏ.
+   Cột có bề ngang cố định nên khung không nới ra che vùng điều khiển trên sân (khung này nhận chạm). */
+.bh-controls { --move-w: 150px; --unit: 50px; --mini: 38px; display: grid; gap: 6px;
+  grid-template-columns: var(--move-w) var(--move-w) var(--unit); grid-template-areas: "row row row" "moves moves main"; }
+.bh-row { grid-area: row; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 6px; }
+.bh-bench, .bh-utils { display: flex; gap: 6px; }
+.bh-utils { margin-left: auto; }
+.bh-moves { grid-area: moves; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: var(--unit); gap: 6px; }
+.bh-moves .move-btn { justify-content: center; }
+.bh-main { grid-area: main; display: grid; grid-auto-rows: var(--unit); gap: 6px; }
+.bh-main .btn, .bh-utils .btn, .bench-btn { position: relative; overflow: hidden; margin: 0; padding: 0; border-radius: 10px;
+  display: grid; place-items: center; align-content: center; line-height: 1; touch-action: none; }
+.bh-main .btn { width: var(--unit); height: var(--unit); font-size: 20px; }
+.bh-utils .btn, .bench-btn { width: var(--mini); height: var(--mini); font-size: 16px; }
 .bh-label { display: none; }
 /* phím tắt (chỉ máy tính) nằm nhỏ ở đáy nút; nút bóng dùng chỗ đó cho số bóng còn lại */
-.bh-fight .btn kbd, .bh-actions .btn kbd { position: absolute; left: 50%; bottom: 3px; transform: translateX(-50%); margin: 0; padding: 0 3px; font-size: 8px; line-height: 10px; }
-.bh-actions .ball-btn kbd { display: none; }
-.ball-btn .bcount { font-size: 10px; font-weight: 800; line-height: 1; }
+.bh-main .btn kbd, .bh-utils .btn kbd { position: absolute; left: 50%; bottom: 2px; transform: translateX(-50%); margin: 0; padding: 0 3px; font-size: 8px; line-height: 10px; }
+.bh-utils .ball-btn kbd { display: none; }
+.ball-btn .bicon { width: 20px; height: 20px; }
+.ball-btn .bcount { font-size: 9px; font-weight: 800; line-height: 1; }
+.bh-utils .mega-btn .item-icon.inline { margin: 0; }
+/* ảnh đổi nhanh (renderBench): chạm là đổi, vạch dưới là máu còn lại */
+.bh-bench:empty { display: none; }
+.bench-btn img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.bench-hp { position: absolute; left: 0; bottom: 0; height: 3px; background: #4cd964; }
 /* màn cảm ứng không có bàn phím: bỏ gợi ý phím cho gọn */
 @media (pointer: coarse) { #battle-hud kbd { display: none; } }
-/* Nút nhắc xoay ngang (battle-landscape.js): chỉ hiện khi đang trong trận trên điện thoại cầm dọc.
-   Sân đấu cầm dọc nằm giữa màn hình: mặt sân cao chừng 63% bề ngang (mép dưới ở 50% + 31.5vw), sân vận động có thêm
-   dải khán đài chừng 11vw ở mỗi đầu. Nút nằm ngay dưới mặt sân, tức trên khán đài dưới, vì phía trên đã có hai thẻ. */
-.rotate-hint { display: none; }
-@media (pointer: coarse) and (orientation: portrait) {
-  #battle-hud:not(.hidden) + .rotate-hint {
-    display: flex; align-items: center; gap: 6px; position: fixed; left: 50%; top: calc(50% + 32.5vw); z-index: 4;   /* dưới #battle-hud (5) để menu ⋯ mở ra không bị che */
-    transform: translateX(-50%); white-space: nowrap; padding: 6px 12px; border-radius: 999px;
-    background: var(--panel); border: 1px solid rgba(255,255,255,0.15); color: #fff; font: 600 12px system-ui, sans-serif;
-  }
-  .rotate-hint span { font-size: 16px; color: var(--accent); }
-}
 @media (max-width: 640px), (max-height: 450px) {
-  .bh-controls { --round: 42px; }
-  .bh-moves { grid-template-columns: repeat(2, 128px); }
+  .bh-controls { --move-w: 128px; --unit: 46px; --mini: 36px; }
   .move-btn b { font-size: 12px; }
   .mv-type { display: none; }
 }
 
 @media (max-width: 640px) {
-  .bh-actions kbd, .move-btn kbd { display: none; }
+  .bh-utils kbd, .move-btn kbd { display: none; }
   .slot { width: 50px; }
   .slot img { width: 36px; height: 36px; }
   .slot kbd { display: none; }
   .party-bar { gap: 4px; padding: 4px; left: auto; right: max(8px, env(safe-area-inset-right)); transform: none; }
   .moves { grid-template-columns: 1fr; }
 }
-/* Điện thoại cầm dọc: xếp hết nút một dòng thì lẹm ra mép trái, xếp nhiều hàng thì rối. Chỉ để nút đánh chính:
-   4 chiêu lưới 2×2, cạnh đó Ultimate và Dodge tròn, phía trên là Poké Ball / Mega và nút ⋯. Bond, Switch, Run và
-   đổi loại bóng gom vào ⋯, mở ra thành danh sách nổi phía trên. Các khung con dùng display: contents để từng nút
-   thành ô của lưới chung, nhờ vậy giữ nguyên HTML mà màn ngang và máy tính đang dùng. */
-.bh-more { display: none; }
+/* Điện thoại cầm dọc: cùng lưới nút như màn ngang, chỉ trải hết bề ngang và to hơn cho dễ bấm. */
 @media (max-width: 640px) and (orientation: portrait) {
-  /* Hai thẻ cạnh nhau chỉ rộng 44vw nên tên bị cắt, nhãn hệ rớt dòng, trong khi phía trên sân còn thừa chỗ:
-     xếp chồng hai thẻ, mỗi thẻ hết bề ngang. Bỏ thanh trùng với nút: thanh mệt (nút chiêu đã có lớp phủ hồi chiêu)
-     và thanh nộ của mình (nút ★ đã có vòng nạp). */
-  #battle-hud .bh-top { flex-direction: column; gap: 8px; }
-  #battle-hud .bh-card { width: 100%; }
+  /* Hai thẻ cạnh nhau như màn ngang, chia đều chỗ hai bên đồng hồ (mỗi thẻ ~157px trên máy 390px).
+     Tên dài nhất (CRABOMINABLE, 98px ở cỡ 14) cần cả hàng tên nên cấp độ chuyển thành nhãn đè đáy ảnh Pokémon,
+     hàng bóng + tên người cầm quân trải hết bề ngang thẻ bên dưới. Bỏ thanh trùng với nút: thanh mệt
+     (nút chiêu đã có lớp phủ hồi chiêu) và thanh nộ của mình (nút ★ đã có vòng nạp). */
+  #battle-hud .bh-top { gap: 6px; }
+  #battle-hud .bh-card { flex: 1 1 0; width: auto; min-width: 0; column-gap: 5px;
+    grid-template-areas: "portrait body" "face body" "team team"; }
+  #battle-hud .bh-card.enemy { grid-template-areas: "body portrait" "body face" "team team"; }
+  #battle-hud .bh-portrait, #battle-hud .bh-portrait img { width: 36px; height: 36px; }
+  #battle-hud .bh-trainer-face { width: 26px; height: 26px; }
+  #battle-hud .bh-name { gap: 3px; }
+  #battle-hud .bh-name b { font-size: 14px; }
+  #battle-hud .bh-name .gender { font-size: 12px; }
+  #battle-hud .bh-name .shiny-mark { font-size: 11px; }
+  #battle-hud .bh-lv { position: absolute; top: 26px; left: 2px; width: 32px; border-radius: 0 0 6px 6px;
+    background: rgba(16,19,28,0.85); font-size: 8px; line-height: 8px; text-align: center; }
+  #battle-hud .bh-card.enemy .bh-lv { left: auto; right: 2px; }
+  #battle-hud .bh-card .type, #battle-hud .bh-card .chip { font-size: 7.5px; padding: 0 4px; }
+  #battle-hud .bh-balls { gap: 2px; }
+  #battle-hud .team-ball { width: 10px; height: 10px; }
+  #battle-hud .bh-owner { font-size: 11px; }
   #battle-hud .bh-card .bar.cd, #battle-hud #bh-player .bar.meter { display: none; }
-  #battle-hud .bh-controls { --round: 52px; left: max(10px, env(safe-area-inset-left)); display: grid; gap: 6px; align-items: center;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto auto var(--round); }   /* cột 3, 4 vừa khít nút Mega và bóng */
-  #battle-hud .bh-controls .bh-fight, #battle-hud .bh-actions, #battle-hud .ball-row { display: contents; }
-  #battle-hud .bh-moves { grid-column: 1 / 5; grid-row: 2 / 4; align-self: stretch; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  #battle-hud .bh-controls .ult-btn, #battle-hud .bh-controls [data-a="dodge"] { grid-column: 5; width: var(--round); height: var(--round); padding: 0;
-    border-radius: 50%; text-align: center; font-size: 22px; }
-  #battle-hud .bh-controls .ult-btn { grid-row: 2; }
-  #battle-hud .bh-controls [data-a="dodge"] { grid-row: 3; }
-  #battle-hud .bh-label { display: none; }
-  #battle-hud .bh-controls .mega-btn { grid-row: 1; grid-column: 3; width: 44px; height: 44px; }
-  #battle-hud .bh-controls .ball-btn { grid-row: 1; grid-column: 4; width: 44px; height: 44px; }
-  #battle-hud .bh-more { display: block; grid-row: 1; grid-column: 5; justify-self: center; width: 44px; height: 44px; padding: 0;
-    border-radius: 50%; font-size: 20px; line-height: 1; pointer-events: auto; touch-action: none; }
-  /* Bond đang bật thì nút ⋯ sáng xanh, để vẫn thấy trạng thái khi menu đóng */
-  #battle-hud .bh-controls:has(.bond-btn.on) .bh-more { box-shadow: 0 0 0 2px #5ec8ff, 0 0 12px rgba(94,200,255,0.8); }
-  #battle-hud .more-open .bh-more { background: var(--accent); color: #1a1a1a; }
-  /* Mục trong ⋯: ẩn đến khi mở, rồi xếp chồng ở góc phải ngay trên cụm nút: Switch, Bond, rồi nút Run
-     (đấu với bạn dùng nó để bỏ cuộc), theo thứ tự cố định này nên luôn liền nhau. */
-  #battle-hud .bh-controls .bond-btn, #battle-hud .bh-actions > .btn { display: none; }
-  #battle-hud .more-open .bond-btn, #battle-hud .more-open .bh-actions > .btn { display: block; position: absolute; right: 0;
-    width: 140px; height: auto; padding: 10px 16px; font-size: 13px; text-align: left; border-radius: 12px;
-    box-shadow: 0 6px 18px rgba(0,0,0,0.5); }
-  #battle-hud .more-open [data-a="switch"] { bottom: calc(100% + 8px); }
-  #battle-hud .more-open .bond-btn { bottom: calc(100% + 8px + 46px); }
-  #battle-hud .more-open [data-a="run"] { bottom: calc(100% + 8px + 92px); }
-  #battle-hud .more-open .bond-btn .bh-label, #battle-hud .more-open .bh-actions .bh-label { display: inline; }
-  #battle-hud .more-open svg { vertical-align: -3px; }
+  #battle-hud .bh-controls { --unit: 54px; --mini: 42px; left: max(10px, env(safe-area-inset-left));
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) var(--unit); }
 }
 /* Máy cầm dọc cao: sân chỉ rộng bằng bề ngang nên dưới sân còn trống, dùng chỗ đó cho nút chiêu to, dễ bấm hơn */
 @media (max-width: 640px) and (orientation: portrait) and (min-height: 740px) {
-  #battle-hud .bh-controls { --round: 60px; }
-  #battle-hud .move-btn { min-height: 60px; justify-content: center; }
+  #battle-hud .bh-controls { --unit: 60px; --mini: 46px; }
 }
 
 /* ---------- items, Poké Center, Mart, Pokédex ---------- */
@@ -706,6 +697,7 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
   .team-ball { width: 12px; height: 12px; border-width: 1.5px; }
   .team-ball::after { display: none; }
   .bh-owner { font-size: 12px; }
+  .bh-timer { min-width: 46px; padding: 3px 7px 4px; border-radius: 8px; font-size: 18px; }
 }
 
 /* ---------- building interiors ---------- */
@@ -732,7 +724,7 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
 @media (max-width: 640px) { .dex-stats { grid-template-columns: repeat(2, 1fr); } }
 
 /* ---------- battle: ball picker and PP ---------- */
-.ball-row .bicon { width: 24px; height: 24px; image-rendering: pixelated; vertical-align: middle; }
+.ball-btn .bicon { image-rendering: pixelated; }
 .mv-pp { flex: none; font-size: 10px; font-weight: 700; opacity: 0.85; }
 .mv-pp.low { color: #ffb3a7; opacity: 1; }
 .move-btn.empty { filter: grayscale(1) brightness(0.6); }
@@ -1126,7 +1118,7 @@ img[src*="/sprites/pokemon/"] { image-rendering: pixelated; }
 .region-tag { position: absolute; top: 6px; right: 8px; z-index: 1; font-size: 10px; font-weight: 800; padding: 1px 7px; border-radius: 999px; background: #3d7be0; color: #fff; }
 
 /* ---------- arena-fighter controls ---------- */
-.bh-fight .btn > * { position: relative; }
+.bh-main .btn > * { position: relative; }
 .ult-btn .ultfill { position: absolute !important; left: 0; top: 0; bottom: 0; width: 0; background: linear-gradient(90deg, rgba(255,203,5,0.25), rgba(255,203,5,0.55)); transition: width 0.2s; }
 .ult-btn.ready { background: linear-gradient(90deg, #ff5f6d, #ffc371, #7cf, #b28cff); background-size: 300% 100%; animation: ult-shine 1.6s linear infinite; color: #1a1a1a; text-shadow: none; box-shadow: 0 0 18px rgba(255,203,5,0.8); }
 @keyframes ult-shine { to { background-position: 300% 0; } }
@@ -1140,7 +1132,7 @@ img[src*="/sprites/pokemon/"] { image-rendering: pixelated; }
 .bh-card .bar.meter { background: rgba(0,0,0,0.45); }
 .bh-card .meterfill { height: 100%; width: 0; border-radius: 5px; background: linear-gradient(90deg, #ffcb05, #ff8a3d); transition: width 0.2s; }
 .bh-card .meterfill.full { background: linear-gradient(90deg, #ff5f6d, #ffc371, #7cf, #b28cff); background-size: 300% 100%; animation: ult-shine 1.6s linear infinite; box-shadow: 0 0 8px rgba(255,203,5,0.8); }
-@media (max-width: 640px) { .bh-fight kbd { display: none; } }
+@media (max-width: 640px) { .bh-main kbd { display: none; } }
 
 /* ---------- title screen (menu chính trên cảnh động) ---------- */
 /* Trên joystick (z 2-3) và HUD (z 5), dưới thông báo (z 20) và hộp thoại (z 30) */

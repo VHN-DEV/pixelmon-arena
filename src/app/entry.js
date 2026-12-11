@@ -10,7 +10,6 @@ import "../data/base/game-data.js";
 import "../platform/audio/audio-manager.js";
 import "../platform/cloud/cloud-save.js";
 import "../platform/offline/offline-support.js";
-import "../platform/display/battle-landscape.js";
 import "../platform/offline/offline-download.js";
 
 // 3. Additional Pokemon data
