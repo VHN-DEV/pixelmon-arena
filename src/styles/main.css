@@ -7,14 +7,23 @@
   --accent: #ffcb05;
   --danger: #e5484d;
   --radius: 12px;
+  --font: "Jersey 10", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-title: "Jersey 15", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
+
+/* Font pixel Jersey (SIL OFL, xem assets/fonts/OFL.txt). Nét chữ Jersey nhỏ hơn system-ui
+   khoảng 30% ở cùng cỡ px (đo chiều cao chữ hoa), nên phóng 130% để giữ nguyên mọi font-size cũ. */
+@font-face { font-family: "Jersey 10"; src: url(/assets/fonts/jersey-10.woff2) format("woff2"); font-display: swap; size-adjust: 130%; }
+@font-face { font-family: "Jersey 15"; src: url(/assets/fonts/jersey-15.woff2) format("woff2"); font-display: swap; size-adjust: 130%; }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
 html, body {
   margin: 0; height: 100%; overflow: hidden;
   background: var(--bg); color: var(--text);
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font);
+  /* font pixel chỉ có nét thường: tắt in đậm giả để chữ không bị nhòe */
+  font-synthesis: none; -webkit-font-smoothing: none;
   user-select: none; -webkit-user-select: none;
   touch-action: none;
 }
@@ -213,7 +222,7 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
 .bh-card.enemy .bh-name { flex-direction: row-reverse; }
 /* chừa đệm quanh chữ để overflow:hidden (cắt tên dài) không cắt mất viền và bóng đổ */
 .bh-name b { min-width: 0; overflow: hidden; text-overflow: ellipsis; padding: 2px 3px 5px; margin: -2px -3px -5px;
-  font: 900 30px/1 "Arial Black", "Segoe UI Black", system-ui, sans-serif; letter-spacing: 0.02em; text-transform: uppercase;
+  font: 900 30px/1 var(--font-title); letter-spacing: 0.02em; text-transform: uppercase;
   text-shadow: var(--outline), 0 5px 0 rgba(0,0,0,0.35); }
 .bh-lv { flex: none; color: #ffd84a; font-size: 14px; font-weight: 900; text-shadow: var(--outline-thin); }
 
@@ -269,7 +278,7 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
 .team-ball.active { box-shadow: 0 0 0 2px #ffd84a, 0 0 8px rgba(255,216,74,0.8); }
 .team-ball.fainted { filter: grayscale(1) brightness(0.45); }
 .bh-owner { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 2px 4px 4px; margin: -2px -4px -4px;
-  font: italic 900 20px/1 "Arial Black", "Segoe UI Black", system-ui, sans-serif; letter-spacing: 0.04em; text-transform: uppercase;
+  font: italic 900 20px/1 var(--font-title); letter-spacing: 0.04em; text-transform: uppercase;
   color: var(--side-color); text-shadow: var(--outline), 0 4px 0 rgba(0,0,0,0.35); }
 
 /* HP bar with a delayed damage trail (trắng như ảnh mẫu); bên đối thủ thanh máu cạn dần về phía phải (đối xứng với người chơi) */
@@ -482,7 +491,7 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
 /* đá Mega ở góc trái card: Pokémon cầm đúng đá của nó, tiến hoá Mega được trong trận */
 .pd-mega { position: absolute; top: 4px; left: 6px; line-height: 0; filter: drop-shadow(0 0 4px rgba(255,255,255,0.75)); }
 .pd-mega .item-icon.inline { width: 44px; height: 44px; margin: 0; }
-.pd-name { margin: 0; font: 900 28px/1.1 "Arial Black", "Segoe UI Black", system-ui, sans-serif; letter-spacing: 0.01em;
+.pd-name { margin: 0; font: 900 28px/1.1 var(--font-title); letter-spacing: 0.01em;
   text-shadow: 0 3px 0 rgba(0,0,0,0.3), 0 0 18px rgba(0,0,0,0.25); }
 .pd-name .gender { font-size: 22px; margin-left: 6px; text-shadow: 0 2px 0 rgba(0,0,0,0.35); }
 .pd-name .gender.male { color: #d6ecff; }
@@ -729,7 +738,7 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
   background: linear-gradient(180deg, #1b2136 75%, rgba(27,33,54,0)); }
 .modal-head::before { content: ''; position: absolute; left: 20px; right: 20px; top: 0; height: 3px; border-radius: 0 0 3px 3px;
   background: linear-gradient(90deg, var(--red), var(--accent)); }
-.modal h2 { font-size: 22px; font-weight: 800; letter-spacing: -0.01em; margin: 0; }
+.modal h2 { font-family: var(--font-title); font-size: 22px; font-weight: 800; letter-spacing: -0.01em; margin: 0; }
 .modal h3 { color: #c9d1e6; font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; }
 .modal-head .btn { width: 38px; height: 38px; padding: 0; border-radius: 50%; display: grid; place-items: center; }
 .modal > :first-child:not(.modal-head) { margin-top: 20px; }
@@ -751,7 +760,7 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
 .logo-ball::after { content: ''; position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; transform: translate(-50%, -50%);
   background: #fff; border: 4px solid #1a1a1a; border-radius: 50%; }
 @keyframes wobble { 0%, 70%, 100% { transform: rotate(0); } 76% { transform: rotate(-14deg); } 84% { transform: rotate(10deg); } 92% { transform: rotate(-5deg); } }
-.logo { margin: 0; font-size: 34px; font-weight: 900; letter-spacing: -0.02em; line-height: 1;
+.logo { margin: 0; font-family: var(--font-title); font-size: 34px; font-weight: 900; letter-spacing: -0.02em; line-height: 1;
   background: linear-gradient(180deg, #ffe680, #ffcb05 55%, #e0a000); -webkit-background-clip: text; background-clip: text; color: transparent;
   filter: drop-shadow(0 2px 0 #2a4a9a) drop-shadow(0 3px 6px rgba(0,0,0,0.4)); }
 .logo span { display: block; font-size: 16px; letter-spacing: 0.3em; text-transform: uppercase; color: #9fc0ff; -webkit-text-fill-color: #9fc0ff; filter: none; margin-top: 6px; }

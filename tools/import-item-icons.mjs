@@ -2,7 +2,8 @@
 // Nguồn trong tools/item-icons-source/:
 //   - showdown-itemicons-sheet.png: sheet icon của Pokémon Showdown (ô 24×24, 16 ô mỗi hàng), lấy từ D:\Projects\pokemon\assets\sprites;
 //     ô cắt ra được thêm viền trong suốt 3 px để bằng cỡ icon PokeAPI
-//   - pokeapi/<tên>.png: icon PokeAPI/sprites cho những món Showdown không có (thuốc, Rare Candy, Exp. Share, Bicycle), chép nguyên;
+//   - pokeapi/<tên>.png: toàn bộ icon pixel của PokeAPI/sprites (sprites/items ở commit d7b009d, bỏ ảnh vẽ mịn lớn hơn 64 px);
+//     game chỉ chép những món Showdown không có (thuốc, Rare Candy, Exp. Share, Bicycle), chép nguyên;
 //     thêm vài vật phẩm chìa khoá chỉ dùng làm icon giao diện (bản đồ, túi, Pokédex, lưu, âm thanh, rời nhà)
 // Chạy từ thư mục gốc: node tools/import-item-icons.mjs
 import fs from 'node:fs';
