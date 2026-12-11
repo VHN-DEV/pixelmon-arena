@@ -3,9 +3,11 @@
 // Dùng chung khung của màn trao đổi (.trade-*) và thẻ bậc rank trong pvp.css.
 (function () {
   const UI = PG.UI;
-  const { escapeHtml, tradeHead, tradeView, sectionHead } = UI.markup;
+  const { escapeHtml, tradeHead, tradeView, sectionHead, itemChip, moneyChip } = UI.markup;
   const RANK_EMBLEM_BASE = `${import.meta.env.BASE_URL}assets/ranks/`;
   const RANKED_MODAL = 'wide tcard-modal trade-modal';
+  // bảng kết quả trận / lên rank: cùng khung nhưng hẹp hơn
+  const RANK_POPUP_MODAL = 'tcard-modal trade-modal rank-popup';
   // "Đã tìm thấy đối thủ" hiện một lúc trước trận với bot, như lúc vào phòng với người thật
   const BOT_START_DELAY_MS = 1200;
   // Đối thủ không vào phòng trong chừng này (đóng game đúng lúc được ghép) thì thôi, tìm trận khác
@@ -45,6 +47,30 @@
   // Huy hiệu của rank (ảnh vẽ mịn, không phải pixel art); size: lớp cỡ trong pvp.css
   function rankEmblem(tier, size = 'large') {
     return `<img class="rank-emblem ${size}" src="${RANK_EMBLEM_BASE}${tier.emblem}.png" alt="">`;
+  }
+
+  // Thẻ rank: huy hiệu, tên rank, điểm và thanh tới rank kế tiếp. change: điểm vừa được / mất sau trận, null thì không hiện.
+  function rankCard(points, change = null) {
+    const tiers = PG.Ranked.tiers, tierIndex = PG.Ranked.findTierIndex(points), tier = tiers[tierIndex], next = tiers[tierIndex + 1];
+    const progress = next ? Math.round((100 * (points - tier.minPoints)) / (next.minPoints - tier.minPoints)) : 100;
+    const changeTag = change === null ? ''
+      : `<span class="rank-change ${change > 0 ? 'up' : change < 0 ? 'down' : ''}">${change > 0 ? `+${change}` : change < 0 ? `−${-change}` : '±0'}</span>`;
+    return `<section class="trade-panel rank-card rank-${tier.ball}">
+      ${rankEmblem(tier)}
+      <span class="rank-tier">${tier.name}</span>
+      <b class="rank-points">${points.toLocaleString()}${changeTag}</b><small class="muted">rank points</small>
+      <div class="bar rank-bar"><div style="width:${progress}%"></div></div>
+      <small class="muted">${next ? `${(next.minPoints - points).toLocaleString()} points to ${next.name}` : 'Top rank reached'}</small>
+    </section>`;
+  }
+
+  // Bảng một nút (kết quả trận, lên rank); nút chính bấm được bằng Enter
+  function showPopup(ui, title, body, button) {
+    return new Promise((resolve) => {
+      const box = ui.modal(tradeView(tradeHead(title, { closeAct: 'popup-ok', closeLabel: button }), body,
+        `<button class="btn primary" data-act="popup-ok" data-enter>${button}</button>`), { cls: RANK_POPUP_MODAL });
+      box.onclick = (ev) => { if (ev.target.closest('[data-act="popup-ok"]')) { ui.closeModal(); resolve(); } };
+    });
   }
 
   function formatReward(reward) {
@@ -88,19 +114,11 @@
 
     showRankView(game) {
       const rank = session.rank, tiers = PG.Ranked.tiers;
-      const tierIndex = PG.Ranked.findTierIndex(rank.points), tier = tiers[tierIndex], next = tiers[tierIndex + 1];
-      const progress = next ? Math.round((100 * (rank.points - tier.minPoints)) / (next.minPoints - tier.minPoints)) : 100;
       // mốc thưởng kế tiếp: bậc đầu tiên trên bậc cao nhất từng đạt
       const milestone = tiers.find((candidate, index) => index > rank.bestTier && candidate.reward);
       const box = this.modal(tradeView(tradeHead('Ranked Battle'), `
         ${sectionHead('Your rank')}
-        <section class="trade-panel rank-card rank-${tier.ball}">
-          ${rankEmblem(tier)}
-          <span class="rank-tier">${tier.name}</span>
-          <b class="rank-points">${rank.points.toLocaleString()}</b><small class="muted">rank points</small>
-          <div class="bar rank-bar"><div style="width:${progress}%"></div></div>
-          <small class="muted">${next ? `${(next.minPoints - rank.points).toLocaleString()} points to ${next.name}` : 'Top rank reached'}</small>
-        </section>
+        ${rankCard(rank.points)}
         ${milestone ? `<p class="muted small">Reach ${milestone.name} to get ${formatReward(milestone.reward)}.</p>` : ''}
         <p class="muted">Battle trainers near your rank in real time. Each win gives 10 rank points, plus a bonus for
           2 or more wins in a row. A loss costs nothing in Beginner ranks and a few points from Poké Ball Rank up.
@@ -181,15 +199,25 @@
       };
     },
 
-    // Sau trận xếp hạng: bậc, điểm mới và số điểm vừa được / mất
+    // Sau trận xếp hạng: rank, điểm mới và số điểm vừa được / mất
     showRankChange(rank) {
-      const tier = PG.Ranked.tiers[PG.Ranked.findTierIndex(rank.points)];
-      const change = rank.change > 0 ? `+${rank.change}` : rank.change < 0 ? `−${-rank.change}` : 'no change';
-      return this.message(`${rankEmblem(tier, 'inline')} <b>${tier.name}</b> · ${rank.points.toLocaleString()} rank points (${change})`);
+      return showPopup(this, 'Ranked result', `${sectionHead('Your rank')}${rankCard(rank.points, rank.change)}`, 'Continue');
     },
 
+    // Lần đầu lên Rank 1 của một loại bóng: huy hiệu mới và phần thưởng (đã cộng vào túi trước khi hiện)
     async showRankRewards(tiers) {
-      for (const tier of tiers) await this.message(`${rankEmblem(tier)}<br>You reached <b>${tier.name}</b>!<br>Reward: ${formatReward(tier.reward)}`);
+      for (const tier of tiers) {
+        const { money, balls, items } = tier.reward;
+        const chips = [...Object.entries({ ...balls, ...items }).map(([id, count]) => itemChip(id, count)), ...(money ? [moneyChip(money)] : [])];
+        await showPopup(this, 'Rank up!', `
+          <section class="rank-up rank-${tier.ball}">
+            ${rankEmblem(tier, 'hero')}
+            <small>New rank reached</small>
+            <b>${tier.name}</b>
+          </section>
+          ${sectionHead('Rewards')}
+          <div class="trade-grid">${chips.join('')}</div>`, 'Collect');
+      }
     },
   });
 })();

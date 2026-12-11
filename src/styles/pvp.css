@@ -5,16 +5,39 @@
   padding: 10px 18px; border-radius: 12px; border: 2px solid rgba(255,255,255,0.14); background: rgba(12,16,30,0.85); color: var(--text); font-weight: 700; }
 
 /* Thẻ rank: màu theo loại bóng của huy hiệu (rank-<ball>, theo RANK_TIERS trong ranked-rules.js), mặc định Beginner */
-.rank-card { display: grid; justify-items: center; gap: 4px; padding: 18px; text-align: center; --rank: #c8b27a; }
-.rank-card.rank-pokeball { --rank: #ff5a5f; }
-.rank-card.rank-greatball { --rank: #4a8cff; }
-.rank-card.rank-ultraball { --rank: #ffcb05; }
-.rank-card.rank-masterball { --rank: #b07cff; }
+.rank-card, .rank-up { --rank: #c8b27a; }
+.rank-pokeball { --rank: #ff5a5f; }
+.rank-greatball { --rank: #4a8cff; }
+.rank-ultraball { --rank: #ffcb05; }
+.rank-masterball { --rank: #b07cff; }
+.rank-card { display: grid; justify-items: center; gap: 4px; padding: 18px; text-align: center; }
 /* huy hiệu là ảnh vẽ mịn nên để trình duyệt thu nhỏ bình thường, không pixelated */
 .rank-emblem { object-fit: contain; vertical-align: middle; }
 .rank-emblem.large { width: 112px; height: 112px; }
-.rank-emblem.inline { width: 32px; height: 32px; margin: -8px 0; }
 .rank-tier { padding: 4px 16px; border-radius: 8px; border: 2px solid var(--rank); color: var(--rank); font-weight: 900; letter-spacing: 0.08em; text-transform: uppercase; }
 .rank-points { font-size: 40px; font-weight: 900; line-height: 1.1; color: var(--text); }
 .rank-bar { width: min(280px, 100%); height: 10px; border-radius: 5px; }
 .rank-bar > div { background: var(--rank); }
+/* điểm vừa được (xanh) / mất (đỏ) sau trận, cạnh số điểm */
+.rank-change { margin-left: 10px; padding: 2px 8px; border-radius: 8px; font-size: 20px; vertical-align: middle;
+  color: var(--muted); background: rgba(255, 255, 255, 0.08); }
+.rank-change.up { color: #5fd38d; background: rgba(95, 211, 141, 0.14); }
+.rank-change.down { color: #ff6b6b; background: rgba(255, 107, 107, 0.14); }
+
+/* Bảng kết quả trận / lên rank (showPopup trong ranked-ui.js): hẹp hơn màn xếp hạng, nút chính trải hết footer */
+.modal.rank-popup { width: min(100%, 520px); }
+.rank-popup .trade-foot > .btn { flex: 1; }
+/* Lên rank: huy hiệu lớn nảy ra trên quầng sáng màu loại bóng, tên rank chữ tiêu đề */
+.rank-up { position: relative; display: grid; justify-items: center; gap: 2px; margin-top: 14px; padding: 22px 16px 20px;
+  overflow: hidden; text-align: center; border-radius: 14px; border: 2px solid rgba(255, 255, 255, 0.06); background: rgba(255, 255, 255, 0.05); }
+.rank-up::before { content: ''; position: absolute; top: 18px; left: 50%; width: 220px; height: 180px; transform: translateX(-50%);
+  border-radius: 50%; background: var(--rank); opacity: 0.22; filter: blur(42px); }
+.rank-up > * { position: relative; }
+.rank-emblem.hero { width: 168px; height: 168px; margin-bottom: 6px; filter: drop-shadow(0 10px 16px rgba(0, 0, 0, 0.45));
+  animation: rank-pop 0.55s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+@keyframes rank-pop { from { opacity: 0; transform: scale(0.6); } }
+.rank-up small { color: var(--muted); font-size: 14px; letter-spacing: 0.14em; text-transform: uppercase; }
+.rank-up b { font-family: var(--font-title); font-size: 38px; font-weight: 400; line-height: 1.05; text-shadow: 0 3px 0 rgba(0, 0, 0, 0.35); }
+.rank-up b::after { content: ''; display: block; width: 56px; height: 4px; margin: 10px auto 0; border-radius: 2px; background: var(--rank); }
+@media (max-height: 700px) { .rank-emblem.hero { width: 112px; height: 112px; } }
+@media (prefers-reduced-motion: reduce) { .rank-emblem.hero { animation: none; } }

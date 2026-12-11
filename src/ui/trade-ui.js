@@ -86,7 +86,7 @@
   }
 
   // màn đấu với bạn (pvp-ui.js) dùng chung khung header / thân cuộn / footer này
-  Object.assign(UI.markup, { tradeHead, tradeView, sectionHead });
+  Object.assign(UI.markup, { tradeHead, tradeView, sectionHead, itemChip, moneyChip });
 
   function tradeShell(tab, body, foot = '') {
     const tabs = [['board', PG.t('Offers')], ['friend', PG.t('Friends')]];
