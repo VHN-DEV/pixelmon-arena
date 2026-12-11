@@ -1150,30 +1150,44 @@ button.title-google:hover, button.title-google:focus-visible { border-color: rgb
   .title-team img { width: 26px; height: 26px; }
 }
 
-/* đặt tên và chọn 3 Pokémon khởi đầu */
+/* đặt tên và chọn Pokémon khởi đầu */
 .name-form { display: flex; gap: 10px; margin-top: 12px; }
 .name-input { flex: 1; min-width: 0; font: inherit; font-size: 18px; color: var(--text); padding: 10px 14px; border-radius: 12px;
   background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.16); outline: none; }
 .name-input:focus { border-color: var(--accent); }
 /* 12 starter: 2 hàng x 6 trên màn rộng, 3 hàng x 4 trên màn vừa, 4 hàng x 3 trên điện thoại */
-.team-pick { grid-template-columns: repeat(6, 1fr); gap: 8px; }
+.team-pick { grid-template-columns: repeat(6, 1fr); gap: 10px; }
 @media (max-width: 720px) { .team-pick { grid-template-columns: repeat(4, 1fr); } }
 @media (max-width: 440px) { .team-pick { grid-template-columns: repeat(3, 1fr); } }
-.team-pick .starter { padding: 8px 4px 10px; gap: 2px; }
-.team-pick .starter > img { width: 72px; height: 72px; margin: 0; }
-.team-pick .starter b { font-size: 14px; }
-.team-pick .starter .type { font-size: 9px; padding: 1px 5px; }
-.team-pick .starter > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; }
-.team-pick .starter .choose { margin-top: 4px; }
-.starter.picked { border-color: var(--c); box-shadow: 0 0 0 2px var(--c), 0 12px 30px color-mix(in srgb, var(--c) 40%, transparent); }
-.starter.picked .choose { opacity: 1; transform: none; }
-.starter.picked .choose::before { content: '✓ '; }
-.team-pick-bar { position: sticky; bottom: -20px; display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  margin: 14px -20px -20px; padding: 12px 20px; background: rgba(14,18,32,0.95); border-top: 1px solid rgba(255,255,255,0.08); }
-.team-slots { display: flex; gap: 8px; }
-.team-slot { width: 48px; height: 48px; border-radius: 50%; border: 2px dashed rgba(255,255,255,0.22); display: grid; place-items: center; }
+.team-pick .starter { padding: 10px 6px 12px; gap: 4px; border-radius: 16px; cursor: pointer; }
+/* chỉ con đang trỏ hoặc đã chọn mới nhún, cả lưới cùng nhún thì rối mắt */
+.team-pick .starter > img { width: 72px; height: 72px; margin: 2px 0 0; animation: none; }
+.team-pick .starter:is(:hover, .picked) > img { animation: bob 1.8s ease-in-out infinite; }
+.team-pick .starter b { font-size: 15px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* hai hệ nằm cùng một hàng để thẻ nào cũng cao bằng nhau */
+.team-pick .starter > div { display: flex; flex-wrap: nowrap; justify-content: center; gap: 3px; }
+.team-pick .starter .type { font-size: 9px; padding: 1px 6px; white-space: nowrap; }
+/* thẻ hệ trong lưới chỉ ghi chữ: thẻ hẹp, có icon thì hai hệ không vừa một hàng */
+.team-pick .starter .type .type-ico { display: none; }
+/* đã chọn: viền và dấu tick cùng một màu vàng cho mọi con, màu hệ chỉ dùng cho nền thẻ */
+.starter.picked { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent), 0 12px 30px rgba(255,203,5,0.25); }
+.team-pick .starter.picked::after { content: '✓'; position: absolute; top: 7px; right: 7px; width: 20px; height: 20px; display: grid; place-items: center;
+  border-radius: 50%; background: var(--accent); color: #2a1f00; font-size: 13px; font-weight: 700; }
+.team-pick-bar { position: sticky; bottom: -20px; display: flex; align-items: center; gap: 12px;
+  margin: 16px -20px -20px; padding: 12px 20px; background: rgba(14,18,32,0.96); border-top: 1px solid rgba(255,255,255,0.08); }
+.team-slots { display: flex; gap: 6px; flex: none; }
+.team-slot { width: 48px; height: 48px; border-radius: 12px; border: 2px dashed rgba(255,255,255,0.22); display: grid; place-items: center; }
 .team-slot:has(img) { border: 2px solid var(--accent); background: rgba(255,203,5,0.1); }
 .team-slot img { width: 44px; height: 44px; image-rendering: pixelated; }
+.team-pick-info { flex: 1; min-width: 0; }
+.team-pick-info b { display: block; font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.team-pick-info small { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: 13px; }
+.team-pick-bar .btn { flex: none; padding: 10px 18px; }
+/* màn hẹp mà có từ 3 ô đội hình trở lên: các ô xuống một hàng riêng ở trên, tên và nút ở hàng dưới */
+@media (max-width: 560px) {
+  .team-pick-bar:has(.team-slot:nth-child(3)) { flex-wrap: wrap; }
+  .team-pick-bar:has(.team-slot:nth-child(3)) .team-slots { flex-basis: 100%; justify-content: center; }
+}
 
 /* thanh tiến trình 3 bước tạo hồ sơ */
 .profile-steps { list-style: none; display: flex; gap: 6px; margin: 18px 0 14px; padding: 0; }

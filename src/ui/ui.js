@@ -75,7 +75,7 @@
 
   // Thanh tiến trình của 3 bước tạo hồ sơ người chơi mới; current: 1 = tên, 2 = trainer, 3 = Pokémon
   function profileSteps(current) {
-    return `<ol class="profile-steps">${['Name', 'Trainer', 'Partners'].map((label, i) =>
+    return `<ol class="profile-steps">${['Name', 'Trainer', 'Partner'].map((label, i) =>
       `<li class="${i + 1 < current ? 'done' : i + 1 === current ? 'on' : ''}"><span>${i + 1 < current ? '✓' : i + 1}</span>${label}</li>`).join('')}</ol>`;
   }
 
@@ -375,7 +375,7 @@
             <span class="title-icon">${itemIcon('explorer_kit', 'large')}</span><span><b>Adventure</b><small>Explore, catch Pokémon, earn badges</small></span>
           </button>` : `
           <button class="title-btn primary" data-act="new">
-            <i class="pb"></i><span><b>New Game</b><small>Pick a name, a trainer and 3 partners</small></span>
+            <i class="pb"></i><span><b>New Game</b><small>Pick a name, a trainer and a partner</small></span>
           </button>`}
         </div>
         ${hasTeam ? this.titleTrainerCard(s) : ''}
@@ -460,42 +460,75 @@
       };
     },
 
-    // Chọn đúng PG.STARTER_TEAM_SIZE con trong PG.STARTER_TEAM_POOL; bấm lại để bỏ chọn.
+    // Chọn đúng PG.STARTER_TEAM_SIZE con trong PG.STARTER_TEAM_POOL
     chooseStarterTeam(onDone) {
-      const picked = [], needed = PG.STARTER_TEAM_SIZE;
+      const needed = PG.STARTER_TEAM_SIZE;
+      this.pickTeam({
+        head: `${profileSteps(3)}
+          <h2>${needed === 1 ? 'Choose your partner' : `Choose ${needed} partners`}</h2>
+          <p class="muted">${needed === 1 ? 'It starts' : 'They start'} at level ${PG.STARTER_LEVEL}. Catch more Pokémon in Adventure.</p>`,
+        list: PG.STARTER_TEAM_POOL.map(id => ({ id, name: SPECIES[id].name, level: PG.STARTER_LEVEL })),
+        min: needed, max: needed, confirm: 'Start journey',
+        onDone: (chosen) => onDone(chosen.map(it => it.id)),
+      });
+    },
+
+    // Trước trận nhanh: người chơi chọn mang những con nào trong đội (ít nhất 1), đối thủ mang cùng số con
+    chooseBattleTeam(party, onDone) {
+      this.pickTeam({
+        head: `<h2>Choose your team</h2>
+          <p class="muted">Bring 1 to ${party.length} Pokémon. Your opponent brings the same number.</p>`,
+        list: party.map(mon => ({ id: mon.species, mon, name: mon.name, level: mon.level })),
+        min: 1, max: party.length, picked: party.map((_, i) => i), confirm: 'Battle!', cancel: 'Back',
+        onDone: (chosen) => onDone(chosen.map(it => it.mon)),
+      });
+    },
+
+    // Lưới chọn đội dùng chung. list: [{ id, name, level, mon? }]; chọn từ min tới max con.
+    // Đầy rồi mà bấm con khác thì thay con chọn sau cùng (chọn 1 con thì bấm con khác là đổi luôn).
+    // Kết quả theo thứ tự trong list chứ không theo thứ tự bấm, để con đứng đầu đội vẫn ra trận trước.
+    pickTeam({ head, list, min, max, picked = [], confirm, cancel, onDone }) {
       const box = this.modal(`
-        ${profileSteps(3)}
-        <h2>Choose ${needed} partners</h2>
-        <p class="muted">They start at level ${PG.STARTER_LEVEL}. Catch more Pokémon in Adventure.</p>
-        <div class="starter-grid team-pick">${PG.STARTER_TEAM_POOL.map((id, i) => `
-          <button class="starter" data-id="${id}" style="--c:${TYPES[SPECIES[id].types[0]].color}; --d:${(i % 4) * 0.15}s">
-            <small>#${String(SPECIES[id].dex).padStart(3, '0')}</small>
-            <img src="${PG.spriteUrl(id)}" alt="" onerror="this.style.visibility='hidden'">
-            <b>${SPECIES[id].name}</b>
-            <div>${SPECIES[id].types.map(typeBadge).join('')}</div>
-            <span class="choose">Pick</span>
+        ${head}
+        <div class="starter-grid team-pick">${list.map((it, i) => `
+          <button class="starter" data-i="${i}" style="--c:${TYPES[SPECIES[it.id].types[0]].color}; --d:${(i % 4) * 0.15}s">
+            <small>${it.mon ? `Lv ${it.level}` : `#${String(SPECIES[it.id].dex).padStart(3, '0')}`}</small>
+            <img src="${PG.spriteUrl(it.id, it.mon)}" alt="" onerror="this.style.visibility='hidden'">
+            <b>${escapeHtml(it.name)}</b>
+            <div>${SPECIES[it.id].types.map(typeBadge).join('')}</div>
           </button>`).join('')}
         </div>
         <div class="team-pick-bar">
-          <div class="team-slots">${'<span class="team-slot"></span>'.repeat(needed)}</div>
-          <button class="btn primary" data-act="done" disabled>Start journey</button>
+          <div class="team-slots">${'<span class="team-slot"></span>'.repeat(max)}</div>
+          <div class="team-pick-info"></div>
+          ${cancel ? `<button class="btn" data-act="cancel">${cancel}</button>` : ''}
+          <button class="btn primary" data-act="done">${confirm}</button>
         </div>`, { cls: 'wide' });
-      const slots = box.querySelectorAll('.team-slot'), done = box.querySelector('[data-act="done"]');
+      const cards = box.querySelectorAll('.starter'), slots = box.querySelectorAll('.team-slot');
+      const info = box.querySelector('.team-pick-info'), done = box.querySelector('[data-act="done"]');
+      const chosen = () => list.filter((_, i) => picked.includes(i));
+      const render = () => {
+        const team = chosen();
+        cards.forEach((card, i) => card.classList.toggle('picked', picked.includes(i)));
+        slots.forEach((slot, i) => { slot.innerHTML = team[i] ? `<img src="${PG.spriteUrl(team[i].id, team[i].mon)}" alt="">` : ''; });
+        // Chọn 1 con thì thanh dưới ghi hệ và cấp của nó; nhiều con thì ghi số con đã chọn
+        info.innerHTML = !team.length ? '<b>No Pokémon chosen</b><small>Tap a card to choose</small>'
+          : `<b>${team.map(it => escapeHtml(it.name)).join(', ')}</b><small>${team.length === 1
+            ? `${SPECIES[team[0].id].types.map(typeBadge).join('')} Lv ${team[0].level}` : `${team.length} of ${max} Pokémon`}</small>`;
+        done.disabled = team.length < min;
+      };
+      render();
       box.onclick = (ev) => {
         const card = ev.target.closest('.starter');
         if (card) {
-          const id = card.dataset.id, at = picked.indexOf(id);
+          const i = +card.dataset.i, at = picked.indexOf(i);
           if (at >= 0) picked.splice(at, 1);
-          else if (picked.length < needed) picked.push(id);
-          box.querySelectorAll('.starter').forEach(c => c.classList.toggle('picked', picked.includes(c.dataset.id)));
-          // Ô đội hình ở thanh dưới hiện đúng những con đã chọn, theo thứ tự chọn
-          slots.forEach((slot, i) => { slot.innerHTML = picked[i] ? `<img src="${PG.spriteUrl(picked[i])}" alt="">` : ''; });
-          done.disabled = picked.length !== needed;
-          return;
-        }
-        if (ev.target.closest('[data-act="done"]') && picked.length === needed) {
+          else { if (picked.length === max) picked.pop(); picked.push(i); }
+          render();
+        } else if (ev.target.closest('[data-act="cancel"]')) this.closeModal();
+        else if (ev.target.closest('[data-act="done"]') && !done.disabled) {
           this.closeModal();
-          onDone(picked.slice());
+          onDone(chosen());
         }
       };
     },

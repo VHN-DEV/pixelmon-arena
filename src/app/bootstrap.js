@@ -212,7 +212,7 @@
       this.syncCloudSave();
     },
 
-    // Hồ sơ người chơi: đặt tên, chọn trainer, chọn 3 Pokémon khởi đầu. Bước nào đã có thì bỏ qua.
+    // Hồ sơ người chơi: đặt tên, chọn trainer, chọn Pokémon khởi đầu. Bước nào đã có thì bỏ qua.
     setupProfile(done) {
       const s = this.state;
       if (!s.playerName) {
@@ -247,13 +247,18 @@
     },
 
     // Trận nhanh với một trainer máy ngẫu nhiên. Đội luôn vào trận đầy máu.
+    // Đội 1 con thì vào trận luôn; nhiều con thì người chơi chọn mang những con nào, đối thủ mang cùng số con.
     startQuickMatch() {
       const s = this.state;
       for (const m of s.party) m.heal();
-      const opponent = PG.QuickMatch.createOpponent(s.party, s.trainer);
+      if (s.party.length === 1) this.beginQuickMatch(s.party);
+      else UI.chooseBattleTeam(s.party, (team) => this.beginQuickMatch(team));
+    },
+    beginQuickMatch(team) {
+      const opponent = PG.QuickMatch.createOpponent(team, this.state.trainer);
       UI.hideTitleMenu();
       this.beginBattle({
-        kind: 'gym', quickMatch: true, party: s.party, enemies: opponent.team, enemyTrainer: opponent.trainerKey,
+        kind: 'gym', quickMatch: true, party: team, enemies: opponent.team, enemyTrainer: opponent.trainerKey,
         stage: opponent.stage, aiSkill: opponent.aiSkill,
         gym: { id: null, leader: opponent.name, type: opponent.team[0].types[0], name: 'Quick Battle' },
       });
