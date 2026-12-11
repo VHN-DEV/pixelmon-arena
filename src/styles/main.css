@@ -755,15 +755,25 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
 
 /* ---------- start screen ---------- */
 .title-hero { display: flex; align-items: center; gap: 16px; margin: 22px 0 16px; }
-.logo-ball { width: 64px; height: 64px; flex: none; border-radius: 50%; position: relative; animation: wobble 2.4s ease-in-out infinite;
-  background: linear-gradient(180deg, var(--red) 0 46%, #1a1a1a 46% 56%, #f4f4f4 56%); box-shadow: inset 0 0 0 4px #1a1a1a, 0 10px 24px rgba(226,82,74,0.35); }
-.logo-ball::after { content: ''; position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; transform: translate(-50%, -50%);
-  background: #fff; border: 4px solid #1a1a1a; border-radius: 50%; }
+/* Poké Ball pixel 16x16 (assets/ui/pixel-ball.svg): cỡ luôn là bội số của 16 để các ô pixel to đều nhau */
+.logo-ball { width: 64px; height: 64px; flex: none; animation: wobble 2.4s ease-in-out infinite;
+  background: url(/assets/ui/pixel-ball.svg) center / contain no-repeat; filter: drop-shadow(0 4px 0 rgba(0,0,0,0.35)); }
 @keyframes wobble { 0%, 70%, 100% { transform: rotate(0); } 76% { transform: rotate(-14deg); } 84% { transform: rotate(10deg); } 92% { transform: rotate(-5deg); } }
-.logo { margin: 0; font-family: var(--font-title); font-size: 34px; font-weight: 900; letter-spacing: -0.02em; line-height: 1;
-  background: linear-gradient(180deg, #ffe680, #ffcb05 55%, #e0a000); -webkit-background-clip: text; background-clip: text; color: transparent;
-  filter: drop-shadow(0 2px 0 #2a4a9a) drop-shadow(0 3px 6px rgba(0,0,0,0.4)); }
-.logo span { display: block; font-size: 16px; letter-spacing: 0.3em; text-transform: uppercase; color: #9fc0ff; -webkit-text-fill-color: #9fc0ff; filter: none; margin-top: 6px; }
+/* Chữ và biển phụ dùng chung một viền xanh đậm: 4 drop-shadow lệch thẳng 4 hướng nên góc viền ra bậc thang như pixel,
+   lớp cuối đậm hơn và lệch xuống tạo khối nổi */
+.logo { --ink: #1d2456; margin: 0; display: inline-flex; flex-direction: column; align-items: center;
+  font-family: var(--font-title); font-size: 46px; font-weight: 400; line-height: 1; text-transform: uppercase;
+  filter: drop-shadow(0.06em 0 0 var(--ink)) drop-shadow(-0.06em 0 0 var(--ink)) drop-shadow(0 0.06em 0 var(--ink))
+    drop-shadow(0 -0.06em 0 var(--ink)) drop-shadow(0 0.1em 0 #0b0f2a); }
+/* nền vàng chia 3 dải cắt cứng (sáng, vừa, tối) thay cho chuyển màu mượt để hợp chất pixel */
+.logo-word { letter-spacing: 0.03em; background: linear-gradient(180deg, #fff6bf 0 34%, #ffd43b 34% 64%, #f7a400 64%);
+  -webkit-background-clip: text; background-clip: text; color: transparent; }
+/* biển đỏ khuyết 4 góc kiểu pixel. letter-spacing chừa khoảng trống sau chữ cuối nên padding trái bù đúng khoảng đó để chữ nằm giữa */
+.logo-sub { --notch: 0.18em; margin-top: 0.12em; padding: 0.2em 0.6em 0.12em calc(0.6em + 0.32em); font-size: 0.34em; letter-spacing: 0.32em; color: #fff;
+  background: linear-gradient(180deg, #ff6060 0 50%, #e2303c 50%);
+  clip-path: polygon(0 var(--notch), var(--notch) var(--notch), var(--notch) 0, calc(100% - var(--notch)) 0, calc(100% - var(--notch)) var(--notch),
+    100% var(--notch), 100% calc(100% - var(--notch)), calc(100% - var(--notch)) calc(100% - var(--notch)), calc(100% - var(--notch)) 100%,
+    var(--notch) 100%, var(--notch) calc(100% - var(--notch)), 0 calc(100% - var(--notch))); }
 .title-hero p { margin: 8px 0 0; color: #c9d1e6; }
 .starter { position: relative; overflow: hidden; border: 2px solid rgba(255,255,255,0.08); border-radius: 18px; padding: 12px 10px 14px;
   background: radial-gradient(120% 80% at 50% 0%, color-mix(in srgb, var(--c) 35%, transparent), var(--card) 70%);
@@ -991,8 +1001,8 @@ img[src*="/sprites/pokemon/"] { image-rendering: pixelated; }
 
 @media (max-width: 640px) {
   .title-hero { margin-top: 14px; }
-  .logo { font-size: 26px; }
-  .logo-ball { width: 46px; height: 46px; }
+  .logo { font-size: 36px; }
+  .logo-ball { width: 48px; height: 48px; }
   .tc-stats { grid-template-columns: repeat(2, 1fr); }
   .hud-status span { padding: 6px 8px; font-size: 12px; }
   .area-ico { width: 28px; height: 28px; font-size: 16px; }
@@ -1072,19 +1082,18 @@ img[src*="/sprites/pokemon/"] { image-rendering: pixelated; }
 /* ---------- title screen (menu chính trên cảnh động) ---------- */
 /* Trên joystick (z 2-3) và HUD (z 5), dưới thông báo (z 20) và hộp thoại (z 30) */
 #title-screen { position: fixed; inset: 0; z-index: 8; display: flex; flex-direction: column; align-items: center;
-  padding: max(28px, 7vh) 18px 18px; gap: 18px; pointer-events: none; }
+  padding: max(28px, 7vh) 18px 18px; gap: 12px; pointer-events: none; }
 #title-screen > * { pointer-events: auto; }
 .title-logo { display: flex; align-items: center; gap: 18px; animation: title-drop 0.6s cubic-bezier(.2,.9,.3,1.2); }
-.title-logo .logo-ball { width: 84px; height: 84px; }
-.title-logo .logo-ball::after { width: 24px; height: 24px; }
-.title-logo .logo { font-size: clamp(36px, 7vw, 64px); }
-.title-logo .logo span { font-size: clamp(13px, 1.8vw, 20px); }
+.title-logo .logo-ball { width: 80px; height: 80px; }
+.title-logo .logo { font-size: clamp(40px, 7vw, 68px); }
 .title-menu { margin-top: auto; display: flex; flex-direction: column; gap: 12px; width: min(100%, 380px); }
-.title-btn { font: inherit; color: var(--text); display: flex; align-items: center; gap: 14px; text-align: left; cursor: pointer;
-  padding: 14px 18px; border-radius: 18px; border: 1px solid rgba(255,255,255,0.14);
-  background: linear-gradient(180deg, rgba(40,48,78,0.92), rgba(24,29,48,0.92)); backdrop-filter: blur(6px);
-  box-shadow: 0 4px 0 rgba(0,0,0,0.45), 0 14px 30px rgba(0,0,0,0.4); transition: transform 0.12s, filter 0.15s, box-shadow 0.12s;
-  animation: title-rise 0.5s cubic-bezier(.2,.9,.3,1.2) both; }
+/* nút menu, thẻ HLV và ô tài khoản dùng chung một khung (bo góc, viền, bóng, padding) để cả cột đều nhau */
+.title-btn, .title-card, .title-google { width: min(100%, 380px); min-height: 76px; display: flex; align-items: center; gap: 14px; padding: 12px 16px;
+  font: inherit; color: var(--text); text-align: left; border-radius: 16px; border: 1px solid rgba(255,255,255,0.14); backdrop-filter: blur(6px);
+  box-shadow: 0 4px 0 rgba(0,0,0,0.45), 0 14px 30px rgba(0,0,0,0.35); animation: title-rise 0.5s cubic-bezier(.2,.9,.3,1.2) both; }
+.title-btn { cursor: pointer; background: linear-gradient(180deg, rgba(40,48,78,0.92), rgba(24,29,48,0.92));
+  transition: transform 0.12s, filter 0.15s, box-shadow 0.12s; }
 .title-btn:nth-child(2) { animation-delay: 0.08s; }
 .title-btn:hover, .title-btn:focus-visible { filter: brightness(1.18); transform: translateY(-2px); outline: none; }
 .title-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,0.45), 0 6px 14px rgba(0,0,0,0.4); }
@@ -1092,30 +1101,26 @@ img[src*="/sprites/pokemon/"] { image-rendering: pixelated; }
 .title-btn.primary small { color: #5a4300; }
 .title-btn b { display: block; font-size: 22px; font-weight: 900; letter-spacing: 0.02em; }
 .title-btn small { display: block; font-size: 13px; color: var(--muted); }
-.title-btn .pb { width: 34px; height: 34px; margin: 0; }
+.title-btn .pb { width: 34px; height: 34px; margin: 0 3px; }
 .title-btn .pb::after { width: 10px; height: 10px; }
 .title-icon { width: 40px; text-align: center; flex: none; }
 .title-icon .item-icon.large { width: 40px; height: 40px; }
-.title-card { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 16px; width: min(100%, 380px);
-  background: rgba(12,16,30,0.72); border: 1px solid rgba(255,255,255,0.1); backdrop-filter: blur(6px); }
-.title-card { cursor: pointer; }
+.title-card { cursor: pointer; background: rgba(12,16,30,0.78); animation-delay: 0.16s; }
 .title-card .avatar { --size: 64px; }
 .title-card-info { min-width: 0; }
-.title-card-info b { font-size: 16px; }
-.title-card-info small { display: block; color: var(--muted); font-size: 12px; }
+.title-card-info b { font-size: 18px; }
+.title-card-info small { display: block; color: var(--muted); font-size: 13px; }
 .title-team { display: flex; gap: 2px; margin-top: 4px; }
 .title-team img { width: 34px; height: 34px; image-rendering: pixelated; }
-.title-foot { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 10px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.14em;
+.title-foot { margin-top: 4px; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 10px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.14em;
   color: rgba(220,228,255,0.55); text-shadow: 0 1px 2px rgba(0,0,0,0.6); }
 .title-foot span + span::before { content: '•'; margin-right: 10px; color: var(--accent); }
-/* đăng nhập Google: cùng bề ngang menu nhưng thấp và tối hơn nút chính để không tranh chú ý */
-.title-google { width: min(100%, 380px); display: flex; align-items: center; gap: 12px; padding: 9px 14px; font: inherit; color: var(--text); text-align: left;
-  border-radius: 14px; border: 1px solid rgba(255,255,255,0.16); background: rgba(12,16,30,0.78); backdrop-filter: blur(6px);
-  box-shadow: 0 3px 0 rgba(0,0,0,0.4); animation: title-rise 0.5s 0.16s cubic-bezier(.2,.9,.3,1.2) both; }
+/* đăng nhập Google: nền tối như thẻ HLV để không tranh chú ý với nút chính */
+.title-google { background: rgba(12,16,30,0.78); animation-delay: 0.24s; }
 button.title-google { cursor: pointer; transition: transform 0.12s, border-color 0.15s; }
 button.title-google:hover, button.title-google:focus-visible { border-color: rgba(255,255,255,0.4); transform: translateY(-1px); outline: none; }
 /* logo Google đặt trên ô trắng như nút đăng nhập bản tối của Google */
-.google-logo { width: 34px; height: 34px; padding: 7px; flex: none; box-sizing: border-box; background: #fff; border-radius: 9px; }
+.google-logo { width: 34px; height: 34px; margin: 0 3px; padding: 7px; flex: none; box-sizing: border-box; background: #fff; border-radius: 9px; }
 .title-google > span { flex: 1; min-width: 0; }
 .title-google b { display: block; font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .title-google small { display: block; font-size: 13px; color: var(--muted); }
@@ -1125,17 +1130,24 @@ button.title-google:hover, button.title-google:focus-visible { border-color: rgb
 @keyframes title-rise { from { transform: translateY(18px); opacity: 0; } }
 @media (max-height: 500px) {
   #title-screen { padding-top: 14px; gap: 10px; }
-  .title-logo .logo-ball { width: 56px; height: 56px; }
-  .title-btn { padding: 10px 14px; }
+  .title-menu { gap: 10px; }
+  .title-logo .logo-ball { width: 64px; height: 64px; }
+  .title-btn, .title-card, .title-google { padding: 10px 14px; }
 }
-/* điện thoại nằm ngang: xếp một cột thì tràn khỏi màn, nên menu sang trái, thẻ HLV và tài khoản sang phải */
+/* điện thoại nằm ngang: xếp một cột thì tràn khỏi màn, nên chia 2 cột: nút menu bên trái, thẻ HLV và tài khoản bên phải.
+   Nút menu được rải thẳng vào lưới (display: contents) để mỗi hàng có 2 ô cao bằng nhau; dense để cột phải lấp từ hàng đầu */
 @media (max-height: 500px) and (min-width: 700px) {
-  #title-screen:has(.title-card, .title-google) { display: grid; grid-template-columns: repeat(2, minmax(0, 380px)); justify-content: center;
-    align-content: center; gap: 10px 16px; }
-  #title-screen:has(.title-card, .title-google) > * { width: auto; }
+  #title-screen:has(.title-card, .title-google) { display: grid; grid-template-columns: repeat(2, minmax(0, 360px)); grid-auto-flow: dense;
+    justify-content: center; align-content: center; align-items: stretch; gap: 10px 14px; }
+  #title-screen:has(.title-card, .title-google) .title-menu { display: contents; }
+  #title-screen:has(.title-card, .title-google) :is(.title-btn, .title-card, .title-google) { width: auto; min-height: 88px; }
   .title-logo, .title-foot { grid-column: 1 / -1; justify-self: center; }
-  .title-menu { grid-column: 1; grid-row: 2 / span 2; margin: 0; }
+  .title-btn { grid-column: 1; }
   .title-card, .title-google { grid-column: 2; }
+  .title-card .avatar { --size: 48px; }
+  .title-card-info b, .title-card-info small { line-height: 1.15; }
+  .title-team { margin-top: 2px; }
+  .title-team img { width: 26px; height: 26px; }
 }
 
 /* đặt tên và chọn 3 Pokémon khởi đầu */
