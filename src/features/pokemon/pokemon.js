@@ -85,6 +85,9 @@
     return Math.random() < (femaleRatio ?? DEFAULT_FEMALE_RATIO) ? 'female' : 'male';
   }
 
+  // Shiny: màu hiếm, chỉ khác ngoại hình, không mạnh hơn (như trong phim: Gyarados đỏ, Noctowl của Ash)
+  const SHINY_CHANCE = 1 / 512;
+
   let uidCounter = Date.now();
 
   class Pokemon {
@@ -100,6 +103,7 @@
       this.ivs = createIvs(opts.ivs);
       this.nature = NATURES[opts.nature] ? opts.nature : pickRandomNature();
       this.gender = GENDERS.includes(opts.gender) ? opts.gender : rollGender(speciesId);   // save cũ: tung một lần như IV
+      this.shiny = typeof opts.shiny === 'boolean' ? opts.shiny : Math.random() < SHINY_CHANCE;
       this.status = STATUSES.includes(opts.status) ? opts.status : null;
       if (opts.moves) {
         this.moves = opts.moves.slice(0, CONFIG.MAX_MOVES);
@@ -232,11 +236,12 @@
     }
 
     toJSON() {
-      return { uid: this.uid, species: this.species, level: this.level, xp: this.xp, hp: this.hp, moves: this.moves, nickname: this.nickname, item: this.item, noEvolve: this.noEvolve, ivs: this.ivs, nature: this.nature, gender: this.gender, status: this.status };
+      return { uid: this.uid, species: this.species, level: this.level, xp: this.xp, hp: this.hp, moves: this.moves, nickname: this.nickname, item: this.item, noEvolve: this.noEvolve, ivs: this.ivs, nature: this.nature, gender: this.gender, shiny: this.shiny, status: this.status };
     }
 
     static fromJSON(o) {
-      return new Pokemon(o.species, o.level, o);
+      // save cũ chưa có shiny thì giữ màu thường, không tung lại
+      return new Pokemon(o.species, o.level, { shiny: false, ...o });
     }
   }
 
@@ -247,11 +252,13 @@
 
   const VARIANT_SPRITE_BASE = `${import.meta.env.BASE_URL}assets/sprites/pokemon-variants/`;
 
-  // Biến thể ngoại hình (sprite-variants.js) của con mon khi mang hình loài speciesId: con cái của loài có ngoại hình cái riêng; null: sprite thường.
-  // Nhận cả loài khác loài của mon để màn tiến hoá vẽ đúng hình loài mới.
+  // Biến thể ngoại hình (sprite-variants.js) của con mon khi mang hình loài speciesId; null: sprite thường.
+  // Ưu tiên cái-shiny, rồi dáng cái, rồi màu shiny. Nhận cả loài khác loài của mon để màn tiến hoá vẽ đúng hình loài mới.
   function spriteVariant(speciesId, mon) {
     const variants = PG.SPRITE_VARIANTS[speciesId];
-    return mon && mon.gender === 'female' && variants && variants.female ? 'female' : null;
+    if (!mon || !variants) return null;
+    const female = mon.gender === 'female';
+    return [female && mon.shiny && 'female-shiny', female && 'female', mon.shiny && 'shiny'].find(variant => variant && variants[variant]) || null;
   }
 
   // Biến thể ngoại hình để vẽ hành động anim của con mon mang hình loài speciesId, kèm metadata sprite của nó;

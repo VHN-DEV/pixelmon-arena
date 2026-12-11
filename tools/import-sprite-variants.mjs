@@ -1,25 +1,24 @@
-// Ngoại hình khác của từng loài (con cái khác con đực, như Pikachu cái đuôi hình trái tim):
+// Ngoại hình khác của từng loài (con cái khác con đực, như Pikachu cái đuôi hình trái tim; bản shiny khác màu, như Gyarados đỏ trong phim):
 //   - public/assets/sprites/pokemon-variants/<id>/<biến thể>/  dải hoạt hình và icon.png (thiếu Faint thì game vẽ Faint của bản thường)
 //   - src/data/pokemon/sprite-variants.js                     PG.SPRITE_VARIANTS: loài nào có biến thể nào, kèm khung hình của nó
 // Nguồn: PMD SpriteCollab (github.com/PMDCollab/SpriteCollab, CC BY-NC 4.0), nơi sprite thường của pbranked được lấy ra, ghim ở một commit.
-// Chỉ nhận biến thể của loài mà Idle-Anim.png bản thường trên SpriteCollab giống từng byte với sprite trong tools/pbranked-source
+// Chỉ nhận biến thể của loài mà Idle-Anim.png bản thường trên SpriteCollab giống từng byte với sprite thường game dùng (speciesSpriteDir)
 // (cùng bản vẽ); không khớp thì bỏ qua và in ra.
 // File tải về được giữ ở thư mục tạm của máy để chạy lại không phải tải lại.
 // Chạy từ thư mục gốc: node tools/import-sprite-variants.mjs
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { ACTIONS, OPTIONAL_ACTIONS, exportSheets } from './pmd-sprites.mjs';
+import { ACTIONS, OPTIONAL_ACTIONS, exportSheets, speciesSpriteDir } from './pmd-sprites.mjs';
 
 const ROOT = process.cwd();
 const SPRITECOLLAB_COMMIT = '939768a8b2b7576c22434c8fdccc88749e1e5b5e';
 const SOURCE_URL = `https://raw.githubusercontent.com/PMDCollab/SpriteCollab/${SPRITECOLLAB_COMMIT}/`;
 const CACHE_DIR = path.join(os.tmpdir(), 'pixelmon-spritecollab', SPRITECOLLAB_COMMIT);
-const PBRANKED_SPRITES = path.join(ROOT, 'tools/pbranked-source/assets/sprites');
 const OUT_SPRITES = path.join(ROOT, 'public/assets/sprites/pokemon-variants');
 const OUT_DATA = path.join(ROOT, 'src/data/pokemon/sprite-variants.js');
 // biến thể -> đường dẫn con tính từ dạng (form) của loài trên SpriteCollab
-const VARIANTS = { female: ['0000', '0002'] };
+const VARIANTS = { female: ['0000', '0002'], shiny: ['0001'], 'female-shiny': ['0001', '0002'] };
 const ANIM_NAMES = [...new Set(Object.values({ ...ACTIONS, ...OPTIONAL_ACTIONS }).flat())];
 
 // Đường dẫn file đã tải; null nếu SpriteCollab không có file đó (tracker liệt kê cả anim chỉ là CopyOf, không có sheet riêng)
@@ -55,9 +54,9 @@ for (const x of roster) {
   const wanted = Object.entries(VARIANTS).filter(([, keys]) => species &&
     Object.keys(species.subgroups || {}).some(form => hasSprite(child(species, [form, ...keys]))));
   if (!wanted.length) continue;
-  // dạng (form) trên SpriteCollab có bản thường giống hệt sprite pbranked của loài này
-  const ourIdle = path.join(PBRANKED_SPRITES, x.dex, 'Idle-Anim.png');
-  if (!fs.existsSync(ourIdle)) { skipped.push(`${id}: pbranked has no Idle-Anim.png to compare`); continue; }
+  // dạng (form) trên SpriteCollab có bản thường giống hệt sprite thường của loài này
+  const ourIdle = path.join(speciesSpriteDir(ROOT, id, x.dex), 'Idle-Anim.png');
+  if (!fs.existsSync(ourIdle)) { skipped.push(`${id}: its sprite has no Idle-Anim.png to compare`); continue; }
   const ours = fs.readFileSync(ourIdle);
   let form = null;
   for (const key of Object.keys(species.subgroups)) {
@@ -66,7 +65,7 @@ for (const x of roster) {
     const theirs = await download(['sprite', ...keys, 'Idle-Anim.png'].join('/'));
     if (theirs && fs.readFileSync(theirs).equals(ours)) { form = key; break; }
   }
-  if (!form) { skipped.push(`${id}: no SpriteCollab form matches the pbranked sprite`); continue; }
+  if (!form) { skipped.push(`${id}: no SpriteCollab form matches the game's sprite`); continue; }
   for (const [variant, keys] of wanted) {
     const node = child(species, [form, ...keys]);
     if (!hasSprite(node)) continue;

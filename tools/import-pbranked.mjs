@@ -6,7 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
-import { exportSheets } from './pmd-sprites.mjs';
+import { exportSheets, speciesSpriteDir } from './pmd-sprites.mjs';
 
 const ROOT = process.cwd();
 const SRC = path.join(ROOT, 'tools/pbranked-source');
@@ -103,7 +103,7 @@ const lines = [];
 roster.forEach((x, i) => {
   const id = ids[i], s = x.stats, bst = Object.values(s).reduce((a, b) => a + b, 0);
 
-  const sprite = exportSheets(path.join(SRC, 'assets/sprites', x.dex), path.join(OUT_SPRITES, id), id);
+  const sprite = exportSheets(speciesSpriteDir(ROOT, id, x.dex), path.join(OUT_SPRITES, id), id);
 
   const evo = EVOLVES[id];
   const from = prevo[id];

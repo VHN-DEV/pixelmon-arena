@@ -4,6 +4,15 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 import { readPng, writePng } from './png.mjs';
 
+// Loài lấy sprite thường từ chỗ khác thay cho tools/pbranked-source: pbranked dùng Gyarados đỏ (bản shiny) làm Gyarados thường,
+// game lấy bản xanh của SpriteCollab (cùng commit với import-sprite-variants.mjs) để bản đỏ thành shiny như trong phim.
+const SPRITE_OVERRIDES = { gyarados: 'tools/sprite-overrides/gyarados' };
+
+// Thư mục sheet sprite thường của một loài (dex: thư mục của nó trong pbranked)
+export function speciesSpriteDir(root, id, dex) {
+  return path.join(root, SPRITE_OVERRIDES[id] || path.join('tools/pbranked-source/assets/sprites', dex));
+}
+
 // Sheets exported per species, with the pbranked animations to use, first available wins.
 export const ACTIONS = { idle: ['Idle', 'Walk'], walk: ['Walk'], attack: ['Attack'], shoot: ['Shoot', 'Attack'], charge: ['Charge', 'Shoot', 'Attack'], hurt: ['Hurt'] };
 // Sheets only some species have; the game falls back when one is missing (no Faint: held Hurt frame and a tilt, as pbranked does).

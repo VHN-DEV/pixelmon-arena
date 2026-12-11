@@ -332,7 +332,7 @@
       this.sendOut(this.enemy);
       this.legendary = this.kind === 'wild' && !!this.enemy.mon.data.legendary;
       this.ballType = PG.BALL_IDS.find(id => opts.getBalls && opts.getBalls(id) > 0) || 'poke_ball';
-      this.log(this.legendary ? `A legendary ${this.enemy.mon.name} appeared!` : this.kind === 'wild' ? `A wild ${this.enemy.mon.name} appeared!` : `${opts.gym.leader} sent out ${this.enemy.mon.name}!`);
+      this.log(this.legendary ? `A legendary ${this.enemy.mon.name} appeared!` : this.kind === 'wild' ? `A wild ${this.enemy.mon.shiny ? 'shiny ' : ''}${this.enemy.mon.name} appeared!` : `${opts.gym.leader} sent out ${this.enemy.mon.name}!`);
     }
 
     gainMeter(f, amount) {
@@ -726,8 +726,15 @@
 
     // A trainer's Pokémon comes out of a thrown Poké Ball (after `delay` s); a wild one just appears.
     sendOut(f, delay = 0) {
-      if (!this.trainers[f.side]) { this.fx.sendOut(f.x, f.y); return; }
+      if (!this.trainers[f.side]) { this.fx.sendOut(f.x, f.y); if (this.introT <= 0) this.shinyEntrance(f); return; }
       f.summon = { t: -delay };
+    }
+
+    // Pokémon shiny lấp lánh khi vừa ra sân, như trong phim và game gốc
+    shinyEntrance(f) {
+      if (!f.mon.shiny) return;
+      this.fx.statusFx(f.x, f.y, 'shiny');
+      PG.Audio.sfx('shiny');
     }
 
     // The trainer calls a Pokémon back in a red beam (a fainted one from where it lies); the fighter stays hidden from then on.
@@ -887,7 +894,12 @@
         }
       }
       this.updateFx(dt);
-      if (this.introT > 0) { this.introT -= dt; PG.Input.clear(); return; }
+      if (this.introT > 0) {
+        this.introT -= dt; PG.Input.clear();
+        // Pokémon không ai thả (hoang dã) đứng sẵn trên sân từ đầu: lấp lánh lúc màn VS vừa tắt cho người chơi thấy
+        if (this.introT <= 0) for (const f of [this.player, this.enemy]) if (!this.trainers[f.side]) this.shinyEntrance(f);
+        return;
+      }
       if (this.state !== 'fight' && this.state !== 'catching') return;
 
       // Player controls
@@ -942,7 +954,7 @@
           if (s.t <= 0 && s.t + dt > 0) { this.trainers[f.side].throwAt = this.time; PG.Audio.sfx('throwBall'); }
           s.t += dt;
           if (s.t < THROW_T) continue;
-          f.summon = null; f.spawnT = 0.45; this.fx.sendOut(f.x, f.y);
+          f.summon = null; f.spawnT = 0.45; this.fx.sendOut(f.x, f.y); this.shinyEntrance(f);
         }
         f.cd = Math.max(0, f.cd - dt);
         f.flash = Math.max(0, f.flash - dt);

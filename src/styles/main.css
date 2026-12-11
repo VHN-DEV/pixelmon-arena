@@ -230,6 +230,8 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
 .gender.male { color: #4aa3ff; }
 .gender.female { color: #ff6fa8; }
 .bh-name .gender { flex: none; margin: 0; font-size: 24px; font-weight: 900; text-shadow: var(--outline-thin); }
+.shiny-mark { margin-left: 3px; color: #ffd84a; text-shadow: 0 0 6px rgba(255, 216, 74, 0.9); }
+.bh-name .shiny-mark { flex: none; margin: 0; font-size: 22px; text-shadow: var(--outline-thin), 0 0 8px rgba(255, 216, 74, 0.9); }
 @keyframes blink { 50% { opacity: 0.55; } }
 .bh-card .chip.warn { color: #5a4300; text-shadow: none; }
 .bh-card .chip.brawler { background: #c03028; color: #fff; }

@@ -127,9 +127,10 @@
     return mon.status ? `<span class="chip status-${mon.status}">${STATUS_NAMES[mon.status]}</span>` : '';
   }
 
-  // Ký hiệu giới tính cạnh tên; loài không có giới tính thì không hiện gì
-  function genderMark(mon) {
-    return mon.gender ? `<span class="gender ${mon.gender}" title="${mon.gender === 'male' ? 'Male' : 'Female'}">${mon.gender === 'male' ? '♂' : '♀'}</span>` : '';
+  // Ký hiệu cạnh tên: giới tính (loài không có giới tính thì thôi) và ngôi sao nếu là shiny
+  function nameMarks(mon) {
+    const gender = mon.gender ? `<span class="gender ${mon.gender}" title="${mon.gender === 'male' ? 'Male' : 'Female'}">${mon.gender === 'male' ? '♂' : '♀'}</span>` : '';
+    return gender + (mon.shiny ? '<span class="shiny-mark" title="Shiny">✦</span>' : '');
   }
 
   // Stat stages and conditions on a fighter, as chips under its HP bar.
@@ -191,7 +192,7 @@
     return `<div class="mon-card ${mon.fainted ? 'fainted' : ''}">
       ${portraitImg(mon.species, mon)}
       <div class="mon-info">
-        <div class="mon-title"><b>${mon.name}</b>${genderMark(mon)} <span>Lv ${mon.level}</span> ${mon.types.map(typeBadge).join('')} ${statusPill(mon)}</div>
+        <div class="mon-title"><b>${mon.name}</b>${nameMarks(mon)} <span>Lv ${mon.level}</span> ${mon.types.map(typeBadge).join('')} ${statusPill(mon)}</div>
         <div class="bar"><div style="width:${hp * 100}%;background:${hpColor(hp)}"></div></div>
         <div class="mon-sub">HP ${mon.hp}/${mon.maxHp} · ATK ${mon.atk} · DEF ${mon.def} · SPD ${mon.spd}</div>
         <div class="bar xp"><div style="width:${mon.xpProgress() * 100}%"></div></div>
@@ -662,7 +663,7 @@
         <div class="pd">
           <section class="pd-card" style="--c1:${TYPES[mainType].color}; --c2:${TYPES[secondType].color}">
             ${mon.shiny ? '<span class="pd-shiny" title="Shiny">✦</span>' : ''}
-            <h2 class="pd-name">${mon.name}${genderMark(mon)}</h2>
+            <h2 class="pd-name">${mon.name}${nameMarks(mon)}</h2>
             <div class="pd-types">${mon.types.map(typeBadge).join('')} ${statusPill(mon)}</div>
             <div class="pd-art">
               ${siblings.length > 1 ? '<button class="pd-nav" data-act="nav" data-step="-1" title="Previous">‹</button>' : ''}
@@ -840,7 +841,7 @@
           ${inParty >= 0 ? `<span class="pc-badge">${inParty + 1}</span>` : ''}
           ${m.item ? `<span class="pc-item" title="${ITEMS[m.item].name}">${itemIcon(m.item)}</span>` : ''}
           ${portraitImg(m.species, m)}
-          <b>${m.name}</b>${genderMark(m)}
+          <b>${m.name}</b>${nameMarks(m)}
           <small>Lv ${m.level} ${m.types.map(t => `<i class="tdot" style="background:${TYPES[t].color}" title="${t}"></i>`).join('')}</small>
           <span class="bar"><span style="width:${hp * 100}%;background:${hpColor(hp)}"></span></span>
           <span class="pc-actions">
@@ -1142,7 +1143,7 @@
           ${portraitImg(m.species, m)}
         </div>
         <div class="bh-body">
-          <div class="bh-name"><b>${m.name}</b>${genderMark(m)}<span class="bh-lv">Lv${m.level}</span></div>
+          <div class="bh-name"><b>${m.name}</b>${nameMarks(m)}<span class="bh-lv">Lv${m.level}</span></div>
           <div class="bh-chips">${m.types.map(typeBadge).join('')}<span class="bh-status"></span></div>
           <div class="bar hp"><div class="hptrail"></div><div class="hpfill"></div><span class="hptext"></span></div>
           <div class="bar cd" title="Tired: the next move can be used when this bar is full"><div class="cdbar"></div></div>

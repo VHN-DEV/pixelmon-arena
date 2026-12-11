@@ -972,6 +972,10 @@
       x /= SPRITE_SCALE; y /= SPRITE_SCALE;
       if (kind === 'electric') this.hitAt('elec', x, y - 8, 0.4);
       else if (kind === 'freeze') this.hitAt('ice', x, y - 12, 0.7);   // đóng băng hoặc tan băng: mảnh băng bắn ra
+      else if (kind === 'shiny') {   // shiny ra sân: sao lấp lánh quanh người trong khoảng một giây, kèm quầng sáng vàng
+        for (let i = 0; i < 14; i++) this.add({ x: x + random.range(-18, 18), y: y - 14 + random.range(-18, 12), vy: -random.range(0.05, 0.3), life: random.int(40, 70), size: random.range(2.5, 4.5), size1: 0, stops: PALETTES.star, shape: 'star', rot: random.range(0, 3), vrot: random.range(-0.05, 0.05), glow: 1.5 });
+        this.light(x, y - 14, 34, [255, 230, 120], 0.6, 20);
+      }
       else if (kind === 'poison') for (let i = 0; i < 3; i++) this.add({ x: x + random.range(-6, 6), y: y + random.range(-4, 4), vy: -random.range(0.3, 0.7), life: random.int(20, 30), size: 1.5, size1: 4, stops: PALETTES.poison, shape: 'pxpuff', add: false });
       else {
         for (let i = 0; i < 3; i++) this.add({ x: x + random.range(-6, 6), y, vx: random.range(-0.3, 0.3), vy: -random.range(0.6, 1.2), life: random.int(14, 22), size: 1, stops: PALETTES.ember, shape: 'px', glow: 3 });
