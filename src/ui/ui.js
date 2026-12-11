@@ -408,7 +408,7 @@
             <span class="title-icon">${uiIcon('swords')}</span><span><b>${PG.t('Friend Battle')}</b><small>${PG.t('Battle a friend with a room code')}</small></span>
           </button>${PG.CloudSave.isConfigured ? `
           <button class="title-btn" data-act="ranked">
-            <span class="title-icon">${uiIcon('trophy')}</span><span><b>Ranked</b><small>Climb the ranks against other trainers</small></span>
+            <span class="title-icon">${uiIcon('trophy')}</span><span><b>${PG.t('Ranked')}</b><small>${PG.t('Climb the ranks against other trainers')}</small></span>
           </button>` : ''}
           <button class="title-btn" data-act="adventure">
             <span class="title-icon">${itemIcon('explorer_kit', 'large')}</span><span><b>${PG.t('Adventure')}</b><small>${PG.t('Explore, catch Pokémon, earn badges')}</small></span>

@@ -3,7 +3,7 @@
   const { CONFIG, GYMS, UI } = PG;
   const SPECIES_TYPE = (o) => PG.SPECIES[o.team[0][0]].types[0];
   const SAVE_KEY = 'pg-save-v1';
-  const RANKED_BATTLE_NAME = 'Ranked Battle';
+  const RANKED_BATTLE_NAME = PG.t('Ranked Battle');
   // ở lại phòng thêm chút sau trận PvP để máy đối thủ (có thể chậm hơn vài bước) nhận đủ lệnh và tự kết thúc trận
   const PVP_END_WAIT_MS = 3000;
 
@@ -481,12 +481,12 @@
         kind: 'gym', pvp: true, ranked: Boolean(ranked), seed, localSide, lockstep: match,
         party: host.team, enemies: guest.team,
         trainer: host.trainer, enemyTrainer: guest.trainer, playerName: host.name,
-        gym: { id: null, leader: guest.name, type: guest.team[0].types[0], name: ranked ? RANKED_BATTLE_NAME : 'Friend Battle' },
+        gym: { id: null, leader: guest.name, type: guest.team[0].types[0], name: ranked ? RANKED_BATTLE_NAME : PG.t('Friend Battle') },
         stage: stages[seed % stages.length],
         controls: match.controls.player, enemyControls: match.controls.enemy,
       });
       this.connectPvpInput(match.input);
-      match.onDesync = () => this.stopPvpBattle('The battle went out of sync between your devices, so it was stopped.');
+      match.onDesync = () => this.stopPvpBattle(PG.t('The battle went out of sync between your devices, so it was stopped.'));
     },
 
     // Trận xếp hạng với bot (máy chủ không tìm được người): luật y như đấu với người, chỉ khác bên kia do AI đánh.
@@ -528,8 +528,8 @@
       const battle = this.battle;
       if (!battle || !battle.pvp || battle.state === 'over') return;
       const rival = battle.ownerName(battle.foe.side);
-      if (reason === 'left') { UI.toast(`${rival} left the battle.`); battle.forfeit(battle.foe.side); return; }
-      this.stopPvpBattle(`Lost the connection to ${rival}.`);
+      if (reason === 'left') { UI.toast(PG.t('{rival} left the battle.', { rival })); battle.forfeit(battle.foe.side); return; }
+      this.stopPvpBattle(PG.t('Lost the connection to {rival}.', { rival }));
     },
 
     // Trận xếp hạng bị dừng thì không báo kết quả: máy chủ chốt theo báo cáo của đối thủ hoặc huỷ trận khi quá hạn
@@ -576,7 +576,7 @@
         await UI.showRankChange(rank);
         await this.giveRankRewards(rank.bestTier);
       } else {
-        UI.toast('Your rank will update once the result is confirmed.');
+        UI.toast(PG.t('Your rank will update once the result is confirmed.'));
       }
       this.save();
       this.showTitle();

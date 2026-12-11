@@ -6,9 +6,9 @@ import { RANK_TIERS, findTierIndex } from './ranked-rules.js';
 
 const RESULT_WAIT_MS = 10_000;     // chờ máy chủ chốt điểm (cần cả kết quả máy đối thủ) lâu nhất chừng này
 const CLOSE_MESSAGES = {
-  4401: 'Could not confirm your Google sign-in. Check your connection, or sign out and in again, then retry.',
+  4401: PG.t('Could not confirm your Google sign-in. Check your connection, or sign out and in again, then retry.'),
 };
-const CONNECTION_LOST_MESSAGE = 'Lost the connection to the ranked server. Check your connection and try again.';
+const CONNECTION_LOST_MESSAGE = PG.t('Lost the connection to the ranked server. Check your connection and try again.');
 // Tên cho bot, trông như tên người chơi tự đặt (tối đa 12 ký tự như ô nhập tên)
 const BOT_PLAYER_NAMES = [
   'Minh', 'Linh', 'Alex', 'Kai', 'Mia', 'Leo', 'Yuki', 'Sam', 'Nova', 'Ryu', 'Ava', 'Tuan',
@@ -16,6 +16,13 @@ const BOT_PLAYER_NAMES = [
 ];
 
 const pickRandom = (list) => list[Math.floor(Math.random() * list.length)];
+
+// Tên bậc hiện trên màn hình: ranked-rules.js dùng chung với máy chủ nên không dịch được ở đó.
+// Tên loại bóng giữ tiếng Anh (tên vật phẩm), riêng Beginner là chữ thường nên được dịch.
+function translateTierName(tier) {
+  const ball = tier.ballName === 'Beginner' ? PG.t('Beginner') : tier.ballName;
+  return tier.level ? PG.t('{ball} Rank {level}', { ball, level: tier.level }) : PG.t('{ball} Rank', { ball });
+}
 
 // Điểm máy chủ gửi về: { points, bestTier, change, match? }
 function readRank(message) {
@@ -130,7 +137,7 @@ class RankedSession {
 }
 
 PG.Ranked = {
-  tiers: RANK_TIERS,
+  tiers: RANK_TIERS.map((tier) => ({ ...tier, name: translateTierName(tier) })),
   findTierIndex,
 
   // Cần mạng và tài khoản Google: điểm rank gắn với tài khoản, lưu trên máy chủ

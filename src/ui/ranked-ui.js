@@ -58,9 +58,9 @@
     return `<section class="trade-panel rank-card rank-${tier.ball}">
       ${rankEmblem(tier)}
       <span class="rank-tier">${tier.name}</span>
-      <b class="rank-points">${points.toLocaleString()}${changeTag}</b><small class="muted">rank points</small>
+      <b class="rank-points">${points.toLocaleString()}${changeTag}</b><small class="muted">${PG.t('rank points')}</small>
       <div class="bar rank-bar"><div style="width:${progress}%"></div></div>
-      <small class="muted">${next ? `${(next.minPoints - points).toLocaleString()} points to ${next.name}` : 'Top rank reached'}</small>
+      <small class="muted">${next ? PG.t('{points} points to {rank}', { points: (next.minPoints - points).toLocaleString(), rank: next.name }) : PG.t('Top rank reached')}</small>
     </section>`;
   }
 
@@ -89,11 +89,11 @@
       leaveRanked();
       if (!PG.Ranked.isAvailable()) {
         this.showRankedMessage(game, navigator.onLine
-          ? 'Sign in with Google on the main menu to play ranked battles. Your rank is kept with your account.'
-          : 'You are offline. Ranked battles come back when you reconnect.');
+          ? PG.t('Sign in with Google on the main menu to play ranked battles. Your rank is kept with your account.')
+          : PG.t('You are offline. Ranked battles come back when you reconnect.'));
         return;
       }
-      const box = this.modal(tradeView(tradeHead('Ranked Battle'), '<p class="muted">Connecting…</p>'), { cls: RANKED_MODAL });
+      const box = this.modal(tradeView(tradeHead(PG.t('Ranked Battle')), `<p class="muted">${PG.t('Connecting…')}</p>`), { cls: RANKED_MODAL });
       box.onclick = (ev) => { if (ev.target.closest('[data-act="back"]')) { leaveRanked(); this.closeModal(); } };
       const current = PG.Ranked.connect();
       session = current;
@@ -116,21 +116,19 @@
       const rank = session.rank, tiers = PG.Ranked.tiers;
       // mốc thưởng kế tiếp: bậc đầu tiên trên bậc cao nhất từng đạt
       const milestone = tiers.find((candidate, index) => index > rank.bestTier && candidate.reward);
-      const box = this.modal(tradeView(tradeHead('Ranked Battle'), `
-        ${sectionHead('Your rank')}
+      const box = this.modal(tradeView(tradeHead(PG.t('Ranked Battle')), `
+        ${sectionHead(PG.t('Your rank'))}
         ${rankCard(rank.points)}
-        ${milestone ? `<p class="muted small">Reach ${milestone.name} to get ${formatReward(milestone.reward)}.</p>` : ''}
-        <p class="muted">Battle trainers near your rank in real time. Each win gives 10 rank points, plus a bonus for
-          2 or more wins in a row. A loss costs nothing in Beginner ranks and a few points from Poké Ball Rank up.
-          Your Pokémon earn XP in every ranked battle, and both teams fight at full health.</p>`,
-      '<button class="btn primary" data-act="ranked-find">Find a match</button>'), { cls: RANKED_MODAL });
+        ${milestone ? `<p class="muted small">${PG.t('Reach {rank} to get {reward}.', { rank: milestone.name, reward: formatReward(milestone.reward) })}</p>` : ''}
+        <p class="muted">${PG.t('Battle trainers near your rank in real time. Each win gives 10 rank points, plus a bonus for 2 or more wins in a row. A loss costs nothing in Beginner ranks and a few points from Poké Ball Rank up. Your Pokémon earn XP in every ranked battle, and both teams fight at full health.')}</p>`,
+      `<button class="btn primary" data-act="ranked-find">${PG.t('Find a match')}</button>`), { cls: RANKED_MODAL });
       box.onclick = (ev) => {
         const button = ev.target.closest('[data-act]');
         if (!button) return;
         if (button.dataset.act === 'back') { leaveRanked(); this.closeModal(); return; }
         if (button.dataset.act !== 'ranked-find') return;
         this.choosePvpTeam(game, {
-          confirm: 'Find a match',
+          confirm: PG.t('Find a match'),
           onDone: (team) => this.searchRankedMatch(game, team),
           onCancel: () => { if (session) this.showRankView(game); },
         });
@@ -140,9 +138,9 @@
     searchRankedMatch(game, team) {
       if (!session) return;   // mất kết nối trong lúc chọn đội: đã báo lỗi rồi
       const startedAt = Date.now();
-      const box = this.modal(tradeView(tradeHead('Ranked Battle', { closeAct: 'ranked-cancel', closeLabel: 'Stop searching' }),
-        '<p class="muted pvp-status">Looking for an opponent near your rank…</p><p class="pvp-code">0:00</p>',
-        '<button class="btn" data-act="ranked-cancel">Cancel</button>'), { cls: RANKED_MODAL });
+      const box = this.modal(tradeView(tradeHead(PG.t('Ranked Battle'), { closeAct: 'ranked-cancel', closeLabel: PG.t('Stop searching') }),
+        `<p class="muted pvp-status">${PG.t('Looking for an opponent near your rank…')}</p><p class="pvp-code">0:00</p>`,
+        `<button class="btn" data-act="ranked-cancel">${PG.t('Cancel')}</button>`), { cls: RANKED_MODAL });
       const clock = box.querySelector('.pvp-code');
       searchTimer = setInterval(() => { clock.textContent = formatWait(Date.now() - startedAt); }, 1000);
       box.onclick = (ev) => {
@@ -154,7 +152,7 @@
       // Đã ghép xong thì không huỷ được nữa: trận với bot bỏ dở tính là thua, trận với người đối thủ đang vào phòng
       const showOpponentFound = () => {
         stopTimers();
-        box.querySelector('.trade-body').innerHTML = '<p class="pvp-status">Opponent found! Getting the battle ready…</p>';
+        box.querySelector('.trade-body').innerHTML = `<p class="pvp-status">${PG.t('Opponent found! Getting the battle ready…')}</p>`;
         box.querySelectorAll('[data-act="ranked-cancel"]').forEach((button) => button.remove());
       };
       session.onMatch = ({ match, role }) => {
@@ -179,17 +177,17 @@
         onError: (message) => { if (isInBattle()) game.stopPvpBattle(message); else fail(message); },
         onClosed: (reason) => {
           if (isInBattle()) { game.handlePvpClosed(reason); return; }
-          fail(reason === 'left' ? 'Your opponent left before the battle started. Find another match.'
-            : 'Could not reach the battle server. Check your connection and try again.');
+          fail(reason === 'left' ? PG.t('Your opponent left before the battle started. Find another match.')
+            : PG.t('Could not reach the battle server. Check your connection and try again.'));
         },
       });
       room = current;
-      startTimer = setTimeout(() => fail('Your opponent did not show up. Find another match.'), ROOM_READY_TIMEOUT_MS);
+      startTimer = setTimeout(() => fail(PG.t('Your opponent did not show up. Find another match.')), ROOM_READY_TIMEOUT_MS);
     },
 
     // message là chữ của game (không đến từ người chơi khác) nhưng vẫn thoát HTML cho chắc
     showRankedMessage(game, message) {
-      const box = this.modal(tradeView(tradeHead('Ranked Battle'), `<p>${escapeHtml(message)}</p>`,
+      const box = this.modal(tradeView(tradeHead(PG.t('Ranked Battle')), `<p>${escapeHtml(message)}</p>`,
         '<button class="btn primary" data-act="ranked-again">OK</button>'), { cls: RANKED_MODAL });
       box.onclick = (ev) => {
         const button = ev.target.closest('[data-act]');
@@ -201,7 +199,7 @@
 
     // Sau trận xếp hạng: rank, điểm mới và số điểm vừa được / mất
     showRankChange(rank) {
-      return showPopup(this, 'Ranked result', `${sectionHead('Your rank')}${rankCard(rank.points, rank.change)}`, 'Continue');
+      return showPopup(this, PG.t('Ranked result'), `${sectionHead(PG.t('Your rank'))}${rankCard(rank.points, rank.change)}`, PG.t('Continue'));
     },
 
     // Lần đầu lên Rank 1 của một loại bóng: huy hiệu mới và phần thưởng (đã cộng vào túi trước khi hiện)
@@ -209,14 +207,14 @@
       for (const tier of tiers) {
         const { money, balls, items } = tier.reward;
         const chips = [...Object.entries({ ...balls, ...items }).map(([id, count]) => itemChip(id, count)), ...(money ? [moneyChip(money)] : [])];
-        await showPopup(this, 'Rank up!', `
+        await showPopup(this, PG.t('Rank up!'), `
           <section class="rank-up rank-${tier.ball}">
             ${rankEmblem(tier, 'hero')}
-            <small>New rank reached</small>
+            <small>${PG.t('New rank reached')}</small>
             <b>${tier.name}</b>
           </section>
-          ${sectionHead('Rewards')}
-          <div class="trade-grid">${chips.join('')}</div>`, 'Collect');
+          ${sectionHead(PG.t('Rewards'))}
+          <div class="trade-grid">${chips.join('')}</div>`, PG.t('Collect'));
       }
     },
   });

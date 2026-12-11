@@ -21,10 +21,11 @@ const RANK_BALLS = [
   { name: 'Ultra Ball', emblem: 'ultraball', ranks: [710, 860, 1010, 1225], lossPoints: 7, reward: { money: 10000, balls: { ultra_ball: 10 } } },
   { name: 'Master Ball', emblem: 'masterball', ranks: [1450], lossPoints: 10, reward: { money: 50000, balls: { master_ball: 1 }, items: { rare_candy: 3 } } },
 ];
-// ball: loại bóng, ranked-ui.js tô màu thẻ rank theo nó (rank-<ball> trong pvp.css)
+// ball: loại bóng, ranked-ui.js tô màu thẻ rank theo nó (rank-<ball> trong pvp.css).
+// ballName, level: để game dịch tên bậc (ranked-session.js); level null với Master Ball Rank
 export const RANK_TIERS = RANK_BALLS.flatMap(({ name, emblem, ranks, lossPoints, reward }) => ranks.map((minPoints, index) => (ranks.length === 1
-  ? { name: `${name} Rank`, ball: emblem, emblem, minPoints, lossPoints, reward }
-  : { name: `${name} Rank ${index + 1}`, ball: emblem, emblem: `${emblem}${index + 1}`, minPoints, lossPoints, reward: index === 0 ? reward : null })));
+  ? { name: `${name} Rank`, ballName: name, level: null, ball: emblem, emblem, minPoints, lossPoints, reward }
+  : { name: `${name} Rank ${index + 1}`, ballName: name, level: index + 1, ball: emblem, emblem: `${emblem}${index + 1}`, minPoints, lossPoints, reward: index === 0 ? reward : null })));
 
 export function findTierIndex(points) {
   let index = 0;
