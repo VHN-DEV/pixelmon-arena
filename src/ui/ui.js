@@ -291,11 +291,30 @@
     if (item.cures) return item.cures.includes(mon.status);
     if (item.evolution) return !!mon.data.evolves && mon.data.evolves.item === id;
     if (id === 'rare_candy' || item.xp) return mon.level < 100;
+    if (item.treat) return mon.friendship < PG.MAX_FRIENDSHIP;
     return false;
   }
 
   // Kẹo cho XP (Rare Candy và Exp. Candy), theo thứ tự trong túi
   const CANDY_IDS = Object.keys(ITEMS).filter(id => id === 'rare_candy' || ITEMS[id].xp);
+  // Quả cho ăn để tăng độ thân thiết (và giúp bắt Pokémon hoang dã, catch-ui.js)
+  const TREAT_IDS = Object.keys(ITEMS).filter(id => ITEMS[id].treat);
+  const MINUTE_MS = 60 * 1000;
+
+  // Độ thân thiết hiện một chữ số lẻ theo cách viết của ngôn ngữ đang chọn (12,6 / 12.6)
+  function formatFriendship(value) {
+    return value.toLocaleString(PG.lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  }
+
+  // Trái tim bay lên trên ảnh Pokémon khi được chăm; tự gỡ khi hết hiệu ứng
+  function showHeart(container) {
+    if (!container) return;
+    const heart = document.createElement('span');
+    heart.className = 'pd-heart';
+    heart.textContent = '♥';
+    heart.addEventListener('animationend', () => heart.remove());
+    container.append(heart);
+  }
 
   // Chỉ số hiện tại của con mon { hp, atk, ... }, để so trước và sau khi lên cấp
   function readStats(mon) {
@@ -945,6 +964,23 @@
       const learnable = mon.learnableMoves().length;
       const ownedCandies = CANDY_IDS.filter(id => s.items[id]);
       const canFeed = mon.level < 100;
+      // Chăm sóc: độ thân thiết, xoa đầu / chơi cùng (có thời gian chờ), cho ăn quả (growth-rules.js)
+      const careBlock = () => {
+        const now = Date.now();
+        const isMax = mon.friendship >= PG.MAX_FRIENDSHIP;
+        const careButton = (kind, label) => {
+          const waitMinutes = Math.ceil(mon.careWaitMs(kind, now) / MINUTE_MS);
+          return `<button class="btn sm" data-act="care" data-kind="${kind}" ${waitMinutes || isMax ? 'disabled' : ''}>${label}${waitMinutes ? ` · ${PG.t('{minutes} min', { minutes: waitMinutes })}` : ''}</button>`;
+        };
+        const treats = TREAT_IDS.filter(id => s.items[id]);
+        return `<div class="pd-care">
+          <div class="pd-care-head"><span>♥ ${PG.t('Friendship')}</span><b>${formatFriendship(mon.friendship)}/${PG.MAX_FRIENDSHIP}</b></div>
+          <div class="bar friendship"><div style="width:${(mon.friendship / PG.MAX_FRIENDSHIP) * 100}%"></div></div>
+          <div class="pd-care-actions">${careButton('pet', PG.t('Pet'))}${careButton('play', PG.t('Play'))}
+            ${treats.map(id => `<button class="btn sm" data-act="treat" data-id="${id}" title="${ITEMS[id].name}: ${ITEMS[id].desc}" ${isMax ? 'disabled' : ''}>${itemIcon(id)} ×${s.items[id]}</button>`).join('')}</div>
+          <small>${isMax ? PG.t('{name} trusts you completely.', { name: mon.name }) : PG.t('Pet it, play with it, feed it berries and battle together to grow closer.')}</small>
+        </div>`;
+      };
       // loài chưa gặp lần nào thì hiện bóng đen và ???, như Pokédex
       const known = id => id === mon.species || s.seen.includes(id) || s.caught.includes(id);
       const line = evolutionLine(mon.species);
@@ -1014,6 +1050,7 @@
               <span><b>${canFeed ? PG.t('Feed candy') : PG.t('Max level')}</b><small>${ownedCandies.length ? PG.t('Candy gives XP but no effort points.') : PG.t('No candy. Buy some at the Poké Mart.')}</small></span>
             </div>
             ${ownedCandies.length ? `<div class="pd-candy-list">${ownedCandies.map(id => `<button class="btn sm" data-act="feed" data-id="${id}" title="${ITEMS[id].name}: ${ITEMS[id].desc}" ${canFeed ? '' : 'disabled'}>${itemIcon(id)} ×${s.items[id]}</button>`).join('')}</div>` : ''}
+            ${careBlock()}
             <div class="pd-foot"><span>Pokédex <b>#${String(mon.data.dex).padStart(3, '0')}</b></span><span>${PG.t('Level')} <b>${mon.level}</b></span></div>
           </section>
           <section class="pd-panel pd-moves">
@@ -1078,6 +1115,20 @@
           case 'feed':
             this.useItem(game, b.dataset.id, mon).then(() => { game.save(); this.updateWorldHud(game); reopen(); });
             return;
+          // chăm sóc chỉ thay khối độ thân thiết tại chỗ (không dựng lại cả hộp) và thả một trái tim lên ảnh Pokémon
+          case 'care':
+          case 'treat': {
+            const before = mon.friendship;
+            const done = b.dataset.act === 'care' ? Promise.resolve(mon.care(b.dataset.kind, Date.now())) : this.useItem(game, b.dataset.id, mon);
+            done.then(() => {
+              if (mon.friendship <= before) return;
+              if (b.dataset.act === 'care') this.toast(PG.t('{name} looks happy! Friendship +{amount}', { name: mon.name, amount: formatFriendship(mon.friendship - before) }));
+              box.querySelector('.pd-care').outerHTML = careBlock();
+              showHeart(box.querySelector('.pd-art'));
+              game.save();
+            });
+            return;
+          }
           case 'lead': this.setLead(game, s.party.indexOf(mon)); break;
           case 'give': this.giveItem(game, mon, b.dataset.id); break;
           case 'take': this.takeItem(game, mon); break;
@@ -1153,6 +1204,11 @@
         this.closeModal();
         this.queueXp(mon, item.xp);
         await this.processXp(game, PG.t('{name} ate the {item}!', { name: mon.name, item: item.name }));
+      } else if (item.treat) {
+        const before = mon.friendship;
+        mon.gainFriendship(item.treat.friendship);
+        PG.Audio.sfx('heal');
+        this.toast(PG.t('{name} ate the {item}! Friendship +{amount}', { name: mon.name, item: item.name, amount: formatFriendship(mon.friendship - before) }));
       }
     },
 
@@ -1799,10 +1855,13 @@
         const from = mon.level + mon.xpProgress();
         const statsBefore = readStats(mon);
         for (const effort of efforts) mon.gainEffort(effort);
+        // có điểm nỗ lực là vừa cùng chiến đấu: mỗi trận tăng một ít độ thân thiết
+        const friendshipBefore = mon.friendship;
+        if (efforts.length) mon.gainFriendship(PG.FRIENDSHIP_GAINS.battle);
         const events = mon.gainXp(amount);
         const statsAfter = readStats(mon);
         const statGains = Object.keys(statsAfter).map(key => [key, statsAfter[key] - statsBefore[key]]).filter(([, gain]) => gain > 0);
-        results.push({ mon, amount, from, to: mon.level + mon.xpProgress(), events, statGains });
+        results.push({ mon, amount, from, to: mon.level + mon.xpProgress(), events, statGains, friendshipGain: mon.friendship - friendshipBefore });
       }
       await this.showXpResults(results, headline || PG.t('Battle results'), money);
       for (const { mon, events } of results) {
@@ -1832,7 +1891,7 @@
                 <div class="xp-head"><b>${r.mon.name}</b>${r.mon.item === 'exp_share' ? `<span class="share-tag">${itemIcon('exp_share')} Exp. Share</span>` : ''}<span class="lv">Lv ${Math.floor(r.from)}</span><span class="gain">+${r.amount.toLocaleString()} XP</span></div>
                 <div class="bar xp big"><div></div></div>
                 <div class="xp-foot"><span class="lvup"></span><small>${r.mon.level < 100 ? PG.t('{xp} XP to Lv {level}', { xp: r.mon.xpToNext().toLocaleString(), level: r.mon.level + 1 }) : PG.t('Max level')}</small></div>
-                ${r.statGains.length ? `<div class="xp-stats">${r.statGains.map(([key, gain]) => `<span style="--c:${STAT_COLORS[key]}">${STAT_NAMES[key]} +${gain}</span>`).join('')}</div>` : ''}
+                ${r.statGains.length || r.friendshipGain > 0 ? `<div class="xp-stats">${r.statGains.map(([key, gain]) => `<span style="--c:${STAT_COLORS[key]}">${STAT_NAMES[key]} +${gain}</span>`).join('')}${r.friendshipGain > 0 ? `<span class="xp-friend">♥ +${formatFriendship(r.friendshipGain)}</span>` : ''}</div>` : ''}
                 <div class="xp-moves">${r.events.filter(e => e.type === 'learn').map(e => `<span class="new-move">★ ${PG.t('New move: {move}', { move: MOVES[e.move].name })}</span>`).join('')}
                   ${(() => { const n = r.mon.upcomingMoves()[0]; return n ? `<small class="muted">${PG.t('Next move: {move} at Lv {level}', { move: `<b>${MOVES[n.move].name}</b>`, level: n.level })}</small>` : ''; })()}</div>
               </div>

@@ -38,6 +38,8 @@ const POKEAPI_ICONS = {
   potion: 'potion', super_potion: 'super-potion', hyper_potion: 'hyper-potion', max_potion: 'max-potion', revive: 'revive',
   antidote: 'antidote', burn_heal: 'burn-heal', full_heal: 'full-heal',
   rare_candy: 'rare-candy', exp_share: 'exp-share', bicycle: 'bicycle',
+  // quả cho ăn: tăng độ thân thiết, giúp bắt Pokémon hoang dã (treat trong game-data.js)
+  nanab_berry: 'nanab-berry', razz_berry: 'razz-berry', golden_razz_berry: 'golden-razz-berry',
   // trứng (features/eggs); lồng ấp lấy từ Pokémon GO, xem POGO_ICONS
   mystery_egg: 'mystery-egg',
   // chỉ làm icon giao diện: Town Map cho bản đồ, Seal Bag cho Túi, Poké Radar (giống máy Pokédex) cho Pokédex,

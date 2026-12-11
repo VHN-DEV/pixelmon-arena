@@ -83,6 +83,14 @@ PG.ITEMS = {
   rawst_berry:  { name: 'Rawst Berry',  pocket: 'berries', price: 200, hold: true, berry: { cures: ['burn'] },   desc: PG.t('Hold it: eaten in battle as soon as its holder is burned, healing the burn.') },
   aspear_berry: { name: 'Aspear Berry', pocket: 'berries', price: 200, hold: true, berry: { cures: ['freeze'] }, desc: PG.t('Hold it: eaten in battle as soon as its holder is frozen, thawing it out.') },
   lum_berry:    { name: 'Lum Berry',    pocket: 'berries', price: 800, hold: true, berry: { cures: ['poison', 'burn', 'freeze', 'paralysis', 'sleep'] }, desc: PG.t('Hold it: eaten in battle to cure any status problem at once.') },
+  // Quả cho ăn: treat.friendship là độ thân thiết tăng khi cho Pokémon của mình ăn (growth-rules.js);
+  // treat.catchRate nhân tỉ lệ bắt khi cho Pokémon hoang dã ăn trước lần ném bóng kế tiếp (catch-ui.js), như Razz Berry trong Pokémon GO
+  nanab_berry:       { name: 'Nanab Berry',       pocket: 'berries', price: 150,  use: true, treat: { friendship: 0.5, catchRate: 1.2 },
+    desc: PG.t('Feed it to your Pokémon for +{friendship} friendship, or to a wild Pokémon to make the next throw ×{rate} likelier to catch it.', { friendship: (0.5).toLocaleString(PG.lang), rate: (1.2).toLocaleString(PG.lang) }) },
+  razz_berry:        { name: 'Razz Berry',        pocket: 'berries', price: 300,  use: true, treat: { friendship: 1, catchRate: 1.5 },
+    desc: PG.t('Feed it to your Pokémon for +{friendship} friendship, or to a wild Pokémon to make the next throw ×{rate} likelier to catch it.', { friendship: 1, rate: (1.5).toLocaleString(PG.lang) }) },
+  golden_razz_berry: { name: 'Golden Razz Berry', pocket: 'berries', price: 1500, use: true, treat: { friendship: 2.5, catchRate: 2.5 },
+    desc: PG.t('Feed it to your Pokémon for +{friendship} friendship, or to a wild Pokémon to make the next throw ×{rate} likelier to catch it.', { friendship: (2.5).toLocaleString(PG.lang), rate: (2.5).toLocaleString(PG.lang) }) },
   // Vật phẩm tiến hoá: dùng từ túi cho loài có evolves.item là món này (src/data/pokemon/evolution-data.js).
   // Loài tiến hoá khi trao đổi trong game gốc thì dùng món đó từ túi; không cần món gì thì dùng Linking Cord như Legends: Arceus.
   thunder_stone: { name: 'Thunder Stone', pocket: 'items', price: 3000, use: true, evolution: true, desc: PG.t('A peculiar stone that makes certain Pokémon evolve, like Pikachu into Raichu.') },

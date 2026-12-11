@@ -672,6 +672,18 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
 /* các loại kẹo đang có: bấm một viên để cho ăn */
 .pd-candy-list { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; }
 .pd-candy-list .btn { display: inline-flex; align-items: center; gap: 2px; }
+/* chăm sóc: độ thân thiết 0–100, xoa đầu / chơi cùng / cho ăn quả; tim bay lên trên ảnh khi được chăm */
+.pd-care { width: 100%; display: flex; flex-direction: column; gap: 5px; padding: 8px; border-radius: 12px; background: rgba(0,0,0,0.25); text-align: left; font-size: 12px; }
+.pd-care-head { display: flex; justify-content: space-between; align-items: baseline; }
+.pd-care-head span { color: #ff8fb3; font-weight: 800; }
+.pd-care small { color: rgba(255,255,255,0.7); font-size: 10px; }
+.pd-care .bar.friendship { margin: 0; }
+.bar.friendship > div { background: linear-gradient(90deg, #ff6f9e, #ffb3cc); }
+.pd-care-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.pd-care-actions .btn { display: inline-flex; align-items: center; gap: 2px; }
+.pd-heart { position: absolute; left: 50%; top: 40%; color: #ff6f9e; font-size: 34px; pointer-events: none; text-shadow: 0 2px 6px rgba(0,0,0,0.4); animation: pd-heart-rise 1.1s ease-out forwards; }
+@keyframes pd-heart-rise { from { opacity: 0; transform: translate(-50%, 10px) scale(0.6); } 25% { opacity: 1; } to { opacity: 0; transform: translate(-50%, -70px) scale(1.2); } }
+.xp-stats .xp-friend { color: #ff8fb3; }
 
 /* dòng tiến hoá: dạng đang xem sáng viền, dạng chưa gặp là bóng đen; giữa hai dạng là cấp hoặc vật phẩm */
 .pd-evo-line { display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap; }

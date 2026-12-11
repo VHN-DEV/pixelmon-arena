@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   STAT_KEYS, MAX_EV_PER_STAT, MAX_EV_TOTAL, createEvs, countEvs, addEffort, calculateEffortYield, calculateStat, calculateHp,
   calculateIvPercent, findWildLevelBand, findWildLevelRange, rollWildLevel, WILD_LEVEL_SPREAD,
+  readFriendship, addFriendship, findCareWaitMs, MAX_FRIENDSHIP, FRIENDSHIP_GAINS, CARE_COOLDOWN_MS,
 } from './growth-rules.js';
 
 const zeroEvs = () => createEvs();
@@ -74,4 +75,24 @@ test('a species only appears in areas whose levels reach its band', () => {
   assert.equal(rollWildLevel(10, [55, 100], Math.random), null);
   assert.equal(rollWildLevel(20, [2, 100], () => 0), 20 - WILD_LEVEL_SPREAD);
   assert.equal(rollWildLevel(20, [2, 100], () => 0.999), 20 + WILD_LEVEL_SPREAD);
+});
+
+test('friendship stays between 0 and 100 in steps of 0.1', () => {
+  assert.equal(readFriendship(undefined), 0);
+  assert.equal(readFriendship('50'), 0);
+  assert.equal(readFriendship(-3), 0);
+  assert.equal(readFriendship(250), MAX_FRIENDSHIP);
+  assert.equal(readFriendship(12.345), 12.3);
+  assert.equal(addFriendship(0.1, 0.2), 0.3);
+  let friendship = 0;
+  for (let i = 0; i < 10; i++) friendship = addFriendship(friendship, FRIENDSHIP_GAINS.pet);
+  assert.equal(friendship, 3);
+  assert.equal(addFriendship(99.9, 0.6), MAX_FRIENDSHIP);
+});
+
+test('petting and playing wait for their cooldown', () => {
+  assert.equal(findCareWaitMs('pet', undefined, 1000), 0);
+  assert.equal(findCareWaitMs('pet', 1000, 1000), CARE_COOLDOWN_MS.pet);
+  assert.equal(findCareWaitMs('play', 1000, 1000 + CARE_COOLDOWN_MS.play), 0);
+  assert.equal(findCareWaitMs('play', 1000, 1000 + CARE_COOLDOWN_MS.play - 5), 5);
 });

@@ -103,3 +103,43 @@ export function rollWildLevel(zoneLevel, band, random) {
   const [low, high] = range;
   return low + Math.floor(random() * (high - low + 1));
 }
+
+// ---------- Độ thân thiết giữa Pokémon và người chơi: 0–100, mỗi lần chỉ tăng vài phần mười nên rất khó lên tối đa.
+// Thân thiết tối đa thì Pokémon có dạng Mega tiến hoá Mega được mà không cần đá.
+export const MAX_FRIENDSHIP = 100;
+// tăng bao nhiêu mỗi lần: xoa đầu, chơi cùng, cùng thắng một trận (cho ăn quả thì theo từng loại quả, xem game-data.js)
+export const FRIENDSHIP_GAINS = { pet: 0.3, play: 0.6, battle: 0.2 };
+const MINUTE_MS = 60 * 1000;
+// phải chờ chừng này giữa hai lần xoa đầu / chơi cùng một con, để không bấm liên tục cho đầy
+export const CARE_COOLDOWN_MS = { pet: 5 * MINUTE_MS, play: 20 * MINUTE_MS };
+// làm tròn tới 0,1 để cộng nhiều lần số lẻ không sinh sai số (0,1 + 0,2 = 0,30000000000000004)
+const FRIENDSHIP_STEPS = 10;
+
+function roundFriendship(value) {
+  return Math.round(value * FRIENDSHIP_STEPS) / FRIENDSHIP_STEPS;
+}
+
+// Độ thân thiết đọc từ save: số 0..100 làm tròn 0,1; thiếu hay sai kiểu thì 0
+export function readFriendship(saved) {
+  if (typeof saved !== 'number' || !Number.isFinite(saved)) return 0;
+  return roundFriendship(Math.max(0, Math.min(MAX_FRIENDSHIP, saved)));
+}
+
+export function addFriendship(current, amount) {
+  return readFriendship(current + amount);
+}
+
+// Còn phải chờ bao lâu (ms) mới chăm kiểu kind được nữa; lastAt là lúc chăm lần trước (không có thì 0: làm ngay được)
+export function findCareWaitMs(kind, lastAt, now) {
+  if (!Number.isFinite(lastAt)) return 0;
+  return Math.max(0, lastAt + CARE_COOLDOWN_MS[kind] - now);
+}
+
+// Lúc chăm gần nhất { pet, play } đọc từ save: chỉ giữ số hợp lệ
+export function readCareTimes(saved) {
+  const careAt = {};
+  for (const kind of Object.keys(CARE_COOLDOWN_MS)) {
+    if (saved && Number.isFinite(saved[kind])) careAt[kind] = saved[kind];
+  }
+  return careAt;
+}

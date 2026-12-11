@@ -1,7 +1,7 @@
 // Pokemon instances: stats, experience, levelling, move learning, evolution.
 import {
   STAT_KEYS, MAX_IV, MAX_LEVEL, MAX_EV_TOTAL, createEvs, countEvs, addEffort, calculateEffortYield, calculateStat, calculateHp,
-  calculateIvPercent,
+  calculateIvPercent, MAX_FRIENDSHIP, FRIENDSHIP_GAINS, readFriendship, addFriendship, findCareWaitMs, readCareTimes,
 } from './growth-rules.js';
 
 (function () {
@@ -127,6 +127,9 @@ import {
       this.ivs = createIvs(opts.ivs);
       // điểm nỗ lực kiếm từ chiến đấu (growth-rules.js); save cũ chưa có thì bắt đầu từ 0
       this.evs = createEvs(opts.evs);
+      // độ thân thiết với người chơi 0–100 (growth-rules.js); careAt: lúc xoa đầu / chơi cùng gần nhất (Date.now())
+      this.friendship = readFriendship(opts.friendship);
+      this.careAt = readCareTimes(opts.careAt);
       this.nature = NATURES[opts.nature] ? opts.nature : pickRandomNature();
       this.gender = GENDERS.includes(opts.gender) ? opts.gender : rollGender(speciesId);   // save cũ: tung một lần như IV
       this.shiny = typeof opts.shiny === 'boolean' ? opts.shiny : Math.random() < SHINY_CHANCE;
@@ -184,6 +187,19 @@ import {
     gainEffort(effortYield) {
       this.evs = addEffort(this.evs, effortYield);
       this.recalcKeepingDamage();
+    }
+
+    gainFriendship(amount) { this.friendship = addFriendship(this.friendship, amount); }
+
+    // Còn phải chờ bao lâu (ms) mới xoa đầu (kind = 'pet') / chơi cùng ('play') được nữa
+    careWaitMs(kind, now) { return findCareWaitMs(kind, this.careAt[kind], now); }
+
+    // Xoa đầu / chơi cùng: tăng độ thân thiết; false nếu chưa hết thời gian chờ
+    care(kind, now) {
+      if (this.careWaitMs(kind, now) > 0) return false;
+      this.careAt[kind] = now;
+      this.gainFriendship(FRIENDSHIP_GAINS[kind]);
+      return true;
     }
 
     // Adds XP and returns a list of events: {type:'level', level}, {type:'learn', move}.
@@ -304,7 +320,7 @@ import {
 
     toJSON() {
       // lưu giữa trận vẫn ghi loài gốc: dạng Mega chỉ tồn tại trong trận
-      return { uid: this.uid, species: this.megaFrom || this.species, level: this.level, xp: this.xp, hp: this.hp, moves: this.moves, nickname: this.nickname, item: this.item, ivs: this.ivs, evs: this.evs, nature: this.nature, gender: this.gender, shiny: this.shiny, status: this.status };
+      return { uid: this.uid, species: this.megaFrom || this.species, level: this.level, xp: this.xp, hp: this.hp, moves: this.moves, nickname: this.nickname, item: this.item, ivs: this.ivs, evs: this.evs, friendship: this.friendship, careAt: this.careAt, nature: this.nature, gender: this.gender, shiny: this.shiny, status: this.status };
     }
 
     static fromJSON(o) {
@@ -399,6 +415,8 @@ import {
   PG.MAX_EV_TOTAL = MAX_EV_TOTAL;
   PG.countEvs = countEvs;
   PG.ivPercent = calculateIvPercent;
+  PG.MAX_FRIENDSHIP = MAX_FRIENDSHIP;
+  PG.FRIENDSHIP_GAINS = FRIENDSHIP_GAINS;
   PG.fullLearnset = fullLearnset;
   PG.xpForLevel = xpForLevel;
   PG.moveInfo = moveInfo;

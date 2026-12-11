@@ -1034,10 +1034,11 @@
 
     // Màn bắt (catch-ui.js) gọi sau khi trận hoang dã thắng: Pokémon đã gục (0 máu) nên được hệ số máu cao nhất.
     // Legendaries are much harder to catch; better balls multiply the odds and a Master Ball never fails.
-    resolveCatch(ballType = 'poke_ball') {
+    // berryRate: hệ số của quả vừa cho Pokémon hoang dã ăn trước lần ném này (treat.catchRate trong game-data.js), 1 nếu không cho ăn
+    resolveCatch(ballType = 'poke_ball', berryRate = 1) {
       const m = this.enemy.mon;
       const rule = BALL_RULES[ballType];
-      const mult = rule ? rule(this, m) : PG.ITEMS[ballType].ball;
+      const mult = (rule ? rule(this, m) : PG.ITEMS[ballType].ball) * berryRate;
       if (mult === Infinity) return true;
       const hpFactor = 1 - (2 / 3) * (m.hp / m.maxHp);
       const levelFactor = Math.max(0.35, 1 - m.level / 80);
