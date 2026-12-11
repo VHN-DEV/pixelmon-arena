@@ -54,6 +54,73 @@
     return `<span class="mv-eff ${e > 1 ? 'good' : e === 0 ? 'none' : 'bad'}">${label}</span>`;
   }
 
+  // ---------- trang chi tiết Pokémon ----------
+  const STAT_NAMES = { hp: 'HP', atk: 'Attack', def: 'Defense', spd: 'Speed' };
+  // chỉ số gốc của loài từ mức này trở lên coi như đầy thanh / chạm mép radar
+  const STAT_BAR_MAX = 160;
+  // tầm của chiêu theo cách nó chạy trong battle-engine.js, ghi bằng chữ vì khoảng cách px không có nghĩa với người chơi
+  const MOVE_REACH = { melee: 'Close', dash: 'Charge', projectile: 'Long', strike: 'Long', area: 'Around', buff: 'Self', heal: 'Self', debuff: 'Foe', none: '—' };
+  const MULTIPLIER_LABEL = { 4: '×4', 2: '×2', 0.5: '×½', 0.25: '×¼', 0: '×0' };
+
+  // Mô tả chiêu ghép từ chính dữ liệu chiêu (game-data.js), để chiêu mới tự có mô tả
+  function moveDetails(m) {
+    const lines = [{
+      melee: 'Hits right in front of the user, leaping in if the target is a little too far.',
+      dash: 'Charges at the target and hits on contact.',
+      projectile: m.homing ? 'Fires a shot that homes in on the target.' : "Fires at the target's position, so it can be dodged.",
+      area: 'Bursts all around the user.',
+      strike: `Marks the ground under the target and lands ${m.delay}s later, so it can be dodged.`,
+      buff: `Raises the user's ${STAT_NAMES[m.stat]} by ${m.stages}.`,
+      debuff: `Lowers the target's ${STAT_NAMES[m.stat]} by ${-m.stages}.`,
+      heal: `Restores ${Math.round(m.amount * 100)}% of the user's max HP.`,
+      none: 'Does nothing at all.',
+    }[m.kind]];
+    if (m.count > 1) lines.push(`Fires ${m.count} shots at once.`);
+    if (m.drain) lines.push(`Heals the user by ${Math.round(m.drain * 100)}% of the damage dealt.`);
+    if (m.recoil) lines.push(`The user takes ${Math.round(m.recoil * 100)}% of the damage dealt.`);
+    if (m.status) lines.push(`${Math.round(m.status.chance * 100)}% chance to ${m.status.kind} the target.`);
+    if (m.hazard) lines.push(`Leaves ${m.hazard.kind === 'poison' ? 'a poison pool' : 'a patch of fire'} on the ground for ${m.hazard.dur}s.`);
+    if (m.kind === 'melee' || m.kind === 'dash') lines.push('Contact move: shorter cooldown, and it staggers the target.');
+    if (m.recharge) lines.push(`Heavy move: cooldown ×${m.recharge}.`);
+    return lines;
+  }
+
+  // Radar 4 chỉ số gốc của loài (HP trên, Attack phải, Defense dưới, Speed trái), ghi kèm chỉ số thật của con này
+  function statRadar(mon, color) {
+    const keys = ['hp', 'atk', 'def', 'spd'], values = { hp: mon.maxHp, atk: mon.atk, def: mon.def, spd: mon.spd };
+    const centerX = 100, centerY = 74, radius = 48, labelGap = 14;
+    const point = (i, f) => {
+      const angle = -Math.PI / 2 + i * Math.PI / 2;
+      return [centerX + Math.cos(angle) * radius * f, centerY + Math.sin(angle) * radius * f];
+    };
+    const polygon = f => keys.map((key, i) => point(i, typeof f === 'function' ? f(key) : f).map(n => n.toFixed(1)).join(',')).join(' ');
+    const labels = keys.map((key, i) => {
+      const [x, y] = point(i, 1 + labelGap / radius);
+      const anchor = i === 1 ? 'start' : i === 3 ? 'end' : 'middle';
+      const top = i === 0 ? y - 14 : i === 2 ? y + 4 : y - 5;
+      return `<text x="${x.toFixed(1)}" y="${top.toFixed(1)}" text-anchor="${anchor}"><tspan class="k">${STAT_NAMES[key]}</tspan><tspan x="${x.toFixed(1)}" dy="12">${values[key]}</tspan></text>`;
+    }).join('');
+    return `<svg class="pd-radar" viewBox="0 0 200 150" style="--c:${color}">
+      ${[0.25, 0.5, 0.75, 1].map(f => `<polygon class="ring" points="${polygon(f)}"/>`).join('')}
+      ${keys.map((_, i) => `<line x1="${centerX}" y1="${centerY}" x2="${point(i, 1)[0]}" y2="${point(i, 1)[1]}"/>`).join('')}
+      <polygon class="shape" points="${polygon(key => Math.min(1, mon.data.base[key] / STAT_BAR_MAX))}"/>
+      ${labels}
+    </svg>`;
+  }
+
+  // Hệ số mỗi hệ tấn công gây lên Pokémon mang các hệ types, chia thành yếu / kháng / miễn nhiễm
+  function typeRelations(types) {
+    const relations = Object.keys(TYPES).map(t => [t, PG.effectiveness(t, types)]);
+    const chips = list => list.length
+      ? list.map(([t, e]) => `<span class="pd-rel-chip">${typeBadge(t)}<b>${MULTIPLIER_LABEL[e]}</b></span>`).join('')
+      : '<span class="muted small">None</span>';
+    return [
+      ['weak', 'Weak to', relations.filter(([, e]) => e > 1).sort((a, b) => b[1] - a[1])],
+      ['resist', 'Resists', relations.filter(([, e]) => e > 0 && e < 1).sort((a, b) => a[1] - b[1])],
+      ['immune', 'Immune to', relations.filter(([, e]) => e === 0)],
+    ].map(([cls, title, list]) => `<div class="pd-rel-col ${cls}"><h4><i></i>${title}</h4><div class="pd-rel-list">${chips(list)}</div></div>`).join('');
+  }
+
   const STATUS_NAMES = { poison: 'Poisoned', burn: 'Burned', freeze: 'Frozen' };
   // Nhãn trạng thái (trúng độc / bỏng / đóng băng) của một Pokémon
   function statusPill(mon) {
@@ -544,63 +611,120 @@
       };
     },
 
-    // ---------- Pokémon summary: stats, moves, held item ----------
-    openSummary(game, mon, back) {
+    // ---------- Pokémon details: card, moves, stats / move info, type matchups ----------
+    // moveId: chiêu đang xem ở cột phải (không có thì cột phải là chỉ số)
+    openSummary(game, mon, back, moveId) {
       if (!mon) return;
       const s = game.state;
       const partyIdx = s.party.indexOf(mon);
+      // mũi tên trên card đi qua các con cùng chỗ (trong đội hoặc trong hộp)
+      const siblings = partyIdx >= 0 ? s.party : s.box.includes(mon) ? s.box : [mon];
       const holdables = Object.keys(ITEMS).filter(id => ITEMS[id].hold && s.items[id]);
       const hp = mon.hp / mon.maxHp;
       const item = mon.item && ITEMS[mon.item];
-      const stats = [['HP', 'hp', mon.maxHp], ['Attack', 'atk', mon.atk], ['Defense', 'def', mon.def], ['Speed', 'spd', mon.spd]];
+      const [mainType, secondType = mainType] = mon.types;
       const nature = PG.NATURES[mon.nature];
-      const statLabel = Object.fromEntries(stats.map(([label, key]) => [key, label]));
-      const natureEffect = nature.up ? `+${statLabel[nature.up]} −${statLabel[nature.down]}` : 'no effect';
+      const natureEffect = nature.up ? `+${STAT_NAMES[nature.up]} −${STAT_NAMES[nature.down]}` : 'no effect';
       // mũi tên cho biết chỉ số nào được tính cách tăng/giảm
       const natureMark = (key) => key === nature.up ? ' <b class="nature-up">▲</b>' : key === nature.down ? ' <b class="nature-down">▼</b>' : '';
-      const box = this.modal(`
-        <div class="modal-head"><h2>${mon.name} ${genderMark(mon)}</h2><button class="btn" data-act="close">✕</button></div>
-        <div class="sum-top">
-          ${portraitImg(mon.species, mon)}
-          <div class="mon-info">
-            <div class="mon-title"><span>#${String(mon.data.dex).padStart(3, '0')}</span> <b>Lv ${mon.level}</b> ${mon.types.map(typeBadge).join('')} ${statusPill(mon)}</div>
-            <div class="mon-sub">${partyIdx === 0 ? 'Lead of your party' : partyIdx > 0 ? `Party slot ${partyIdx + 1}` : 'In storage'}${mon.fainted ? ' · <b>Fainted</b>' : ''}</div>
-            <div class="bar"><div style="width:${hp * 100}%;background:${hpColor(hp)}"></div></div>
-            <div class="mon-sub">HP ${mon.hp}/${mon.maxHp}</div>
-            <div class="bar xp"><div style="width:${mon.xpProgress() * 100}%"></div></div>
-            <div class="mon-sub">XP ${mon.xp.toLocaleString()} · ${mon.level < 100 ? `${mon.xpToNext().toLocaleString()} to Lv ${mon.level + 1}` : 'Max level'}</div>
-            ${mon.data.evolves && mon.data.evolves.item ? `<div class="mon-sub">Evolves into ${SPECIES[mon.data.evolves.into].name} with a ${ITEMS[mon.data.evolves.item].name}</div>`
-              : mon.data.evolves && mon.level < mon.data.evolves.level ? `<div class="mon-sub">Evolves into ${SPECIES[mon.data.evolves.into].name} at Lv ${mon.data.evolves.level}</div>` : ''}
+      const evolution = mon.data.evolves && mon.data.evolves.item ? `Evolves into ${SPECIES[mon.data.evolves.into].name} with a ${ITEMS[mon.data.evolves.item].name}`
+        : mon.data.evolves && mon.level < mon.data.evolves.level ? `Evolves into ${SPECIES[mon.data.evolves.into].name} at Lv ${mon.data.evolves.level}` : '';
+      const learnable = mon.learnableMoves().length;
+
+      const statsPanel = () => {
+        const stats = [['hp', mon.maxHp], ['atk', mon.atk], ['def', mon.def], ['spd', mon.spd]];
+        return `<section class="pd-panel pd-side">
+          <h3>Stats</h3>
+          ${statRadar(mon, TYPES[mainType].color)}
+          <div class="pd-stats">${stats.map(([key, value]) => `
+            <span>${STAT_NAMES[key]}${natureMark(key)}</span>
+            <span class="bar"><div style="width:${Math.min(100, mon.data.base[key] / STAT_BAR_MAX * 100)}%"></div></span>
+            <b>${value}</b><small>IV ${mon.ivs[key]}/${PG.MAX_IV}</small>`).join('')}
+            <span class="pd-total">Total</span><span class="pd-total"></span><b class="pd-total">${stats.reduce((sum, [, value]) => sum + value, 0)}</b><span class="pd-total"></span>
           </div>
-        </div>
-        <h3>Stats</h3>
-        <div class="mon-sub">Nature: <b>${nature.name}</b> (${natureEffect})</div>
-        <div class="sum-stats">${stats.map(([label, key, val]) => `
-          <span>${label}${natureMark(key)}</span><b>${val}</b>
-          <span class="bar"><div style="width:${Math.min(100, mon.data.base[key] / 1.6)}%;background:#7cc4ff"></div></span>
-          <span class="sum-iv">IV ${mon.ivs[key]}/${PG.MAX_IV}</span>`).join('')}
-        </div>
-        <h3>Moves (${mon.moves.length}/${CONFIG.MAX_MOVES})</h3>
-        <div class="moves">${mon.moves.map(moveLine).join('')}</div>
-        <h3>Held item</h3>
-        <div class="sum-item">${item
-          ? `<span class="shop-icon">${itemIcon(mon.item, 'large')}</span><div class="shop-info"><b>${item.name}</b><p>${item.desc}</p></div>
-             <button class="btn sm" data-act="take">Take</button>`
-          : `<div class="shop-info"><p>Not holding anything.</p></div>
-             ${holdables.map(id => `<button class="btn sm" data-act="give" data-id="${id}">Give ${itemIcon(id)} ${ITEMS[id].name} (${s.items[id]})</button>`).join('')}`}
-        </div>
-        <div class="row">
-          ${partyIdx > 0 ? `<button class="btn sm" data-act="lead">Make lead</button>` : ''}
-          <button class="btn sm" data-act="moves">Manage moves${mon.learnableMoves().length ? ` <span class="dot-new">${mon.learnableMoves().length}</span>` : ''}</button>
-          ${mon.data.evolves && mon.data.evolves.level ? `<button class="btn sm ${mon.noEvolve ? '' : 'primary'}" data-act="evotoggle" title="Like holding an Everstone">Evolution: ${mon.noEvolve ? 'Off' : 'On'}</button>` : ''}
-        </div>`, { cls: 'wide' });
-      const reopen = () => this.openSummary(game, mon, back);
+          <p class="pd-note">Nature: <b>${nature.name}</b> (${natureEffect})</p>
+        </section>`;
+      };
+      const movePanel = (id) => {
+        const m = MOVES[id];
+        const [kindIcon] = (KIND_LABEL[m.kind] || m.kind).split(' ');
+        const tiles = [['Power', m.power || '—'], ['PP', PG.movePP(m)], ['Cooldown', PG.moveCooldown(mon, m).toFixed(1) + 's'], ['Reach', MOVE_REACH[m.kind]]];
+        return `<section class="pd-panel pd-side pd-move-info" style="--c:${TYPES[m.type].color}">
+          <div class="pd-move-head"><h3>${m.name}</h3>${typeBadge(m.type)}<button class="pd-close" data-act="stats" title="Back to stats">✕</button></div>
+          <div class="pd-move-art"><span>${kindIcon}</span><small>${KIND_LABEL[m.kind] || m.kind}</small></div>
+          <div class="pd-tiles">${tiles.map(([label, value]) => `<div><small>${label}</small><b>${value}</b></div>`).join('')}</div>
+          <ul class="pd-move-desc">${moveDetails(m).map(line => `<li>${line}</li>`).join('')}</ul>
+        </section>`;
+      };
+
+      const box = this.modal(`
+        <div class="modal-head"><h2>Pokémon details</h2><button class="btn" data-act="close">✕</button></div>
+        <div class="pd">
+          <section class="pd-card" style="--c1:${TYPES[mainType].color}; --c2:${TYPES[secondType].color}">
+            ${mon.shiny ? '<span class="pd-shiny" title="Shiny">✦</span>' : ''}
+            <h2 class="pd-name">${mon.name}${genderMark(mon)}</h2>
+            <div class="pd-types">${mon.types.map(typeBadge).join('')} ${statusPill(mon)}</div>
+            <div class="pd-art">
+              ${siblings.length > 1 ? '<button class="pd-nav" data-act="nav" data-step="-1" title="Previous">‹</button>' : ''}
+              ${portraitImg(mon.species, mon)}
+              ${siblings.length > 1 ? '<button class="pd-nav next" data-act="nav" data-step="1" title="Next">›</button>' : ''}
+            </div>
+            <p class="pd-tag">${partyIdx === 0 ? 'Lead of your party' : partyIdx > 0 ? `Party slot ${partyIdx + 1}` : 'In storage'}${mon.fainted ? ' · Fainted' : ''}</p>
+            <div class="pd-bars">
+              <div class="bar"><div style="width:${hp * 100}%;background:${hpColor(hp)}"></div></div>
+              <small>HP ${mon.hp}/${mon.maxHp}</small>
+              <div class="bar xp"><div style="width:${mon.xpProgress() * 100}%"></div></div>
+              <small>XP ${mon.xp.toLocaleString()} · ${mon.level < 100 ? `${mon.xpToNext().toLocaleString()} to Lv ${mon.level + 1}` : 'Max level'}</small>
+              ${evolution ? `<small>${evolution}</small>` : ''}
+            </div>
+            <div class="pd-foot"><span>Pokédex <b>#${String(mon.data.dex).padStart(3, '0')}</b></span><span>Level <b>${mon.level}</b></span></div>
+          </section>
+          <section class="pd-panel pd-moves">
+            <h3>Moves (${mon.moves.length}/${CONFIG.MAX_MOVES})</h3>
+            <div class="pd-move-list">${mon.moves.map(id => {
+              const m = MOVES[id];
+              return `<button class="pd-move ${id === moveId ? 'on' : ''}" data-act="move" data-id="${id}" style="--c:${TYPES[m.type].color}">
+                <i>${m.type.slice(0, 3)}</i>
+                <span><b>${m.name}</b><small>${KIND_LABEL[m.kind] || m.kind}${m.power ? ` · ${m.power} power` : ''}</small></span>
+                <em title="Cooldown at the current HP">${PG.moveCooldown(mon, m).toFixed(1)}s</em>
+              </button>`;
+            }).join('')}</div>
+            <button class="btn primary pd-wide" data-act="moves">Change moves${learnable ? ` <span class="dot-new">${learnable}</span>` : ''}</button>
+            <h3>Held item</h3>
+            <div class="pd-item">${item
+              ? `<span class="shop-icon">${itemIcon(mon.item, 'large')}</span><div class="shop-info"><b>${item.name}</b><p>${item.desc}</p></div>
+                 <button class="btn sm" data-act="take">Take</button>`
+              : `<div class="shop-info"><p>Not holding anything.</p></div>
+                 ${holdables.map(id => `<button class="btn sm" data-act="give" data-id="${id}">Give ${itemIcon(id)} ${ITEMS[id].name} (${s.items[id]})</button>`).join('')}`}
+            </div>
+            <div class="row">
+              ${partyIdx > 0 ? `<button class="btn sm" data-act="lead">Make lead</button>` : ''}
+              ${mon.data.evolves && mon.data.evolves.level ? `<button class="btn sm ${mon.noEvolve ? '' : 'primary'}" data-act="evotoggle" title="Like holding an Everstone">Evolution: ${mon.noEvolve ? 'Off' : 'On'}</button>` : ''}
+            </div>
+          </section>
+          ${moveId ? movePanel(moveId) : statsPanel()}
+          <section class="pd-panel pd-rel"><h3>Type matchups</h3><div class="pd-rel-grid">${typeRelations(mon.types)}</div></section>
+        </div>`, { cls: 'detail' });
+      const reopen = () => this.openSummary(game, mon, back, moveId);
       box.onclick = (ev) => {
         const b = ev.target.closest('[data-act]');
         if (!b) return;
         switch (b.dataset.act) {
           case 'close': this.closeModal(); this.updateWorldHud(game); if (back) back(); return;
           case 'moves': this.openMoves(game, mon, reopen); return;
+          case 'nav': {
+            const i = siblings.indexOf(mon), n = siblings.length;
+            this.openSummary(game, siblings[(i + Number(b.dataset.step) + n) % n], back);
+            return;
+          }
+          // chọn chiêu chỉ thay cột phải tại chỗ, không dựng lại cả hộp (tránh hộp nảy lên mỗi lần bấm)
+          case 'move':
+          case 'stats': {
+            moveId = b.dataset.act === 'move' && b.dataset.id !== moveId ? b.dataset.id : null;
+            box.querySelector('.pd-side').outerHTML = moveId ? movePanel(moveId) : statsPanel();
+            box.querySelectorAll('.pd-move').forEach(el => el.classList.toggle('on', el.dataset.id === moveId));
+            return;
+          }
           case 'lead': this.setLead(game, s.party.indexOf(mon)); break;
           case 'give': this.giveItem(game, mon, b.dataset.id); break;
           case 'take': this.takeItem(game, mon); break;

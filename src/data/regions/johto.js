@@ -1,23 +1,12 @@
 // Dark, Steel and Fairy types, new moves, the 16 Johto gyms and the region definitions
 // (Kanto = region 1, Johto = region 2). Loaded after roster.js.
 (function () {
-  const { TYPES, TYPE_CHART, MOVES } = PG;
+  const { TYPES, MOVES } = PG;
 
   // ---------- new types ----------
   TYPES.dark = { color: '#705848' };
   TYPES.steel = { color: '#b8b8d0' };
-  TYPE_CHART.dark = { fighting: 0.5, psychic: 2, ghost: 2, dark: 0.5, steel: 0.5 };
-  TYPE_CHART.steel = { fire: 0.5, water: 0.5, electric: 0.5, ice: 2, rock: 2, steel: 0.5 };
-  const vs = (atk, def, m) => { TYPE_CHART[atk][def] = m; };
-  vs('normal', 'steel', 0.5); vs('fire', 'steel', 2); vs('grass', 'steel', 0.5); vs('ice', 'steel', 0.5);
-  vs('fighting', 'dark', 2); vs('fighting', 'steel', 2); vs('poison', 'steel', 0); vs('flying', 'steel', 0.5);
-  vs('psychic', 'dark', 0); vs('psychic', 'steel', 0.5); vs('bug', 'dark', 2); vs('bug', 'steel', 0.5);
-  vs('rock', 'steel', 0.5); vs('ghost', 'dark', 0.5); vs('ghost', 'steel', 0.5); vs('dragon', 'steel', 0.5);
-  vs('ground', 'steel', 2);
-  TYPES.fairy = { color: '#ee99ac' };
-  TYPE_CHART.fairy = { fighting: 2, dragon: 2, dark: 2, fire: 0.5, poison: 0.5, steel: 0.5 };
-  vs('fighting', 'fairy', 0.5); vs('bug', 'fairy', 0.5); vs('dark', 'fairy', 0.5); vs('dragon', 'fairy', 0);
-  vs('poison', 'fairy', 2); vs('steel', 'fairy', 2);
+  TYPES.fairy = { color: '#ee99ac' };   // tương khắc của cả ba hệ nằm chung bảng PG.TYPE_CHART (game-data.js)
 
   // ---------- new moves ----------
   Object.assign(MOVES, {
