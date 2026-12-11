@@ -333,6 +333,17 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
 .bh-actions .btn { position: relative; overflow: hidden; padding: 6px 10px; font-size: 12px; border-radius: 10px; touch-action: none; }
 /* màn cảm ứng không có bàn phím: bỏ gợi ý phím cho gọn */
 @media (pointer: coarse) { #battle-hud kbd { display: none; } }
+/* Nút nhắc xoay ngang (battle-landscape.js): chỉ hiện khi đang trong trận trên điện thoại cầm dọc.
+   Sân đấu cầm dọc nằm giữa màn hình, cao chừng 86% bề ngang, nên đáy nút đặt ngay trên mép sân. */
+.rotate-hint { display: none; }
+@media (pointer: coarse) and (orientation: portrait) {
+  #battle-hud:not(.hidden) + .rotate-hint {
+    display: flex; align-items: center; gap: 6px; position: fixed; left: 50%; bottom: calc(50% + 43vw + 8px); z-index: 6;
+    transform: translateX(-50%); white-space: nowrap; padding: 6px 12px; border-radius: 999px;
+    background: var(--panel); border: 1px solid rgba(255,255,255,0.15); color: #fff; font: 600 12px system-ui, sans-serif;
+  }
+  .rotate-hint span { font-size: 16px; color: var(--accent); }
+}
 @media (max-width: 640px), (max-height: 450px) {
   .bh-moves { grid-template-columns: repeat(2, 128px); }
   .move-btn b { font-size: 12px; }
