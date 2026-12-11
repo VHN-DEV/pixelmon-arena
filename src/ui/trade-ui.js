@@ -85,6 +85,9 @@
     return `${head}<div class="trade-body">${body}</div>${foot ? `<div class="trade-foot">${foot}</div>` : ''}`;
   }
 
+  // màn đấu với bạn (pvp-ui.js) dùng chung khung header / thân cuộn / footer này
+  Object.assign(UI.markup, { tradeHead, tradeView, sectionHead });
+
   function tradeShell(tab, body, foot = '') {
     const tabs = [['board', 'Offers'], ['friend', 'Friends']];
     const toggle = `<div class="tcard-toggle">${tabs.map(([key, label]) => `<button class="${key === tab ? 'on' : ''}" data-act="tab" data-tab="${key}">${label}</button>`).join('')}</div>`;

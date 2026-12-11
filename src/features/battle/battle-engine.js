@@ -20,6 +20,7 @@
   const INTRO_TIME = 1.5;
   // Trận mô phỏng theo bước cố định, không theo tần số màn hình, để hai máy (PvP) chạy ra cùng kết quả
   const STEP_SECONDS = 1 / 60;
+  const MAX_STEP_DEBT_SECONDS = 0.25;
   const MOVE_SLOTS = [0, 1, 2, 3];
   const TAP_ACTIONS = ['move0', 'move1', 'move2', 'move3', 'bond', 'mega', 'dodge', 'ult', 'ball', 'ballnext', 'switch', 'run'];
   // Lệnh người chơi trong một bước { x, y, held: [4 bool], taps: [hành động] } là JSON thuần, gửi qua mạng được.
@@ -290,15 +291,22 @@
       // Cùng seed + cùng chuỗi lệnh thì trận diễn ra y hệt: cần cho PvP (hai máy cùng mô phỏng một trận)
       this.seed = opts.seed ?? Math.floor(Math.random() * 2 ** 32);
       this.rng = seededRand(this.seed);
-      this.controls = opts.controls || localControls;
       // thời gian khung hình chưa mô phỏng; bắt đầu từ nửa bước để khung 60 Hz lệch vài phần nghìn giây vẫn đúng một bước
       this.stepDebt = STEP_SECONDS / 2;
+      // Đấu với bạn (PvP): bên 'enemy' cũng do người điều khiển, lệnh hai bên đến qua opts.lockstep (pvp-session.js).
+      // Hai máy mô phỏng cùng một trận; localSide là bên của người đang cầm máy này (giao diện, màu vòng, kết quả).
+      this.pvp = !!opts.pvp;
+      this.localSide = opts.localSide || 'player';
+      // Trạng thái riêng của người điều khiển mỗi bên: nguồn lệnh, Hợp nhất (điều khiển thẳng Pokémon),
+      // đã tiến hoá Mega chưa (mỗi trận một lần như game gốc), AI di chuyển cho Pokémon khi tự đánh
+      const createSide = (controls) => ({ controls, bond: false, megaUsed: false, ai: { think: 0, moveDelay: 0.6, strafe: 1, strafeT: 0 } });
+      this.sides = { player: createSide(opts.controls || localControls), enemy: createSide(opts.enemyControls || null) };
       this.kind = opts.kind;
       this.party = opts.party;
       this.enemies = opts.enemies;
       // tải trước ảnh Gen 5 của cả hai đội và dạng Mega của con cầm đá, để lúc ra sân hay tiến hoá hiện đúng hình ngay
       for (const m of [...this.party, ...this.enemies]) PG.loadBattleMon(m.species, m);
-      for (const m of this.party) if (m.megaForm()) PG.loadBattleMon(m.megaForm(), m);
+      for (const m of this.pvp ? [...this.party, ...this.enemies] : this.party) if (m.megaForm()) PG.loadBattleMon(m.megaForm(), m);
       this.enemyIndex = 0;
       this.aiSkill = opts.aiSkill || 0.45;
       this.projectiles = [];
@@ -315,10 +323,7 @@
       this.participants = new Set();
       this.state = 'fight'; // fight | choose | catching | over
       this.time = 0;
-      this.ai = { think: 0, moveDelay: 0.6, strafe: 1, strafeT: 0 };
-      this.partnerAi = { think: 0, moveDelay: 0.6, strafe: 1, strafeT: 0 };   // AI di chuyển cho Pokémon người chơi khi tự đánh
-      this.bond = false;        // Hợp nhất: người chơi điều khiển thẳng Pokémon
-      this.megaUsed = false;    // mỗi trận chỉ tiến hoá Mega được một lần, như game gốc
+      this.ai = { think: 0, moveDelay: 0.6, strafe: 1, strafeT: 0 };   // AI của đối thủ máy
       this.bubbles = {};        // lời huấn luyện viên theo phía: { text, from, until }
       this.result = null;
 
@@ -328,13 +333,14 @@
       this.enemy = new Fighter(this.enemies[0], 'enemy', ARENA_W - 180, ARENA_H / 2, this.rng);
       this.boostEnemy(this.enemy);
       this.player.cd = 0.5; this.player.cdMax = 0.5;
-      this.enemy.cd = 1.0; this.enemy.cdMax = 1.0;
+      // đối thủ máy chờ lâu hơn một chút trước đòn đầu; đấu với bạn thì hai bên như nhau
+      this.enemy.cd = this.enemy.cdMax = this.pvp ? this.player.cd : 1.0;
       this.stage = opts.stage || null; // tournament stage: { name, theme, terrain: ['rock'|'pool'|'grass'] }
       this.obstacles = this.stage ? makeObstacles(this.rng, this.stage.terrain || []) : [];
       // gym and tournament battles are played in a stadium: stands, a match-up banner and a couple of boulders
       this.stadium = this.kind === 'gym';
       this.fx = new PG.BattleFx(this.stage ? this.stage.theme : this.kind === 'gym' ? 'gym:' + opts.gym.type : (opts.arena || 'grass'),
-        Object.assign({}, opts.tod, { stadium: this.stadium && (opts.tournament ? '#c9a227' : true) }));
+        Object.assign({}, opts.tod, { stadium: this.stadium && (opts.tournament ? '#c9a227' : true), rng: this.rng }));
       this.obstacles = withArenaProps(this.fx.arenaKey, this.obstacles);
       this.debris = [];   // vật cản đã vỡ còn để lại đá vụn trên sàn
       if (this.stadium && !this.fx.arena.water && !this.obstacles.some(isSolid)) this.obstacles.push(...makeObstacles(this.rng, ['rock'], 2, this.obstacles));
@@ -412,13 +418,13 @@
     // Người chơi bấm nút chiêu. Hợp nhất: tung ngay như điều khiển tay. Tự đánh: huấn luyện viên hô lệnh,
     // Pokémon nhớ lệnh (lệnh mới thay lệnh cũ) và tung chiêu khi đủ tầm, hết mệt (followCommand).
     orderMove(f, i, charge) {
-      if (this.bond) { this.useMove(f, i, charge); return; }
+      if (this.sides[f.side].bond) { this.useMove(f, i, charge); return; }
       f.command = { i, charge };
       this.trainerSay(f.side, `${MOVES[f.mon.moves[i]].name}!`);
     }
 
     followCommand(f) {
-      const command = f.command, target = this.enemy;
+      const command = f.command, target = this.opponentOf(f);
       if (!command || f.cd > 0 || f.charge || f.dash || f.roll || f.stagger > 0 || target.mon.fainted) return;
       if (!isMoveInRange(MOVES[f.mon.moves[command.i]], Math.hypot(target.x - f.x, target.y - f.y))) return;
       f.command = null;
@@ -426,28 +432,28 @@
     }
 
     // Hợp nhất như Satoshi và Gekkouga: người chơi điều khiển thẳng Pokémon. Tắt thì Pokémon lại tự đánh, chờ lệnh.
-    toggleBond() {
-      const p = this.player;
-      this.bond = !this.bond;
+    toggleBond(p) {
+      const side = this.sides[p.side];
+      side.bond = !side.bond;
       p.command = null;
-      this.trainerSay('player', this.bond ? `${p.mon.name}, let's fight as one!` : `${p.mon.name}, I'm counting on you!`);
-      this.floatText(p.x, p.y - 70, this.bond ? 'BOND!' : 'AUTO', this.bond ? '#5ec8ff' : '#e0e0e0', 'big');
-      if (this.bond) { this.fx.screenFlash('#5ec8ff', 0.3); PG.Audio.sfx('levelUp'); }
+      this.trainerSay(p.side, side.bond ? `${p.mon.name}, let's fight as one!` : `${p.mon.name}, I'm counting on you!`);
+      this.floatText(p.x, p.y - 70, side.bond ? 'BOND!' : 'AUTO', side.bond ? '#5ec8ff' : '#e0e0e0', 'big');
+      if (side.bond) { this.fx.screenFlash('#5ec8ff', 0.3); PG.Audio.sfx('levelUp'); }
     }
 
     // Nút Mega bấm được: đang đánh, chưa dùng trong trận này và Pokémon trên sân cầm đúng đá Mega của nó
-    canMega() {
-      const mon = this.player.mon;
-      return this.state === 'fight' && this.introT <= 0 && !this.megaUsed && !mon.fainted && !!mon.megaForm();
+    canMega(f = this.me) {
+      const mon = f.mon;
+      return this.state === 'fight' && this.introT <= 0 && !this.sides[f.side].megaUsed && !mon.fainted && !!mon.megaForm();
     }
 
     // Tiến hoá Mega như trong phim: huấn luyện viên hô, Pokémon loé sáng rồi bung ra trong hình mới, giữ nguyên chỉ số tăng/giảm đang có
-    megaEvolve() {
-      const p = this.player, before = p.mon.name;
-      if (!this.canMega() || !p.mon.megaEvolve()) return;
-      this.megaUsed = true;
+    megaEvolve(p) {
+      const before = p.mon.name;
+      if (!this.canMega(p) || !p.mon.megaEvolve()) return;
+      this.sides[p.side].megaUsed = true;
       p.spawnT = 0.45;
-      this.trainerSay('player', `${before}, Mega Evolve!`);
+      this.trainerSay(p.side, `${before}, Mega Evolve!`);
       this.floatText(p.x, p.y - 70, 'MEGA EVOLUTION!', '#ff7ae0', 'big');
       this.fx.screenFlash('#ffd6fb', 0.45);
       this.fx.statusFx(p.x, p.y, 'shiny');
@@ -735,6 +741,12 @@
       f.fallDir = Math.cos(f.hitAng) >= 0 ? 1 : -1;   // ngã theo hướng bị đánh văng
       this.fx.faintFx(f);
       this.log(`${f.mon.name} fainted!`);
+      if (this.pvp) {
+        // đấu với bạn: không có XP; con khoẻ kế tiếp tự ra sân để không ai phải chờ người kia chọn
+        if (!this.teamOf(f.side).some(m => !m.fainted)) this.queuePending(() => this.finish(f.side === 'enemy' ? 'win' : 'lose'), 1.2, 0);
+        else this.queuePending(() => this.sendNextInOrder(f.side), AFTER_FAINT_T, f.side === 'enemy' ? 1 : 2);
+        return;
+      }
       if (f.side === 'enemy') {
         this.awardXp(f.mon);
         this.enemyIndex++;
@@ -830,20 +842,49 @@
       this.state = 'choose';
       this.opts.ui.chooseFighter(this.party, this.player.mon, forced, (mon) => {
         if (!mon) { this.state = 'fight'; return; }
-        const old = this.player;
-        this.recall(old);
-        this.player = new Fighter(mon, 'player', old.mon.fainted ? 180 : old.x, old.mon.fainted ? ARENA_H / 2 : old.y, this.rng);
-        this.player.cd = this.player.cdMax = CONFIG.SWITCH_COOLDOWN;
-        if (old.mon.fainted) {
-          this.resetArena();
-          this.enemy.cd = Math.max(this.enemy.cd, 1.0);
-          this.enemy.cdMax = Math.max(this.enemy.cdMax, this.enemy.cd);
-        }
-        this.participants.add(mon);
-        this.sendOut(this.player, old.mon.fainted ? 0 : RECALL_T);
+        this.bringIn('player', mon);
         this.log(`Go, ${mon.name}!`);
         this.state = 'fight';
       });
+    }
+
+    // Thu con đang ở bên side về và thả mon ra. Con cũ đã ngất thì cả sân về chỗ xuất phát, đối thủ chờ một chút mới đánh tiếp.
+    bringIn(side, mon) {
+      const old = this[side], hasFainted = old.mon.fainted;
+      this.recall(old);
+      const fighter = new Fighter(mon, side, hasFainted ? (side === 'player' ? 180 : ARENA_W - 180) : old.x, hasFainted ? ARENA_H / 2 : old.y, this.rng);
+      fighter.cd = fighter.cdMax = CONFIG.SWITCH_COOLDOWN;
+      this[side] = fighter;
+      if (hasFainted) {
+        const foe = this.opponentOf(fighter);
+        this.resetArena();
+        foe.cd = Math.max(foe.cd, 1.0);
+        foe.cdMax = Math.max(foe.cdMax, foe.cd);
+      }
+      if (side === 'player') this.participants.add(mon);
+      this.sendOut(fighter, hasFainted ? 0 : RECALL_T);
+    }
+
+    // Đấu với bạn: con khoẻ đầu tiên theo thứ tự đội ra thay con vừa ngất
+    sendNextInOrder(side) {
+      const next = this.teamOf(side).find(m => !m.fainted);
+      if (!next || !this[side].mon.fainted || this.state === 'over') return;
+      this.bringIn(side, next);
+      this.log(`${this.ownerName(side)} sent out ${next.name}!`);
+    }
+
+    // Đấu với bạn: đổi Pokémon theo lệnh (số thứ tự trong đội). Trận không dừng chờ ai chọn nên lệnh có thể đã lỡ thời: bỏ qua.
+    switchTo(side, index) {
+      const current = this[side], mon = this.teamOf(side)[index];
+      if (!this.pvp || this.state !== 'fight' || !mon || mon.fainted || mon === current.mon || current.mon.fainted || current.summon) return;
+      this.bringIn(side, mon);
+      this.log(`${this.ownerName(side)} sent out ${mon.name}!`);
+    }
+
+    forfeit(side) {
+      if (!this.pvp) return;
+      this.log(`${this.ownerName(side)} gave up the battle.`);
+      this.finish(side === 'player' ? 'lose' : 'win');
     }
 
     throwBall() {
@@ -901,17 +942,25 @@
       this.recall(this.enemy);
       // dạng Mega chỉ có trong trận: trở lại loài gốc trước khi tính XP, tiến hoá và lưu
       for (const mon of this.party) mon.revertMega();
-      if (result === 'win') PG.Audio.sfx('victory');
-      else if (result === 'lose') PG.Audio.sfx('defeat');
+      if (this.localResult === 'win') PG.Audio.sfx('victory');
+      else if (this.localResult === 'lose') PG.Audio.sfx('defeat');
       this.opts.onEnd(result, this);
     }
 
     // ---------- simulation ----------
     // Mỗi khung hình: đổi kiểu vẽ (chỉ riêng máy này, không phải lệnh trận) rồi chạy đủ số bước cố định cho thời gian đã trôi.
+    // Đấu với bạn: chỉ chạy bước kế tiếp khi đã có lệnh của cả hai bên cho bước đó (lockstep.prepareStep).
     update(frameDt) {
       if (PG.Input.consume('pixel')) { PG.setBattlePixel(!PG.battlePixel()); this.log(PG.battlePixel() ? 'Pixel-art battle view' : 'Smooth battle view'); }
-      this.stepDebt += frameDt;
-      while (this.stepDebt >= STEP_SECONDS) { this.stepDebt -= STEP_SECONDS; this.step(STEP_SECONDS); }
+      const lockstep = this.opts.lockstep;
+      // chờ lệnh đối thủ lâu thì không dồn quá nhiều bước, để lúc lệnh tới không phải chạy bù một mạch
+      this.stepDebt = Math.min(this.stepDebt + frameDt, MAX_STEP_DEBT_SECONDS);
+      while (this.stepDebt >= STEP_SECONDS) {
+        if (lockstep && !lockstep.prepareStep(this)) break;
+        this.stepDebt -= STEP_SECONDS;
+        this.step(STEP_SECONDS);
+        if (lockstep) lockstep.finishStep(this);
+      }
     }
 
     step(dt) {
@@ -930,65 +979,40 @@
       if (this.state === 'over') { this.overT += dt; return; }
       if (!this.pending && this.state === 'fight') {
         if (this.enemy.mon.fainted && this.enemy.faintT <= 0) {
-          if (this.enemies.some(m => !m.fainted)) { this.enemyIndex = this.enemies.findIndex(m => !m.fainted); this.sendNextEnemy(); }
-          else this.finish('win');
+          if (!this.enemies.some(m => !m.fainted)) this.finish('win');
+          else if (this.pvp) this.sendNextInOrder('enemy');
+          else { this.enemyIndex = this.enemies.findIndex(m => !m.fainted); this.sendNextEnemy(); }
         } else if (this.player.mon.fainted && this.player.faintT <= 0) {
-          if (this.party.some(m => !m.fainted)) this.promptSwitch(true); else this.finish('lose');
+          if (!this.party.some(m => !m.fainted)) this.finish('lose');
+          else if (this.pvp) this.sendNextInOrder('player');
+          else this.promptSwitch(true);
         }
       }
+      // Bên do người điều khiển: người chơi, và cả bên kia khi đấu với bạn (bình thường bên kia là AI)
+      const commanded = this.pvp ? [this.player, this.enemy] : [this.player];
       this.updateFx(dt);
       if (this.introT > 0) {
-        this.introT -= dt; this.controls.discard();
+        this.introT -= dt;
+        for (const f of commanded) this.sides[f.side].controls.discard();
         // Pokémon không ai thả (hoang dã) đứng sẵn trên sân từ đầu: lấp lánh lúc màn VS vừa tắt cho người chơi thấy
         if (this.introT <= 0) for (const f of [this.player, this.enemy]) if (!this.trainers[f.side]) this.shinyEntrance(f);
         return;
       }
       if (this.state !== 'fight' && this.state !== 'catching') return;
 
-      // Player controls
-      const p = this.player;
-      const summoning = p.summon || this.enemy.summon;   // nobody acts while a Poké Ball is in the air
-      if (this.state === 'fight' && !p.mon.fainted && !this.pending && !summoning) {
-        const cmd = this.controls.read(), taps = new Set(cmd.taps);
-        const a = p.stagger > 0 ? { x: 0, y: 0 } : cmd;
-        // chỉ khi Hợp nhất người chơi mới tự đi; bình thường Pokémon tự di chuyển (updateAI bên dưới)
-        if (!p.dash && this.bond) {
-          p.vx += (a.x * p.speed - p.vx) * Math.min(1, dt * 12 * p.grip);
-          p.vy += (a.y * p.speed - p.vy) * Math.min(1, dt * 12);
-        }
-        // moves: tap to use, hold to charge (release to fire)
-        for (let i = 0; i < 4; i++) {
-          const tapped = taps.has('move' + i);
-          if (p.charge || !MOVES[p.mon.moves[i]]) continue;   // empty slot: nothing to use or charge
-          // đang mệt thì chưa gồng được: lệnh vẫn được ghi nhận (Hợp nhất thì useMove tự từ chối như trước)
-          if (cmd.held[i] && p.cd <= 0 && !p.roll && p.stagger <= 0 && !p.dash) p.charge = { i, t: 0, full: false };
-          else if (tapped) this.orderMove(p, i, 0);
-        }
-        if (p.charge) {
-          p.charge.t += dt;
-          if (p.charge.t >= CHARGE_FULL + 0.15 && !p.charge.full) { p.charge.full = true; PG.Audio.sfx('shake'); }
-          if (!cmd.held[p.charge.i]) {
-            const lvl = Math.max(0, Math.min(1, (p.charge.t - 0.15) / CHARGE_FULL));
-            const i = p.charge.i; p.charge = null;
-            this.orderMove(p, i, lvl);
-          }
-        }
-        if (!this.bond) this.followCommand(p);
-        if (taps.has('bond')) this.toggleBond();
-        if (taps.has('mega')) this.megaEvolve();
-        // dodge roll, ultimate
-        if (taps.has('dodge')) this.startRoll(p, a.x, a.y);
-        if (taps.has('ult')) { if (!this.useUltimate(p) && p.meter < 100) this.floatText(p.x, p.y - 60, `Meter ${Math.floor(p.meter)}%`, '#aaa'); }
-        if (taps.has('ball')) this.throwBall();
-        if (taps.has('ballnext')) this.cycleBall(false);
-        if (taps.has('switch')) this.promptSwitch(false);
-        if (taps.has('run')) { this.run(); return; }
-      } else {
-        this.controls.discard();
+      const summoning = this.player.summon || this.enemy.summon;   // nobody acts while a Poké Ball is in the air
+      const canAct = (f) => this.state === 'fight' && !f.mon.fainted && !this.pending && !summoning;
+      for (const f of commanded) {
+        const controls = this.sides[f.side].controls;
+        if (!canAct(f)) { controls.discard(); continue; }
+        if (this.applyCommand(f, controls.read(), dt)) return;   // bỏ chạy / đầu hàng: trận đã xong
       }
 
-      if (this.state === 'fight' && !this.enemy.mon.fainted && !this.pending && !summoning) this.updateAI(dt, this.enemy, p, this.ai, this.aiSkill, false);
-      if (this.state === 'fight' && !this.bond && !p.mon.fainted && !this.pending && !summoning) this.updateAI(dt, p, this.enemy, this.partnerAi, PARTNER_AI_SKILL, true);
+      if (!this.pvp && canAct(this.enemy)) this.updateAI(dt, this.enemy, this.player, this.ai, this.aiSkill, false);
+      // chỉ khi Hợp nhất người chơi mới tự đi; bình thường Pokémon tự di chuyển và chờ lệnh
+      for (const f of commanded) {
+        if (!this.sides[f.side].bond && canAct(f)) this.updateAI(dt, f, this.opponentOf(f), this.sides[f.side].ai, PARTNER_AI_SKILL, true);
+      }
 
       for (const f of [this.player, this.enemy]) {
         if (f.summon) {
@@ -1056,7 +1080,7 @@
         } else {
           f.x += f.vx * dt; f.y += f.vy * dt;
           // Pokémon do AI lái (kể cả của người chơi khi tự đánh) giảm tốc dần; Hợp nhất thì vận tốc theo đúng cần điều khiển
-          if (f !== this.player || this.state !== 'fight' || !this.bond) { const damping = f.grip < 1 ? ICE_DAMPING : 0.9; f.vx *= damping; f.vy *= damping; }
+          if (this.state !== 'fight' || !this.sides[f.side].bond) { const damping = f.grip < 1 ? ICE_DAMPING : 0.9; f.vx *= damping; f.vy *= damping; }
         }
         if (Math.abs(f.vx) > 5) f.facing = Math.atan2(f.vy, f.vx);
         f.x = Math.max(RADIUS, Math.min(ARENA_W - RADIUS, f.x));
@@ -1081,6 +1105,59 @@
       this.updateHazards(dt);
       this.updateBall(dt);
       this.ballCd = Math.max(0, this.ballCd - dt);
+    }
+
+    // Lệnh trong một bước của người điều khiển bên f: Hợp nhất thì đi theo cần điều khiển; chiêu bấm để dùng, giữ để gồng
+    // (thả ra thì tung); còn lại là các nút. Trả về true khi trận vừa kết thúc vì bỏ chạy hay đầu hàng.
+    applyCommand(f, cmd, dt) {
+      const side = this.sides[f.side], taps = new Set(cmd.taps);
+      const axis = f.stagger > 0 ? { x: 0, y: 0 } : cmd;
+      if (!f.dash && side.bond) {
+        f.vx += (axis.x * f.speed - f.vx) * Math.min(1, dt * 12 * f.grip);
+        f.vy += (axis.y * f.speed - f.vy) * Math.min(1, dt * 12);
+      }
+      for (let i = 0; i < 4; i++) {
+        const tapped = taps.has('move' + i);
+        if (f.charge || !MOVES[f.mon.moves[i]]) continue;   // empty slot: nothing to use or charge
+        // đang mệt thì chưa gồng được: lệnh vẫn được ghi nhận (Hợp nhất thì useMove tự từ chối như trước)
+        if (cmd.held[i] && f.cd <= 0 && !f.roll && f.stagger <= 0 && !f.dash) f.charge = { i, t: 0, full: false };
+        else if (tapped) this.orderMove(f, i, 0);
+      }
+      if (f.charge) {
+        f.charge.t += dt;
+        if (f.charge.t >= CHARGE_FULL + 0.15 && !f.charge.full) { f.charge.full = true; PG.Audio.sfx('shake'); }
+        if (!cmd.held[f.charge.i]) {
+          const lvl = Math.max(0, Math.min(1, (f.charge.t - 0.15) / CHARGE_FULL));
+          const i = f.charge.i; f.charge = null;
+          this.orderMove(f, i, lvl);
+        }
+      }
+      if (!side.bond) this.followCommand(f);
+      if (taps.has('bond')) this.toggleBond(f);
+      if (taps.has('mega')) this.megaEvolve(f);
+      // dodge roll, ultimate
+      if (taps.has('dodge')) this.startRoll(f, axis.x, axis.y);
+      if (taps.has('ult')) { if (!this.useUltimate(f) && f.meter < 100) this.floatText(f.x, f.y - 60, `Meter ${Math.floor(f.meter)}%`, '#aaa'); }
+      if (taps.has('ball')) this.throwBall();
+      if (taps.has('ballnext')) this.cycleBall(false);
+      if (taps.has('switch')) this.promptSwitch(false);
+      // đấu với bạn: đổi Pokémon theo lệnh vì máy bên kia không mở được bảng chọn của máy này
+      if (Number.isInteger(cmd.switchTo)) this.switchTo(f.side, cmd.switchTo);
+      if (taps.has('forfeit')) { this.forfeit(f.side); return true; }
+      if (taps.has('run')) { this.run(); return true; }
+      return false;
+    }
+
+    opponentOf(f) { return f === this.player ? this.enemy : this.player; }
+    teamOf(side) { return side === 'player' ? this.party : this.enemies; }
+    ownerName(side) { return side === 'player' ? (this.opts.playerName || 'You') : this.opts.gym ? this.opts.gym.leader : 'Wild'; }
+    // Góc nhìn của máy này: Pokémon của mình, của đối thủ, Hợp nhất của mình, kết quả của mình
+    get me() { return this.localSide === 'player' ? this.player : this.enemy; }
+    get foe() { return this.opponentOf(this.me); }
+    get bond() { return this.sides[this.localSide].bond; }
+    get localResult() {
+      if (this.localSide === 'player') return this.result;
+      return { win: 'lose', lose: 'win' }[this.result] || this.result;
     }
 
     // ---------- vật cản rắn ----------
@@ -1812,7 +1889,7 @@
       ctx.fillRect(0, 0, vw, vh);
       const sides = [
         { y: vh / 2 - bandH - 6, dir: -1, col: '#2b7de0', mon: this.player.mon, title: this.opts.playerName || 'You' },
-        { y: vh / 2 + 6, dir: 1, col: '#d93c3c', mon: this.enemy.mon, title: this.opts.tournament || this.opts.quickMatch ? this.opts.gym.leader : this.kind === 'gym' ? `Leader ${this.opts.gym.leader}` : this.legendary ? '★ Legendary Pokémon ★' : 'Wild Pokémon' },
+        { y: vh / 2 + 6, dir: 1, col: '#d93c3c', mon: this.enemy.mon, title: this.opts.tournament || this.opts.quickMatch || this.pvp ? this.opts.gym.leader : this.kind === 'gym' ? `Leader ${this.opts.gym.leader}` : this.legendary ? '★ Legendary Pokémon ★' : 'Wild Pokémon' },
       ];
       for (const sd of sides) {
         const off = (1 - ease) * vw * sd.dir;
@@ -1861,11 +1938,11 @@
     // Result banner shown in the moment between the battle ending and the results screen.
     drawResult(ctx, vw, vh) {
       const spec = {
-        win: [this.opts.tournament ? 'MATCH WON!' : this.opts.gymTrainer ? 'VICTORY!' : this.kind === 'gym' ? 'GYM CLEARED!' : 'VICTORY!', '#ffcb05'],
+        win: [this.opts.tournament ? 'MATCH WON!' : this.opts.gymTrainer || this.pvp ? 'VICTORY!' : this.kind === 'gym' ? 'GYM CLEARED!' : 'VICTORY!', '#ffcb05'],
         caught: ['GOTCHA!', '#7be07b'],
         lose: ['DEFEATED', '#ff5a5a'],
         run: ['GOT AWAY!', '#9ec5ff'],
-      }[this.result];
+      }[this.localResult];
       if (!spec) return;
       const k = Math.min(1, this.overT / 0.3);
       const scale = k < 1 ? 0.6 + k * 0.5 : 1.1 - Math.min(0.1, (this.overT - 0.3) * 0.3);
@@ -2077,7 +2154,7 @@
       if (caught) return;
       ctx.save();
       const fk = f.mon.fainted ? Math.min(1, 1 - (f.faintT - FAINT_LIE_T) / FAINT_FALL_T) : 0;   // tiến độ ngã gục
-      const sideCol = f.side === 'player' ? '#50aaff' : '#ff5a5a';
+      const sideCol = f.side === this.localSide ? '#50aaff' : '#ff5a5a';   // xanh: Pokémon của mình, đỏ: của đối thủ
       const baseY = f.y + RADIUS * 0.8;
       const hop = f.hop > 0 ? Math.abs(Math.sin(f.hop * Math.PI * 3)) * 26 : 0;
 
@@ -2104,7 +2181,7 @@
         ctx.beginPath(); ctx.arc(f.x, f.y - 8, 80, 0, Math.PI * 2); ctx.fill();
       }
       // Hợp nhất: quầng nước xanh cuộn quanh Pokémon của người chơi
-      if (this.bond && f === this.player && !f.mon.fainted) {
+      if (this.sides[f.side].bond && !f.mon.fainted) {
         const pulse = 0.5 + 0.5 * Math.sin(this.time * 6);
         const g = ctx.createRadialGradient(f.x, f.y - 8, 12, f.x, f.y - 8, 64 + pulse * 8);
         g.addColorStop(0, `rgba(94,200,255,${0.3 + pulse * 0.2})`); g.addColorStop(1, 'rgba(94,200,255,0)');
@@ -2390,5 +2467,6 @@
   }
 
   PG.Battle = Battle;
+  Battle.localControls = localControls;   // pvp-session.js đọc bàn phím / cảm ứng qua đây rồi gửi lệnh cho máy bên kia
   PG.moveCooldown = moveCooldown;
 })();

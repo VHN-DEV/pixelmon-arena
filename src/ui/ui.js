@@ -4,6 +4,7 @@
   const regionBadges = (s) => PG.gyms().filter(g => s.badges.includes(g.id)).length;
   const $ = (sel) => document.querySelector(sel);
   const ITEM_ICON_BASE = `${import.meta.env.BASE_URL}assets/items/`;
+  const BALL_HOLD_MS = 450;   // giữ nút bóng lâu hơn chừng này là đổi loại bóng, ngắn hơn là ném
 
   // Icon vật phẩm (ảnh 30×30 từ tools/import-item-icons.mjs); size: 'inline' trong dòng chữ, 'large' ở cửa hàng
   // card trang chi tiết dùng bản động <id>.gif của cùng ảnh chân dung (tools/import-pokemon-portraits.mjs); lỗi thì về ảnh tĩnh
@@ -42,6 +43,7 @@
     home: '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
     phone: '<rect x="6" y="2" width="12" height="20" rx="2" ry="2"/><path d="M12 18h.01"/>',
     trade: '<path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/>',
+    swords: '<polyline points="14.5 17.5 3 6 3 3 6 3 17.5 14.5"/><line x1="13" x2="19" y1="19" y2="13"/><line x1="16" x2="20" y1="16" y2="20"/><line x1="19" x2="21" y1="21" y2="19"/><polyline points="14.5 6.5 18 3 21 3 21 6 17.5 9.5"/><line x1="5" x2="9" y1="14" y2="18"/><line x1="7" x2="4" y1="17" y2="20"/><line x1="3" x2="5" y1="19" y2="21"/>',
     download: '<path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/>',
     pencil: '<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>',
   };
@@ -372,6 +374,9 @@
           <button class="title-btn primary" data-act="battle">
             <i class="pb"></i><span><b>Battle</b><small>Random match against a trainer</small></span>
           </button>
+          <button class="title-btn" data-act="friend-battle">
+            <span class="title-icon">${uiIcon('swords')}</span><span><b>Friend Battle</b><small>Battle a friend with a room code</small></span>
+          </button>
           <button class="title-btn" data-act="adventure">
             <span class="title-icon">${itemIcon('explorer_kit', 'large')}</span><span><b>Adventure</b><small>Explore, catch Pokémon, earn badges</small></span>
           </button>` : `
@@ -387,6 +392,7 @@
         if (!b || this.modalOpen) return;
         PG.Audio.sfx('click');
         if (b.dataset.act === 'battle') game.startQuickMatch();
+        else if (b.dataset.act === 'friend-battle') this.openFriendBattle(game);
         else if (b.dataset.act === 'adventure') game.enterAdventure();
         else if (b.dataset.act === 'new') game.setupProfile(() => game.showTitle());
         else if (b.dataset.act === 'card') this.openTrainerCard(game, () => this.showTitleMenu(game));
@@ -488,7 +494,7 @@
     // Lưới chọn đội dùng chung. list: [{ id, name, level, mon? }]; chọn từ min tới max con.
     // Đầy rồi mà bấm con khác thì thay con chọn sau cùng (chọn 1 con thì bấm con khác là đổi luôn).
     // Kết quả theo thứ tự trong list chứ không theo thứ tự bấm, để con đứng đầu đội vẫn ra trận trước.
-    pickTeam({ head, list, min, max, picked = [], confirm, cancel, onDone }) {
+    pickTeam({ head, list, min, max, picked = [], confirm, cancel, onDone, onCancel }) {
       const box = this.modal(`
         ${head}
         <div class="starter-grid team-pick">${list.map((it, i) => `
@@ -526,7 +532,7 @@
           if (at >= 0) picked.splice(at, 1);
           else { if (picked.length === max) picked.pop(); picked.push(i); }
           render();
-        } else if (ev.target.closest('[data-act="cancel"]')) this.closeModal();
+        } else if (ev.target.closest('[data-act="cancel"]')) { this.closeModal(); if (onCancel) onCancel(); }
         else if (ev.target.closest('[data-act="done"]') && !done.disabled) {
           this.closeModal();
           onDone(chosen());
@@ -1366,23 +1372,34 @@
           </div>
           <div class="bh-moves" id="bh-moves"></div>
           <div class="bh-actions">
-            ${battle.kind === 'wild' ? `<div class="ball-row"><button class="btn act ball-btn" data-a="ball" aria-label="Throw a ball" title="Throw a ball (Q)"><img class="bicon" src="${ITEM_ICON_BASE}poke_ball.png" alt=""> <span class="bcount"></span> <kbd>Q</kbd><i class="cdfill"></i></button>
-              <button class="btn act ball-next" data-a="ballnext" aria-label="Ball type" title="Switch ball type (B)">⇅</button></div>` : ''}
+            ${battle.kind === 'wild' ? `<div class="ball-row"><button class="btn act ball-btn" data-ball aria-label="Throw a ball, hold to change ball type" title="Throw a ball (Q). Hold to change ball type (B)"><img class="bicon" src="${ITEM_ICON_BASE}poke_ball.png" alt=""> <span class="bcount"></span> <kbd>Q</kbd><i class="cdfill"></i></button></div>` : ''}
             <button class="btn act" data-a="switch" aria-label="Switch Pokémon" title="Switch Pokémon (E)">⇄ <span class="bh-label">Switch</span> <kbd>E</kbd></button>
-            ${battle.kind === 'wild' ? '<button class="btn act" data-a="run" aria-label="Run" title="Run away (R)"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"/></svg> <span class="bh-label">Run</span> <kbd>R</kbd></button>' : ''}
+            ${battle.pvp ? '<button class="btn act" data-a="run" aria-label="Give up" title="Give up (R)"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><path d="M4 22v-7"/></svg> <span class="bh-label">Give up</span> <kbd>R</kbd></button>' : ''}
           </div>
           <button class="btn bh-more" aria-label="More actions" aria-expanded="false">⋯</button>
         </div>`;
-      // Nút ⋯ (chỉ hiện khi cầm dọc, xem main.css) mở danh sách Bond, Switch, Run, đổi loại bóng
+      // Nút ⋯ (chỉ hiện khi cầm dọc, xem main.css) mở danh sách Bond, Switch
       const controls = hud.querySelector('.bh-controls'), more = hud.querySelector('.bh-more');
       const setMoreOpen = (open) => { controls.classList.toggle('more-open', open); more.setAttribute('aria-expanded', open); };
       more.addEventListener('pointerdown', (ev) => { ev.preventDefault(); ev.stopPropagation(); setMoreOpen(!controls.classList.contains('more-open')); });
       hud.querySelectorAll('[data-a]').forEach(b => {
         b.addEventListener('pointerdown', (ev) => {
           ev.preventDefault(); ev.stopPropagation(); PG.Input.trigger(b.dataset.a);
-          if (b.dataset.a !== 'ballnext') setMoreOpen(false);   // đổi loại bóng hay bấm liền vài lần nên giữ menu mở
+          setMoreOpen(false);
         });
       });
+      // Poké Ball: chạm để ném, nhấn giữ để đổi loại bóng (thay cho nút ⇅ riêng). Giữ con trỏ để nhả ngoài nút vẫn nhận pointerup.
+      const ballBtn = hud.querySelector('.ball-btn');
+      if (ballBtn) {
+        let holdTimer = null;
+        ballBtn.addEventListener('pointerdown', (ev) => {
+          ev.preventDefault(); ev.stopPropagation(); setMoreOpen(false);
+          try { ballBtn.setPointerCapture(ev.pointerId); } catch (e) { /* ignore */ }
+          holdTimer = setTimeout(() => { holdTimer = null; PG.Input.trigger('ballnext'); }, BALL_HOLD_MS);
+        });
+        ballBtn.addEventListener('pointerup', () => { if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; PG.Input.trigger('ball'); } });
+        ballBtn.addEventListener('pointercancel', () => { clearTimeout(holdTimer); holdTimer = null; });
+      }
       hud.querySelectorAll('[data-hold]').forEach(b => this.holdButton(b, b.dataset.hold));
       this.battleRefs = { monUid: null, enemyUid: null };
       this.updateBattleHud(battle);
@@ -1390,9 +1407,9 @@
 
     renderMoveButtons(battle) {
       const wrap = $('#bh-moves');
-      const mon = battle.player.mon;
+      const mon = battle.me.mon;
       const keys = ['1', '2', '3', '4'];
-      const foe = battle.enemy.mon;
+      const foe = battle.foe.mon;
       wrap.innerHTML = mon.moves.map((id, i) => {
         const m = MOVES[id];
         const kind = KIND_LABEL[m.kind] || m.kind;
@@ -1436,7 +1453,7 @@
           <div class="bar hp"><div class="hptrail"></div><div class="hpfill"></div><span class="hptext"></span></div>
           <div class="bar cd" title="Tired: the next move can be used when this bar is full"><div class="cdbar"></div></div>
           <div class="bar meter" title="Special meter: fills as you deal and take damage"><div class="meterfill"></div></div>
-          ${f.side === 'player' ? '<div class="bar xp"><div class="xpfill"></div></div>' : ''}
+          ${f === battle.me && !battle.pvp ? '<div class="bar xp"><div class="xpfill"></div></div>' : ''}
         </div>
         ${trainer ? `<img class="bh-trainer-face" src="${PG.trainerUrl(trainer.key, true)}" alt="" onerror="this.style.visibility='hidden'">` : ''}
         <div class="bh-team">
@@ -1448,7 +1465,8 @@
     updateBattleHud(battle) {
       const r = this.battleRefs;
       if (!r) return;
-      const p = battle.player, e = battle.enemy;
+      // thẻ trái, nút chiêu và các thanh luôn là Pokémon của người cầm máy này (đấu với bạn: khách là bên 'enemy' của trận)
+      const p = battle.me, e = battle.foe;
       // tiến hoá Mega đổi loài giữa trận: dựng lại thẻ cho đúng tên, hệ và chân dung mới
       if (r.monUid !== p.mon.uid || r.monLevel !== p.mon.level || r.monSpecies !== p.mon.species) {
         r.monUid = p.mon.uid; r.monLevel = p.mon.level; r.monSpecies = p.mon.species;
@@ -1462,7 +1480,7 @@
         r.lastHp = null;
         this.renderMoveButtons(battle);
       }
-      for (const [f, id, team] of [[p, '#bh-player', battle.party], [e, '#bh-enemy', battle.enemies]]) {
+      for (const [f, id, team] of [[p, '#bh-player', battle.teamOf(p.side)], [e, '#bh-enemy', battle.teamOf(e.side)]]) {
         const card = $(id);
         const hp = Math.max(0, f.mon.hp / f.mon.maxHp);
         const fill = card.querySelector('.hpfill');
@@ -1488,6 +1506,8 @@
         card.querySelector('.cdbar').classList.toggle('ready', f.cd <= 0);
       }
       $('#battle-hud').classList.toggle('danger', !p.mon.fainted && p.mon.hp / p.mon.maxHp <= 0.25);
+      // đấu với bạn: trận đứng chờ khi lệnh của bạn chưa tới (mạng chậm, bạn chuyển sang app khác)
+      $('#battle-hud').classList.toggle('pvp-waiting', !!battle.opts.lockstep && battle.opts.lockstep.isWaiting());
       for (const [f, id] of [[p, '#bh-player'], [e, '#bh-enemy']]) {
         const mf = document.querySelector(id + ' .meterfill');
         if (mf) { mf.style.width = f.meter + '%'; mf.classList.toggle('full', f.meter >= 100); }
@@ -1515,13 +1535,13 @@
         bondBtn.classList.toggle('on', battle.bond);
         bondBtn.querySelector('.bond-label').textContent = battle.bond ? 'Bond ON' : 'Bond';
       }
-      const ballBtn = document.querySelector('#battle-hud [data-a="ball"]');
+      const ballBtn = document.querySelector('#battle-hud .ball-btn');
       if (ballBtn) {
         ballBtn.querySelector('.cdfill').style.height = (battle.ballCd / CONFIG.BALL_COOLDOWN) * 100 + '%';
         const it = ITEMS[battle.ballType];
         // icon đúng loại bóng đang chọn; chỉ đổi khi đổi bóng để khỏi gán lại ảnh mỗi khung hình
         const ballIcon = ballBtn.querySelector('.bicon');
-        if (ballIcon.dataset.ball !== battle.ballType) { ballIcon.dataset.ball = battle.ballType; ballIcon.src = `${ITEM_ICON_BASE}${battle.ballType}.png`; ballBtn.title = `Throw a ${it.name} (Q)`; }
+        if (ballIcon.dataset.ball !== battle.ballType) { ballIcon.dataset.ball = battle.ballType; ballIcon.src = `${ITEM_ICON_BASE}${battle.ballType}.png`; ballBtn.title = `Throw a ${it.name} (Q). Hold to change ball type (B)`; }
         ballBtn.querySelector('.bcount').textContent = `×${battle.opts.getBalls(battle.ballType)}`;
       }
       // PP left on each move button

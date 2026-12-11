@@ -40,6 +40,7 @@ import "../rendering/battle/battle-sprites.js";
 // 8. Battle engine
 import "../features/battle/battle-engine.js";
 import "../features/battle/quick-match.js";
+import "../features/pvp/pvp-session.js";
 
 // Màn tiêu đề (cảnh động dùng BattleFx và hiệu ứng chiêu nên nạp sau phần trận đấu)
 import "../features/title/title-scene.js";
@@ -56,6 +57,7 @@ import "../features/trade/trade-service.js";
 // 10. User interface
 import "../ui/ui.js";
 import "../ui/trade-ui.js";
+import "../ui/pvp-ui.js";
 import "../ui/offline-ui.js";
 
 // 11. Start game - MUST BE LAST

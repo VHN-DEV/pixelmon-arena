@@ -23,3 +23,6 @@ ios/App/DerivedData/
 
 # Assets downloaded from pbranked.com (reference only, ~390 MB)
 docs/pbranked/
+
+# Cloudflare wrangler dev (trạng thái chạy thử cục bộ)
+.wrangler/

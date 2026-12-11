@@ -379,6 +379,7 @@
 
   PG.Pokemon = Pokemon;
   PG.NATURES = NATURES;
+  PG.STAT_KEYS = STAT_KEYS;
   PG.MAX_IV = MAX_IV;
   PG.calcStat = calcStat;
   PG.calcHp = calcHp;

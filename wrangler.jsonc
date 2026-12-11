@@ -1,10 +1,17 @@
-// Cloudflare Worker phục vụ bản build tĩnh của game.
+// Cloudflare Worker phục vụ bản build tĩnh của game và phòng đấu với bạn (worker/index.js).
 // Cloudflare tự build từ GitHub: "npm run build" rồi "npx wrangler deploy".
 // "name" phải trùng tên project đặt trên Cloudflare.
 {
   "name": "pixelmon",
+  "main": "worker/index.js",
   "compatibility_date": "2025-12-01",
   "assets": {
     "directory": "./dist"
-  }
+  },
+  // Mỗi mã phòng đấu là một Durable Object. Gói Free chỉ dùng được loại lưu bằng SQLite (new_sqlite_classes);
+  // phòng không lưu gì, chỉ chuyển tin giữa hai máy.
+  "durable_objects": {
+    "bindings": [{ "name": "PVP_ROOMS", "class_name": "PvpRoom" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["PvpRoom"] }]
 }

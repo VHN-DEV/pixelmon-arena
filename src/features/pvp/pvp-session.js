@@ -1,0 +1,263 @@
+// Đấu với bạn qua mã phòng. Máy chủ (worker/index.js) chỉ chuyển tin giữa hai máy trong phòng; mỗi máy tự mô phỏng
+// cả trận (lockstep): cùng seed, cùng hai đội và cùng lệnh từng bước thì hai máy ra cùng một trận.
+// Chủ phòng là bên 'player' của trận, khách là bên 'enemy'; mỗi máy chỉ đổi góc nhìn (Battle.localSide).
+import { isNativeApp } from '../../platform/native-app.js';
+import { sanitizeProfile, sanitizeCommand } from './pvp-rules.js';
+
+const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // bỏ I, O, 0, 1 cho khỏi đọc nhầm
+const ROOM_CODE_LENGTH = 6;
+// Bản cài Android không chạy trên website nên gọi thẳng máy chủ đã deploy
+const NATIVE_SERVER_HOST = 'pixelmon.vhnam.workers.dev';
+// Lệnh bấm ở bước n được dùng ở bước n + INPUT_DELAY_STEPS (100 ms) để kịp tới máy bên kia trước khi cần
+const INPUT_DELAY_STEPS = 6;
+const CHECKSUM_EVERY_STEPS = 60;     // mỗi giây so trạng thái hai máy một lần để phát hiện trận lệch nhau
+const MAX_STEPS_AHEAD = 600;         // lệnh báo trước quá xa là bất thường: bỏ qua
+const WAITING_NOTICE_MS = 400;       // chờ lệnh đối thủ lâu hơn chừng này thì báo cho người chơi
+const JOIN_MESSAGE = '{"t":"join"}'; // khớp với worker/index.js
+const CLOSE_MESSAGES = {
+  4001: 'This room already has two players.',
+  4004: 'No room with this code. Check the code with your friend.',
+  4009: 'That code is taken. Create the room again.',
+};
+// Hai máy phải chạy cùng một bản game thì mô phỏng mới khớp. Tên file bản build có mã hash nên đổi theo mỗi lần sửa code.
+const BUILD_ID = new URL(import.meta.url).pathname;
+const EMPTY_COMMAND = Object.freeze({ x: 0, y: 0, held: [false, false, false, false], taps: [] });
+
+function createTables() {
+  return {
+    species: PG.SPECIES, moves: PG.MOVES, items: PG.ITEMS, maxMoves: PG.CONFIG.MAX_MOVES, natures: PG.NATURES,
+    statKeys: PG.STAT_KEYS, maxIv: PG.MAX_IV, partySize: PG.CONFIG.PARTY_SIZE, trainerKeys: PG.TRAINERS.map((trainer) => trainer.key),
+  };
+}
+
+// Dấu vân tay trạng thái trận (FNV-1a). Số đổi ra chữ giống nhau trên mọi trình duyệt nên hai máy khớp thì dấu khớp.
+function calculateChecksum(battle) {
+  const values = [battle.time, battle.state];
+  for (const fighter of [battle.player, battle.enemy]) {
+    values.push(fighter.mon.species, fighter.mon.hp, fighter.x, fighter.y, fighter.vx, fighter.vy, fighter.cd, fighter.meter);
+  }
+  for (const mon of [...battle.party, ...battle.enemies]) values.push(mon.hp);
+  values.push(battle.projectiles.length, battle.strikes.length, battle.hazards.length);
+  const text = values.join('|');
+  let hash = 2166136261;
+  for (let i = 0; i < text.length; i++) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return hash >>> 0;
+}
+
+// Lệnh từng bước của cả hai bên. Battle.update hỏi prepareStep trước mỗi bước: chưa có lệnh đối thủ thì trận đứng chờ.
+class LockstepMatch {
+  constructor(connection, localSide, partySize) {
+    this.connection = connection;
+    this.localSide = localSide;
+    this.remoteSide = localSide === 'player' ? 'enemy' : 'player';
+    this.partySize = partySize;
+    this.step = 0;
+    this.sampledStep = -1;
+    this.commands = { player: new Map(), enemy: new Map() };   // bước -> lệnh
+    this.current = { player: EMPTY_COMMAND, enemy: EMPTY_COMMAND };
+    this.checksums = { local: new Map(), remote: new Map() };  // bước -> dấu vân tay
+    this.waitingSince = 0;
+    this.pendingSwitch = null;
+    this.pendingTaps = [];
+    // giao diện gắn vào: mở bảng đổi Pokémon / hỏi đầu hàng khi người chơi bấm nút tương ứng
+    this.onSwitchRequest = () => {};
+    this.onForfeitRequest = () => {};
+    this.onDesync = () => {};
+    // Battle đọc lệnh của từng bên qua đây (cùng dạng với localControls trong battle-engine.js)
+    this.controls = {
+      player: { read: () => this.current.player, discard: () => {} },
+      enemy: { read: () => this.current.enemy, discard: () => {} },
+    };
+  }
+
+  // Người chơi chọn con để đổi / xác nhận đầu hàng: gửi kèm lệnh của bước kế tiếp
+  queueSwitch(index) { this.pendingSwitch = index; }
+  queueForfeit() { this.pendingTaps.push('forfeit'); }
+
+  isWaiting() {
+    return this.waitingSince > 0 && performance.now() - this.waitingSince > WAITING_NOTICE_MS;
+  }
+
+  prepareStep(battle) {
+    // trận xong rồi thì không ai đọc lệnh nữa: chạy tiếp cho hết màn kết quả
+    if (battle.state === 'over') return true;
+    if (this.sampledStep !== this.step) {
+      this.sampledStep = this.step;
+      this.sendLocalCommand(this.step + INPUT_DELAY_STEPS);
+    }
+    const isEarly = this.step < INPUT_DELAY_STEPS;   // mấy bước đầu chưa ai kịp gửi lệnh
+    const local = isEarly ? EMPTY_COMMAND : this.commands[this.localSide].get(this.step);
+    const remote = isEarly ? EMPTY_COMMAND : this.commands[this.remoteSide].get(this.step);
+    if (!remote || !local) {
+      if (!this.waitingSince) this.waitingSince = performance.now();
+      return false;
+    }
+    this.waitingSince = 0;
+    this.current[this.localSide] = local;
+    this.current[this.remoteSide] = remote;
+    this.commands[this.localSide].delete(this.step);
+    this.commands[this.remoteSide].delete(this.step);
+    return true;
+  }
+
+  finishStep(battle) {
+    if (this.step % CHECKSUM_EVERY_STEPS === 0 && battle.state !== 'over') {
+      const checksum = calculateChecksum(battle);
+      this.checksums.local.set(this.step, checksum);
+      this.connection.send({ t: 'sum', s: this.step, h: checksum });
+      this.compareChecksum(this.step);
+    }
+    this.step++;
+  }
+
+  sendLocalCommand(step) {
+    const raw = PG.Battle.localControls.read();
+    // đổi Pokémon và bỏ chạy cần người chơi chọn / xác nhận trên máy này trước, rồi mới gửi lệnh
+    if (raw.taps.includes('switch')) this.onSwitchRequest();
+    if (raw.taps.includes('run')) this.onForfeitRequest();
+    const command = sanitizeCommand({ ...raw, taps: [...raw.taps, ...this.pendingTaps], switchTo: this.pendingSwitch }, this.partySize);
+    this.pendingTaps = [];
+    this.pendingSwitch = null;
+    this.commands[this.localSide].set(step, command);
+    this.connection.send({ t: 'cmd', s: step, c: command });
+  }
+
+  receiveCommand(message) {
+    const step = message.s;
+    if (!Number.isInteger(step) || step < this.step || step > this.step + MAX_STEPS_AHEAD) return;
+    if (this.commands[this.remoteSide].has(step)) return;
+    this.commands[this.remoteSide].set(step, sanitizeCommand(message.c, this.partySize));
+  }
+
+  receiveChecksum(message) {
+    if (!Number.isInteger(message.s) || !Number.isInteger(message.h)) return;
+    this.checksums.remote.set(message.s, message.h);
+    this.compareChecksum(message.s);
+  }
+
+  compareChecksum(step) {
+    const local = this.checksums.local.get(step), remote = this.checksums.remote.get(step);
+    if (local === undefined || remote === undefined) return;
+    this.checksums.local.delete(step);
+    this.checksums.remote.delete(step);
+    if (local !== remote) this.onDesync();
+  }
+}
+
+// Một lần vào phòng. handlers: { onWaiting(), onReady(setup), onError(message), onClosed(reason) }
+class PvpConnection {
+  constructor({ code, role, profile, handlers }) {
+    this.code = code;
+    this.role = role;
+    this.profile = profile;
+    this.handlers = handlers;
+    this.seed = null;
+    this.peerProfile = null;
+    this.match = null;
+    this.isClosed = false;
+    const host = isNativeApp ? NATIVE_SERVER_HOST : location.host;
+    const protocol = location.protocol === 'http:' && !isNativeApp ? 'ws:' : 'wss:';
+    this.socket = new WebSocket(`${protocol}//${host}/pvp/${code}?role=${role}`);
+    this.socket.onopen = () => {
+      this.socket.send(JOIN_MESSAGE);
+      if (role === 'host') this.handlers.onWaiting();
+    };
+    this.socket.onmessage = (event) => this.handleMessage(event.data);
+    this.socket.onclose = (event) => this.handleClose(event);
+  }
+
+  send(message) {
+    if (this.socket.readyState === WebSocket.OPEN) this.socket.send(JSON.stringify(message));
+  }
+
+  close() {
+    this.isClosed = true;
+    this.socket.close(1000, 'Left the room');
+  }
+
+  handleMessage(text) {
+    let message;
+    try {
+      message = JSON.parse(text);
+    } catch (error) {
+      console.warn('PvP: ignored a message that is not JSON.', error);
+      return;
+    }
+    if (message === null || typeof message !== 'object') return;
+    if (message.t === 'paired') this.handlePaired(message);
+    else if (message.t === 'hello') { this.peerProfile = message; this.startMatch(); }
+    else if (message.t === 'cmd' && this.match) this.match.receiveCommand(message);
+    else if (message.t === 'sum' && this.match) this.match.receiveChecksum(message);
+    else if (message.t === 'left') this.finishConnection('left');
+  }
+
+  handlePaired(message) {
+    if (!Number.isInteger(message.seed) || this.seed !== null) return;
+    this.seed = message.seed >>> 0;
+    this.send({ t: 'hello', build: BUILD_ID, name: this.profile.name, trainer: this.profile.trainer, team: this.profile.team });
+    this.startMatch();
+  }
+
+  // Có seed và lời chào của bạn thì dựng trận: hai đội đi qua cùng bộ lọc trên cả hai máy
+  startMatch() {
+    if (this.seed === null || !this.peerProfile || this.match) return;
+    if (this.peerProfile.build !== BUILD_ID) {
+      this.fail('You and your friend are on different versions of the game. Both of you reload the page, then try again.');
+      return;
+    }
+    const tables = createTables();
+    // đội của mình cũng đi qua JSON như đội bạn nhận được, để hai máy có cùng dữ liệu
+    const ownProfile = sanitizeProfile(JSON.parse(JSON.stringify(this.profile)), tables);
+    const peerProfile = sanitizeProfile(this.peerProfile, tables);
+    if (!ownProfile || !peerProfile) {
+      this.fail("Your friend's team could not be read. Ask them to update the game and try again.");
+      return;
+    }
+    const isHost = this.role === 'host';
+    const localSide = isHost ? 'player' : 'enemy';
+    this.match = new LockstepMatch(this, localSide, tables.partySize);
+    const createTeam = (profile) => profile.team.map((data) => PG.Pokemon.fromJSON(data));
+    this.handlers.onReady({
+      seed: this.seed,
+      localSide,
+      match: this.match,
+      host: { ...(isHost ? ownProfile : peerProfile), team: createTeam(isHost ? ownProfile : peerProfile) },
+      guest: { ...(isHost ? peerProfile : ownProfile), team: createTeam(isHost ? peerProfile : ownProfile) },
+    });
+  }
+
+  fail(message) {
+    this.handlers.onError(message);
+    this.close();
+  }
+
+  handleClose(event) {
+    if (CLOSE_MESSAGES[event.code]) { this.isClosed = true; this.handlers.onError(CLOSE_MESSAGES[event.code]); return; }
+    // bạn rời phòng thì máy chủ báo 'left' trước; tự dưng mất kết nối là do mạng (của mình hoặc máy chủ)
+    this.finishConnection('closed');
+  }
+
+  finishConnection(reason) {
+    if (this.isClosed) return;
+    this.isClosed = true;
+    this.handlers.onClosed(reason);
+    this.socket.close(1000, 'Left the room');
+  }
+}
+
+PG.Pvp = {
+  isAvailable() { return navigator.onLine; },
+
+  createRoomCode() {
+    const values = crypto.getRandomValues(new Uint32Array(ROOM_CODE_LENGTH));
+    return Array.from(values, (value) => ROOM_CODE_ALPHABET[value % ROOM_CODE_ALPHABET.length]).join('');
+  },
+
+  // profile: { name, trainer, team: [dữ liệu Pokemon.toJSON()] }; role: 'host' tạo phòng, 'guest' vào phòng
+  connect({ code, role, profile }, handlers) {
+    return new PvpConnection({ code, role, profile, handlers });
+  },
+};

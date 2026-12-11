@@ -78,10 +78,11 @@
   };
   const backdropImages = {};   // giữ ảnh đã tải để trận sau vẽ được ngay khung đầu
   // Chọn ngẫu nhiên một sàn pbranked cho chủ đề: { key, image } (key để trận đấu nạp vật thể của sàn), hoặc null.
-  function pbrankedBackdrop(themeKey) {
+  // rng: bộ sinh số của trận, vì vật thể trên ảnh sàn thành vật cản thật nên hai máy đấu với nhau phải chọn cùng một sàn
+  function pbrankedBackdrop(themeKey, rng) {
     const keys = PBRANKED_ARENAS[themeKey];
     if (!keys) return null;
-    const key = pick(keys);
+    const key = keys[Math.floor(rng() * keys.length)];
     if (!backdropImages[key]) { backdropImages[key] = new Image(); backdropImages[key].src = `assets/arenas/${key}.webp`; }
     return { key, image: backdropImages[key] };
   }
@@ -318,7 +319,7 @@
 
   // ---------- the per-battle effects system ----------
   class BattleFx {
-    // opts.dark / opts.warm: time-of-day lighting for outdoor battles
+    // opts.dark / opts.warm: time-of-day lighting for outdoor battles; opts.rng: bộ sinh số của trận để chọn ảnh sàn
     constructor(theme, opts = {}) {
       this.theme = theme;
       this.arena = buildArena(theme, !!opts.stadium);
@@ -328,7 +329,7 @@
       this.warm = opts.warm || 0;
       this.cheerT = 0;
       this.live = buildLive(theme, this.arena, !!opts.stadium);
-      const backdrop = pbrankedBackdrop(theme);
+      const backdrop = pbrankedBackdrop(theme, opts.rng || Math.random);
       this.arenaKey = backdrop && backdrop.key;
       this.backdrop = backdrop && backdrop.image;
       // Ảnh pbranked đã có cảnh vật riêng: bỏ cỏ, bụi cây, đá... vẽ thêm của sàn cũ, chỉ giữ pháo hoa của League

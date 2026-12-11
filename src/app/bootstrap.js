@@ -445,9 +445,10 @@
       opts.enemies.forEach(m => this.markSeen(m.species));
       this.scene = 'battle';
       this.battle = new PG.Battle({
-        ...opts,
+        // đấu với bạn: bên 'player' của trận là chủ phòng, có thể không phải người cầm máy này
         trainer: this.state.trainer,
         playerName: this.state.playerName,
+        ...opts,
         ui: UI,
         fullParty: this.state.party,
         getBalls: (id) => this.ballCount(id),
@@ -456,6 +457,61 @@
         onEnd: (result, battle) => this.endBattle(result, battle),
       });
       UI.showBattleHud(this.battle);
+    },
+
+    // ---------- đấu với bạn (pvp-session.js) ----------
+    // Hai đội là bản sao đầy máu dựng lại từ dữ liệu đã kiểm tra; đội thật trong save không đổi gì, trận không có thưởng.
+    beginPvpBattle(setup, connection) {
+      const { seed, localSide, host, guest, match } = setup;
+      const stages = PG.REGIONS[1].league.stages;   // sân của giải Kanto như trận nhanh, hai máy chọn theo cùng seed
+      this.pvpConnection = connection;
+      UI.closeModal();
+      UI.hideTitleMenu();
+      this.beginBattle({
+        kind: 'gym', pvp: true, seed, localSide, lockstep: match,
+        party: host.team, enemies: guest.team,
+        trainer: host.trainer, enemyTrainer: guest.trainer, playerName: host.name,
+        gym: { id: null, leader: guest.name, type: guest.team[0].types[0], name: 'Friend Battle' },
+        stage: stages[seed % stages.length],
+        controls: match.controls.player, enemyControls: match.controls.enemy,
+      });
+      match.onSwitchRequest = () => {
+        const battle = this.battle;
+        if (UI.modalOpen || battle.state !== 'fight') return;
+        const team = battle.teamOf(localSide);
+        UI.chooseFighter(team, battle.me.mon, false, (mon) => { if (mon) match.queueSwitch(team.indexOf(mon)); });
+      };
+      match.onForfeitRequest = () => {
+        if (!UI.modalOpen && this.battle.state === 'fight') UI.confirmPvpForfeit(() => match.queueForfeit());
+      };
+      match.onDesync = () => this.stopPvpBattle('The battle went out of sync between your devices, so it was stopped.');
+    },
+
+    // Bạn rời phòng giữa trận thì coi như bỏ cuộc; trận lệch nhau giữa hai máy thì dừng, không tính ai thắng.
+    handlePvpClosed(reason) {
+      const battle = this.battle;
+      if (!battle || !battle.pvp || battle.state === 'over') return;
+      if (reason === 'left') { UI.toast('Your friend left the battle.'); battle.forfeit(battle.foe.side); return; }
+      this.stopPvpBattle('Lost the connection to your friend.');
+    },
+
+    stopPvpBattle(message) {
+      if (!this.battle || !this.battle.pvp) return;
+      if (this.pvpConnection) this.pvpConnection.close();
+      this.pvpConnection = null;
+      UI.toast(message);
+      this.showTitle();
+    },
+
+    async endPvpBattle(battle) {
+      const connection = this.pvpConnection;
+      this.pvpConnection = null;
+      // ở lại phòng thêm chút để máy bạn (có thể chậm hơn vài bước) nhận đủ lệnh và tự kết thúc trận
+      await new Promise(r => setTimeout(r, 3000));
+      if (connection) connection.close();
+      const rival = battle.ownerName(battle.foe.side);
+      UI.toast(battle.localResult === 'win' ? `You beat ${rival}!` : `${rival} won this time.`);
+      this.showTitle();
     },
 
     // ---------- Pokémon League tournament ----------
@@ -497,6 +553,7 @@
     },
 
     async endBattle(result, battle) {
+      if (battle.pvp) return this.endPvpBattle(battle);
       // Thẻ huấn luyện viên: bỏ chạy không tính là một trận
       const stats = this.state.stats;
       if (result !== 'run') stats.battles++;
@@ -577,7 +634,8 @@
         : this.scene === 'world' ? (PG.timeOfDay(this.time).dark > 0.25 ? 'night' : 'world') : 'town');
       // Cảnh tiêu đề vẫn chạy khi đang mở hộp thoại đặt tên / chọn Pokémon
       if (this.scene === 'title') { this.titleScene.update(dt); return; }
-      if (UI.modalOpen) return;
+      // đấu với bạn không dừng được: máy bên kia vẫn đánh tiếp trong lúc mình mở bảng đổi Pokémon
+      if (UI.modalOpen && !(this.scene === 'battle' && this.battle && this.battle.pvp)) return;
       if (this.scene === 'world') {
         if (PG.Input.consume('menu')) { UI.openMenu(this); return; }
         PG.Input.consume('interact');
