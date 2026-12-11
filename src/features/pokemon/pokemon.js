@@ -21,12 +21,55 @@
     return Math.floor(0.8 * level * level * level);
   }
 
-  function calcStat(base, level) {
-    return Math.floor((2 * base * level) / 100) + 5;
+  // Công thức của game gốc (chưa có điểm rèn luyện EV): IV cộng vào gấp đôi chỉ số gốc của loài
+  function calcStat(base, level, iv) {
+    return Math.floor(((2 * base + iv) * level) / 100) + 5;
   }
 
-  function calcHp(base, level) {
-    return Math.floor((2 * base * level) / 100) + level + 10;
+  function calcHp(base, level, iv) {
+    return Math.floor(((2 * base + iv) * level) / 100) + level + 10;
+  }
+
+  // IV: mỗi cá thể nhận ngẫu nhiên 0–31 cho từng chỉ số lúc sinh ra và giữ suốt đời (kể cả khi tiến hoá)
+  const MAX_IV = 31;
+  const STAT_KEYS = ['hp', 'atk', 'def', 'spd'];
+
+  function createIvs(savedIvs = {}) {
+    const ivs = {};
+    for (const stat of STAT_KEYS) {
+      const saved = savedIvs[stat];
+      const isValid = Number.isInteger(saved) && saved >= 0 && saved <= MAX_IV;
+      ivs[stat] = isValid ? saved : Math.floor(Math.random() * (MAX_IV + 1));
+    }
+    return ivs;
+  }
+
+  // Tính cách: tăng 10% một chỉ số, giảm 10% một chỉ số khác, HP không đổi. Chỉ giữ những tính cách
+  // của bản gốc mà cả hai chỉ số đều có trong game (Công, Thủ, Tốc); ba tính cách trung tính không đổi gì.
+  const NATURES = {
+    hardy: { name: 'Hardy' },
+    docile: { name: 'Docile' },
+    serious: { name: 'Serious' },
+    lonely: { name: 'Lonely', up: 'atk', down: 'def' },
+    brave: { name: 'Brave', up: 'atk', down: 'spd' },
+    bold: { name: 'Bold', up: 'def', down: 'atk' },
+    relaxed: { name: 'Relaxed', up: 'def', down: 'spd' },
+    timid: { name: 'Timid', up: 'spd', down: 'atk' },
+    hasty: { name: 'Hasty', up: 'spd', down: 'def' },
+  };
+  const NATURE_BOOST = 1.1;
+  const NATURE_DROP = 0.9;
+
+  function pickRandomNature() {
+    const keys = Object.keys(NATURES);
+    return keys[Math.floor(Math.random() * keys.length)];
+  }
+
+  function getNatureMultiplier(natureKey, stat) {
+    const nature = NATURES[natureKey];
+    if (stat === nature.up) return NATURE_BOOST;
+    if (stat === nature.down) return NATURE_DROP;
+    return 1;
   }
 
   let uidCounter = Date.now();
@@ -40,6 +83,9 @@
       this.nickname = opts.nickname || null;
       this.item = opts.item || null;
       this.noEvolve = !!opts.noEvolve; // evolution switched off by the player (like holding an Everstone)
+      // save cũ chưa có IV/tính cách: tung ngẫu nhiên một lần, lần lưu sau sẽ giữ lại
+      this.ivs = createIvs(opts.ivs);
+      this.nature = NATURES[opts.nature] ? opts.nature : pickRandomNature();
       if (opts.moves) {
         this.moves = opts.moves.slice(0, CONFIG.MAX_MOVES);
       } else {
@@ -61,10 +107,11 @@
     recalc() {
       const b = this.data.base;
       const mult = this.data.legendary ? CONFIG.LEGENDARY_STAT_MULT : 1;
-      this.maxHp = Math.floor(calcHp(b.hp, this.level) * mult);
-      this.atk = Math.floor(calcStat(b.atk, this.level) * mult);
-      this.def = Math.floor(calcStat(b.def, this.level) * mult);
-      this.spd = Math.floor(calcStat(b.spd, this.level) * mult);
+      this.maxHp = Math.floor(calcHp(b.hp, this.level, this.ivs.hp) * mult);
+      for (const stat of ['atk', 'def', 'spd']) {
+        const withNature = Math.floor(calcStat(b[stat], this.level, this.ivs[stat]) * getNatureMultiplier(this.nature, stat));
+        this[stat] = Math.floor(withNature * mult);
+      }
     }
 
     heal() { this.hp = this.maxHp; }
@@ -169,7 +216,7 @@
     }
 
     toJSON() {
-      return { uid: this.uid, species: this.species, level: this.level, xp: this.xp, hp: this.hp, moves: this.moves, nickname: this.nickname, item: this.item, noEvolve: this.noEvolve };
+      return { uid: this.uid, species: this.species, level: this.level, xp: this.xp, hp: this.hp, moves: this.moves, nickname: this.nickname, item: this.item, noEvolve: this.noEvolve, ivs: this.ivs, nature: this.nature };
     }
 
     static fromJSON(o) {
@@ -220,6 +267,8 @@
   }
 
   PG.Pokemon = Pokemon;
+  PG.NATURES = NATURES;
+  PG.MAX_IV = MAX_IV;
   PG.fullLearnset = fullLearnset;
   PG.xpForLevel = xpForLevel;
   PG.moveInfo = moveInfo;

@@ -507,8 +507,12 @@
       const shares = s.items.exp_share || 0;
       const hp = mon.hp / mon.maxHp;
       const item = mon.item && ITEMS[mon.item];
-      const stats = [['HP', mon.maxHp, mon.data.base.hp], ['Attack', mon.atk, mon.data.base.atk],
-        ['Defense', mon.def, mon.data.base.def], ['Speed', mon.spd, mon.data.base.spd]];
+      const stats = [['HP', 'hp', mon.maxHp], ['Attack', 'atk', mon.atk], ['Defense', 'def', mon.def], ['Speed', 'spd', mon.spd]];
+      const nature = PG.NATURES[mon.nature];
+      const statLabel = Object.fromEntries(stats.map(([label, key]) => [key, label]));
+      const natureEffect = nature.up ? `+${statLabel[nature.up]} −${statLabel[nature.down]}` : 'no effect';
+      // mũi tên cho biết chỉ số nào được tính cách tăng/giảm
+      const natureMark = (key) => key === nature.up ? ' <b class="nature-up">▲</b>' : key === nature.down ? ' <b class="nature-down">▼</b>' : '';
       const box = this.modal(`
         <div class="modal-head"><h2>${mon.name}</h2><button class="btn" data-act="close">✕</button></div>
         <div class="sum-top">
@@ -524,9 +528,11 @@
           </div>
         </div>
         <h3>Stats</h3>
-        <div class="sum-stats">${stats.map(([label, val, base]) => `
-          <span>${label}</span><b>${val}</b>
-          <span class="bar"><div style="width:${Math.min(100, base / 1.6)}%;background:#7cc4ff"></div></span>`).join('')}
+        <div class="mon-sub">Nature: <b>${nature.name}</b> (${natureEffect})</div>
+        <div class="sum-stats">${stats.map(([label, key, val]) => `
+          <span>${label}${natureMark(key)}</span><b>${val}</b>
+          <span class="bar"><div style="width:${Math.min(100, mon.data.base[key] / 1.6)}%;background:#7cc4ff"></div></span>
+          <span class="sum-iv">IV ${mon.ivs[key]}/${PG.MAX_IV}</span>`).join('')}
         </div>
         <h3>Moves (${mon.moves.length}/${CONFIG.MAX_MOVES})</h3>
         <div class="moves">${mon.moves.map(moveLine).join('')}</div>

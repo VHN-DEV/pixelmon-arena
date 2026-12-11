@@ -364,8 +364,11 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
 .mon-sub.held { color: #7cd1ff; }
 .sum-top { display: flex; gap: 14px; align-items: center; background: #262c3c; border-radius: 14px; padding: 10px 14px; }
 .sum-top img { width: 120px; height: 120px; image-rendering: pixelated; flex-shrink: 0; }
-.sum-stats { display: grid; grid-template-columns: auto auto 1fr; gap: 6px 12px; align-items: center; background: #262c3c; border-radius: 12px; padding: 10px 14px; font-size: 14px; }
-.sum-stats > span:nth-child(3n+1) { color: var(--muted); }
+.sum-stats { display: grid; grid-template-columns: auto auto 1fr auto; gap: 6px 12px; align-items: center; background: #262c3c; border-radius: 12px; padding: 10px 14px; font-size: 14px; }
+.sum-stats > span:nth-child(4n+1), .sum-stats .sum-iv { color: var(--muted); }
+.sum-stats .sum-iv { font-size: 12px; }
+.sum-stats .nature-up { color: #ff7a6b; }
+.sum-stats .nature-down { color: #6ba8ff; }
 .sum-stats b { text-align: right; }
 .sum-stats .bar { margin: 0; }
 .sum-item { display: flex; align-items: center; gap: 12px; background: #262c3c; border-radius: 14px; padding: 10px 14px; }
