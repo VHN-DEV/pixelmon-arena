@@ -16,6 +16,7 @@ const QUEUE_CHECK_MS = 2000;          // còn người chờ thì cứ chừng n
 const MAX_MESSAGE_LENGTH = 8192;      // tin dài nhất là lời đăng nhập kèm token khoảng 1 KB
 const MATCH_ID_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const MATCH_ID_LENGTH = 16;           // cũng là mã phòng đấu: dài để không ai đoán được mà vào phòng
+const MAX_BUILD_LENGTH = 200;         // mã bản game là đường dẫn file build, cỡ 30 ký tự; cắt bớt cho attachment nhỏ
 // Mã đóng kết nối; ranked-session.js đổi ra lời giải thích cho người chơi
 const CLOSE_SIGN_IN_FAILED = 4401;
 // Báo cáo kết quả lưu trong bảng matches (cột số nguyên): thua 0, thắng 1, hoà / trận không đánh xong 2
@@ -102,7 +103,9 @@ export class Matchmaker extends DurableObject {
       return;
     }
     if (message.t === 'queue' && !state.queuedAt) {
-      socket.serializeAttachment({ ...state, points: this.readPlayer(state.uid).points, queuedAt: Date.now() });
+      // bản game cũ không gửi build: các máy cũ vẫn ghép được với nhau
+      const build = typeof message.build === 'string' ? message.build.slice(0, MAX_BUILD_LENGTH) : '';
+      socket.serializeAttachment({ ...state, points: this.readPlayer(state.uid).points, queuedAt: Date.now(), build });
       this.matchQueuedPlayers();
     } else if (message.t === 'cancel') {
       socket.serializeAttachment({ ...state, queuedAt: 0 });

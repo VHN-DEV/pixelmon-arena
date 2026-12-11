@@ -1,7 +1,7 @@
 // Đấu xếp hạng: kết nối máy chủ ghép trận (worker/matchmaker.js) bằng tài khoản Google, xếp hàng chờ, báo kết quả trận.
 // Ghép được người thì trận diễn ra như đấu với bạn (pvp-session.js) trong phòng có mã là mã trận.
 // Chờ lâu không có ai thì máy chủ cho đấu bot: game dựng một trainer máy ngang cấp mang tên như người chơi thật.
-import { createServerUrl } from './pvp-session.js';
+import { createServerUrl, BUILD_ID } from './pvp-session.js';
 import { RANK_TIERS, FIRST_SEASON, findTierIndex, findSeason, findSeasonEnd, findSeasonNumber } from './ranked-rules.js';
 
 const RESULT_WAIT_MS = 10_000;     // chờ máy chủ chốt điểm (cần cả kết quả máy đối thủ) lâu nhất chừng này
@@ -75,7 +75,8 @@ class RankedSession {
     return new Promise((resolve, reject) => { this.pendingOpen = { resolve, reject }; });
   }
 
-  queue() { this.send({ t: 'queue' }); }
+  // kèm mã bản game để máy chủ chỉ ghép với người cùng bản
+  queue() { this.send({ t: 'queue', build: BUILD_ID }); }
   cancel() { this.send({ t: 'cancel' }); }
 
   send(message) {

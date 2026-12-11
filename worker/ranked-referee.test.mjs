@@ -32,6 +32,13 @@ test('gives a bot after the wait limit, never pairs an account with itself', () 
   assert.deepEqual(bots.map((entry) => entry.queuedAt), [NOW - BOT_AFTER_MS]);
 });
 
+test('pairs only players on the same game build', () => {
+  const onBuild = (uid, build) => ({ ...player(uid, 1000, BOT_AFTER_MS), build });
+  const { pairs, bots } = pairQueuedPlayers([onBuild('a', '/assets/index-1.js'), onBuild('b', '/assets/index-2.js'), onBuild('c', '/assets/index-1.js')], NOW);
+  assert.deepEqual(pairs.map(([host, guest]) => host.uid + guest.uid), ['ac']);
+  assert.deepEqual(bots.map((entry) => entry.uid), ['b']);
+});
+
 const humanMatch = (hostReport, guestReport, deadline = NOW + 1) => ({ isBot: false, hostReport, guestReport, deadline });
 
 test('settles a human match when both devices agree, trusts an admitted loss, flags conflicting wins', () => {

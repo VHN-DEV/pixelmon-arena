@@ -29,6 +29,7 @@ const DISPUTE_SHARE = 4;
 
 // queued: [{ uid, points, queuedAt, ... }] những người đang chờ. Trả về { pairs: [[chủ phòng, khách]], bots: [người đấu bot] }.
 // Người chờ lâu nhất được ghép trước, với người gần điểm nhất trong khoảng cho phép.
+// Chỉ ghép người cùng bản game (build): khác bản thì hai máy mô phỏng lệch nhau. Không có ai cùng bản thì tới hạn đấu bot.
 export function pairQueuedPlayers(queued, now) {
   const waiting = [...queued].sort((a, b) => a.queuedAt - b.queuedAt);
   const pairs = [], bots = [], taken = new Set();
@@ -38,7 +39,7 @@ export function pairQueuedPlayers(queued, now) {
     let best = null;
     for (const other of waiting) {
       // cùng một tài khoản mở hai nơi thì không tự đấu với mình
-      if (other === player || taken.has(other) || other.uid === player.uid) continue;
+      if (other === player || taken.has(other) || other.uid === player.uid || other.build !== player.build) continue;
       const gap = Math.abs(other.points - player.points);
       if (gap <= allowedGap && (!best || gap < Math.abs(best.points - player.points))) best = other;
     }

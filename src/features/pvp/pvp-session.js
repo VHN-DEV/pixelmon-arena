@@ -21,7 +21,7 @@ const CLOSE_MESSAGES = {
   4009: PG.t('That code is taken. Create the room again.'),
 };
 // Hai máy phải chạy cùng một bản game thì mô phỏng mới khớp. Tên file bản build có mã hash nên đổi theo mỗi lần sửa code.
-const BUILD_ID = new URL(import.meta.url).pathname;
+export const BUILD_ID = new URL(import.meta.url).pathname;
 const EMPTY_COMMAND = Object.freeze({ x: 0, y: 0, held: [false, false, false, false], taps: [] });
 
 function createTables() {
