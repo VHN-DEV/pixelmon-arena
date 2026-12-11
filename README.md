@@ -1,4 +1,4 @@
-# Pokémon Open World – Pixelmon
+# Pixelmon Arena
 
 Game Pokémon thế giới mở 2D, nơi người chơi khám phá các vùng đất, tìm kiếm và thu phục Pokémon, huấn luyện đội hình, thách đấu Gym và tham gia các giải đấu Pokémon League.
 
@@ -8,7 +8,7 @@ Dự án sử dụng JavaScript, HTML5 Canvas và Vite. Kiến trúc được t�
 
 ## 1. Giới thiệu dự án
 
-Pokémon Open World là game Pokémon thế giới mở với cơ chế chiến đấu thời gian thực.
+Pixelmon Arena là game Pokémon thế giới mở với cơ chế chiến đấu thời gian thực.
 
 Người chơi có thể tự do khám phá bản đồ, gặp Pokémon hoang dã, thu phục và huấn luyện Pokémon, tham gia các thử thách Gym và chinh phục Pokémon League.
 

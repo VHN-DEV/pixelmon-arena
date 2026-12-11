@@ -334,7 +334,7 @@
         <div class="title-hero">
           <div class="logo-ball"></div>
           <div>
-            <h1 class="logo">Pokémon <span>${region === 1 ? 'Open World' : 'Johto Journey'}</span></h1>
+            <h1 class="logo">Pixelmon <span>${region === 1 ? 'Arena' : 'Johto Journey'}</span></h1>
             <p>${region === 1 ? 'Pick your first partner. Explore a huge world, battle in real time, earn every badge and win the Pokémon League.' : `Welcome to ${R.home}! Your Kanto Pokémon stayed behind, so Professor Elm offers you a new partner. Earn all ${R.gyms.length} Johto badges and win the ${R.leagueName}.`}</p>
           </div>
         </div>
@@ -363,7 +363,7 @@
       root.innerHTML = `
         <div class="title-logo">
           <div class="logo-ball"></div>
-          <h1 class="logo">Pokémon <span>Open World</span></h1>
+          <h1 class="logo">Pixelmon <span>Arena</span></h1>
         </div>
         <div class="title-menu">${hasTeam ? `
           <button class="title-btn primary" data-act="battle">
