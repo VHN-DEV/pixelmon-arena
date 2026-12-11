@@ -1,6 +1,7 @@
 // Builds the Pokémon roster from the pbranked download (tools/pbranked-source/: only the files this tool and bake-pbranked-arenas.mjs read)
-// plus SHOWDOWN_SPECIES, which pbranked lacks: their stats, types and movepool come from the Showdown data in D:\Projects\pokemon:
-//   - src/data/pokemon/roster.js         PG.SPECIES: stats, types, learnsets, habitats, evolutions, sprite metadata
+// plus SHOWDOWN_SPECIES, which pbranked lacks: their stats and types come from the Showdown data in D:\Projects\pokemon:
+//   - src/data/pokemon/roster.js         PG.SPECIES: stats, types, habitats, evolutions, sprite metadata
+//     (bảng học chiêu và đĩa TM do tools/import-showdown-moves.mjs sinh ra: chạy lại công cụ đó sau khi thêm loài)
 //   - public/assets/sprites/pokemon/<id>/ one animated strip per action (idle, walk, attack, shoot, charge, hurt)
 //     and icon.png (still, for the UI); faint.png only for species pbranked has a Faint animation for
 // Run from the project root: node tools/import-pbranked.mjs [showdown-data-dir]
@@ -15,15 +16,6 @@ const SRC = path.join(ROOT, 'tools/pbranked-source');
 const OUT_SPRITES = path.join(ROOT, 'public/assets/sprites/pokemon');
 const OUT_DATA = path.join(ROOT, 'src/data/pokemon/roster.js');
 const SHOWDOWN_DATA = process.argv[2] || 'D:/Projects/pokemon/vendor/pokemon-showdown/dist/data';
-
-// The game's moves: load the data scripts the way the browser does (they only need window.PG).
-globalThis.window = globalThis;
-// dữ liệu game gọi PG.t lúc nạp; công cụ chỉ cần chữ tiếng Anh gốc
-globalThis.PG = { t: (text) => text };
-for (const f of ['src/data/base/game-data.js', 'src/data/regions/johto.js', 'src/data/pokemon/learnsets.js']) {
-  await import('file:///' + path.join(ROOT, f).replace(/\\/g, '/'));
-}
-const { MOVES } = PG;
 
 // ---------------------------------------------------------------- species data
 const slug = (name) => name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
@@ -69,53 +61,24 @@ const GENDERLESS = new Set(['magneton', 'starmie', 'articuno', 'articuno_galar',
   'slither_wing', 'sandy_shocks', 'iron_bundle', 'iron_hands', 'iron_jugulis', 'iron_moth', 'iron_thorns', 'roaring_moon', 'iron_valiant']);
 const femaleRatioOf = (id) => GENDERLESS.has(id) ? null : +(Object.entries(FEMALE_RATIO).find(([, list]) => list.includes(id)) || [0.5])[0];
 
-const MOVE_BY_NAME = {};
-for (const [id, m] of Object.entries(MOVES)) if (id !== 'struggle') MOVE_BY_NAME[norm(m.name)] = id;
-const power = (id) => MOVES[id].power;
-
-// Level-up moves: pbranked's movepool where the game has the move, topped up with same-type moves, weakest first.
-function learnset(x, prevoIsWater) {
-  const pool = [...new Set(x.pool.map(p => MOVE_BY_NAME[norm(p.name)]).filter(Boolean))];
-  let dmg = pool.filter(id => power(id) > 0);
-  const status = pool.filter(id => !power(id)).sort().slice(0, 2);
-  const ofType = (t) => Object.keys(MOVES).filter(id => MOVES[id].type === t && power(id) > 0 && id !== 'struggle' && id !== 'swim').sort((a, b) => power(a) - power(b) || a.localeCompare(b));
-  for (const t of x.types) {
-    if (dmg.some(id => MOVES[id].type === t)) continue;
-    const list = ofType(t);
-    if (list.length) dmg.push(list[0], list.find(id => power(id) >= 80) || list[list.length - 1]);
-  }
-  if (!dmg.some(id => power(id) <= 50)) dmg.push(ofType(x.types[0]).find(id => power(id) <= 50) || 'tackle');
-  dmg = [...new Set(dmg)].sort((a, b) => power(a) - power(b) || a.localeCompare(b));
-  if (dmg.length > 7) dmg = [0, 1, 2, 3, 4, 5, 6].map(i => dmg[Math.round(i * (dmg.length - 1) / 6)]);
-  const out = dmg.map((id, i) => [i < 2 ? 1 : Math.round(6 + (i - 2) * 44 / Math.max(1, dmg.length - 3)), id]);
-  status.forEach((id, i) => out.push([12 + i * 12, id]));
-  if (x.types.includes('water') && !prevoIsWater) out.push([10, 'swim']); // Swim also carries you across water
-  return out.sort((a, b) => a[0] - b[0]);
-}
-
 function wildLevel(bst, nfe) {
   if (nfe || bst < 400) return 2;
   return bst < 470 ? 5 : bst < 510 ? 10 : bst < 545 ? 16 : bst < 580 ? 24 : 30;
 }
 
-// Một loài Showdown viết lại theo dạng pbranked mà phần dựng bên dưới đọc (pool: chiêu loài học được, chỉ cần tên;
-// id chiêu Showdown là tên viết liền không dấu nên norm() vẫn khớp)
+// Một loài Showdown viết lại theo dạng pbranked mà phần dựng bên dưới đọc
 const require = createRequire(import.meta.url);
 const { Pokedex } = require(path.join(SHOWDOWN_DATA, 'pokedex.js'));
-const { Learnsets } = require(path.join(SHOWDOWN_DATA, 'learnsets.js'));
 function showdownEntry(name) {
   const id = norm(name), p = Pokedex[id];
-  assert.ok(p && Learnsets[id], `${name}: not in the Showdown data`);
-  return { name: p.name, num: p.num, dex: String(p.num).padStart(4, '0'), types: p.types.map(t => t.toLowerCase()), stats: p.baseStats,
-    pool: Object.keys(Learnsets[id].learnset).map(move => ({ name: move })) };
+  assert.ok(p, `${name}: not in the Showdown data`);
+  return { name: p.name, num: p.num, dex: String(p.num).padStart(4, '0'), types: p.types.map(t => t.toLowerCase()), stats: p.baseStats };
 }
 
 // ---------------------------------------------------------------- build
 const roster = [...JSON.parse(fs.readFileSync(path.join(SRC, 'roster.json'), 'utf8')), ...Object.keys(SHOWDOWN_SPECIES).map(showdownEntry)];
 const ids = roster.map(x => slug(x.name));
 assert.equal(new Set(ids).size, ids.length, 'duplicate species ids');
-const typesOf = Object.fromEntries(roster.map((x, i) => [ids[i], x.types]));
-const prevo = Object.fromEntries(Object.entries(EVOLVES).map(([from, [into]]) => [into, from]));
 
 fs.rmSync(OUT_SPRITES, { recursive: true, force: true });
 const lines = [];
@@ -125,13 +88,11 @@ roster.forEach((x, i) => {
   const sprite = exportSheets(speciesSpriteDir(ROOT, id, x.dex), path.join(OUT_SPRITES, id), id);
 
   const evo = EVOLVES[id];
-  const from = prevo[id];
   const sp = {
     dex: x.num, name: x.name, types: x.types,
     // đủ 6 chỉ số như bản gốc; trong game khoá spd là Tốc độ (s.spe), Sp. Def của nguồn (s.spd) thành spDef
     base: { hp: s.hp, atk: s.atk, def: s.def, spAtk: s.spa, spDef: s.spd, spd: s.spe },
     exp: Math.round(bst * (LEGENDARY.has(x.num) ? 0.5 : evo ? 0.22 : 0.42)),
-    learnset: learnset(x, from && typesOf[from].includes('water')),
     ...(evo && { evolves: typeof evo[1] === 'string' ? { item: evo[1], into: evo[0] } : { level: evo[1], into: evo[0] } }),
     ...(femaleRatioOf(id) !== 0.5 && { female: femaleRatioOf(id) }),
     habitat: LEGEND_SPAWN[id] ? LEGEND_SPAWN[id].habitat : [...new Set(x.types.flatMap(t => HABITAT[t]))],
@@ -146,6 +107,7 @@ fs.writeFileSync(OUT_DATA, `// Generated by tools/import-pbranked.mjs from tools
 // sprite.<action>: [frameW, frameH, frame durations in 1/60 s] of a one-row strip facing down-left;
 // sprite.vis: visible height and sprite.cy: offset of its middle from the frame centre (sheet pixels, idle).
 // female: tỉ lệ cái (null: không có giới tính); không có trường này là nửa đực nửa cái.
+// Bảng học chiêu và đĩa TM không nằm ở đây: src/data/pokemon/showdown-moves.js (tools/import-showdown-moves.mjs).
 window.PG = window.PG || {};
 
 PG.SPECIES = {
@@ -157,7 +119,6 @@ ${lines.join('\n')}
 const SPECIES = Object.fromEntries(ids.map(id => [id, true]));
 for (const [from, [into]] of Object.entries(EVOLVES)) assert.ok(SPECIES[from] && SPECIES[into], `evolution ${from} -> ${into}`);
 for (const id of [...Object.values(FEMALE_RATIO).flat(), ...GENDERLESS]) assert.ok(SPECIES[id], `gender table: unknown species ${id}`);
-for (const line of lines) for (const [, m] of line.matchAll(/\[\d+,"([a-z_]+)"\]/g)) assert.ok(MOVES[m], `unknown move ${m}`);
 // Every species named in hand-written data (teams, starters, rivals) must exist.
 const refFiles = ['src/data/base/game-data.js', 'src/data/regions/johto.js', 'src/data/gyms/johto-gyms.js', 'src/features/gyms/gym-system.js', 'src/features/world/interior.js'];
 for (const f of refFiles) {
@@ -169,3 +130,4 @@ for (const f of refFiles) {
   for (const [, id] of src.matchAll(/drawMon\(ctx, '([a-z_0-9]+)'/g)) assert.ok(SPECIES[id], `${f}: unknown species ${id}`);
 }
 console.log(`${ids.length} species -> ${path.relative(ROOT, OUT_DATA)}, sprites -> ${path.relative(ROOT, OUT_SPRITES)}`);
+console.log('Now run node tools/import-showdown-moves.mjs for learnsets and TMs.');
