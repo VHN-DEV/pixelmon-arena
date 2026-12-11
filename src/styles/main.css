@@ -359,13 +359,39 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
   .party-bar { gap: 4px; padding: 4px; left: auto; right: max(8px, env(safe-area-inset-right)); transform: none; }
   .moves { grid-template-columns: 1fr; }
 }
-/* Điện thoại cầm dọc: cột nút phụ, lưới chiêu và nút đổi Pokémon xếp một dòng thì rộng hơn màn hình, lẹm ra mép trái.
-   Trải hết bề ngang: các nút phụ thành một hàng ở trên (thừa thì xuống dòng), 4 chiêu thành lưới 2×2 sát ngón cái. */
+/* Điện thoại cầm dọc: xếp hết nút một dòng thì lẹm ra mép trái, xếp nhiều hàng thì rối. Chỉ để nút đánh chính:
+   4 chiêu lưới 2×2, cạnh đó Ultimate và Dodge tròn, phía trên là Poké Ball / Mega và nút ⋯. Bond, Switch, Run và
+   đổi loại bóng gom vào ⋯, mở ra thành danh sách nổi phía trên. Các khung con dùng display: contents để từng nút
+   thành ô của lưới chung, nhờ vậy giữ nguyên HTML mà màn ngang và máy tính đang dùng. */
+.bh-more { display: none; }
 @media (max-width: 640px) and (orientation: portrait) {
-  .bh-controls { left: max(10px, env(safe-area-inset-left)); flex-wrap: wrap; align-items: stretch; }
-  .bh-controls .bh-fight, .bh-actions { flex-direction: row; flex: auto; }
-  .bh-controls .bh-fight .btn, .bh-actions > .btn, .bh-actions .ball-row { flex: auto; text-align: center; }
-  .bh-moves { order: 1; flex-basis: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #battle-hud .bh-controls { --round: 52px; left: max(10px, env(safe-area-inset-left)); display: grid; gap: 6px; align-items: center;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) var(--round); }
+  #battle-hud .bh-controls .bh-fight, #battle-hud .bh-actions, #battle-hud .ball-row { display: contents; }
+  #battle-hud .bh-moves { grid-column: 1 / 5; grid-row: 2 / 4; align-self: stretch; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #battle-hud .bh-controls .ult-btn, #battle-hud .bh-controls [data-a="dodge"] { grid-column: 5; width: var(--round); height: var(--round); padding: 0;
+    border-radius: 50%; text-align: center; font-size: 22px; }
+  #battle-hud .bh-controls .ult-btn { grid-row: 2; }
+  #battle-hud .bh-controls [data-a="dodge"] { grid-row: 3; }
+  #battle-hud .bh-label { display: none; }
+  #battle-hud .bh-controls .ball-btn { grid-row: 1; grid-column: 1 / 3; }
+  #battle-hud .bh-controls .mega-btn { grid-row: 1; grid-column: 3 / 5; text-align: center; }
+  #battle-hud .bh-more { display: block; grid-row: 1; grid-column: 5; justify-self: center; width: 40px; height: 40px; padding: 0;
+    border-radius: 50%; font-size: 20px; line-height: 1; pointer-events: auto; touch-action: none; }
+  /* Bond đang bật thì nút ⋯ sáng xanh, để vẫn thấy trạng thái khi menu đóng */
+  #battle-hud .bh-controls:has(.bond-btn.on) .bh-more { box-shadow: 0 0 0 2px #5ec8ff, 0 0 12px rgba(94,200,255,0.8); }
+  #battle-hud .more-open .bh-more { background: var(--accent); color: #1a1a1a; }
+  /* Mục trong ⋯: ẩn đến khi mở, rồi xếp chồng ở góc phải ngay trên cụm nút. Trận nhanh chỉ có Switch và Bond,
+     trận hoang dã có thêm Run và đổi bóng, nên vị trí cố định theo thứ tự này luôn liền nhau. */
+  #battle-hud .bh-controls .bond-btn, #battle-hud .bh-actions > .btn, #battle-hud .bh-controls .ball-next { display: none; }
+  #battle-hud .more-open .bond-btn, #battle-hud .more-open .bh-actions > .btn, #battle-hud .more-open .ball-next { display: block; position: absolute; right: 0;
+    width: 140px; min-width: 0 !important; padding: 10px 16px !important; font-size: 13px; text-align: left; border-radius: 12px;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.5); }
+  #battle-hud .more-open [data-a="switch"] { bottom: calc(100% + 8px); }
+  #battle-hud .more-open .bond-btn { bottom: calc(100% + 8px + 46px); }
+  #battle-hud .more-open [data-a="run"] { bottom: calc(100% + 8px + 92px); }
+  #battle-hud .more-open .ball-next { bottom: calc(100% + 8px + 138px); }
+  #battle-hud .more-open .ball-next::after { content: ' Ball type'; }
 }
 
 /* ---------- items, Poké Center, Mart, Pokédex ---------- */

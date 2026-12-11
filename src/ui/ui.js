@@ -1359,8 +1359,8 @@
         </div>
         <div class="bh-controls">
           <div class="bh-fight">
-            <button class="btn act ult-btn" data-a="ult" title="Ultimate (U), needs a full meter"><i class="ultfill"></i><span>★ Ultimate</span> <kbd>U</kbd></button>
-            <button class="btn act" data-a="dodge" title="Dodge roll (Tab): you can't be hit while rolling">⤴ Dodge <kbd>Tab</kbd></button>
+            <button class="btn act ult-btn" data-a="ult" aria-label="Ultimate" title="Ultimate (U), needs a full meter"><i class="ultfill"></i><span>★ <span class="bh-label">Ultimate</span></span> <kbd>U</kbd></button>
+            <button class="btn act" data-a="dodge" aria-label="Dodge" title="Dodge roll (Tab): you can't be hit while rolling">⤴ <span class="bh-label">Dodge</span> <kbd>Tab</kbd></button>
             <button class="btn act mega-btn hidden" data-a="mega" title="Mega Evolve (X): once per battle, when your Pokémon holds its Mega Stone"><span class="mega-ico"></span><span>Mega</span> <kbd>X</kbd></button>
             <button class="btn act bond-btn" data-a="bond" title="Bond (G): fight as one and steer your Pokémon yourself. Off: it moves on its own and waits for your orders">◈ <span class="bond-label">Bond</span> <kbd>G</kbd></button>
           </div>
@@ -1371,9 +1371,17 @@
             <button class="btn act" data-a="switch">⇄ Switch <kbd>E</kbd></button>
             ${battle.kind === 'wild' ? '<button class="btn act" data-a="run">Run <kbd>R</kbd></button>' : ''}
           </div>
+          <button class="btn bh-more" aria-label="More actions" aria-expanded="false">⋯</button>
         </div>`;
+      // Nút ⋯ (chỉ hiện khi cầm dọc, xem main.css) mở danh sách Bond, Switch, Run, đổi loại bóng
+      const controls = hud.querySelector('.bh-controls'), more = hud.querySelector('.bh-more');
+      const setMoreOpen = (open) => { controls.classList.toggle('more-open', open); more.setAttribute('aria-expanded', open); };
+      more.addEventListener('pointerdown', (ev) => { ev.preventDefault(); ev.stopPropagation(); setMoreOpen(!controls.classList.contains('more-open')); });
       hud.querySelectorAll('[data-a]').forEach(b => {
-        b.addEventListener('pointerdown', (ev) => { ev.preventDefault(); ev.stopPropagation(); PG.Input.trigger(b.dataset.a); });
+        b.addEventListener('pointerdown', (ev) => {
+          ev.preventDefault(); ev.stopPropagation(); PG.Input.trigger(b.dataset.a);
+          if (b.dataset.a !== 'ballnext') setMoreOpen(false);   // đổi loại bóng hay bấm liền vài lần nên giữ menu mở
+        });
       });
       hud.querySelectorAll('[data-hold]').forEach(b => this.holdButton(b, b.dataset.hold));
       this.battleRefs = { monUid: null, enemyUid: null };
