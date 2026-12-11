@@ -1,0 +1,64 @@
+// Kiểm tra dữ liệu trao đổi nhận từ người chơi khác. Dữ liệu này đọc từ Firestore nên không đáng tin:
+// chỉ giữ những trường hợp lệ, để một bản ghi lỗi hay cố tình sửa không làm hỏng save hoặc giao diện.
+
+const MAX_LEVEL = 100;
+const MAX_ITEM_COUNT = 999;
+const GENDERS = ['male', 'female', null];
+
+function isPlainObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+// Chỉ nhận khoá có thật trong bảng dữ liệu, không nhận khoá kế thừa như "constructor" hay "__proto__".
+function hasEntry(table, id) {
+  return typeof id === 'string' && Object.hasOwn(table, id);
+}
+
+export function isTradeableItem(items, id) {
+  return hasEntry(items, id) && !items[id].key;
+}
+
+// Pokémon nhận được (chuỗi JSON hoặc object) -> dữ liệu sạch cho Pokemon.fromJSON, hoặc null nếu không dùng được.
+// tables: { species, moves, items, maxMoves }.
+// Không giữ uid (bên nhận tự tạo uid mới), biệt danh, máu, trạng thái và XP: Pokémon đến nơi khoẻ mạnh, ở đầu cấp của nó.
+export function sanitizeTradedMon(raw, tables) {
+  let data = raw;
+  if (typeof raw === 'string') {
+    try {
+      data = JSON.parse(raw);
+    } catch (error) {
+      return null;
+    }
+  }
+  if (!isPlainObject(data)) return null;
+  // dạng Mega chỉ tồn tại trong trận, không bao giờ được lưu
+  if (!hasEntry(tables.species, data.species) || tables.species[data.species].megaFrom) return null;
+  if (!Number.isInteger(data.level) || data.level < 1 || data.level > MAX_LEVEL) return null;
+  const moves = Array.isArray(data.moves) ? [...new Set(data.moves)].filter((id) => hasEntry(tables.moves, id)) : [];
+  if (!moves.length) return null;
+  const heldItem = hasEntry(tables.items, data.item) && (tables.items[data.item].hold || tables.items[data.item].mega) ? data.item : null;
+  return {
+    species: data.species,
+    level: data.level,
+    moves: moves.slice(0, tables.maxMoves),
+    item: heldItem,
+    shiny: data.shiny === true,
+    noEvolve: data.noEvolve === true,
+    // không hợp lệ thì để trống: Pokemon tự tung lại giới tính, tính cách, IV như với save cũ
+    gender: GENDERS.includes(data.gender) ? data.gender : undefined,
+    nature: typeof data.nature === 'string' ? data.nature : undefined,
+    ivs: isPlainObject(data.ivs) ? data.ivs : undefined,
+  };
+}
+
+// Vật phẩm nhận được { id: số lượng } -> chỉ giữ món có thật, không phải đồ quan trọng (key), số lượng nguyên dương.
+export function sanitizeTradedItems(raw, items) {
+  const clean = {};
+  if (!isPlainObject(raw)) return clean;
+  for (const [id, count] of Object.entries(raw)) {
+    if (!isTradeableItem(items, id)) continue;
+    if (!Number.isInteger(count) || count < 1 || count > MAX_ITEM_COUNT) continue;
+    clean[id] = count;
+  }
+  return clean;
+}

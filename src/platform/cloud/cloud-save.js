@@ -94,6 +94,11 @@ import { chooseSyncAction } from './sync-decision.js';
       await firebase.firestoreApi.deleteDoc(saveRef());
       writeSyncedAt(null);
     },
+
+    // Kết nối Firestore cho tính năng online khác (trao đổi Pokémon). Chỉ gọi khi đã đăng nhập.
+    firestore() {
+      return { db: firebase.db, api: firebase.firestoreApi };
+    },
   };
 
   function saveRef() {

@@ -46,9 +46,11 @@ import "../features/gyms/gym-system.js";
 import "../data/gyms/johto-gyms.js";
 import "../features/league/tournament-system.js";
 import "../features/world/map-view.js";
+import "../features/trade/trade-service.js";
 
 // 10. User interface
 import "../ui/ui.js";
+import "../ui/trade-ui.js";
 
 // 11. Start game - MUST BE LAST
 import "./bootstrap.js";

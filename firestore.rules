@@ -11,5 +11,103 @@ service cloud.firestore {
         && request.resource.data.data.size() < 1000000
         && request.resource.data.savedAt is number;
     }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isShortString(value, maxLength) {
+      return value is string && value.size() <= maxLength;
+    }
+
+    // Bảng offer chung (features/trade/trade-service.js): ai đăng nhập cũng xem được.
+    // Chủ offer tạo và xoá; người khác chỉ được nhận offer đang mở, bằng tên và Pokémon của chính mình.
+    match /offers/{offerId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+        && request.resource.data.keys().hasOnly(['ownerUid', 'ownerName', 'mon', 'species', 'level', 'shiny', 'wantSpecies', 'status', 'createdAt'])
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.status == 'open'
+        && isShortString(request.resource.data.ownerName, 40)
+        && isShortString(request.resource.data.mon, 4000)
+        && isShortString(request.resource.data.species, 40)
+        && isShortString(request.resource.data.wantSpecies, 40)
+        && request.resource.data.level is int
+        && request.resource.data.shiny is bool
+        && request.resource.data.createdAt is int;
+      allow update: if isSignedIn()
+        && resource.data.status == 'open'
+        && resource.data.ownerUid != request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'takerUid', 'takerName', 'takerMon'])
+        && request.resource.data.status == 'taken'
+        && request.resource.data.takerUid == request.auth.uid
+        && isShortString(request.resource.data.takerName, 40)
+        && isShortString(request.resource.data.takerMon, 4000);
+      allow delete: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
+    }
+
+    // Phòng trao đổi với bạn bè, vào bằng mã phòng. Mỗi bên chỉ sửa phần mình đưa.
+    // Đổi phần mình đưa thì phải tắt "sẵn sàng" của bên kia để họ xem lại. Chỉ chốt khi cả hai đã sẵn sàng.
+    match /rooms/{code} {
+      function isHost() {
+        return request.auth.uid == resource.data.hostUid;
+      }
+      function isGuest() {
+        return request.auth.uid == resource.data.guestUid;
+      }
+      function changedKeys() {
+        return request.resource.data.diff(resource.data).affectedKeys();
+      }
+      function isValidOffer(offer) {
+        return offer.keys().hasOnly(['mons', 'items'])
+          && offer.mons is list && offer.mons.size() <= 6
+          && offer.items is map && offer.items.size() <= 30;
+      }
+      function isJoining() {
+        return resource.data.guestUid == null && !isHost()
+          && changedKeys().hasOnly(['guestUid', 'guestName'])
+          && request.resource.data.guestUid == request.auth.uid
+          && isShortString(request.resource.data.guestName, 40);
+      }
+      function isHostEdit() {
+        return isHost()
+          && changedKeys().hasOnly(['hostOffer', 'hostReady', 'guestReady', 'status', 'hostClaimed'])
+          && (!changedKeys().hasAny(['guestReady']) || request.resource.data.guestReady == false)
+          && (!changedKeys().hasAny(['hostOffer']) || request.resource.data.guestReady == false);
+      }
+      function isGuestEdit() {
+        return isGuest()
+          && changedKeys().hasOnly(['guestOffer', 'guestReady', 'hostReady', 'status', 'guestClaimed'])
+          && (!changedKeys().hasAny(['hostReady']) || request.resource.data.hostReady == false)
+          && (!changedKeys().hasAny(['guestOffer']) || request.resource.data.hostReady == false);
+      }
+      // Phòng đã chốt thì chỉ còn ghi "đã nhận đồ".
+      function isValidState() {
+        return (resource.data.status == 'open' || changedKeys().hasOnly(['hostClaimed', 'guestClaimed']))
+          && (request.resource.data.status == 'open'
+            || (request.resource.data.status == 'done' && request.resource.data.hostReady == true && request.resource.data.guestReady == true))
+          && isValidOffer(request.resource.data.hostOffer)
+          && isValidOffer(request.resource.data.guestOffer);
+      }
+
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+        && request.resource.data.keys().hasOnly(['hostUid', 'hostName', 'guestUid', 'guestName', 'hostOffer', 'guestOffer',
+          'hostReady', 'guestReady', 'status', 'hostClaimed', 'guestClaimed', 'createdAt'])
+        && request.resource.data.hostUid == request.auth.uid
+        && request.resource.data.guestUid == null
+        && request.resource.data.status == 'open'
+        && request.resource.data.hostReady == false && request.resource.data.guestReady == false
+        && request.resource.data.hostClaimed == false && request.resource.data.guestClaimed == false
+        && isShortString(request.resource.data.hostName, 40)
+        && isValidOffer(request.resource.data.hostOffer)
+        && isValidOffer(request.resource.data.guestOffer);
+      allow update: if isSignedIn() && (isJoining() || ((isHostEdit() || isGuestEdit()) && isValidState()));
+      // Phòng chưa chốt thì ai trong phòng cũng xoá được (rời phòng). Phòng đã chốt chỉ xoá khi bên kia đã nhận đồ.
+      allow delete: if isSignedIn() && (isHost() || isGuest())
+        && (resource.data.status == 'open'
+          || (isHost() && resource.data.guestClaimed == true)
+          || (isGuest() && resource.data.hostClaimed == true));
+    }
   }
 }

@@ -1,0 +1,381 @@
+// Màn trao đổi online: bảng offer chung và phòng trao đổi với bạn bè. Nghiệp vụ nằm ở features/trade/trade-service.js.
+// Mọi chữ đến từ người chơi khác (tên, mã offer) đều được thoát HTML trước khi chèn vào giao diện.
+(function () {
+  const { SPECIES, ITEMS, TYPES } = PG;
+  const UI = PG.UI;
+  const { escapeHtml, portraitImg, itemIcon, nameMarks, uiIcon } = UI.markup;
+  // Firestore Lite không có realtime listener nên hỏi lại trạng thái phòng định kỳ.
+  // shortcut: mỗi lần hỏi tốn một lượt đọc Firestore, chuyển sang onSnapshot (Firestore SDK đầy đủ) nếu hạn mức đọc không đủ
+  const ROOM_POLL_MS = 2000;
+  const ROOM_CODE_PATTERN = /^[A-Z0-9]{6}$/;
+  const TRADE_MODAL = 'wide trade-modal';   // khung kiểu menu game Pokémon (styles/trade.css)
+
+  let roomSession = null;   // phòng đang mở: { code, box, room, lastJson, timer, isBusy, isPolling }
+
+  function stopRoomSession() {
+    if (roomSession) clearInterval(roomSession.timer);
+    roomSession = null;
+  }
+
+  function reportError(context, error) {
+    console.warn(`Trade: ${context}.`, error);
+    UI.toast(escapeHtml(error.message || 'Something went wrong. Please try again.'));
+  }
+
+  function monChip(mon, { act = '', isOn = false, note = '' } = {}) {
+    const tag = act ? 'button' : 'div';
+    const attributes = act ? `data-act="${act}" data-uid="${escapeHtml(mon.uid)}"` : '';
+    return `<${tag} class="trade-chip ${isOn ? 'on' : ''}" style="--c:${TYPES[mon.types[0]].color}" ${attributes}>${portraitImg(mon.species, mon)}
+      <span><b>${escapeHtml(mon.name)}</b>${nameMarks(mon)}${mon.item ? itemIcon(mon.item) : ''}<small>Lv ${mon.level}${note ? ` · ${note}` : ''}</small></span></${tag}>`;
+  }
+
+  // loài người đăng offer muốn nhận: viền đứt như tờ truy nã, vì chưa phải Pokémon cụ thể nào
+  function speciesChip(speciesId, note) {
+    return `<div class="trade-chip wanted" style="--c:${TYPES[SPECIES[speciesId].types[0]].color}">${portraitImg(speciesId)}<span><b>${SPECIES[speciesId].name}</b><small>${note}</small></span></div>`;
+  }
+
+  function itemChip(id, count) {
+    return `<div class="trade-chip">${itemIcon(id, 'large')}<span><b>${ITEMS[id].name}</b><small>×${count}</small></span></div>`;
+  }
+
+  function describeReceived(mons, items) {
+    const names = [...mons.map((mon) => escapeHtml(mon.name)), ...Object.entries(items).map(([id, count]) => `${count}× ${ITEMS[id].name}`)];
+    return names.join(', ') || 'nothing';
+  }
+
+  function describeNotice(notice) {
+    const partner = escapeHtml(notice.partnerName);
+    if (notice.kind === 'broken') return `${partner} took your offer, but the Pokémon they sent could not be read.`;
+    if (notice.kind === 'traded') return `${partner} took your offer: ${escapeHtml(notice.mon.name)} joined you!`;
+    const broken = notice.brokenCount ? ` ${notice.brokenCount} Pokémon could not be read.` : '';
+    return `Trade with ${partner} complete: you got ${describeReceived(notice.mons, notice.items)}.${broken}`;
+  }
+
+  // Offer kèm Pokémon đọc được từ nó; offer có dữ liệu hỏng thì bỏ qua
+  function readOfferMon(offer) {
+    return { offer, mon: PG.Trade.readMon(offer.mon) };
+  }
+
+  function tradeShell(tab, body) {
+    const tabs = [['board', 'Offer board'], ['friend', 'Trade with a friend']];
+    return `<div class="modal-head"><h2>${uiIcon('trade')} Trade</h2><button class="btn" data-act="back" aria-label="Close">${uiIcon('close')}</button></div>
+      <div class="tabs">${tabs.map(([key, label]) => `<button class="${key === tab ? 'on' : ''}" data-act="tab" data-tab="${key}">${label}</button>`).join('')}</div>
+      ${body}`;
+  }
+
+  Object.assign(UI, {
+    async openTrade(game, back) {
+      if (!PG.Trade.isAvailable()) {
+        const reason = PG.CloudSave.user
+          ? 'Your save is not synced with the cloud yet. Open the main menu to finish syncing, then try again.'
+          : 'Sign in with Google on the main menu to trade with other trainers.';
+        const box = this.modal(`<div class="modal-head"><h2>${uiIcon('trade')} Trade</h2><button class="btn" data-act="back" aria-label="Close">${uiIcon('close')}</button></div><p>${reason}</p>`, { cls: 'trade-modal' });
+        box.onclick = (ev) => { if (ev.target.closest('[data-act="back"]')) back(); };
+        return;
+      }
+      const tab = this.tradeTab || 'board';
+      const box = this.modal(tradeShell(tab, '<p class="muted">Checking your trades…</p>'), { cls: TRADE_MODAL });
+      box.onclick = (ev) => { if (ev.target.closest('[data-act="back"]')) back(); };
+      try {
+        const notices = await PG.Trade.collectPendingTrades(game);
+        notices.forEach((notice) => this.toast(describeNotice(notice)));
+        if (notices.length) this.updateWorldHud(game);
+      } catch (error) {
+        reportError('could not collect finished trades', error);
+      }
+      if (!box.isConnected) return;
+      if (tab === 'friend') this.showFriendTrade(game, back);
+      else this.showOfferBoard(game, back);
+    },
+
+    // nút đóng và chuyển tab dùng chung cho hai tab; trả về true nếu đã xử lý
+    handleTradeShell(button, game, back) {
+      if (button.dataset.act === 'back') { back(); return true; }
+      if (button.dataset.act !== 'tab') return false;
+      if (button.dataset.tab === 'friend') this.showFriendTrade(game, back);
+      else this.showOfferBoard(game, back);
+      return true;
+    },
+
+    // ---------- bảng offer chung ----------
+    async showOfferBoard(game, back) {
+      this.tradeTab = 'board';
+      const box = this.modal(tradeShell('board', '<p class="muted">Loading offers…</p>'), { cls: TRADE_MODAL });
+      box.onclick = (ev) => {
+        const button = ev.target.closest('[data-act]');
+        if (button) this.handleTradeShell(button, game, back);
+      };
+      let myOffers, boardOffers;
+      try {
+        [myOffers, boardOffers] = await Promise.all([PG.Trade.listMyOffers(), PG.Trade.listBoard()]);
+      } catch (error) {
+        reportError('could not load offers', error);
+        if (box.isConnected) box.innerHTML = tradeShell('board', '<p class="muted">Could not load the offer board. Check your connection and open it again.</p>');
+        return;
+      }
+      if (!box.isConnected) return;
+      const mine = myOffers.filter((offer) => offer.status === 'open').map(readOfferMon).filter((entry) => entry.mon);
+      const others = boardOffers.map(readOfferMon).filter((entry) => entry.mon);
+      const ownedSpecies = new Set(PG.Trade.ownedMons(game).map((mon) => mon.species));
+      const canPost = mine.length < PG.Trade.MAX_OPEN_OFFERS;
+      const offerRow = ({ offer, mon }, note, action) => `<div class="trade-offer">
+        ${monChip(mon, { note })}<span class="trade-arrow">${uiIcon('trade')}</span>${speciesChip(offer.wantSpecies, 'wanted')}${action}</div>`;
+      box.innerHTML = tradeShell('board', `
+        <h3>Your offers (${mine.length}/${PG.Trade.MAX_OPEN_OFFERS})</h3>
+        ${mine.map((entry) => offerRow(entry, 'yours', `<button class="btn sm" data-act="withdraw" data-id="${escapeHtml(entry.offer.id)}">Withdraw</button>`)).join('')
+          || '<p class="muted small">Post a Pokémon and the species you want for it. It leaves your team until someone trades or you withdraw it.</p>'}
+        <div class="row"><button class="btn primary" data-act="post" ${canPost ? '' : 'disabled'}>Post an offer</button></div>
+        <h3>Offers from other trainers</h3>
+        ${others.map((entry) => {
+          const canTrade = ownedSpecies.has(entry.offer.wantSpecies);
+          return offerRow(entry, `from ${escapeHtml(entry.offer.ownerName)}`,
+            `<button class="btn sm" data-act="accept" data-id="${escapeHtml(entry.offer.id)}" ${canTrade ? '' : 'disabled'}>Trade</button>`);
+        }).join('') || '<p class="muted small">No offers right now. Check back later.</p>'}`);
+      let isBusy = false;
+      box.onclick = async (ev) => {
+        const button = ev.target.closest('[data-act]');
+        if (!button || button.disabled || this.handleTradeShell(button, game, back)) return;
+        if (button.dataset.act === 'post') { this.showPostOffer(game, back); return; }
+        if (button.dataset.act === 'accept') {
+          const entry = others.find((candidate) => candidate.offer.id === button.dataset.id);
+          if (entry) this.showAcceptOffer(game, back, entry);
+          return;
+        }
+        if (button.dataset.act !== 'withdraw' || isBusy) return;
+        isBusy = true;
+        try {
+          const result = await PG.Trade.closeOffer(game, button.dataset.id);
+          // có thể vừa có người nhận offer ngay trước khi rút
+          this.toast(result.isTraded ? describeNotice(result.mon ? { kind: 'traded', ...result } : { kind: 'broken', ...result })
+            : `${escapeHtml(result.mon.name)} came back to you.`);
+          this.updateWorldHud(game);
+        } catch (error) {
+          reportError('could not withdraw the offer', error);
+        }
+        this.showOfferBoard(game, back);
+      };
+    },
+
+    showPostOffer(game, back) {
+      const mons = PG.Trade.ownedMons(game);
+      const speciesIds = Object.keys(SPECIES).filter((id) => !SPECIES[id].megaFrom).sort((a, b) => SPECIES[a].name.localeCompare(SPECIES[b].name));
+      const box = this.modal(`
+        <div class="modal-head"><h2>Post an offer</h2><button class="btn" data-act="cancel" aria-label="Back">${uiIcon('close')}</button></div>
+        <h3>Pokémon you give</h3>
+        <div class="trade-grid">${mons.map((mon) => monChip(mon, { act: 'pick' })).join('')}</div>
+        <h3>Pokémon you want</h3>
+        <select class="name-input" data-want><option value="">Choose a Pokémon…</option>
+          ${speciesIds.map((id) => `<option value="${id}">${SPECIES[id].name}</option>`).join('')}</select>
+        <div class="row"><button class="btn primary" data-act="post">Post offer</button></div>`, { cls: TRADE_MODAL });
+      let pickedMon = null, isBusy = false;
+      box.onclick = async (ev) => {
+        const button = ev.target.closest('[data-act]');
+        if (!button) return;
+        if (button.dataset.act === 'cancel') { this.showOfferBoard(game, back); return; }
+        if (button.dataset.act === 'pick') {
+          pickedMon = mons.find((mon) => mon.uid === button.dataset.uid) || null;
+          box.querySelectorAll('[data-act="pick"]').forEach((chip) => chip.classList.toggle('on', chip === button));
+          return;
+        }
+        const wantSpecies = box.querySelector('[data-want]').value;
+        if (!pickedMon) { this.toast('Choose the Pokémon you give.'); return; }
+        if (!wantSpecies) { this.toast('Choose the Pokémon you want.'); return; }
+        if (isBusy) return;
+        isBusy = true;
+        try {
+          await PG.Trade.postOffer(game, pickedMon, wantSpecies);
+          this.toast(`${escapeHtml(pickedMon.name)} is up for trade.`);
+          this.updateWorldHud(game);
+          this.showOfferBoard(game, back);
+        } catch (error) {
+          reportError('could not post the offer', error);
+          isBusy = false;
+        }
+      };
+    },
+
+    showAcceptOffer(game, back, { offer, mon }) {
+      const candidates = PG.Trade.ownedMons(game).filter((owned) => owned.species === offer.wantSpecies);
+      const box = this.modal(`
+        <div class="modal-head"><h2>Trade with ${escapeHtml(offer.ownerName)}</h2><button class="btn" data-act="cancel" aria-label="Back">${uiIcon('close')}</button></div>
+        <h3>You get</h3><div class="trade-grid">${monChip(mon)}</div>
+        <h3>Choose the ${SPECIES[offer.wantSpecies].name} you give</h3>
+        <div class="trade-grid">${candidates.map((owned) => monChip(owned, { act: 'give' })).join('')}</div>`, { cls: TRADE_MODAL });
+      let isBusy = false;
+      box.onclick = async (ev) => {
+        const button = ev.target.closest('[data-act]');
+        if (!button) return;
+        if (button.dataset.act === 'cancel') { this.showOfferBoard(game, back); return; }
+        const given = candidates.find((owned) => owned.uid === button.dataset.uid);
+        if (!given || isBusy) return;
+        isBusy = true;
+        try {
+          const received = await PG.Trade.acceptOffer(game, offer.id, given);
+          this.toast(`You traded ${escapeHtml(given.name)} for ${escapeHtml(received.name)}!`);
+          this.updateWorldHud(game);
+        } catch (error) {
+          reportError('could not accept the offer', error);
+        }
+        this.showOfferBoard(game, back);
+      };
+    },
+
+    // ---------- phòng trao đổi với bạn bè ----------
+    showFriendTrade(game, back) {
+      this.tradeTab = 'friend';
+      const box = this.modal(tradeShell('friend', `
+        <p class="muted">Trade Pokémon and items with a friend. One of you creates a room and shares its code, the other joins with it.</p>
+        <div class="row"><button class="btn primary" data-act="room-create">Create a trade room</button></div>
+        <div class="row"><input class="name-input" data-room-code maxlength="6" placeholder="Room code" autocomplete="off" spellcheck="false">
+          <button class="btn" data-act="room-join">Join</button></div>`), { cls: TRADE_MODAL });
+      let isBusy = false;
+      box.onclick = async (ev) => {
+        const button = ev.target.closest('[data-act]');
+        if (!button || this.handleTradeShell(button, game, back) || isBusy) return;
+        const code = box.querySelector('[data-room-code]').value.trim().toUpperCase();
+        if (button.dataset.act === 'room-join' && !ROOM_CODE_PATTERN.test(code)) { this.toast('Enter the 6-character room code.'); return; }
+        isBusy = true;
+        try {
+          if (button.dataset.act === 'room-create') this.openTradeRoom(game, back, await PG.Trade.createRoom(game));
+          else if (button.dataset.act === 'room-join') { await PG.Trade.joinRoom(game, code); this.openTradeRoom(game, back, code); }
+        } catch (error) {
+          reportError('could not open the trade room', error);
+        }
+        isBusy = false;
+      };
+    },
+
+    openTradeRoom(game, back, code) {
+      stopRoomSession();
+      const box = this.modal('<p class="muted">Opening the trade room…</p>', { cls: TRADE_MODAL });
+      roomSession = { code, box, room: null, lastJson: '', isBusy: false, isPolling: false };
+      roomSession.timer = setInterval(() => this.refreshTradeRoom(game, back), ROOM_POLL_MS);
+      box.onclick = (ev) => this.handleTradeRoomClick(ev, game, back);
+      this.refreshTradeRoom(game, back);
+    },
+
+    async refreshTradeRoom(game, back) {
+      const session = roomSession;
+      if (!session || session.isPolling) return;
+      // màn phòng đã bị thay bằng màn khác: rời phòng để bạn kia không chờ mãi
+      if (!session.box.isConnected) {
+        stopRoomSession();
+        PG.Trade.leaveRoom(session.code).catch((error) => console.warn('Trade: could not leave the room.', error));
+        return;
+      }
+      session.isPolling = true;
+      let room;
+      try {
+        room = await PG.Trade.readRoom(session.code);
+      } catch (error) {
+        console.warn('Trade: could not refresh the room, retrying.', error);
+        return;
+      } finally {
+        session.isPolling = false;
+      }
+      if (roomSession !== session) return;
+      if (!room) {
+        stopRoomSession();
+        this.toast('Your friend left the trade.');
+        this.showFriendTrade(game, back);
+        return;
+      }
+      if (room.status === 'done') {
+        stopRoomSession();
+        await this.finishTradeRoom(game, back, session.code);
+        return;
+      }
+      const json = JSON.stringify(room);
+      if (json === session.lastJson) return;
+      session.lastJson = json;
+      session.room = room;
+      this.renderTradeRoom(game, session);
+    },
+
+    renderTradeRoom(game, session) {
+      const room = session.room;
+      const role = PG.Trade.roleIn(room), other = role === 'host' ? 'guest' : 'host';
+      const myOffer = room[`${role}Offer`], theirOffer = room[`${other}Offer`];
+      const isMyReady = room[`${role}Ready`], isTheirReady = room[`${other}Ready`];
+      const owned = PG.Trade.ownedMons(game);
+      const myUids = PG.Trade.offeredUids(myOffer);
+      const myItems = PG.Trade.readItems(myOffer.items), theirItems = PG.Trade.readItems(theirOffer.items);
+      const theirMons = theirOffer.mons.map((json) => PG.Trade.readMon(json)).filter(Boolean);
+      const isEmpty = !myOffer.mons.length && !theirOffer.mons.length && !Object.keys(myItems).length && !Object.keys(theirItems).length;
+      const canConfirm = !!room.guestUid && !isMyReady && !isEmpty;
+      const offerList = (mons, items) => [...mons.map((mon) => monChip(mon)), ...Object.entries(items).map(([id, count]) => itemChip(id, count))].join('')
+        || '<p class="muted small">Nothing yet.</p>';
+      const readyPill = (isReady) => isReady ? '<span class="trade-ready">Ready</span>' : '';
+      const itemRow = (id) => {
+        const count = myItems[id] || 0, ownedCount = PG.Trade.bagCount(game, id);
+        return `<div class="bag-item"><span class="icon">${itemIcon(id)}</span><span><b>${ITEMS[id].name}</b><small>You have ${ownedCount}</small></span>
+          <span class="trade-qty"><button class="btn xs" data-act="room-item" data-id="${id}" data-delta="-1" ${count ? '' : 'disabled'}>−</button><b>${count}</b>
+          <button class="btn xs" data-act="room-item" data-id="${id}" data-delta="1" ${count < ownedCount ? '' : 'disabled'}>+</button></span></div>`;
+      };
+      session.box.innerHTML = `
+        <div class="modal-head"><h2>Trade room <span class="trade-code">${session.code}</span></h2><button class="btn" data-act="room-leave" title="Leave the trade room" aria-label="Leave the trade room">${uiIcon('close')}</button></div>
+        <p class="muted small">${room.guestUid ? `Trading with <b>${escapeHtml(room[`${other}Name`])}</b>.` : 'Share this code with your friend and wait for them to join.'}</p>
+        <div class="trade-sides">
+          <section class="trade-side get"><h3>You get ${readyPill(isTheirReady)}</h3><div class="trade-grid">${offerList(theirMons, theirItems)}</div></section>
+          <section class="trade-side give"><h3>You give ${readyPill(isMyReady)}</h3><div class="trade-grid">${offerList(owned.filter((mon) => myUids.includes(mon.uid)), myItems)}</div></section>
+        </div>
+        <div class="row"><button class="btn primary" data-act="room-confirm" ${canConfirm ? '' : 'disabled'}>${isMyReady ? 'Waiting for your friend to confirm…' : 'Confirm trade'}</button></div>
+        <h3>Choose what to give</h3>
+        <p class="muted small">Changing your offer asks your friend to confirm again.</p>
+        <div class="trade-grid">${owned.map((mon) => monChip(mon, { act: 'room-mon', isOn: myUids.includes(mon.uid) })).join('')}</div>
+        <div class="bag">${PG.Trade.tradeableItemIds(game).map(itemRow).join('')}</div>`;
+    },
+
+    async handleTradeRoomClick(ev, game, back) {
+      const button = ev.target.closest('[data-act]');
+      const session = roomSession;
+      if (!button || button.disabled || !session || !session.room) return;
+      if (button.dataset.act === 'room-leave') {
+        stopRoomSession();
+        try {
+          await PG.Trade.leaveRoom(session.code);
+        } catch (error) {
+          reportError('could not leave the room', error);
+        }
+        this.showFriendTrade(game, back);
+        return;
+      }
+      if (session.isBusy) return;
+      const room = session.room, role = PG.Trade.roleIn(room), other = role === 'host' ? 'guest' : 'host';
+      const owned = PG.Trade.ownedMons(game);
+      const myOffer = room[`${role}Offer`];
+      const myUids = PG.Trade.offeredUids(myOffer);
+      const items = PG.Trade.readItems(myOffer.items);
+      session.isBusy = true;
+      try {
+        if (button.dataset.act === 'room-confirm') {
+          await PG.Trade.confirmRoom(session.code, role, room[`${other}Offer`]);
+        } else if (button.dataset.act === 'room-mon') {
+          const uid = button.dataset.uid;
+          const nextUids = myUids.includes(uid) ? myUids.filter((offeredUid) => offeredUid !== uid) : [...myUids, uid];
+          await PG.Trade.setRoomOffer(game, session.code, role, owned.filter((mon) => nextUids.includes(mon.uid)), items);
+        } else if (button.dataset.act === 'room-item') {
+          const id = button.dataset.id, count = (items[id] || 0) + Number(button.dataset.delta);
+          if (count > 0) items[id] = count;
+          else delete items[id];
+          await PG.Trade.setRoomOffer(game, session.code, role, owned.filter((mon) => myUids.includes(mon.uid)), items);
+        }
+      } catch (error) {
+        reportError('the trade room could not be updated', error);
+      }
+      session.isBusy = false;
+      this.refreshTradeRoom(game, back);
+    },
+
+    async finishTradeRoom(game, back, code) {
+      try {
+        const result = await PG.Trade.completeRoom(game, code);
+        this.updateWorldHud(game);
+        await this.message(describeNotice({ kind: 'room', ...result }), result.mons.length ? result.mons[0].species : undefined);
+      } catch (error) {
+        reportError('could not finish the trade', error);
+      }
+      this.showFriendTrade(game, back);
+    },
+  });
+})();

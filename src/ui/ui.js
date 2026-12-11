@@ -41,6 +41,7 @@
     settings: '<path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/>',
     home: '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
     phone: '<rect x="6" y="2" width="12" height="20" rx="2" ry="2"/><path d="M12 18h.01"/>',
+    trade: '<path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/>',
   };
   // Ngôi sao 4 cánh cạnh cong: biểu tượng shiny như trong game gốc. Vẽ SVG để máy nào cũng hiện giống nhau, không phụ thuộc font của ký tự ✦
   const SHINY_STAR = '<svg class="star4" viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true"><path fill="currentColor" d="M12 0C12.9 7.2 16.8 11.1 24 12C16.8 12.9 12.9 16.8 12 24C11.1 16.8 7.2 12.9 0 12C7.2 11.1 11.1 7.2 12 0Z"/><path fill="#fff" opacity=".6" d="M12 6C12.4 9.6 14.4 11.6 18 12C14.4 12.4 12.4 14.4 12 18C11.6 14.4 9.6 12.4 6 12C9.6 11.6 11.6 9.6 12 6Z"/></svg>';
@@ -666,6 +667,7 @@
             <span><b>${s.party.length + s.box.length}</b><small>Owned</small></span>
           </div>
           <button class="btn sm" data-act="dex">${itemIcon('poke_radar')} Pokédex</button>
+          ${PG.CloudSave.isConfigured ? `<button class="btn sm" data-act="trade">${uiIcon('trade')} Trade</button>` : ''}
         </div>
         <div class="tabs">${tabs.map(([k, ic, l]) => `<button class="${k === tab ? 'on' : ''}" data-act="tab" data-tab="${k}">${ic} ${l}</button>`).join('')}</div>
         <section class="tab-panel" ${tab === 'party' ? '' : 'hidden'}>
@@ -696,6 +698,7 @@
           case 'tab': this.menuTab = b.dataset.tab; this.openMenu(game); return;
           case 'mute': PG.Audio.toggleMute(); this.openMenu(game); return;
           case 'dex': this.openDex(game, () => this.openMenu(game)); return;
+          case 'trade': this.openTrade(game, () => this.openMenu(game)); return;
           case 'info': this.openSummary(game, m, () => this.openMenu(game)); return;
           case 'moves': this.openMoves(game, m, () => this.openMenu(game)); return;
           case 'lead': [s.party[0], s.party[i]] = [s.party[i], s.party[0]]; break;
@@ -1673,6 +1676,9 @@
 
   // a small blip for every button press
   document.addEventListener('pointerdown', (e) => { if (e.target.closest && e.target.closest('button')) PG.Audio.sfx('click'); }, true);
+
+  // hàm dựng HTML dùng chung cho các màn nằm ở file riêng (ui/trade-ui.js)
+  UI.markup = { escapeHtml, portraitImg, itemIcon, nameMarks, typeBadge, uiIcon };
 
   PG.UI = UI;
 })();

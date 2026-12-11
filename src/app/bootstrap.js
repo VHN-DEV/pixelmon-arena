@@ -364,6 +364,17 @@
     markSeen(id) { if (!this.state.seen.includes(id)) this.state.seen.push(id); },
     markCaught(id) { this.markSeen(id); if (!this.state.caught.includes(id)) this.state.caught.push(id); },
 
+    // Pokémon mới (bắt được hoặc nhận qua trao đổi) vào đội nếu còn chỗ, không thì vào Box. Trả về true nếu vào đội.
+    receivePokemon(mon) {
+      this.markCaught(mon.species);
+      if (this.state.party.length < CONFIG.PARTY_SIZE) {
+        this.state.party.push(mon);
+        return true;
+      }
+      this.state.box.push(mon);
+      return false;
+    },
+
     openGym(i) { UI.openGym(this, i); },
 
     // Walk into a gym: story, gym trainers and a puzzle before the leader.
@@ -477,9 +488,8 @@
       await new Promise(r => setTimeout(r, 900));
       if (result === 'caught') {
         const mon = battle.enemy.mon;
-        this.markCaught(mon.species);
-        if (s.party.length < CONFIG.PARTY_SIZE) { s.party.push(mon); UI.toast(`${mon.name} joined your party!`); }
-        else { s.box.push(mon); UI.toast(`${mon.name} was sent to the Box.`); }
+        const isInParty = this.receivePokemon(mon);
+        UI.toast(isInParty ? `${mon.name} joined your party!` : `${mon.name} was sent to the Box.`);
       }
       if (result === 'win' && battle.kind === 'gym' && !battle.opts.gymTrainer) {
         const g = battle.opts.gym;
