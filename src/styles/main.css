@@ -280,7 +280,8 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
 .cdbar.ready { background: #fff !important; }
 
 /* hàng Poké Ball của đội và tên người cầm quân, ngang hàng ảnh huấn luyện viên */
-.bh-team { grid-area: team; align-self: center; display: flex; align-items: center; gap: 10px; min-width: 0; }
+/* wrap: tên dài không đủ chỗ cạnh hàng bóng thì xuống dòng riêng (vẫn dài quá mới cắt …); tên ngắn vẫn nằm cùng hàng */
+.bh-team { grid-area: team; align-self: center; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; min-width: 0; }
 .bh-card.enemy .bh-team { flex-direction: row-reverse; }
 .bh-balls { display: flex; gap: 4px; }
 .bh-card.enemy .bh-balls { flex-direction: row-reverse; }
@@ -705,7 +706,7 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
   .bh-card .bar.hp { height: 17px; border-width: 2px; border-radius: 5px; }
   .bh-card .bar.cd, .bh-card .bar.meter, .bh-card .bar.xp { height: 5px; border-width: 1px; }
   .hptext { font-size: 11px; padding: 0 5px; }
-  .bh-team { gap: 6px; }
+  .bh-team { gap: 2px 6px; }
   .bh-balls { gap: 3px; }
   .team-ball { width: 12px; height: 12px; border-width: 1.5px; }
   .team-ball::after { display: none; }
