@@ -330,7 +330,7 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
 .move-btn.cooling { filter: saturate(0.35) brightness(0.85); }
 .cdfill { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: rgba(0,0,0,0.55); pointer-events: none; }
 /* Ngoài 4 chiêu, các nút chỉ có icon tròn cho gọn: tên đầy đủ nằm ở title/aria-label, chữ .bh-label chỉ hiện trong
-   menu ⋯ khi cầm dọc. Mỗi cụm tối đa 2 cột (★ ⤴ / ◈ Mega bên trái, ● ⇅ / ⇄ Run bên phải) để cao vừa 2 hàng chiêu. */
+   menu ⋯ khi cầm dọc. Mỗi cụm tối đa 2 cột (★ ⤴ / ◈ Mega bên trái, ● ⇄ bên phải) để cao vừa 2 hàng chiêu. */
 .bh-controls { --round: 46px; }
 .bh-fight, .bh-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; max-width: calc(var(--round) * 2 + 6px); }
 .ball-row { display: contents; }
@@ -398,17 +398,15 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
   /* Bond đang bật thì nút ⋯ sáng xanh, để vẫn thấy trạng thái khi menu đóng */
   #battle-hud .bh-controls:has(.bond-btn.on) .bh-more { box-shadow: 0 0 0 2px #5ec8ff, 0 0 12px rgba(94,200,255,0.8); }
   #battle-hud .more-open .bh-more { background: var(--accent); color: #1a1a1a; }
-  /* Mục trong ⋯: ẩn đến khi mở, rồi xếp chồng ở góc phải ngay trên cụm nút. Trận nhanh chỉ có Switch và Bond,
-     trận hoang dã có thêm Run và đổi bóng, nên vị trí cố định theo thứ tự này luôn liền nhau. */
-  #battle-hud .bh-controls .bond-btn, #battle-hud .bh-actions > .btn, #battle-hud .bh-controls .ball-next { display: none; }
-  #battle-hud .more-open .bond-btn, #battle-hud .more-open .bh-actions > .btn, #battle-hud .more-open .ball-next { display: block; position: absolute; right: 0;
+  /* Mục trong ⋯: ẩn đến khi mở, rồi xếp chồng ở góc phải ngay trên cụm nút: Switch, Bond, rồi nút Run
+     (đấu với bạn dùng nó để bỏ cuộc), theo thứ tự cố định này nên luôn liền nhau. */
+  #battle-hud .bh-controls .bond-btn, #battle-hud .bh-actions > .btn { display: none; }
+  #battle-hud .more-open .bond-btn, #battle-hud .more-open .bh-actions > .btn { display: block; position: absolute; right: 0;
     width: 140px; height: auto; padding: 10px 16px; font-size: 13px; text-align: left; border-radius: 12px;
     box-shadow: 0 6px 18px rgba(0,0,0,0.5); }
   #battle-hud .more-open [data-a="switch"] { bottom: calc(100% + 8px); }
   #battle-hud .more-open .bond-btn { bottom: calc(100% + 8px + 46px); }
   #battle-hud .more-open [data-a="run"] { bottom: calc(100% + 8px + 92px); }
-  #battle-hud .more-open .ball-next { bottom: calc(100% + 8px + 138px); }
-  #battle-hud .more-open .ball-next::after { content: ' Ball type'; }
   #battle-hud .more-open .bond-btn .bh-label, #battle-hud .more-open .bh-actions .bh-label { display: inline; }
   #battle-hud .more-open svg { vertical-align: -3px; }
 }
