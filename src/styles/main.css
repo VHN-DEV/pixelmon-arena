@@ -130,6 +130,9 @@ kbd { font: 600 10px ui-monospace, monospace; background: rgba(0,0,0,0.35); bord
 .bar.xp.big > div { transition: none; background: linear-gradient(90deg, #4aa3ff, #7cd1ff); }
 .xp-foot { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
 .lvup { color: var(--accent); font-weight: 800; }
+/* chỉ số tăng sau trận hay sau khi ăn kẹo, mỗi chỉ số một màu như cột chỉ số ở trang Pokémon */
+.xp-stats { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 3px; font-size: 11px; font-weight: 700; }
+.xp-stats span { color: var(--c); }
 
 /* ---------- toasts ---------- */
 #toasts { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 20;
@@ -659,6 +662,9 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
 .pd-candy { width: 100%; display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 12px; background: rgba(0,0,0,0.25); text-align: left; font-size: 12px; }
 .pd-candy span { flex: 1; display: flex; flex-direction: column; }
 .pd-candy small { color: rgba(255,255,255,0.7); font-size: 10px; }
+/* các loại kẹo đang có: bấm một viên để cho ăn */
+.pd-candy-list { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; }
+.pd-candy-list .btn { display: inline-flex; align-items: center; gap: 2px; }
 
 /* dòng tiến hoá: dạng đang xem sáng viền, dạng chưa gặp là bóng đen; giữa hai dạng là cấp hoặc vật phẩm */
 .pd-evo-line { display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap; }

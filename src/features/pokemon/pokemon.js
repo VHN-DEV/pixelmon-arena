@@ -1,8 +1,17 @@
 // Pokemon instances: stats, experience, levelling, move learning, evolution.
+import {
+  STAT_KEYS, MAX_IV, MAX_LEVEL, MAX_EV_TOTAL, createEvs, countEvs, addEffort, calculateEffortYield, calculateStat, calculateHp,
+  calculateIvPercent,
+} from './growth-rules.js';
+
 (function () {
   const { CONFIG, SPECIES, MOVES, ITEMS } = PG;
   // Giá đá Mega ở Poké Mart: đắt như món hiếm, vì tiến hoá Mega tăng mạnh chỉ số suốt phần còn lại của trận
   const MEGA_STONE_PRICE = 10000;
+
+  // roster.js chỉ cho biết loài tiến hoá thành loài nào; điều kiện (tự tiến hoá ở Lv 30 / 55, hay cần vật phẩm)
+  // lấy từ evolution-data.js (tools/import-evolution-data.mjs)
+  for (const [id, rule] of Object.entries(PG.EVOLUTION_RULES)) SPECIES[id].evolves = { into: SPECIES[id].evolves.into, ...rule };
 
   // Dạng Mega (mega-forms.js) thành loài trong SPECIES để mọi chỗ tra theo id (chỉ số, hệ, sprite, chân dung) dùng như loài thường,
   // nhưng không liệt kê được (enumerable: false) để không lọt vào Pokédex, Pokémon hoang dã hay giải đấu. Đá Mega là món cầm, bán ở Poké Mart.
@@ -33,20 +42,7 @@
     return Math.floor(0.8 * level * level * level);
   }
 
-  // Công thức của game gốc (chưa có điểm rèn luyện EV): IV cộng vào gấp đôi chỉ số gốc của loài
-  function calcStat(base, level, iv) {
-    return Math.floor(((2 * base + iv) * level) / 100) + 5;
-  }
-
-  function calcHp(base, level, iv) {
-    return Math.floor(((2 * base + iv) * level) / 100) + level + 10;
-  }
-
   // IV: mỗi cá thể nhận ngẫu nhiên 0–31 cho từng chỉ số lúc sinh ra và giữ suốt đời (kể cả khi tiến hoá)
-  const MAX_IV = 31;
-  // đủ 6 chỉ số như bản gốc; khoá spd là Tốc độ, Sp. Atk/Sp. Def là spAtk/spDef
-  const STAT_KEYS = ['hp', 'atk', 'def', 'spAtk', 'spDef', 'spd'];
-
   function createIvs(savedIvs = {}) {
     const ivs = {};
     for (const stat of STAT_KEYS) {
@@ -127,9 +123,10 @@
       this.xp = opts.xp !== undefined ? opts.xp : xpForLevel(level);
       this.nickname = opts.nickname || null;
       this.item = opts.item || null;
-      this.noEvolve = !!opts.noEvolve; // evolution switched off by the player (like holding an Everstone)
       // save cũ chưa có IV/tính cách: tung ngẫu nhiên một lần, lần lưu sau sẽ giữ lại
       this.ivs = createIvs(opts.ivs);
+      // điểm nỗ lực kiếm từ chiến đấu (growth-rules.js); save cũ chưa có thì bắt đầu từ 0
+      this.evs = createEvs(opts.evs);
       this.nature = NATURES[opts.nature] ? opts.nature : pickRandomNature();
       this.gender = GENDERS.includes(opts.gender) ? opts.gender : rollGender(speciesId);   // save cũ: tung một lần như IV
       this.shiny = typeof opts.shiny === 'boolean' ? opts.shiny : Math.random() < SHINY_CHANCE;
@@ -155,11 +152,20 @@
     recalc() {
       const b = this.data.base;
       const mult = this.data.legendary ? CONFIG.LEGENDARY_STAT_MULT : 1;
-      this.maxHp = Math.floor(calcHp(b.hp, this.level, this.ivs.hp) * mult);
+      this.maxHp = Math.floor(calculateHp(b.hp, this.level, this.ivs.hp, this.evs.hp) * mult);
       for (const stat of STAT_KEYS.slice(1)) {
-        const withNature = Math.floor(calcStat(b[stat], this.level, this.ivs[stat]) * getNatureMultiplier(this.nature, stat));
+        const withNature = Math.floor(calculateStat(b[stat], this.level, this.ivs[stat], this.evs[stat]) * getNatureMultiplier(this.nature, stat));
         this[stat] = Math.floor(withNature * mult);
       }
+    }
+
+    // Tính lại chỉ số (lên cấp, thêm điểm nỗ lực): máu tăng thêm đúng phần máu tối đa vừa tăng.
+    // Con đã gục thì không vì thế mà hồi sinh.
+    recalcKeepingDamage() {
+      const oldMax = this.maxHp;
+      const wasFainted = this.fainted;
+      this.recalc();
+      if (!wasFainted) this.hp = Math.min(this.maxHp, this.hp + (this.maxHp - oldMax));
     }
 
     // hồi đầy máu ở Trung tâm/gym cũng chữa luôn trạng thái
@@ -171,29 +177,38 @@
       return Math.max(0, Math.min(1, (this.xp - lo) / (hi - lo)));
     }
 
-    // Adds XP and returns a list of events: {type:'level', level}, {type:'learn', move}, {type:'evolve', into}.
+    // Điểm nỗ lực con này cho đối thủ hạ được nó (growth-rules.js)
+    effortYield() { return calculateEffortYield(this.data.base); }
+
+    // Nhận điểm nỗ lực sau khi hạ một Pokémon; chỉ số tăng ngay
+    gainEffort(effortYield) {
+      this.evs = addEffort(this.evs, effortYield);
+      this.recalcKeepingDamage();
+    }
+
+    // Adds XP and returns a list of events: {type:'level', level}, {type:'learn', move}.
     // 'learn' events for a full moveset must be resolved by the player (replace or discard).
+    // Tiến hoá theo cấp kiểm tra riêng bằng canEvolveByLevel sau khi lên cấp.
     gainXp(amount) {
       const events = [];
-      if (this.level >= 100) return events;
+      if (this.level >= MAX_LEVEL) return events;
       this.xp += amount;
-      while (this.level < 100 && this.xp >= xpForLevel(this.level + 1)) {
-        const oldMax = this.maxHp;
-        const wasFainted = this.fainted;
+      while (this.level < MAX_LEVEL && this.xp >= xpForLevel(this.level + 1)) {
         this.level++;
-        this.recalc();
-        // Levelling up doesn't revive a fainted Pokémon.
-        if (!wasFainted) this.hp = Math.min(this.maxHp, this.hp + (this.maxHp - oldMax));
+        this.recalcKeepingDamage();
         events.push({ type: 'level', level: this.level });
         for (const [lv, m] of fullLearnset(this.species)) {
           if (lv === this.level && !this.moves.includes(m)) events.push({ type: 'learn', move: m });
         }
-        const evo = this.data.evolves;
-        if (evo && !this.noEvolve && this.level >= evo.level && !events.some(e => e.type === 'evolve')) {
-          events.push({ type: 'evolve', into: evo.into });
-        }
       }
       return events;
+    }
+
+    // Tiến hoá theo cấp là bắt buộc: tới cấp là tiến hoá. Loài cần vật phẩm (evolves.item) không tự tiến hoá,
+    // vẫn lên cấp bình thường tới khi người chơi dùng vật phẩm đó.
+    canEvolveByLevel() {
+      const evolution = this.data.evolves;
+      return !!(evolution && evolution.level && this.level >= evolution.level);
     }
 
     // Returns true if learned directly; false if the moveset is full (caller must ask the player).
@@ -251,8 +266,7 @@
     // The species this one evolved from, if any.
     get prevo() { return PREVO[this.species] || null; }
 
-    // Undo an evolution (e.g. an accidental Raichu back to Pikachu). Keeps level, XP and moves,
-    // and switches evolution off so it isn't offered again on the next level-up.
+    // Undo an evolution (e.g. an accidental Raichu back to Pikachu). Keeps level, XP and moves.
     devolve() {
       const from = this.prevo;
       if (!from) return false;
@@ -260,7 +274,6 @@
       this.species = from;
       this.recalc();
       this.hp = this.hp <= 0 ? 0 : Math.max(1, Math.round(this.maxHp * ratio));
-      this.noEvolve = true;
       return true;
     }
 
@@ -291,7 +304,7 @@
 
     toJSON() {
       // lưu giữa trận vẫn ghi loài gốc: dạng Mega chỉ tồn tại trong trận
-      return { uid: this.uid, species: this.megaFrom || this.species, level: this.level, xp: this.xp, hp: this.hp, moves: this.moves, nickname: this.nickname, item: this.item, noEvolve: this.noEvolve, ivs: this.ivs, nature: this.nature, gender: this.gender, shiny: this.shiny, status: this.status };
+      return { uid: this.uid, species: this.megaFrom || this.species, level: this.level, xp: this.xp, hp: this.hp, moves: this.moves, nickname: this.nickname, item: this.item, ivs: this.ivs, evs: this.evs, nature: this.nature, gender: this.gender, shiny: this.shiny, status: this.status };
     }
 
     static fromJSON(o) {
@@ -381,8 +394,11 @@
   PG.NATURES = NATURES;
   PG.STAT_KEYS = STAT_KEYS;
   PG.MAX_IV = MAX_IV;
-  PG.calcStat = calcStat;
-  PG.calcHp = calcHp;
+  PG.calcStat = calculateStat;
+  PG.calcHp = calculateHp;
+  PG.MAX_EV_TOTAL = MAX_EV_TOTAL;
+  PG.countEvs = countEvs;
+  PG.ivPercent = calculateIvPercent;
   PG.fullLearnset = fullLearnset;
   PG.xpForLevel = xpForLevel;
   PG.moveInfo = moveInfo;

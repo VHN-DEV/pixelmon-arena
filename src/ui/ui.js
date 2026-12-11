@@ -280,7 +280,7 @@
   }
 
   // Món trong túi có dùng/đưa được cho Pokémon này không: món cầm khi tay còn trống (đá Mega chỉ cho đúng loài của nó), đá cho loài tiến hoá bằng nó, thuốc khi còn thiếu máu, Revive khi đã gục,
-  // thuốc chữa khi đang dính đúng trạng thái, Rare Candy khi chưa cấp 100
+  // thuốc chữa khi đang dính đúng trạng thái, Rare Candy và kẹo kinh nghiệm khi chưa cấp 100
   function canUseItemOn(id, mon) {
     const item = ITEMS[id];
     if (item.mega) return !mon.item && SPECIES[item.mega].megaFrom === mon.species;
@@ -289,8 +289,16 @@
     if (item.reviveRatio) return mon.fainted;
     if (item.cures) return item.cures.includes(mon.status);
     if (item.evolution) return !!mon.data.evolves && mon.data.evolves.item === id;
-    if (id === 'rare_candy') return mon.level < 100;
+    if (id === 'rare_candy' || item.xp) return mon.level < 100;
     return false;
+  }
+
+  // Kẹo cho XP (Rare Candy và Exp. Candy), theo thứ tự trong túi
+  const CANDY_IDS = Object.keys(ITEMS).filter(id => id === 'rare_candy' || ITEMS[id].xp);
+
+  // Chỉ số hiện tại của con mon { hp, atk, ... }, để so trước và sau khi lên cấp
+  function readStats(mon) {
+    return Object.fromEntries(Object.keys(STAT_NAMES).map(key => [key, statValue(mon, key)]));
   }
 
   function hpColor(p) { return p > 0.5 ? '#4cd964' : p > 0.2 ? '#ffcc00' : '#ff3b30'; }
@@ -934,7 +942,8 @@
       // mũi tên cho biết chỉ số nào được tính cách tăng/giảm
       const natureMark = (key) => key === nature.up ? ' <b class="nature-up">▲</b>' : key === nature.down ? ' <b class="nature-down">▼</b>' : '';
       const learnable = mon.learnableMoves().length;
-      const candies = s.items.rare_candy || 0;
+      const ownedCandies = CANDY_IDS.filter(id => s.items[id]);
+      const canFeed = mon.level < 100;
       // loài chưa gặp lần nào thì hiện bóng đen và ???, như Pokédex
       const known = id => id === mon.species || s.seen.includes(id) || s.caught.includes(id);
       const line = evolutionLine(mon.species);
@@ -960,10 +969,11 @@
           <div class="pd-stats">${stats.map(([key, value]) => `
             <span>${STAT_NAMES[key]}${natureMark(key)}</span>
             <span class="bar"><div style="width:${statRatio(mon, key) * 100}%; background:${STAT_COLORS[key]}"></div></span>
-            <b>${value}</b><small>IV ${mon.ivs[key]}/${PG.MAX_IV}</small>`).join('')}
-            <span class="pd-total">${PG.t('Total')}</span><span class="pd-total"></span><b class="pd-total">${stats.reduce((sum, [, value]) => sum + value, 0)}</b><span class="pd-total"></span>
+            <b>${value}</b><small>IV ${mon.ivs[key]} · EV ${mon.evs[key]}</small>`).join('')}
+            <span class="pd-total">${PG.t('Total')}</span><span class="pd-total"></span><b class="pd-total">${stats.reduce((sum, [, value]) => sum + value, 0)}</b><small class="pd-total">IV ${PG.ivPercent(mon.ivs)}%</small>
           </div>
           <p class="pd-note">${PG.t('Nature: {nature} ({effect})', { nature: `<b>${nature.name}</b>`, effect: natureEffect })}</p>
+          <p class="pd-note">${PG.t('Effort points (EV): {count}/{max}. Defeating Pokémon raises the stat they are best at; candy gives none.', { count: `<b>${PG.countEvs(mon.evs)}</b>`, max: PG.MAX_EV_TOTAL })}</p>
         </section>`;
       };
       const movePanel = (id) => {
@@ -996,13 +1006,13 @@
               <div class="bar"><div style="width:${hp * 100}%;background:${hpColor(hp)}"></div></div>
               <small>HP ${mon.hp}/${mon.maxHp}</small>
               <div class="bar xp"><div style="width:${mon.xpProgress() * 100}%"></div></div>
-              <small>XP ${mon.xp.toLocaleString()} · ${mon.level < 100 ? PG.t('{next} to Lv {level}', { next: mon.xpToNext().toLocaleString(), level: mon.level + 1 }) : PG.t('Max level')}</small>
+              <small>${mon.level < 100 ? `XP ${Math.floor(mon.xpProgress() * 100)}% · ${PG.t('{next} to Lv {level}', { next: mon.xpToNext().toLocaleString(), level: mon.level + 1 })}` : PG.t('Max level')}</small>
             </div>
             <div class="pd-candy">
               ${itemIcon('rare_candy')}
-              <span><b>${mon.level < 100 ? `Rare Candy ×1 → Lv ${mon.level + 1}` : PG.t('Max level')}</b><small>${PG.t('You have {count}', { count: candies })}</small></span>
-              <button class="btn sm primary" data-act="feed" ${candies && mon.level < 100 ? '' : 'disabled'}>${PG.t('Feed')}</button>
+              <span><b>${canFeed ? PG.t('Feed candy') : PG.t('Max level')}</b><small>${ownedCandies.length ? PG.t('Candy gives XP but no effort points.') : PG.t('No candy. Buy some at the Poké Mart.')}</small></span>
             </div>
+            ${ownedCandies.length ? `<div class="pd-candy-list">${ownedCandies.map(id => `<button class="btn sm" data-act="feed" data-id="${id}" title="${ITEMS[id].name}: ${ITEMS[id].desc}" ${canFeed ? '' : 'disabled'}>${itemIcon(id)} ×${s.items[id]}</button>`).join('')}</div>` : ''}
             <div class="pd-foot"><span>Pokédex <b>#${String(mon.data.dex).padStart(3, '0')}</b></span><span>${PG.t('Level')} <b>${mon.level}</b></span></div>
           </section>
           <section class="pd-panel pd-moves">
@@ -1025,7 +1035,6 @@
             </div>
             <div class="row">
               ${partyIdx > 0 ? `<button class="btn sm" data-act="lead">${PG.t('Make lead')}</button>` : ''}
-              ${mon.data.evolves && mon.data.evolves.level ? `<button class="btn sm ${mon.noEvolve ? '' : 'primary'}" data-act="evotoggle" title="${PG.t('Like holding an Everstone')}">${mon.noEvolve ? PG.t('Evolution: Off') : PG.t('Evolution: On')}</button>` : ''}
             </div>
           </section>
           ${moveId ? movePanel(moveId) : statsPanel()}
@@ -1064,17 +1073,13 @@
             if (moveId && b.classList.contains('pd-learn-row')) box.querySelector('.pd-side').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
             return;
           }
-          // Rare Candy: dùng đúng luồng lên cấp sẵn có (có thể học chiêu, tiến hoá), xong mở lại trang này
+          // kẹo: dùng đúng luồng lên cấp sẵn có (có thể học chiêu, tiến hoá), xong mở lại trang này
           case 'feed':
-            this.useItem(game, 'rare_candy', mon).then(() => { game.save(); this.updateWorldHud(game); reopen(); });
+            this.useItem(game, b.dataset.id, mon).then(() => { game.save(); this.updateWorldHud(game); reopen(); });
             return;
           case 'lead': this.setLead(game, s.party.indexOf(mon)); break;
           case 'give': this.giveItem(game, mon, b.dataset.id); break;
           case 'take': this.takeItem(game, mon); break;
-          case 'evotoggle':
-            mon.noEvolve = !mon.noEvolve;
-            this.toast(mon.noEvolve ? PG.t("{name} won't evolve.", { name: mon.name }) : PG.t('{name} can evolve again.', { name: mon.name }));
-            break;
         }
         game.save();
         this.updateWorldHud(game);
@@ -1143,6 +1148,10 @@
         this.closeModal();
         this.queueXp(mon, mon.xpToNext());
         await this.processXp(game, PG.t('{name} ate a Rare Candy!', { name: mon.name }));
+      } else if (item.xp) {
+        this.closeModal();
+        this.queueXp(mon, item.xp);
+        await this.processXp(game, PG.t('{name} ate the {item}!', { name: mon.name, item: item.name }));
       }
     },
 
@@ -1184,7 +1193,7 @@
           ${m.item ? `<span class="pc-item" title="${ITEMS[m.item].name}">${itemIcon(m.item)}</span>` : ''}
           ${portraitImg(m.species, m)}
           <b>${m.name}</b>${nameMarks(m)}
-          <small>Lv ${m.level} ${m.types.map(t => `<i class="tdot" style="background:${TYPES[t].color}" title="${TYPES[t].name}"></i>`).join('')}</small>
+          <small>Lv ${m.level} · IV ${PG.ivPercent(m.ivs)}% ${m.types.map(t => `<i class="tdot" style="background:${TYPES[t].color}" title="${TYPES[t].name}"></i>`).join('')}</small>
           <span class="bar"><span style="width:${hp * 100}%;background:${hpColor(hp)}"></span></span>
           <span class="pc-actions">
             <button class="btn xs" data-act="info" data-uid="${m.uid}">${PG.t('Info')}</button>
@@ -1766,29 +1775,40 @@
     },
 
     // ---------- XP, learning, evolution ----------
-    queueXp(mon, amount) { this.xpQueue.push({ mon, amount }); },
+    // effort: điểm nỗ lực từ đối thủ vừa hạ (chỉ có khi chiến đấu; kẹo không cho)
+    queueXp(mon, amount, effort) { this.xpQueue.push({ mon, amount, effort }); },
 
-    // Applies queued XP, shows the results screen, then walks through move-learning and evolution prompts.
+    // Applies queued XP and effort points, shows the results screen, then walks through move-learning and evolution.
     async processXp(game, headline, money) {
       const merged = new Map();
-      for (const { mon, amount } of this.xpQueue) merged.set(mon, (merged.get(mon) || 0) + amount);
+      for (const { mon, amount, effort } of this.xpQueue) {
+        const entry = merged.get(mon) || { amount: 0, efforts: [] };
+        entry.amount += amount;
+        if (effort) entry.efforts.push(effort);
+        merged.set(mon, entry);
+      }
       this.xpQueue = [];
       if (!merged.size) { if (money) this.toast(PG.t('You got ₽{money}!', { money })); game.save(); return; }
       const results = [];
-      for (const [mon, amount] of merged) {
+      for (const [mon, { amount, efforts }] of merged) {
         const from = mon.level + mon.xpProgress();
+        const statsBefore = readStats(mon);
+        for (const effort of efforts) mon.gainEffort(effort);
         const events = mon.gainXp(amount);
-        results.push({ mon, amount, from, to: mon.level + mon.xpProgress(), events });
+        const statsAfter = readStats(mon);
+        const statGains = Object.keys(statsAfter).map(key => [key, statsAfter[key] - statsBefore[key]]).filter(([, gain]) => gain > 0);
+        results.push({ mon, amount, from, to: mon.level + mon.xpProgress(), events, statGains });
       }
       await this.showXpResults(results, headline || PG.t('Battle results'), money);
       for (const { mon, events } of results) {
         for (const ev of events) {
           if (ev.type === 'level') PG.Audio.sfx('levelUp');
           else if (ev.type === 'learn') await this.offerMove(mon, ev.move);
-          else if (ev.type === 'evolve') {
-            const ok = await this.confirmEvolve(mon, ev.into);
-            if (ok) await this.evolveMon(game, mon);
-          }
+        }
+        // Tiến hoá theo cấp là bắt buộc, không hỏi; lặp để đi hết dòng nhiều bước khi lên nhiều cấp một lúc
+        while (mon.canEvolveByLevel()) {
+          await this.message(PG.t('What? {name} is evolving!', { name: mon.name }), mon.species);
+          await this.evolveMon(game, mon);
         }
       }
       game.save();
@@ -1806,7 +1826,8 @@
               <div class="xp-info">
                 <div class="xp-head"><b>${r.mon.name}</b>${r.mon.item === 'exp_share' ? `<span class="share-tag">${itemIcon('exp_share')} Exp. Share</span>` : ''}<span class="lv">Lv ${Math.floor(r.from)}</span><span class="gain">+${r.amount.toLocaleString()} XP</span></div>
                 <div class="bar xp big"><div></div></div>
-                <div class="xp-foot"><span class="lvup"></span><small>${PG.t('{xp} XP to Lv {level}', { xp: r.mon.xpToNext().toLocaleString(), level: r.mon.level + 1 })}</small></div>
+                <div class="xp-foot"><span class="lvup"></span><small>${r.mon.level < 100 ? PG.t('{xp} XP to Lv {level}', { xp: r.mon.xpToNext().toLocaleString(), level: r.mon.level + 1 }) : PG.t('Max level')}</small></div>
+                ${r.statGains.length ? `<div class="xp-stats">${r.statGains.map(([key, gain]) => `<span style="--c:${STAT_COLORS[key]}">${STAT_NAMES[key]} +${gain}</span>`).join('')}</div>` : ''}
                 <div class="xp-moves">${r.events.filter(e => e.type === 'learn').map(e => `<span class="new-move">★ ${PG.t('New move: {move}', { move: MOVES[e.move].name })}</span>`).join('')}
                   ${(() => { const n = r.mon.upcomingMoves()[0]; return n ? `<small class="muted">${PG.t('Next move: {move} at Lv {level}', { move: `<b>${MOVES[n.move].name}</b>`, level: n.level })}</small>` : ''; })()}</div>
               </div>

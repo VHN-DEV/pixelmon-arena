@@ -44,11 +44,12 @@ export function sanitizeTradedMon(raw, tables) {
     moves: moves.slice(0, tables.maxMoves),
     item: heldItem,
     shiny: data.shiny === true,
-    noEvolve: data.noEvolve === true,
     // không hợp lệ thì để trống: Pokemon tự tung lại giới tính, tính cách, IV như với save cũ
     gender: GENDERS.includes(data.gender) ? data.gender : undefined,
     nature: typeof data.nature === 'string' ? data.nature : undefined,
     ivs: isPlainObject(data.ivs) ? data.ivs : undefined,
+    // điểm nỗ lực là công luyện của Pokémon nên đi theo nó; Pokemon tự cắt về giới hạn hợp lệ (growth-rules.js, createEvs)
+    evs: isPlainObject(data.evs) ? data.evs : undefined,
   };
 }
 

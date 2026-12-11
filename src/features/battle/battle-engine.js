@@ -857,10 +857,12 @@
       const fought = [...this.participants];
       if (!fought.length) return;
       const each = Math.max(1, Math.floor(total / fought.length));
-      for (const m of fought) this.opts.ui.queueXp(m, each);
+      // điểm nỗ lực không chia: mỗi con được trọn phần như game gốc, nên lên cấp nhờ chiến đấu tăng chỉ số nhiều hơn nhờ kẹo
+      const effort = defeated.effortYield();
+      for (const m of fought) this.opts.ui.queueXp(m, each, effort);
       // Exp. Share holders anywhere in the party get the same share without fighting.
       for (const m of this.opts.fullParty || this.party) {
-        if (m.item === 'exp_share' && !m.fainted && !fought.includes(m)) this.opts.ui.queueXp(m, each);
+        if (m.item === 'exp_share' && !m.fainted && !fought.includes(m)) this.opts.ui.queueXp(m, each, effort);
       }
       if (!this.player.mon.fainted) this.floatText(this.player.x, this.player.y - 80, PG.t('+{amount} XP', { amount: each }), '#7cc4ff');
     }

@@ -1,7 +1,15 @@
 // Open world: procedural tile map, towns, gyms, roaming wild Pokemon, player movement.
+import { findWildLevelBand, findWildLevelRange, rollWildLevel } from '../pokemon/growth-rules.js';
+
 (function () {
   const { CONFIG, SPECIES } = PG;
   const T = CONFIG.TILE;
+
+  // Khoảng cấp loài này gặp được ngoài tự nhiên theo dạng tiến hoá của nó (growth-rules.js)
+  function wildLevelBand(speciesId) {
+    const evolution = SPECIES[speciesId].evolves;
+    return findWildLevelBand(PG.EVOLUTION_STAGES[speciesId], evolution && evolution.level);
+  }
 
   const TILE = {
     WATER: 0, SAND: 1, GRASS: 2, TALL: 3, TREE: 4, ROCK: 5, BOULDER: 6,
@@ -292,13 +300,16 @@
       return false;
     }
 
-    pickWildSpecies(biome, level) {
+    // Loài gặp được ở vùng cấp zoneLevel: đúng sinh cảnh, vùng đủ cấp minLv của loài, và khoảng cấp theo dạng tiến hoá của loài
+    // chạm khoảng cấp của vùng. Huyền thoại không theo dạng tiến hoá: luôn ở Lv 95-100 (makeWild).
+    pickWildSpecies(biome, zoneLevel) {
       let b = biome;
       if (b === 'sand' && this.spawnRng() < 0.5) b = 'water';
       if (b === 'town') return null;
       const pool = [];
       for (const [id, s] of Object.entries(SPECIES)) {
-        if (!s.habitat.includes(b) || (s.minLv || 1) > level) continue;
+        if (!s.habitat.includes(b) || (s.minLv || 1) > zoneLevel) continue;
+        if (!s.legendary && !findWildLevelRange(zoneLevel, wildLevelBand(id))) continue;
         pool.push({ id, w: s.legendary ? 0.004 : s.rare ? 0.12 : 1 }); // legendaries: roughly 1 in a few hundred spawns
       }
       if (!pool.length) return null;
@@ -306,20 +317,19 @@
       let r = this.spawnRng() * total;
       let id = pool[pool.length - 1].id;
       for (const p of pool) { r -= p.w; if (r <= 0) { id = p.id; break; } }
-      // Evolve if the wild level is past the evolution level.
-      while (SPECIES[id].evolves && level >= SPECIES[id].evolves.level) id = SPECIES[id].evolves.into;
       return id;
     }
 
     // biome: override the tile's biome (e.g. 'ocean' while swimming).
     makeWild(tx, ty, biome) {
       biome = biome || this.biome[this.idx(tx, ty)];
-      const level = Math.max(2, this.zoneLevel(tx, ty) + Math.floor(this.spawnRng() * 5) - 2);
-      const id = this.pickWildSpecies(biome, level);
+      const zoneLevel = this.zoneLevel(tx, ty);
+      const id = this.pickWildSpecies(biome, zoneLevel);
       if (!id) return null;
       // legendaries are always formidable, wherever they turn up: Lv 95-100
       const [lo, hi] = CONFIG.LEGENDARY_LEVEL;
-      return new PG.Pokemon(id, SPECIES[id].legendary ? lo + Math.floor(this.spawnRng() * (hi - lo + 1)) : level);
+      const level = SPECIES[id].legendary ? lo + Math.floor(this.spawnRng() * (hi - lo + 1)) : rollWildLevel(zoneLevel, wildLevelBand(id), this.spawnRng);
+      return new PG.Pokemon(id, level);
     }
 
     spawnRoamers() {

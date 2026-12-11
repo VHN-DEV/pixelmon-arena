@@ -5,6 +5,8 @@
 //   - pokeapi/<tên>.png: toàn bộ icon pixel của PokeAPI/sprites (sprites/items ở commit d7b009d, bỏ ảnh vẽ mịn lớn hơn 64 px);
 //     game chỉ chép những món Showdown không có (thuốc, Rare Candy, Exp. Share, Bicycle), chép nguyên;
 //     thêm vài vật phẩm chìa khoá chỉ dùng làm icon giao diện (bản đồ, túi, Pokédex, lưu, âm thanh, rời nhà)
+//   - pokeapi-art/<tên>.png: ảnh vẽ mịn của PokeAPI/sprites (sprites/items ở nhánh master) cho món bản pixel không có (Linking Cord, Peat Block),
+//     thu nhỏ vừa ô 30×30 như ảnh Pokémon GO
 //   - pogo/<tên>.png: ảnh vẽ mịn của Pokémon GO (PokeMiners/pogo_assets, Images/Items) cho món game gốc không có,
 //     thu nhỏ vừa ô 30×30; bản lớn của các lồng ấp nằm ở public/assets/eggs cho màn Trứng
 // Chạy từ thư mục gốc: node tools/import-item-icons.mjs
@@ -28,6 +30,8 @@ const SHEET_ICONS = {
   level_ball: 246, lure_ball: 264, fast_ball: 137,
   oran_berry: 319, sitrus_berry: 448, pecha_berry: 333, rawst_berry: 381, aspear_berry: 13, lum_berry: 262,
   thunder_stone: 492,
+  // vật phẩm tiến hoá (src/data/pokemon/evolution-data.js)
+  metal_coat: 286, protector: 367, electirizer: 119, razor_claw: 382, prism_scale: 365, metal_alloy: 761,
 };
 // id vật phẩm trong game -> tên file PokeAPI
 const POKEAPI_ICONS = {
@@ -45,6 +49,13 @@ const POKEAPI_ICONS = {
 };
 // id vật phẩm trong game -> tên file trong pogo/
 const POGO_ICONS = { egg_incubator: 'egg-incubator', super_incubator: 'super-incubator', timed_incubator: 'timed-incubator' };
+// id vật phẩm trong game -> ảnh lớn hơn ô icon (đường dẫn trong item-icons-source/), thu nhỏ như ảnh Pokémon GO:
+// Exp. Candy của PokeAPI vẽ ở cỡ 64×64; Linking Cord, Peat Block chỉ có ảnh vẽ mịn
+const SHRUNK_ICONS = {
+  exp_candy_xs: 'pokeapi/exp-candy-xs', exp_candy_s: 'pokeapi/exp-candy-s', exp_candy_m: 'pokeapi/exp-candy-m',
+  exp_candy_l: 'pokeapi/exp-candy-l', exp_candy_xl: 'pokeapi/exp-candy-xl',
+  linking_cord: 'pokeapi-art/linking-cord', peat_block: 'pokeapi-art/peat-block',
+};
 
 // Thu ảnh lớn về ô ICON_SIZE giữ tỉ lệ, đặt giữa ô: mỗi điểm ảnh mới là trung bình vùng ảnh gốc nó phủ,
 // màu tính theo độ đục để viền trong suốt không làm tối mép hình
@@ -94,5 +105,8 @@ for (const [id, name] of Object.entries(POKEAPI_ICONS)) {
 for (const [id, name] of Object.entries(POGO_ICONS)) {
   writePng(path.join(OUTPUT_DIR, id + '.png'), ICON_SIZE, ICON_SIZE, shrinkToIcon(readPng(path.join(SOURCE_DIR, 'pogo', name + '.png'))));
 }
-const iconCount = Object.keys(SHEET_ICONS).length + Object.keys(POKEAPI_ICONS).length + Object.keys(POGO_ICONS).length;
+for (const [id, source] of Object.entries(SHRUNK_ICONS)) {
+  writePng(path.join(OUTPUT_DIR, id + '.png'), ICON_SIZE, ICON_SIZE, shrinkToIcon(readPng(path.join(SOURCE_DIR, source + '.png'))));
+}
+const iconCount = Object.keys(SHEET_ICONS).length + Object.keys(POKEAPI_ICONS).length + Object.keys(POGO_ICONS).length + Object.keys(SHRUNK_ICONS).length;
 console.log(`${iconCount} icons -> ${path.relative(ROOT, OUTPUT_DIR)}`);

@@ -17,13 +17,13 @@ const tables = {
 const validMon = {
   uid: 'p123', species: 'pikachu', level: 12, xp: 999999, hp: -5, moves: ['spark', 'quick_attack'],
   nickname: '<img onerror=alert(1)>', item: 'oran_berry', shiny: true, gender: 'female', nature: 'timid',
-  ivs: { hp: 31 }, status: 'burn', noEvolve: true,
+  ivs: { hp: 31 }, evs: { atk: 252 }, status: 'burn',
 };
 
 test('keeps the valid fields and drops uid, nickname, hp, xp and status', () => {
   assert.deepEqual(sanitizeTradedMon(validMon, tables), {
     species: 'pikachu', level: 12, moves: ['spark', 'quick_attack'], item: 'oran_berry',
-    shiny: true, noEvolve: true, gender: 'female', nature: 'timid', ivs: { hp: 31 },
+    shiny: true, gender: 'female', nature: 'timid', ivs: { hp: 31 }, evs: { atk: 252 },
   });
 });
 

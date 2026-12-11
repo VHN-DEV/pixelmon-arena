@@ -69,6 +69,12 @@ PG.ITEMS = {
   burn_heal:    { name: 'Burn Heal',    pocket: 'medicine', price: 300,  use: true, cures: ['burn'],   desc: PG.t('Heals one Pokémon of a burn.') },
   full_heal:    { name: 'Full Heal',    pocket: 'medicine', price: 600,  use: true, cures: ['poison', 'burn', 'freeze'], desc: PG.t('Cures one Pokémon of any status problem.') },
   rare_candy: { name: 'Rare Candy', pocket: 'medicine', price: 1200, use: true, desc: PG.t('Instantly raises a Pokémon by one level.') },
+  // Kẹo kinh nghiệm: xp là số XP cho. Lên cấp bằng kẹo không có điểm nỗ lực như khi chiến đấu (growth-rules.js)
+  exp_candy_xs: { name: 'Exp. Candy XS', pocket: 'medicine', price: 100,   use: true, xp: 100,   desc: PG.t('Gives a Pokémon {xp} XP.', { xp: 100 }) },
+  exp_candy_s:  { name: 'Exp. Candy S',  pocket: 'medicine', price: 600,   use: true, xp: 800,   desc: PG.t('Gives a Pokémon {xp} XP.', { xp: 800 }) },
+  exp_candy_m:  { name: 'Exp. Candy M',  pocket: 'medicine', price: 2000,  use: true, xp: 3000,  desc: PG.t('Gives a Pokémon {xp} XP.', { xp: 3000 }) },
+  exp_candy_l:  { name: 'Exp. Candy L',  pocket: 'medicine', price: 6000,  use: true, xp: 10000, desc: PG.t('Gives a Pokémon {xp} XP.', { xp: 10000 }) },
+  exp_candy_xl: { name: 'Exp. Candy XL', pocket: 'medicine', price: 15000, use: true, xp: 30000, desc: PG.t('Gives a Pokémon {xp} XP.', { xp: 30000 }) },
   // Quả mọng: Pokémon cầm và tự ăn trong trận khi máu còn một nửa (battle-engine.js, eatBerry). berry.healHp: máu hồi; berry.healRatio: phần máu tối đa;
   // berry.cures: trạng thái chữa được, ăn ngay khi dính
   oran_berry:   { name: 'Oran Berry',   pocket: 'berries', price: 150, hold: true, berry: { healHp: 10 },     desc: PG.t('Hold it: eaten in battle when HP falls to half, restoring 10 HP.') },
@@ -77,8 +83,17 @@ PG.ITEMS = {
   rawst_berry:  { name: 'Rawst Berry',  pocket: 'berries', price: 200, hold: true, berry: { cures: ['burn'] },   desc: PG.t('Hold it: eaten in battle as soon as its holder is burned, healing the burn.') },
   aspear_berry: { name: 'Aspear Berry', pocket: 'berries', price: 200, hold: true, berry: { cures: ['freeze'] }, desc: PG.t('Hold it: eaten in battle as soon as its holder is frozen, thawing it out.') },
   lum_berry:    { name: 'Lum Berry',    pocket: 'berries', price: 800, hold: true, berry: { cures: ['poison', 'burn', 'freeze'] }, desc: PG.t('Hold it: eaten in battle to cure any status problem at once.') },
-  // Đá tiến hoá: dùng từ túi cho loài có evolves.item là viên đá này (roster.js, sinh bởi tools/import-pbranked.mjs)
+  // Vật phẩm tiến hoá: dùng từ túi cho loài có evolves.item là món này (src/data/pokemon/evolution-data.js).
+  // Loài tiến hoá khi trao đổi trong game gốc thì dùng món đó từ túi; không cần món gì thì dùng Linking Cord như Legends: Arceus.
   thunder_stone: { name: 'Thunder Stone', pocket: 'items', price: 3000, use: true, evolution: true, desc: PG.t('A peculiar stone that makes certain Pokémon evolve, like Pikachu into Raichu.') },
+  linking_cord:  { name: 'Linking Cord',  pocket: 'items', price: 3000, use: true, evolution: true, desc: PG.t('A cord that makes Pokémon that evolve by trading evolve, like Machoke into Machamp.') },
+  metal_coat:    { name: 'Metal Coat',    pocket: 'items', price: 3000, use: true, evolution: true, desc: PG.t('A special metallic film that makes certain Pokémon evolve, like Onix into Steelix.') },
+  protector:     { name: 'Protector',     pocket: 'items', price: 3000, use: true, evolution: true, desc: PG.t('A heavy protective item that makes Rhydon evolve into Rhyperior.') },
+  electirizer:   { name: 'Electirizer',   pocket: 'items', price: 3000, use: true, evolution: true, desc: PG.t('A box packed with electric energy that makes Electabuzz evolve into Electivire.') },
+  razor_claw:    { name: 'Razor Claw',    pocket: 'items', price: 3000, use: true, evolution: true, desc: PG.t('A sharply hooked claw that makes Sneasel evolve into Weavile.') },
+  prism_scale:   { name: 'Prism Scale',   pocket: 'items', price: 3000, use: true, evolution: true, desc: PG.t('A mysterious rainbow scale that makes Feebas evolve into Milotic.') },
+  peat_block:    { name: 'Peat Block',    pocket: 'items', price: 3000, use: true, evolution: true, desc: PG.t('A block of muddy material that makes Ursaring evolve into Ursaluna.') },
+  metal_alloy:   { name: 'Metal Alloy',   pocket: 'items', price: 3000, use: true, evolution: true, desc: PG.t('A peculiar metal that makes Duraludon evolve into Archaludon.') },
   exp_share:  { name: 'Exp. Share', pocket: 'items', price: 1500, hold: true,
     desc: PG.t('Give it to a Pokémon. It earns full XP from every battle you win, even if it never fought.') },
   bicycle:    { name: 'Bicycle',    pocket: 'key', price: 5000, key: true, desc: PG.t('Ride across the world much faster. Press C or tap 🚲 to get on and off.') },

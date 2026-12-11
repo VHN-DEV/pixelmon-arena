@@ -1,0 +1,77 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  STAT_KEYS, MAX_EV_PER_STAT, MAX_EV_TOTAL, createEvs, countEvs, addEffort, calculateEffortYield, calculateStat, calculateHp,
+  calculateIvPercent, findWildLevelBand, findWildLevelRange, rollWildLevel, WILD_LEVEL_SPREAD,
+} from './growth-rules.js';
+
+const zeroEvs = () => createEvs();
+
+test('saved effort points are cleaned: whole numbers 0..252, at most 510 in all', () => {
+  assert.deepEqual(createEvs(), { hp: 0, atk: 0, def: 0, spAtk: 0, spDef: 0, spd: 0 });
+  assert.deepEqual(createEvs({ hp: -5, atk: 1.5, def: '9', spAtk: 999 }), { hp: 0, atk: 0, def: 0, spAtk: 252, spDef: 0, spd: 0 });
+  const tooMany = createEvs({ hp: 252, atk: 252, def: 252 });
+  assert.equal(countEvs(tooMany), MAX_EV_TOTAL);
+  assert.equal(tooMany.def, MAX_EV_TOTAL - 2 * MAX_EV_PER_STAT);
+});
+
+test('effort points stop at 252 per stat and 510 in all', () => {
+  let evs = zeroEvs();
+  for (let i = 0; i < 200; i++) evs = addEffort(evs, { atk: 3 });
+  assert.equal(evs.atk, MAX_EV_PER_STAT);
+  for (let i = 0; i < 200; i++) evs = addEffort(evs, { spd: 3, hp: 2 });
+  assert.equal(countEvs(evs), MAX_EV_TOTAL);
+  for (const stat of STAT_KEYS) assert.ok(evs[stat] <= MAX_EV_PER_STAT);
+  const before = { ...evs };
+  addEffort(evs, { def: 3 });
+  assert.deepEqual(evs, before, 'addEffort returns a new object');
+});
+
+test('a defeated species gives effort to its best base stat, stronger species give more', () => {
+  const machamp = { hp: 90, atk: 130, def: 80, spAtk: 65, spDef: 85, spd: 55 };
+  const magikarp = { hp: 20, atk: 10, def: 55, spAtk: 15, spDef: 20, spd: 80 };
+  const ampharosLike = { hp: 60, atk: 60, def: 60, spAtk: 80, spDef: 70, spd: 70 };
+  assert.deepEqual(calculateEffortYield(machamp), { atk: 3 });
+  assert.deepEqual(calculateEffortYield(magikarp), { spd: 1 });
+  assert.deepEqual(calculateEffortYield(ampharosLike), { spAtk: 2 });
+  assert.deepEqual(calculateEffortYield({ hp: 50, atk: 50, def: 50, spAtk: 50, spDef: 50, spd: 50 }), { hp: 1 });
+});
+
+test('effort points raise stats like the original games (4 points = 1 stat at Lv 100)', () => {
+  assert.equal(calculateStat(100, 100, 31, 0), 236);
+  assert.equal(calculateStat(100, 100, 31, 252), 299);
+  assert.equal(calculateHp(100, 100, 31, 252), 404);
+  assert.equal(calculateStat(100, 50, 31), calculateStat(100, 50, 31, 0));
+  // cùng cấp, con có điểm nỗ lực (luyện bằng chiến đấu) mạnh hơn con lên cấp bằng kẹo
+  assert.ok(calculateStat(80, 30, 15, 120) > calculateStat(80, 30, 15, 0));
+});
+
+test('IV percent compares a Pokémon with a perfect one', () => {
+  assert.equal(calculateIvPercent({ hp: 31, atk: 31, def: 31, spAtk: 31, spDef: 31, spd: 31 }), 100);
+  assert.equal(calculateIvPercent({ hp: 0, atk: 0, def: 0, spAtk: 0, spDef: 0, spd: 0 }), 0);
+  assert.equal(calculateIvPercent({ hp: 31, atk: 31, def: 31, spAtk: 0, spDef: 0, spd: 0 }), 50);
+});
+
+test('wild level bands follow the evolution stage', () => {
+  assert.deepEqual(findWildLevelBand(1), [2, 33]);
+  assert.deepEqual(findWildLevelBand(2), [33, 55]);
+  assert.deepEqual(findWildLevelBand(3), [55, 100]);
+  assert.deepEqual(findWildLevelBand(0), [2, 100], 'species that never evolve appear at any level');
+  // tự tiến hoá ở Lv 30 thì ngoài tự nhiên không gặp dạng này từ Lv 30
+  assert.deepEqual(findWildLevelBand(1, 30), [2, 29]);
+  assert.deepEqual(findWildLevelBand(2, 55), [33, 54]);
+});
+
+test('a species only appears in areas whose levels reach its band', () => {
+  assert.equal(findWildLevelRange(10, [55, 100]), null);
+  assert.deepEqual(findWildLevelRange(10, [2, 29]), [10 - WILD_LEVEL_SPREAD, 10 + WILD_LEVEL_SPREAD]);
+  assert.deepEqual(findWildLevelRange(31, [33, 54]), [33, 35]);
+  assert.deepEqual(findWildLevelRange(3, [2, 100]), [2, 7]);
+  for (let run = 0; run < 100; run++) {
+    const level = rollWildLevel(31, [33, 54], Math.random);
+    assert.ok(level >= 33 && level <= 35);
+  }
+  assert.equal(rollWildLevel(10, [55, 100], Math.random), null);
+  assert.equal(rollWildLevel(20, [2, 100], () => 0), 20 - WILD_LEVEL_SPREAD);
+  assert.equal(rollWildLevel(20, [2, 100], () => 0.999), 20 + WILD_LEVEL_SPREAD);
+});
