@@ -14,6 +14,7 @@ import "../data/pokemon/roster.js";
 import "../data/regions/johto.js";
 import "../data/pokemon/learnsets.js";
 import "../data/trainers.js";
+import "../data/arenas/pbranked-arena-props.js";
 
 // 4. Pokemon system
 import "../features/pokemon/pokemon.js";

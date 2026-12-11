@@ -51,6 +51,7 @@
     white: ramp([[0, '#ffffff', 1], [1, '#ffffff', 0]]),
     aura: ramp([[0, '#ffffff', 0.9], [0.5, '#cfe6ff', 0.6], [1, '#6aa8ff', 0]]),
     rock: ramp([[0, '#8a7656', 1], [0.8, '#6d5b41', 1], [1, '#4d3f2c', 0]]),
+    wood: ramp([[0, '#d9a86a', 1], [0.8, '#9a6a3a', 1], [1, '#5a3a1e', 0]]),
     elec: ramp([[0, '#ffffff', 1], [0.3, '#fff7a0', 1], [0.7, '#ffd81f', 0.9], [1, '#e89a00', 0]]),
     psy: ramp([[0, '#ffffff', 1], [0.3, '#ffc8f0', 1], [0.7, '#f070c8', 0.85], [1, '#a03090', 0]]),
     ghost: ramp([[0, '#e8d8ff', 1], [0.3, '#9a70e0', 1], [0.7, '#4a2a8a', 0.9], [1, '#1a0a30', 0]]),
@@ -803,8 +804,8 @@
       } else if (kind === 'leaf') {
         for (let i = 0; i < 12 * s; i++) { const a = dir(1.5), v = random.range(1, 3.2); this.add({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, drag: 0.06, life: random.int(20, 34), size: random.range(2, 3), stops: PALETTES.leaf, shape: 'shard', rot: a, vrot: random.range(-0.4, 0.4), add: false }); }
         this.light(x, y, 24 * s, [160, 255, 100], 0.45, 8);
-      } else if (kind === 'rock') {
-        for (let i = 0; i < 16 * s; i++) { const a = dir(1.5), v = random.range(1.2, 3.6) * s; this.add({ x, y, z: 4, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.7, vz: random.range(1.5, 4), grav: 0.22, bounce: 0.3, life: random.int(26, 44), size: random.range(1.5, 3), stops: PALETTES.rock, shape: 'px', add: false }); }
+      } else if (kind === 'rock' || kind === 'wood') {   // wood: dằm gỗ của thùng gỗ
+        for (let i = 0; i < 16 * s; i++) { const a = dir(1.5), v = random.range(1.2, 3.6) * s; this.add({ x, y, z: 4, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.7, vz: random.range(1.5, 4), grav: 0.22, bounce: 0.3, life: random.int(26, 44), size: random.range(1.5, 3), stops: PALETTES[kind], shape: 'px', add: false }); }
         for (let i = 0; i < 5; i++) this.add({ x: x + random.range(-5, 5), y: y + random.range(-5, 5), vx: random.range(-0.5, 0.5), vy: -random.range(0.1, 0.5), life: random.int(24, 36), size: 3, size1: 8, stops: PALETTES.dust, shape: 'pxball', add: false });
         this.add({ x, y, life: 8, size: 6 * s, size1: 1, stops: PALETTES.white, shape: 'star', rot: random.range(0, 1) });
         this.light(x, y, 26 * s, [255, 230, 190], 0.6, 6);
@@ -860,18 +861,18 @@
     leaves(x, y) {
       for (let i = 0; i < 2; i++) this.add({ x: x / SPRITE_SCALE + random.range(-3, 3), y: y / SPRITE_SCALE, z: 2, vx: random.range(-0.6, 0.6), vz: random.range(0.6, 1.4), grav: 0.08, life: random.int(18, 30), size: random.range(1.5, 2.5), stops: PALETTES.leaf, shape: 'shard', rot: random.range(0, TAU), vrot: random.range(-0.3, 0.3), add: false });
     },
-    // đòn trúng vật cản rắn: đá vụn văng ra tại điểm chạm
-    obstacleHit(o, x, y) { this.hitAt('rock', x / SPRITE_SCALE, y / SPRITE_SCALE, 0.7); },
-    // vật cản vỡ tung: mảnh vụn, bụi, rung màn hình, để lại hố và đá vụn trên nền (giữ đến hết trận)
+    // đòn trúng vật cản rắn: đá vụn (hoặc dằm gỗ) văng ra tại điểm chạm
+    obstacleHit(o, x, y) { this.hitAt(o.kind === 'crate' ? 'wood' : 'rock', x / SPRITE_SCALE, y / SPRITE_SCALE, 0.7); },
+    // vật cản vỡ tung: mảnh vụn, bụi, rung màn hình, để lại hố (đá) và mảnh vụn trên nền (giữ đến hết trận)
     obstacleBreak(o) {
-      const x = o.x / SPRITE_SCALE, y = o.y / SPRITE_SCALE, r = o.r / SPRITE_SCALE;
-      this.hitAt('rock', x, y - r * 0.4, 1.8);
+      const x = o.x / SPRITE_SCALE, y = o.y / SPRITE_SCALE, r = o.r / SPRITE_SCALE, wood = o.kind === 'crate';
+      this.hitAt(wood ? 'wood' : 'rock', x, y - r * 0.4, 1.8);
       for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; this.dustAt(x + Math.cos(a) * r, y + Math.sin(a) * r * 0.5, 3, 1.4); }
       if (this.marks) {
-        this.marks.crater(x, y, r * 0.8);
-        for (let i = 0; i < 10; i++) this.marks.blob(x + random.range(-r, r), y + random.range(-r, r) * 0.5, random.int(1, 3), [128, 116, 98], 0.95, 0.7);
+        if (!wood) this.marks.crater(x, y, r * 0.8);
+        for (let i = 0; i < 10; i++) this.marks.blob(x + random.range(-r, r), y + random.range(-r, r) * 0.5, random.int(1, 3), wood ? [150, 104, 60] : [128, 116, 98], 0.95, 0.7);
       }
-      this.shake(7);
+      this.shake(wood ? 4 : 7);
     },
     // ---------- vật lý môi trường (nhận đơn vị màn hình) ----------
     // điểm ngẫu nhiên bên trong vùng tròn của địa hình, đổi sang đơn vị pbranked

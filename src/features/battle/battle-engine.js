@@ -63,13 +63,16 @@
     return () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   }
 
-  // Vật cản rắn (đá tảng) chặn đường đi, đạn, đòn cận chiến và đòn vùng; nhận đủ sát thương thì vỡ.
-  const SOLID_KINDS = ['rock'];
-  const isSolid = (o) => SOLID_KINDS.includes(o.kind);
-  const ROCK_HP_PER_RADIUS = 4;            // máu đá = bán kính × 4 (đá 26-42 px có khoảng 100-170 máu)
-  const ROCK_MIN_POWER = 60;               // chiêu yếu hơn chỉ làm bụi bay, không sứt mẻ đá
-  const ROCK_BREAKER_TYPES = ['fighting', 'ground'];
-  const ROCK_BREAKER_MULT = 2;             // hệ Giác đấu / Đất phá đá nhanh gấp đôi, kể cả chiêu yếu
+  // Vật cản rắn (đá tảng, thùng gỗ) chặn đường đi, đạn, đòn cận chiến và đòn vùng; nhận đủ sát thương thì vỡ.
+  // hpPerRadius: máu = bán kính × hệ số (đá 26-42 px có khoảng 100-170 máu, thùng gỗ ~15 px khoảng 75 máu);
+  // minPower: chiêu yếu hơn chỉ làm bụi bay, không sứt mẻ; weakTo: hệ phá nhanh gấp WEAKNESS_MULT lần, kể cả chiêu yếu.
+  const OBSTACLE_RULES = {
+    rock: { hpPerRadius: 4, minPower: 60, weakTo: ['fighting', 'ground'] },
+    crate: { hpPerRadius: 5, minPower: 0, weakTo: ['fire', 'fighting'] },
+  };
+  const isSolid = (o) => !!OBSTACLE_RULES[o.kind];
+  const WEAKNESS_MULT = 2;
+  const HEAVY_POWER = 60;                  // chiêu từ mức này trở lên đủ mạnh để đập vỡ mặt băng
   const SOLID_BLOCK_SHRINK = 0.85;         // đòn sượt qua mép đá vẫn lọt qua
   const OBSTACLE_SHAKE_TIME = 0.25;        // đá rung lên khi trúng đòn
   const OBSTACLE_CRACK_LINES = 5;          // số vết nứt khi đá sắp vỡ
@@ -110,6 +113,31 @@
     ctx.closePath();
   }
 
+  // Vật thể vẽ sẵn của sàn pbranked (src/data/arenas/pbranked-arena-props.js) thành vật cản thật. Sàn có đá / thùng gỗ
+  // riêng thì bỏ đá ngẫu nhiên của chặng đấu; vật cản ngẫu nhiên đè lên vật thể của sàn cũng bị bỏ.
+  function withArenaProps(arenaKey, obstacles) {
+    const props = (PG.PBRANKED_ARENA_PROPS[arenaKey] || []).map((p) => {
+      const hp = isSolid(p) ? p.r * OBSTACLE_RULES[p.kind].hpPerRadius : 0;
+      return Object.assign({}, p, { seed: Math.random() * 10, hp, maxHp: hp, hitT: 0, wobble: null });
+    });
+    if (!props.length) return obstacles;
+    const arenaHasSolids = props.some(isSolid);
+    const kept = obstacles.filter((o) => !(arenaHasSolids && isSolid(o)) && !props.some((p) => Math.hypot(p.x - o.x, p.y - o.y) < p.r + o.r));
+    return [...kept, ...props];
+  }
+
+  // Ảnh vật thể sàn pbranked, tải một lần; vẽ chân vật thể tại (o.x, o.y), giữ nét pixel khi phóng to.
+  const propImages = {};
+  function drawPropSprite(ctx, sprite, o) {
+    if (!propImages[sprite.src]) { propImages[sprite.src] = new Image(); propImages[sprite.src].src = sprite.src; }
+    const img = propImages[sprite.src];
+    if (!img.complete || !img.naturalWidth) return;   // chưa tải xong thì khung sau mới vẽ
+    const smoothing = ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(img, o.x - sprite.ox, o.y - sprite.oy, sprite.w, sprite.h);
+    ctx.imageSmoothingEnabled = smoothing;
+  }
+
   // Place terrain features for a tournament stage, keeping both start spots and the middle lane clear.
   function makeObstacles(kinds, count, existing = []) {
     const out = [];
@@ -123,7 +151,7 @@
         const x = 90 + Math.random() * (ARENA_W - 180), y = 80 + Math.random() * (ARENA_H - 150);
         if (clear.some(([cx, cy]) => Math.hypot(cx - x, cy - y) < r + 90)) continue;
         if ([...existing, ...out].some(o => Math.hypot(o.x - x, o.y - y) < o.r + r + (kind === 'rock' || o.kind === 'rock' ? 50 : 10))) continue;
-        const hp = kind === 'rock' ? r * ROCK_HP_PER_RADIUS : 0;
+        const hp = isSolid({ kind }) ? r * OBSTACLE_RULES[kind].hpPerRadius : 0;
         out.push({ kind, x, y, r, seed: Math.random() * 10, hp, maxHp: hp, hitT: 0, wobble: kind === 'pool' ? makePoolWobble() : null });
         placed++;
       }
@@ -214,7 +242,9 @@
       this.stadium = this.kind === 'gym';
       this.fx = new PG.BattleFx(this.stage ? this.stage.theme : this.kind === 'gym' ? 'gym:' + opts.gym.type : (opts.arena || 'grass'),
         Object.assign({}, opts.tod, { stadium: this.stadium && (opts.tournament ? '#c9a227' : true) }));
-      if (this.stadium && !this.fx.arena.water && !this.obstacles.some(o => o.kind === 'rock')) this.obstacles.push(...makeObstacles(['rock'], 2, this.obstacles));
+      this.obstacles = withArenaProps(this.fx.arenaKey, this.obstacles);
+      this.debris = [];   // vật cản đã vỡ còn để lại đá vụn trên sàn
+      if (this.stadium && !this.fx.arena.water && !this.obstacles.some(isSolid)) this.obstacles.push(...makeObstacles(['rock'], 2, this.obstacles));
       // Trainers stand at the ends of the field (a wild Pokémon has none) and send their Pokémon out in Poké Balls.
       const trainerAt = (key, side) => key && { key, side, x: side === 'player' ? 44 : ARENA_W - 44, y: ARENA_H / 2 + RADIUS * 0.8, throwAt: -9 };
       this.trainers = { player: trainerAt(opts.trainer, 'player'), enemy: this.kind === 'gym' ? trainerAt(opts.enemyTrainer || PG.trainerFor(opts.gym.leader, opts.trainer), 'enemy') : null };
@@ -823,18 +853,19 @@
       }
     }
 
-    // Một đòn trúng vật cản. Đá chỉ sứt mẻ khi trúng chiêu mạnh hoặc chiêu hệ phá đá; hết máu thì vỡ.
+    // Một đòn trúng vật cản. Chỉ sứt mẻ khi chiêu đủ mạnh hoặc thuộc hệ khắc chế vật cản đó; hết máu thì vỡ.
     hitObstacle(o, mv, x, y, scale = 1) {
       this.fx.obstacleHit(o, x, y);
-      const breaker = ROCK_BREAKER_TYPES.includes(mv.type);
-      if (!o.maxHp || (!breaker && mv.power < ROCK_MIN_POWER)) return;
-      o.hp -= mv.power * scale * (breaker ? ROCK_BREAKER_MULT : 1);
+      const rules = OBSTACLE_RULES[o.kind], weak = rules.weakTo.includes(mv.type);
+      if (!o.maxHp || (!weak && mv.power < rules.minPower)) return;
+      o.hp -= mv.power * scale * (weak ? WEAKNESS_MULT : 1);
       o.hitT = OBSTACLE_SHAKE_TIME;
       if (o.hp <= 0) this.breakObstacle(o);
     }
 
     breakObstacle(o) {
       this.obstacles = this.obstacles.filter(other => other !== o);
+      if (o.rubble) this.debris.push(o);
       this.fx.obstacleBreak(o);
       PG.Audio.sfx('boom');
       this.floatText(o.x, o.y - o.r - 12, 'Smashed!', '#e8dcc0', 'big');
@@ -846,7 +877,7 @@
         let mult = 1, grip = 1;
         for (const o of this.obstacles) {
           const d = Math.hypot(f.x - o.x, f.y - o.y);
-          if (o.kind === 'rock') {
+          if (isSolid(o)) {
             const min = o.r + RADIUS * 0.8;
             if (d < min) {
               const a = Math.atan2(f.y - o.y, f.x - o.x);
@@ -912,7 +943,7 @@
         return;
       }
       const melts = mv.type === 'fire';
-      const shatters = ICE_BREAKER_TYPES.includes(mv.type) && mv.power >= ROCK_MIN_POWER;
+      const shatters = ICE_BREAKER_TYPES.includes(mv.type) && mv.power >= HEAVY_POWER;
       if (!melts && !shatters) return;
       o.frozen = false; o.iceT = 0;
       if (melts) { this.fx.terrainMelt(o); PG.Audio.sfx('burn'); this.floatText(o.x, o.y - 24, 'Melted!', '#9fd8ff'); }
@@ -1644,13 +1675,16 @@
       ctx.restore();
     }
 
-    // rocks: true draws boulders, false draws flat ground features (pools, tall grass).
+    // rocks: true draws boulders and crates, false draws flat ground features (pools, tall grass, rubble).
     drawTerrain(ctx, rocks) {
       const t = this.time;
+      if (!rocks) for (const o of this.debris) drawPropSprite(ctx, o.rubble, o);
       for (const o of this.obstacles) {
-        if ((o.kind === 'rock') !== rocks) continue;
+        if (isSolid(o) !== rocks) continue;
         const R = seededRand(o.seed * 1000 + 7);
-        if (o.kind === 'pool') {
+        if (o.kind === 'pool' && o.painted) {
+          this.drawIce(ctx, o);   // mặt nước đã có sẵn trong ảnh nền, chỉ phủ lớp băng
+        } else if (o.kind === 'pool') {
           const rx = o.r, ry = o.r * POOL_SQUASH;
           // wet sand rim and stones, following the uneven shore
           ctx.save(); ctx.translate(0, 3); ctx.fillStyle = '#b9a47a'; tracePool(ctx, o, 10); ctx.fill();
@@ -1718,6 +1752,12 @@
             ctx.fillStyle = ['#ffe066', '#ff9ec7', '#ffffff'][i % 3];
             for (const [ox, oy] of [[-2, 0], [2, 0], [0, -2], [0, 2]]) { ctx.beginPath(); ctx.arc(fx2 + ox, fy + oy, 1.8, 0, Math.PI * 2); ctx.fill(); }
           }
+        } else if (o.sprite) {
+          ctx.save();
+          if (o.hitT > 0) ctx.translate(Math.sin(t * 70) * 3 * (o.hitT / OBSTACLE_SHAKE_TIME), 0);
+          drawPropSprite(ctx, o.sprite, o);
+          this.drawObstacleDamage(ctx, o);
+          ctx.restore();
         } else {
           const r = o.r;
           // đá vừa trúng đòn thì rung ngang
