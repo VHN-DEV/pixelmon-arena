@@ -1857,7 +1857,8 @@
         const px = t.style === 'big' ? 34 : t.style === 'dmg' ? 26 : 17;
         ctx.save();
         ctx.translate(t.x, t.y); ctx.scale(pop, pop);
-        ctx.font = t.style ? `900 ${px}px "Arial Black", Impact, system-ui, sans-serif` : `bold ${px}px system-ui, sans-serif`;
+        // nhãn thường dùng font pixel của giao diện (đã tải sẵn), không in đậm vì nét pixel in đậm giả bị nhoè
+        ctx.font = t.style ? `900 ${px}px "Arial Black", Impact, system-ui, sans-serif` : `${px}px "Jersey 10", system-ui, sans-serif`;
         ctx.textAlign = 'center';
         ctx.lineJoin = 'round';
         ctx.lineWidth = t.style ? 6 : 4;
