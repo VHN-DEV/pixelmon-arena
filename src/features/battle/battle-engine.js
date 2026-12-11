@@ -979,7 +979,6 @@
       const [playerHp, playerMax] = hpOf(this.party), [enemyHp, enemyMax] = hpOf(this.enemies);
       const playerScore = playerHp * enemyMax, enemyScore = enemyHp * playerMax;
       const result = playerScore > enemyScore ? 'win' : playerScore < enemyScore ? 'lose' : 'draw';
-      this.log(PG.t("Time's up! The team with more HP left wins."));
       this.floatText(ARENA_W / 2, ARENA_H / 2, PG.t('TIME UP!'), '#ffcb05', 'big');
       this.queuePending(() => this.finish(result), 1.2, 0);
     }
@@ -988,7 +987,6 @@
     announceSuddenDeath() {
       this.suddenDeathShown = true;
       this.floatText(ARENA_W / 2, ARENA_H / 2, PG.t('SUDDEN DEATH!'), '#ff5a5a', 'big');
-      this.log(PG.t('Sudden death! Every hit grows stronger until time runs out.'));
     }
 
     finish(result) {
