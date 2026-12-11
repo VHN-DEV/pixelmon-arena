@@ -68,7 +68,9 @@
 .intro-name .intro-confirm { width: auto; }
 
 /* ---------- chọn Pokémon: bệ đỡ có Poké Ball ---------- */
-.intro-pedestals { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px 8px; width: min(100%, 720px); }
+/* 6 bệ một hàng (4 trên điện thoại dọc); hàng thiếu bệ, như 3 Pokémon khởi đầu của Johto, nằm giữa thay vì dồn sang trái */
+.intro-pedestals { --columns: 6; --column-gap: 8px; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px var(--column-gap); width: min(100%, 720px); }
+.intro-pedestals > .intro-pedestal { flex: 0 0 calc((100% - (var(--columns) - 1) * var(--column-gap)) / var(--columns)); }
 .intro-pedestals + .intro-confirm { width: auto; min-width: 220px; }
 .intro-pedestal { --pokemon-size: 88px; position: relative; height: 112px; padding: 0; border: 0; background: none; cursor: pointer; }
 .intro-pedestal:focus-visible { outline: none; }
@@ -104,7 +106,7 @@
 
 /* điện thoại dọc: 4 bệ một hàng */
 @media (max-width: 560px) {
-  .intro-pedestals { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .intro-pedestals { --columns: 4; }
   .intro-stage.is-starter .intro-heading { font-size: 24px; }
 }
 /* điện thoại ngang: thu nhỏ để 2 hàng bệ, nút và hộp thoại vừa chiều cao */

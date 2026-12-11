@@ -114,6 +114,8 @@ export default {
   'Your very own *Pokémon* adventure is about to begin! But first, you need a partner.': 'Cuộc phiêu lưu *Pokémon* của riêng cháu sắp bắt đầu! Nhưng trước hết, cháu cần một bạn đồng hành.',
   'Welcome to *Johto*! I am *Professor Elm*. Professor Oak told me all about you, *{name}*!': 'Chào mừng cháu đến *Johto*! Ta là *Giáo sư Elm*. Giáo sư Oak đã kể cho ta nghe hết về cháu rồi, *{name}*!',
   'Your Kanto Pokémon stayed behind, so let me give you a new partner!': 'Pokémon Kanto của cháu đã ở lại, nên để ta tặng cháu một bạn đồng hành mới nhé!',
+  'So you are *{name}*. I am *Professor Rowan*, and this is *Sinnoh*.': 'Vậy ra cháu là *{name}*. Ta là *Giáo sư Rowan*, và đây là *Sinnoh*.',
+  'Pokémon from other regions stay behind here. Choose a new partner, and choose well!': 'Pokémon của các vùng khác phải ở lại. Hãy chọn một bạn đồng hành mới, và chọn cho kỹ!',
   'Professor {name} is offering you a Pokémon!': 'Giáo sư {name} tặng bạn một Pokémon!',
   'Tap a *Poké Ball* to see who is inside!': 'Chạm vào một quả *Poké Ball* để xem ai ở bên trong nhé!',
   'Choose {name}': 'Chọn {name}',

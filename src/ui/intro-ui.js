@@ -47,6 +47,17 @@
       ],
       partnerLine: () => PG.t('Your Kanto Pokémon stayed behind, so let me give you a new partner!'),
     },
+    // Sinnoh chưa có trong game: cấu hình chờ sẵn để vùng 3 có cảnh chào của Giáo sư Rowan ngay khi được thêm vào.
+    // Chưa có ảnh lab riêng (intro.css chưa có rule lab-rowan) nên tạm hiện nền phòng thí nghiệm của Oak.
+    3: {
+      key: 'rowan',
+      name: 'Rowan',
+      starters: () => PG.REGIONS[3].starters,
+      greeting: (state) => [
+        PG.t('So you are *{name}*. I am *Professor Rowan*, and this is *Sinnoh*.', { name: plainName(state.playerName) }),
+      ],
+      partnerLine: () => PG.t('Pokémon from other regions stay behind here. Choose a new partner, and choose well!'),
+    },
   };
 
   // Hộp thoại gõ từng chữ; đoạn nằm giữa hai dấu * là từ khoá tô vàng.
