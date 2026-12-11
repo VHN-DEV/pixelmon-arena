@@ -242,6 +242,9 @@
     // starterId là null khi người chơi đã có Pokémon.
     async playIntro(state, region = 1) {
       const professor = PROFESSORS[region];
+      // Thẻ Pokémon cuối cảnh có nền mờ nhìn xuyên được: ẩn HUD thế giới để không lộ đội cũ (đội Kanto khi vừa tới Johto).
+      // Xong cảnh, enterWorld hoặc showTitle vẽ lại HUD với đội mới.
+      document.getElementById('hud').classList.add('hidden');
       const box = this.modal(`
         <div class="intro-stage">
           <h2 class="intro-heading"></h2>
