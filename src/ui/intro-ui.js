@@ -1,4 +1,4 @@
-// Màn mở đầu cho người chơi mới, dựng như một đoạn phim ngắn trên cảnh động của màn tiêu đề:
+// Màn mở đầu cho người chơi mới, dựng như một đoạn phim ngắn trong phòng thí nghiệm của Giáo sư Oak:
 // Giáo sư Oak chào hỏi, người chơi chọn trainer, đặt tên, rồi mở các Poké Ball trên bệ để chọn Pokémon đầu tiên.
 // Màn này chỉ hiển thị và trả lựa chọn về; bootstrap.js mới ghi vào hồ sơ và tạo Pokémon.
 // Hộp thoại dùng chữ của hộp thoại gym (.dlg-who, .dlg-text); thẻ Pokémon nhận được dùng khung màn bắt Pokémon (.catch-stage); phần riêng ở intro.css.

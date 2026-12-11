@@ -1,9 +1,10 @@
-/* Màn mở đầu người chơi mới (ui/intro-ui.js): phủ toàn màn hình trên cảnh động của màn tiêu đề.
+/* Màn mở đầu người chơi mới (ui/intro-ui.js): phủ toàn màn hình, nền là phòng thí nghiệm của Giáo sư Oak.
    Hộp thoại giống hộp thoại gym (.dlg-who, .dlg-text trong main.css); bảng chọn và nút chính theo phong cách thẻ trainer:
    nền tối phẳng, viền mảnh, nút đỏ. Bước chọn Pokémon chuyển sang sân khấu tối với các bệ đỡ có Poké Ball. */
 
-/* Lời thoại: cảnh tiêu đề vẫn thấy rõ ở trên, tối dần xuống phía hộp thoại */
-#modal-root:has(.intro-modal) { padding: 12px; background: linear-gradient(180deg, rgba(6, 9, 20, 0.15) 35%, rgba(6, 9, 20, 0.75)); }
+/* Lời thoại: phòng thí nghiệm của Giáo sư Oak (ảnh 344×192 tạo bằng PixelLab), tối dần xuống phía hộp thoại cho dễ đọc chữ */
+#modal-root:has(.intro-modal) { padding: 12px; image-rendering: pixelated;
+  background: linear-gradient(180deg, transparent 55%, rgba(6, 9, 20, 0.6)), url(/assets/ui/intro-lab.png) center / cover no-repeat #1d2436; }
 #modal-root:has(.intro-stage.is-starter) { background: radial-gradient(circle at 50% 40%, #141c33, #05070d 75%); }
 .modal.intro-modal { width: 100%; height: 100%; max-height: none; padding: 0; overflow: hidden; user-select: none;
   background: none; border: 0; border-radius: 0; box-shadow: none; animation: none; }

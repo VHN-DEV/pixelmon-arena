@@ -240,7 +240,7 @@
     },
 
     // Hồ sơ người chơi: màn mở đầu (intro-ui.js) hỏi trainer, tên và Pokémon khởi đầu. Bước nào đã có thì bỏ qua.
-    // Ẩn menu tiêu đề để màn mở đầu nằm ngay trên cảnh động của màn tiêu đề.
+    // Ẩn menu tiêu đề trong lúc chạy màn mở đầu; xong thì done() vẽ lại màn tiêu đề.
     setupProfile(done) {
       const s = this.state;
       UI.hideTitleMenu();
