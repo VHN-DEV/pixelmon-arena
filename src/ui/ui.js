@@ -1463,6 +1463,15 @@
         ev.preventDefault(); ev.stopPropagation(); PG.Battle.requestSwitch(+b.dataset.switch);
       });
       hud.querySelectorAll('[data-hold]').forEach(b => this.holdButton(b, b.dataset.hold));
+      // Phần màn hình thẻ trên và cụm nút dưới che, để engine đặt sân giữa chỗ còn trống (layout). Lưu khoảng cách tới mép
+      // nên đổi chiều cao màn hình vẫn đúng; đo lại khi hai phần HUD đổi cỡ (xoay máy, hàng dự bị ẩn đi).
+      const hudTop = hud.querySelector('.bh-top'), hudControls = hud.querySelector('.bh-controls');
+      this.hudObserver?.disconnect();
+      this.hudObserver = new ResizeObserver(() => {
+        battle.hudInsets = { top: hudTop.getBoundingClientRect().bottom, bottom: innerHeight - hudControls.getBoundingClientRect().top };
+      });
+      this.hudObserver.observe(hudTop);
+      this.hudObserver.observe(hudControls);
       this.battleRefs = { monUid: null, enemyUid: null };
       this.updateBattleHud(battle);
     },

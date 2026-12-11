@@ -1885,7 +1885,11 @@
       const cx = keepInside(ARENA_W / 2 + (cam.x - ARENA_W / 2) * k, vw / 2 / scale, 0, ARENA_W);
       const cy = keepInside(midY + (cam.y - midY) * k, vh / 2 / scale, -top, ARENA_H + bot);
       const [sx, sy] = calmCamera ? [0, 0] : this.fx.shakeOffset();
-      return { scale, x: vw / 2 - (cx - sx) * scale, y: vh / 2 - (cy - sy) * scale };
+      // HUD che phía trên và dưới (UI đo hudInsets). Cả sân + khán đài lọt khoảng trống giữa hai phần đó (cầm dọc) thì đặt
+      // giữa khoảng trống, không thì giữa màn hình như cũ (nằm ngang, máy tính: HUD đè lên khán đài)
+      const ins = this.hudInsets, fullH = (ARENA_H + top + bot) * scale / cam.z;
+      const screenMidY = ins && fullH <= vh - ins.top - ins.bottom ? (ins.top + vh - ins.bottom) / 2 : vh / 2;
+      return { scale, x: vw / 2 - (cx - sx) * scale, y: screenMidY - (cy - sy) * scale };
     }
 
     // Battles are drawn in two passes: the world (arena, crowd, Pokémon, effects) at a low resolution and
