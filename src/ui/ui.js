@@ -6,6 +6,11 @@
   const ITEM_ICON_BASE = `${import.meta.env.BASE_URL}assets/items/`;
 
   // Icon vật phẩm (ảnh 30×30 từ tools/import-item-icons.mjs); size: 'inline' trong dòng chữ, 'large' ở cửa hàng
+  // card trang chi tiết dùng bản động <id>.gif của cùng ảnh chân dung (tools/import-pokemon-portraits.mjs); lỗi thì về ảnh tĩnh
+  function animatedPortraitImg(speciesId, mon) {
+    const still = PG.portraitUrl(speciesId, mon);
+    return `<img class="animated" src="${still.replace(/\.png$/, '.gif')}" alt="" onerror="this.onerror=null; this.src='${still}'">`;
+  }
   function itemIcon(id, size = 'inline') {
     return `<img class="item-icon ${size}" src="${ITEM_ICON_BASE}${id}.png" alt="">`;
   }
@@ -709,7 +714,7 @@
             <div class="pd-types">${mon.types.map(typeBadge).join('')} ${statusPill(mon)}</div>
             <div class="pd-art">
               ${siblings.length > 1 ? '<button class="pd-nav" data-act="nav" data-step="-1" title="Previous">‹</button>' : ''}
-              ${portraitImg(mon.species, mon)}
+              ${animatedPortraitImg(mon.species, mon)}
               ${siblings.length > 1 ? '<button class="pd-nav next" data-act="nav" data-step="1" title="Next">›</button>' : ''}
             </div>
             <p class="pd-tag">${partyIdx === 0 ? 'Lead of your party' : partyIdx > 0 ? `Party slot ${partyIdx + 1}` : 'In storage'}${mon.fainted ? ' · Fainted' : ''}</p>

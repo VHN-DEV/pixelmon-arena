@@ -3,6 +3,8 @@
 // Nguồn: sprite Gen 5 96×96 của Showdown (ảnh trong trang Pokédex) trong dự án D:\Projects\pokemon (assets/sprites, thư mục gen5
 // và gen5-shiny), có thể truyền đường dẫn thư mục sprites khác làm tham số.
 // Mỗi ảnh được cắt sát phần có hình (bỏ viền trong suốt) thành ô vuông rồi đưa về cùng một cỡ, để Pokémon nhỏ hay lớn đều lấp đầy khung.
+// Kèm bản động <id>.gif cho card trang chi tiết: sprite Gen 5 động của Showdown (gen5ani), chép nguyên vì GIF hiện bằng CSS là đủ;
+// loài Showdown chưa có bản động (đa số từ Gen 6) thì lấy bản cùng phong cách trong assets/pokeapi.
 // Chạy từ thư mục gốc (chạy lại mỗi khi thêm loài hoặc biến thể): node tools/import-pokemon-portraits.mjs [thư-mục-sprites]
 import fs from 'node:fs';
 import path from 'node:path';
@@ -21,6 +23,9 @@ const VARIANT_SOURCES = {
   'female-shiny': { folder: 'gen5-shiny', suffix: '-f' },
 };
 const OUTPUT_DIR = path.join(ROOT, 'public/assets/portraits');
+const ANIMATED_ROOTS = [SOURCE_DIR, path.join(SOURCE_DIR, '..', 'pokeapi')];
+// thư mục ảnh động đặt tên như ảnh tĩnh, thêm "ani": gen5 -> gen5ani, gen5-shiny -> gen5ani-shiny
+const animated = ({ folder, suffix }) => ({ folder: folder.replace('gen5', 'gen5ani'), suffix });
 // khung chân dung trên HUD rộng 72 px CSS, gấp đôi cho màn hình mật độ điểm ảnh 2x
 const PORTRAIT_SIZE = 144;
 // chừa 4% mỗi cạnh để hình không chạm viền khung
@@ -31,12 +36,17 @@ const ALPHA_THRESHOLD = 16;
 const SAMPLES = 4;
 
 // Tên file theo kiểu Showdown: dạng vùng miền giữ gạch nối (arcanine-hisui), tên ghép thì viết liền (mrmime, ironhands).
-function sourceFile(id, { folder, suffix }) {
-  const dir = path.join(SOURCE_DIR, folder);
-  const candidates = [id.replace(/_/g, '-'), id.replace(/_/g, '')].map(name => path.join(dir, name + suffix + '.png'));
+function sourceFile(id, { folder, suffix }, roots = [SOURCE_DIR], extension = '.png') {
+  const candidates = roots.flatMap(root => [id.replace(/_/g, '-'), id.replace(/_/g, '')].map(name => path.join(root, folder, name + suffix + extension)));
   const found = candidates.find(file => fs.existsSync(file));
-  assert.ok(found, `${id}${suffix}: no image in ${dir}`);
+  assert.ok(found, `${id}${suffix}: no ${extension} image in ${folder} of ${roots.join(', ')}`);
   return found;
+}
+
+// ảnh tĩnh đã cắt và bản động chép nguyên, cùng tên <name>.png / <name>.gif
+function writePortraits(id, source, name) {
+  writePng(path.join(OUTPUT_DIR, name + '.png'), PORTRAIT_SIZE, PORTRAIT_SIZE, portrait(readPng(sourceFile(id, source))));
+  fs.copyFileSync(sourceFile(id, animated(source), ANIMATED_ROOTS, '.gif'), path.join(OUTPUT_DIR, name + '.gif'));
 }
 
 function opaqueBounds({ w, h, rgba }) {
@@ -76,13 +86,13 @@ fs.mkdirSync(OUTPUT_DIR, { recursive: true });
 const subdirs = dir => fs.existsSync(dir) ? fs.readdirSync(dir, { withFileTypes: true }).filter(entry => entry.isDirectory()).map(entry => entry.name) : [];
 const ids = subdirs(SPECIES_DIR);
 for (const id of ids) {
-  writePng(path.join(OUTPUT_DIR, id + '.png'), PORTRAIT_SIZE, PORTRAIT_SIZE, portrait(readPng(sourceFile(id, NORMAL_SOURCE))));
+  writePortraits(id, NORMAL_SOURCE, id);
 }
 let variantCount = 0;
 for (const id of subdirs(VARIANTS_DIR)) for (const variant of subdirs(path.join(VARIANTS_DIR, id))) {
   // biến thể mới chưa khai báo: báo lỗi để thêm vào VARIANT_SOURCES, thay vì lặng lẽ thiếu ảnh
   assert.ok(VARIANT_SOURCES[variant], `${id}: unknown variant ${variant}, add it to VARIANT_SOURCES`);
-  writePng(path.join(OUTPUT_DIR, `${id}-${variant}.png`), PORTRAIT_SIZE, PORTRAIT_SIZE, portrait(readPng(sourceFile(id, VARIANT_SOURCES[variant]))));
+  writePortraits(id, VARIANT_SOURCES[variant], `${id}-${variant}`);
   variantCount++;
 }
-console.log(`${ids.length} portraits + ${variantCount} variants -> ${path.relative(ROOT, OUTPUT_DIR)}`);
+console.log(`${ids.length} portraits + ${variantCount} variants (png + gif) -> ${path.relative(ROOT, OUTPUT_DIR)}`);

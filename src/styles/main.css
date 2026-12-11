@@ -458,6 +458,8 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
 .pd-art::after { content: ''; position: absolute; left: 50%; bottom: 14px; width: 120px; height: 18px; margin-left: -60px; z-index: -1;
   border-radius: 50%; background: radial-gradient(closest-side, rgba(0,0,0,0.35), transparent); }
 .pd-art img { width: 176px; height: 176px; filter: drop-shadow(0 6px 4px rgba(0,0,0,0.3)); }
+/* GIF động là sprite pixel nhỏ (30–128 px): phóng vừa khung, giữ nguyên điểm ảnh sắc nét */
+.pd-art img.animated { object-fit: contain; image-rendering: pixelated; }
 .pd-nav { position: absolute; left: 0; top: 50%; width: 32px; height: 32px; margin-top: -16px; border-radius: 50%; border: 1.5px solid rgba(255,255,255,0.6);
   background: rgba(0,0,0,0.25); color: #fff; font: 700 20px/1 system-ui, sans-serif; cursor: pointer; }
 .pd-nav.next { left: auto; right: 0; }
