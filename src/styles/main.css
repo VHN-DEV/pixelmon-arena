@@ -1034,7 +1034,8 @@ img[src*="/sprites/pokemon/"] { image-rendering: pixelated; }
   .tcard-badges > span { width: 44px; height: 44px; margin: 0 4px; }
   .tcard-badges > span:nth-child(even) { margin-top: 34px; margin-bottom: -34px; }
 }
-.tabs { display: flex; gap: 4px; background: rgba(0,0,0,0.25); border-radius: 14px; padding: 4px; margin-bottom: 12px; position: sticky; top: 66px; z-index: 2; }
+/* lớp tối cũ chồng lên nền đặc của modal: giữ nguyên màu nhưng hết trong suốt khi dính ở trên lúc cuộn */
+.tabs { display: flex; gap: 4px; background: linear-gradient(rgba(0,0,0,0.25), rgba(0,0,0,0.25)), #1b2136; border-radius: 14px; padding: 4px; margin-bottom: 12px; position: sticky; top: 66px; z-index: 2; }
 .tabs button { flex: 1; font: inherit; font-size: 13px; font-weight: 700; color: var(--muted); background: none; border: 0; padding: 8px 6px; border-radius: 10px; cursor: pointer; }
 .tabs button.on { background: linear-gradient(180deg, #3a4466, #2c3452); color: #fff; box-shadow: 0 2px 8px rgba(0,0,0,0.3); }
 .bag { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
