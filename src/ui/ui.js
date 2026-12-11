@@ -3,6 +3,12 @@
   const { MOVES, SPECIES, TYPES, CONFIG, ITEMS } = PG;
   const regionBadges = (s) => PG.gyms().filter(g => s.badges.includes(g.id)).length;
   const $ = (sel) => document.querySelector(sel);
+  const ITEM_ICON_BASE = `${import.meta.env.BASE_URL}assets/items/`;
+
+  // Icon vật phẩm (ảnh 30×30 từ tools/import-item-icons.mjs); size: 'inline' trong dòng chữ, 'large' ở cửa hàng
+  function itemIcon(id, size = 'inline') {
+    return `<img class="item-icon ${size}" src="${ITEM_ICON_BASE}${id}.png" alt="">`;
+  }
 
   function el(tag, cls, html) {
     const e = document.createElement(tag);
@@ -70,6 +76,11 @@
     };
   };
 
+  // Số lượng đang có: bóng nằm trong state.balls, món khác trong state.items
+  function ownedCount(state, id) {
+    return (ITEMS[id].ball ? state.balls[id] : state.items[id]) || 0;
+  }
+
   function hpColor(p) { return p > 0.5 ? '#4cd964' : p > 0.2 ? '#ffcc00' : '#ff3b30'; }
 
   function monCard(mon, extra = '') {
@@ -82,7 +93,7 @@
         <div class="mon-sub">HP ${mon.hp}/${mon.maxHp} · ATK ${mon.atk} · DEF ${mon.def} · SPD ${mon.spd}</div>
         <div class="bar xp"><div style="width:${mon.xpProgress() * 100}%"></div></div>
         <div class="mon-sub">XP ${mon.xp.toLocaleString()} · ${mon.xpToNext().toLocaleString()} to Lv ${mon.level + 1}</div>
-        ${mon.item ? `<div class="mon-sub held">Holding <b>${ITEMS[mon.item].icon} ${ITEMS[mon.item].name}</b></div>` : ''}
+        ${mon.item ? `<div class="mon-sub held">Holding <b>${itemIcon(mon.item)} ${ITEMS[mon.item].name}</b></div>` : ''}
         ${extra}
       </div>
     </div>`;
@@ -378,7 +389,7 @@
         bar.innerHTML = party.map((m, i) => `
           <button class="slot ${i === 0 ? 'lead' : ''}" style="--c:${TYPES[m.types[0]].color}" data-i="${i}" title="${m.name} — view summary (press ${i + 1} to make lead)">
             ${i === 0 ? '<span class="lead-tag">LEAD</span>' : ''}
-            ${m.item ? `<span class="slot-item" title="${ITEMS[m.item].name}">${ITEMS[m.item].icon}</span>` : ''}
+            ${m.item ? `<span class="slot-item" title="${ITEMS[m.item].name}">${itemIcon(m.item)}</span>` : ''}
             <kbd>${i + 1}</kbd>
             <img src="${PG.spriteUrl(m.species)}" alt="" onerror="this.style.visibility='hidden'">
             <span class="slot-lv">Lv${m.level}</span>
@@ -419,14 +430,16 @@
         <div class="row">
           ${i > 0 ? `<button class="btn sm" data-act="lead" data-i="${i}">Make lead</button>` : '<span class="pill gold">Lead</span>'}
           <button class="btn sm" data-act="moves" data-i="${i}">Moves${m.learnableMoves().length ? ` <span class="dot-new">${m.learnableMoves().length}</span>` : ''}</button>
-          ${m.item ? `<button class="btn sm" data-act="take" data-i="${i}">Take ${ITEMS[m.item].icon} ${ITEMS[m.item].name}</button>`
-            : shares ? `<button class="btn sm" data-act="give" data-i="${i}">Give ✦ Exp. Share</button>` : ''}
-          ${candies && m.level < 100 ? `<button class="btn sm" data-act="candy" data-i="${i}">Use ❖ Rare Candy (${candies})</button>` : ''}
+          ${m.item ? `<button class="btn sm" data-act="take" data-i="${i}">Take ${itemIcon(m.item)} ${ITEMS[m.item].name}</button>`
+            : shares ? `<button class="btn sm" data-act="give" data-i="${i}">Give ${itemIcon('exp_share')} Exp. Share</button>` : ''}
+          ${candies && m.level < 100 ? `<button class="btn sm" data-act="candy" data-i="${i}">Use ${itemIcon('rare_candy')} Rare Candy (${candies})</button>` : ''}
         </div>`)}</div>`).join('');
-      const bag = Object.entries(ITEMS).map(([id, it]) => {
-        const n = it.ball ? (s.balls[id] || 0) : (s.items[id] || 0);
-        return `<div class="bag-item ${n ? '' : 'none'}"><span class="icon" ${it.ball ? `style="color:${it.color}"` : ''}>${it.icon}</span><span><b>${it.name}</b><small>${it.desc}</small></span><span class="qty">${it.key ? (n ? 'Owned' : '—') : '×' + n}</span></div>`;
-      }).join('');
+      // chỉ hiện món đang có, xếp theo ngăn túi
+      const bag = Object.entries(PG.POCKETS).map(([pocket, title]) => {
+        const rows = Object.entries(ITEMS).filter(([id, it]) => it.pocket === pocket && ownedCount(s, id)).map(([id, it]) =>
+          `<div class="bag-item"><span class="icon">${itemIcon(id)}</span><span><b>${it.name}</b><small>${it.desc}</small></span><span class="qty">${it.key ? 'Owned' : '×' + ownedCount(s, id)}</span></div>`).join('');
+        return rows ? `<h3>${title}</h3><div class="bag">${rows}</div>` : '';
+      }).join('') || '<p class="muted">Your bag is empty. Buy items at the Poké Mart.</p>';
       const tab = this.menuTab || 'party';
       const tabs = [['party', '🎒', 'Party'], ['bag', '👜', 'Bag'], ['badges', '🏅', 'Badges'], ['options', '⚙️', 'Options']];
       const badgesHtml = PG.gyms().map((g, i) => {
@@ -452,7 +465,7 @@
           <p class="muted small">Party ${s.party.length}/${CONFIG.PARTY_SIZE} · tap a Pokémon for its summary · swap with your Box at any Poké Center's PC</p>
           <div class="list">${partyHtml}</div>
         </section>
-        <section class="tab-panel" ${tab === 'bag' ? '' : 'hidden'}><div class="bag">${bag}</div></section>
+        <section class="tab-panel" ${tab === 'bag' ? '' : 'hidden'}>${bag}</section>
         <section class="tab-panel" ${tab === 'badges' ? '' : 'hidden'}><div class="badge-grid">${badgesHtml}</div>
           <p class="muted small">${PG.gyms().every(g => s.badges.includes(g.id)) ? `🏆 All badges earned: the ${PG.region().leagueName} at ${PG.region().leagueTown} is open!` : `Earn all ${PG.gyms().length} badges to enter the ${PG.region().leagueName} at ${PG.region().leagueTown} (gold ★ on the map).`}</p></section>
         <section class="tab-panel" ${tab === 'options' ? '' : 'hidden'}>
@@ -538,10 +551,10 @@
         <div class="moves">${mon.moves.map(moveLine).join('')}</div>
         <h3>Held item</h3>
         <div class="sum-item">${item
-          ? `<span class="shop-icon">${item.icon}</span><div class="shop-info"><b>${item.name}</b><p>${item.desc}</p></div>
+          ? `<span class="shop-icon">${itemIcon(mon.item, 'large')}</span><div class="shop-info"><b>${item.name}</b><p>${item.desc}</p></div>
              <button class="btn sm" data-act="take">Take</button>`
           : `<div class="shop-info"><p>Not holding anything.</p></div>
-             ${shares ? `<button class="btn sm" data-act="give">Give ✦ Exp. Share (${shares})</button>` : ''}`}
+             ${shares ? `<button class="btn sm" data-act="give">Give ${itemIcon('exp_share')} Exp. Share (${shares})</button>` : ''}`}
         </div>
         <div class="row">
           ${partyIdx > 0 ? `<button class="btn sm" data-act="lead">Make lead</button>` : ''}
@@ -612,7 +625,7 @@
         const hp = m.hp / m.maxHp;
         return `<div class="pc-card ${inParty >= 0 ? 'in' : ''}" data-act="toggle" data-uid="${m.uid}">
           ${inParty >= 0 ? `<span class="pc-badge">${inParty + 1}</span>` : ''}
-          ${m.item ? `<span class="pc-item" title="${ITEMS[m.item].name}">${ITEMS[m.item].icon}</span>` : ''}
+          ${m.item ? `<span class="pc-item" title="${ITEMS[m.item].name}">${itemIcon(m.item)}</span>` : ''}
           <img src="${PG.spriteUrl(m.species)}" alt="" onerror="this.style.visibility='hidden'">
           <b>${m.name}</b>
           <small>Lv ${m.level} ${m.types.map(t => `<i class="tdot" style="background:${TYPES[t].color}" title="${t}"></i>`).join('')}</small>
@@ -620,8 +633,8 @@
           <span class="pc-actions">
             <button class="btn xs" data-act="info" data-uid="${m.uid}">Info</button>
             <button class="btn xs" data-act="moves" data-uid="${m.uid}">Moves${m.learnableMoves().length ? ` <span class="dot-new">${m.learnableMoves().length}</span>` : ''}</button>
-            ${m.item ? `<button class="btn xs" data-act="take" data-uid="${m.uid}">Take ${ITEMS[m.item].icon}</button>`
-              : shares ? `<button class="btn xs" data-act="give" data-uid="${m.uid}">Give ✦</button>` : ''}
+            ${m.item ? `<button class="btn xs" data-act="take" data-uid="${m.uid}">Take ${itemIcon(m.item)}</button>`
+              : shares ? `<button class="btn xs" data-act="give" data-uid="${m.uid}">Give ${itemIcon('exp_share')}</button>` : ''}
           </span>
         </div>`;
       };
@@ -634,7 +647,7 @@
           <h3>All Pokémon (${all.length}) <small class="muted">— tap to add or remove from your party</small></h3>
           <div class="seg">${['party', 'level', 'dex', 'name'].map(k => `<button class="${k === sort ? 'on' : ''}" data-act="sort" data-sort="${k}">${{ party: 'Party first', level: 'Level', dex: 'Dex #', name: 'Name' }[k]}</button>`).join('')}</div>
         </div>
-        ${shares ? `<p class="muted small">You have ${shares} ✦ Exp. Share to give.</p>` : ''}
+        ${shares ? `<p class="muted small">You have ${shares} ${itemIcon('exp_share')} Exp. Share to give.</p>` : ''}
         <div class="pc-grid">${sorted.map(card).join('')}</div>`, { cls: 'wide' });
       box.onclick = (ev) => {
         const b = ev.target.closest('[data-act]');
@@ -673,18 +686,19 @@
       const box = this.modal(`
         <div class="modal-head"><h2>Poké Mart</h2><button class="btn" data-act="close">✕</button></div>
         <p>Wallet: <span class="pill gold">₽ ${s.money.toLocaleString()}</span> <small class="muted">Earn money by winning battles and catching Pokémon.</small></p>
-        <div class="shop">${Object.entries(ITEMS).map(([id, it]) => {
-          const owned = it.ball ? (s.balls[id] || 0) : (s.items[id] || 0);
+        ${Object.entries(PG.POCKETS).map(([pocket, title]) => `<h3>${title}</h3>
+        <div class="shop">${Object.entries(ITEMS).filter(([, it]) => it.pocket === pocket).map(([id, it]) => {
+          const owned = ownedCount(s, id);
           const qtys = it.ball && id !== 'master_ball' ? [1, 5, 10] : [1];
-          if (it.key && owned) return `<div class="shop-item"><span class="shop-icon">${it.icon}</span>
+          if (it.key && owned) return `<div class="shop-item"><span class="shop-icon">${itemIcon(id, 'large')}</span>
             <div class="shop-info"><b>${it.name}</b> <span class="pill gold">Owned</span><p>${it.desc}</p></div></div>`;
           return `<div class="shop-item">
-            <span class="shop-icon" ${it.ball ? `style="color:${it.color}"` : ''}>${it.icon}</span>
+            <span class="shop-icon">${itemIcon(id, 'large')}</span>
             <div class="shop-info"><b>${it.name}</b> <small class="muted">owned ×${owned}</small><p>${it.desc}</p></div>
             <div class="shop-buy">${qtys.map(q => `<button class="btn sm ${q === 1 ? 'primary' : ''}" data-act="buy" data-id="${id}" data-q="${q}" ${s.money < it.price * q ? 'disabled' : ''}>
               ${q > 1 ? `×${q} ` : ''}₽${(it.price * q).toLocaleString()}</button>`).join('')}</div>
           </div>`;
-        }).join('')}</div>
+        }).join('')}</div>`).join('')}
         <p class="muted small">Give an Exp. Share from the Menu or at a Poké Center. Rare Candy is used from the Menu.</p>`, { cls: 'wide' });
       box.onclick = (ev) => {
         const b = ev.target.closest('[data-act]');
@@ -1164,7 +1178,7 @@
             <div class="xp-row" data-i="${i}">
               <img src="${PG.spriteUrl(r.mon.species)}" alt="" onerror="this.style.visibility='hidden'">
               <div class="xp-info">
-                <div class="xp-head"><b>${r.mon.name}</b>${r.mon.item === 'exp_share' ? '<span class="share-tag">✦ Exp. Share</span>' : ''}<span class="lv">Lv ${Math.floor(r.from)}</span><span class="gain">+${r.amount.toLocaleString()} XP</span></div>
+                <div class="xp-head"><b>${r.mon.name}</b>${r.mon.item === 'exp_share' ? `<span class="share-tag">${itemIcon('exp_share')} Exp. Share</span>` : ''}<span class="lv">Lv ${Math.floor(r.from)}</span><span class="gain">+${r.amount.toLocaleString()} XP</span></div>
                 <div class="bar xp big"><div></div></div>
                 <div class="xp-foot"><span class="lvup"></span><small>${r.mon.xpToNext().toLocaleString()} XP to Lv ${r.mon.level + 1}</small></div>
                 <div class="xp-moves">${r.events.filter(e => e.type === 'learn').map(e => `<span class="new-move">★ New move: ${MOVES[e.move].name}</span>`).join('')}

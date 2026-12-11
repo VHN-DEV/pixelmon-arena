@@ -25,6 +25,27 @@
     electric: { icon: '⚡', color: '#ffe14a', sfx: 'hit' },
   };
   const THROW_T = 0.6, RECALL_T = 0.5;   // Poké Ball flight when sending out; red-beam recall
+  // Bóng đặc biệt như trong phim: hệ số bắt khi đúng hoàn cảnh lấy theo bản gốc, sai hoàn cảnh thì chỉ như Poké Ball.
+  // Trận ở đây diễn ra liên tục nên "lượt đầu" và "số lượt" của bản gốc được đổi thành số giây.
+  const QUICK_BALL_SECONDS = 5;          // Quick Ball: mấy giây đầu sau màn giới thiệu
+  const TIMER_BALL_FULL_SECONDS = 30;    // Timer Ball tăng dần tới ×4 sau ngần này giây
+  const FAST_BALL_MIN_SPEED = 100;       // Fast Ball: loài có chỉ số Tốc gốc từ mức này
+  const BALL_RULES = {
+    net_ball: (battle, mon) => (mon.types.includes('water') || mon.types.includes('bug') ? 3.5 : 1),
+    nest_ball: (battle, mon) => Math.max(1, (41 - mon.level) / 10),
+    dusk_ball: (battle) => (battle.opts.tod && battle.opts.tod.label === 'Night' ? 3 : 1),
+    quick_ball: (battle) => (battle.time <= INTRO_TIME + QUICK_BALL_SECONDS ? 5 : 1),
+    timer_ball: (battle) => 1 + 3 * Math.min(1, Math.max(0, battle.time - INTRO_TIME) / TIMER_BALL_FULL_SECONDS),
+    repeat_ball: (battle, mon) => (battle.opts.hasCaught && battle.opts.hasCaught(mon.species) ? 3.5 : 1),
+    level_ball: (battle, mon) => {
+      const levelRatio = battle.player.mon.level / mon.level;
+      if (levelRatio >= 4) return 8;
+      if (levelRatio >= 2) return 4;
+      return levelRatio > 1 ? 2 : 1;
+    },
+    lure_ball: (battle) => (battle.opts.arena === 'ocean' ? 3 : 1),
+    fast_ball: (battle, mon) => (mon.data.base.spd >= FAST_BALL_MIN_SPEED ? 4 : 1),
+  };
   // Pokémon kiệt sức ngã gục (FAINT_FALL_T giây), nằm yên một lúc rồi huấn luyện viên mới thu về bằng tia đỏ
   const FAINT_FALL_T = 0.8, FAINT_LIE_T = 0.4;
   const FAINT_TILT = 1.4;                  // góc nằm nghiêng (rad, gần 80°)
@@ -657,9 +678,10 @@
 
     // Legendaries are much harder to catch; better balls multiply the odds and a Master Ball never fails.
     resolveCatch(ballType = 'poke_ball') {
-      const mult = PG.ITEMS[ballType].ball;
-      if (mult === Infinity) return true;
       const m = this.enemy.mon;
+      const rule = BALL_RULES[ballType];
+      const mult = rule ? rule(this, m) : PG.ITEMS[ballType].ball;
+      if (mult === Infinity) return true;
       const hpFactor = 1 - (2 / 3) * (m.hp / m.maxHp);
       const levelFactor = Math.max(0.35, 1 - m.level / 80);
       const rarity = m.data.legendary ? 0.15 : m.data.rare ? 0.5 : 1;
@@ -1200,6 +1222,7 @@
           if (b.success) {
             this.log(`Gotcha! ${e.mon.name} was caught!`);
             PG.Audio.sfx('caught');
+            if (b.type === 'heal_ball') e.mon.heal();
             this.awardXp(e.mon);
             this.ball = null;
             this.finish('caught');

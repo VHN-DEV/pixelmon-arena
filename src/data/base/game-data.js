@@ -42,16 +42,31 @@ PG.CONFIG = {
 // Sold at the Poke Mart. hold: given to a Pokemon (stays on it); use: consumed from the bag.
 // key: owned once, never used up (e.g. the Bicycle).
 // ball: catch-rate multiplier (Infinity = always catches). Balls live in state.balls, keyed by id.
+// pocket: ngăn túi đồ để cửa hàng và túi xếp theo nhóm (POCKETS). Icon: public/assets/items/<id>.png (tools/import-item-icons.mjs).
+// Bóng đặc biệt như trong phim: ball = 1 khi không đúng hoàn cảnh; hệ số khi đúng hoàn cảnh nằm ở BALL_RULES (battle-engine.js).
 PG.ITEMS = {
-  poke_ball:   { name: 'Poké Ball',   price: 200,   icon: '◓', ball: 1,   color: '#e33',    desc: 'Throw at a weakened wild Pokémon to catch it.' },
-  great_ball:  { name: 'Great Ball',  price: 600,   icon: '◓', ball: 1.6, color: '#2f6fe0', desc: 'Better catch rate than a Poké Ball.' },
-  ultra_ball:  { name: 'Ultra Ball',  price: 1200,  icon: '◓', ball: 2.4, color: '#222',    desc: 'High catch rate. Your best shot at a rare Pokémon.' },
-  master_ball: { name: 'Master Ball', price: 50000, icon: '◓', ball: Infinity, color: '#7a3fc4', desc: 'Never fails. Save it for a legendary Pokémon.' },
-  exp_share:  { name: 'Exp. Share', price: 1500, icon: '✦', hold: true,
+  poke_ball:   { name: 'Poké Ball',   pocket: 'balls', price: 200,   ball: 1,   color: '#e33',    desc: 'Throw at a weakened wild Pokémon to catch it.' },
+  great_ball:  { name: 'Great Ball',  pocket: 'balls', price: 600,   ball: 1.6, color: '#2f6fe0', desc: 'Better catch rate than a Poké Ball.' },
+  ultra_ball:  { name: 'Ultra Ball',  pocket: 'balls', price: 1200,  ball: 2.4, color: '#222',    desc: 'High catch rate. Your best shot at a rare Pokémon.' },
+  master_ball: { name: 'Master Ball', pocket: 'balls', price: 50000, ball: Infinity, color: '#7a3fc4', desc: 'Never fails. Save it for a legendary Pokémon.' },
+  net_ball:    { name: 'Net Ball',    pocket: 'balls', price: 1000,  ball: 1,   color: '#2aa198', desc: 'Works especially well on Water- and Bug-type Pokémon.' },
+  nest_ball:   { name: 'Nest Ball',   pocket: 'balls', price: 1000,  ball: 1,   color: '#7cb342', desc: 'Works better the lower the wild Pokémon\'s level is.' },
+  dusk_ball:   { name: 'Dusk Ball',   pocket: 'balls', price: 1000,  ball: 1,   color: '#2e5e3a', desc: 'Works especially well at night.' },
+  quick_ball:  { name: 'Quick Ball',  pocket: 'balls', price: 1000,  ball: 1,   color: '#3f66c7', desc: 'Works especially well when thrown in the first few seconds of a battle.' },
+  timer_ball:  { name: 'Timer Ball',  pocket: 'balls', price: 1000,  ball: 1,   color: '#d0d0d0', desc: 'Works better the longer the battle goes on.' },
+  repeat_ball: { name: 'Repeat Ball', pocket: 'balls', price: 1000,  ball: 1,   color: '#f57f17', desc: 'Works especially well on a species you have caught before.' },
+  heal_ball:   { name: 'Heal Ball',   pocket: 'balls', price: 300,   ball: 1,   color: '#f48fb1', desc: 'A gentle ball that fully heals the Pokémon it catches.' },
+  level_ball:  { name: 'Level Ball',  pocket: 'balls', price: 1000,  ball: 1,   color: '#c9a227', desc: 'Kurt\'s Apricorn ball. Works better the higher your Pokémon\'s level is above the wild one\'s.' },
+  lure_ball:   { name: 'Lure Ball',   pocket: 'balls', price: 1000,  ball: 1,   color: '#1e88e5', desc: 'Kurt\'s Apricorn ball. Works especially well on Pokémon met out on the water.' },
+  fast_ball:   { name: 'Fast Ball',   pocket: 'balls', price: 1000,  ball: 1,   color: '#f4b400', desc: 'Kurt\'s Apricorn ball. Works especially well on very fast Pokémon.' },
+  rare_candy: { name: 'Rare Candy', pocket: 'medicine', price: 1200, use: true, desc: 'Instantly raises a Pokémon by one level.' },
+  exp_share:  { name: 'Exp. Share', pocket: 'items', price: 1500, hold: true,
     desc: 'Give it to a Pokémon. It earns full XP from every battle you win, even if it never fought.' },
-  bicycle:    { name: 'Bicycle',    price: 5000, icon: '🚲', key: true, desc: 'Ride across the world much faster. Press C or tap 🚲 to get on and off.' },
-  rare_candy: { name: 'Rare Candy', price: 1200, icon: '❖', use: true, desc: 'Instantly raises a Pokémon by one level.' },
+  bicycle:    { name: 'Bicycle',    pocket: 'key', price: 5000, key: true, desc: 'Ride across the world much faster. Press C or tap 🚲 to get on and off.' },
 };
+
+// Ngăn túi đồ theo thứ tự hiện trong cửa hàng và túi
+PG.POCKETS = { balls: 'Poké Balls', medicine: 'Medicine', items: 'Items', key: 'Key Items' };
 
 
 PG.TYPES = {
@@ -91,7 +106,7 @@ PG.TYPE_CHART = {
   dragon:   { dragon: 2 },
 };
 
-PG.BALL_IDS = ['poke_ball', 'great_ball', 'ultra_ball', 'master_ball'];
+PG.BALL_IDS = Object.keys(PG.ITEMS).filter(id => PG.ITEMS[id].ball);
 
 // Uses per battle (PP). A move can set pp itself; otherwise stronger moves get fewer uses.
 PG.movePP = function (mv) {

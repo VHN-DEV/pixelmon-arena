@@ -352,6 +352,7 @@
         ui: UI,
         fullParty: this.state.party,
         getBalls: (id) => this.ballCount(id),
+        hasCaught: (species) => this.state.caught.includes(species),
         useBall: (id) => { this.state.balls[id] = this.ballCount(id) - 1; },
         onEnd: (result, battle) => this.endBattle(result, battle),
       });

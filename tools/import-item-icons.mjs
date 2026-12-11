@@ -1,0 +1,51 @@
+// Icon vật phẩm cho túi đồ, cửa hàng và màn xem Pokémon -> public/assets/items/<id>.png, mọi icon 30×30 như icon PokeAPI.
+// Nguồn trong tools/item-icons-source/:
+//   - showdown-itemicons-sheet.png: sheet icon của Pokémon Showdown (ô 24×24, 16 ô mỗi hàng), lấy từ D:\Projects\pokemon\assets\sprites;
+//     ô cắt ra được thêm viền trong suốt 3 px để bằng cỡ icon PokeAPI
+//   - pokeapi/<tên>.png: icon PokeAPI/sprites cho những món Showdown không có (thuốc, Rare Candy, Exp. Share, Bicycle), chép nguyên
+// Chạy từ thư mục gốc: node tools/import-item-icons.mjs
+import fs from 'node:fs';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+import { readPng, writePng } from './png.mjs';
+
+const ROOT = process.cwd();
+const SOURCE_DIR = path.join(ROOT, 'tools/item-icons-source');
+const OUTPUT_DIR = path.join(ROOT, 'public/assets/items');
+const SHEET_CELL = 24;
+const SHEET_COLUMNS = 16;
+const ICON_SIZE = 30;
+const PADDING = (ICON_SIZE - SHEET_CELL) / 2;
+
+// id vật phẩm trong game -> số thứ tự ô trên sheet (trường spritenum trong items.js của Showdown)
+const SHEET_ICONS = {
+  poke_ball: 345, great_ball: 174, ultra_ball: 521, master_ball: 276,
+  net_ball: 304, nest_ball: 303, dusk_ball: 115, quick_ball: 372, timer_ball: 494, repeat_ball: 401, heal_ball: 188,
+  level_ball: 246, lure_ball: 264, fast_ball: 137,
+  oran_berry: 319, sitrus_berry: 448,
+  thunder_stone: 492,
+};
+// id vật phẩm trong game -> tên file PokeAPI
+const POKEAPI_ICONS = {
+  potion: 'potion', super_potion: 'super-potion', hyper_potion: 'hyper-potion', max_potion: 'max-potion', revive: 'revive',
+  rare_candy: 'rare-candy', exp_share: 'exp-share', bicycle: 'bicycle',
+};
+
+fs.mkdirSync(OUTPUT_DIR, { recursive: true });
+const sheet = readPng(path.join(SOURCE_DIR, 'showdown-itemicons-sheet.png'));
+for (const [id, cellIndex] of Object.entries(SHEET_ICONS)) {
+  const left = (cellIndex % SHEET_COLUMNS) * SHEET_CELL;
+  const top = Math.floor(cellIndex / SHEET_COLUMNS) * SHEET_CELL;
+  assert.ok(top + SHEET_CELL <= sheet.h, `${id}: cell ${cellIndex} is outside the sheet`);
+  const icon = Buffer.alloc(ICON_SIZE * ICON_SIZE * 4);
+  for (let y = 0; y < SHEET_CELL; y++) {
+    const from = ((top + y) * sheet.w + left) * 4;
+    sheet.rgba.copy(icon, ((y + PADDING) * ICON_SIZE + PADDING) * 4, from, from + SHEET_CELL * 4);
+  }
+  assert.ok(icon.some((value, i) => i % 4 === 3 && value > 0), `${id}: cell ${cellIndex} is empty`);
+  writePng(path.join(OUTPUT_DIR, id + '.png'), ICON_SIZE, ICON_SIZE, icon);
+}
+for (const [id, name] of Object.entries(POKEAPI_ICONS)) {
+  fs.copyFileSync(path.join(SOURCE_DIR, 'pokeapi', name + '.png'), path.join(OUTPUT_DIR, id + '.png'));
+}
+console.log(`${Object.keys(SHEET_ICONS).length + Object.keys(POKEAPI_ICONS).length} icons -> ${path.relative(ROOT, OUTPUT_DIR)}`);
