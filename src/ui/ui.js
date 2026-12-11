@@ -1044,6 +1044,7 @@
             </div>
             <div class="row">
               ${partyIdx > 0 ? `<button class="btn sm" data-act="lead">${PG.t('Make lead')}</button>` : ''}
+              ${s.box.includes(mon) ? `<button class="btn sm primary" data-act="join">${PG.t('Add to party')}</button>` : ''}
               ${partyIdx >= 0 || s.box.includes(mon) ? `<button class="btn sm danger" data-act="release">${itemIcon(mon.ball)} ${PG.t('Release')}</button>` : ''}
             </div>
           </section>
@@ -1102,12 +1103,19 @@
             return;
           }
           case 'lead': this.setLead(game, s.party.indexOf(mon)); break;
+          // Pokémon trong kho (chỉ xem được từ Kho PC) vào đội nếu còn chỗ
+          case 'join':
+            if (s.party.length >= CONFIG.PARTY_SIZE) { this.toast(PG.t('Party is full — tap a party slot to make room.')); return; }
+            s.box.splice(s.box.indexOf(mon), 1);
+            s.party.push(mon);
+            break;
           case 'give': this.giveItem(game, mon, b.dataset.id); break;
           case 'take': this.takeItem(game, mon); break;
           case 'release':
-            if (!this.releaseMon(game, mon)) return;
-            game.save();
-            this.closeModal(); this.updateWorldHud(game); if (back) back();
+            this.releaseMon(game, mon, (released) => {
+              if (!released) { reopen(); return; }
+              this.closeModal(); this.updateWorldHud(game); if (back) back();
+            });
             return;
           // Mega ngoài trận: mỗi lúc chỉ một con giữ dạng Mega (như mỗi trận chỉ một), con khác đang Mega trở lại dạng thường
           case 'mega':
@@ -1217,22 +1225,45 @@
       if (mon.megaFrom && mon.megaForm() !== mon.species) mon.revertMega();
     },
 
-    // Thả Pokémon về tự nhiên (hỏi lại trước): nhận lại quả bóng đã bắt nó và món nó đang cầm; đội luôn còn ít nhất một con.
-    // Trả về true nếu đã thả.
-    releaseMon(game, mon) {
+    // Thả Pokémon về tự nhiên: hỏi lại bằng thẻ kiểu Trainer Card (thay chỗ cửa sổ đang mở, cùng khung với màn bắt Pokémon);
+    // thả thì nhận lại quả bóng đã bắt nó và món nó đang cầm. Đội luôn còn ít nhất một con.
+    // after(released): mở lại màn trước, released là đã thả hay giữ lại.
+    releaseMon(game, mon, after) {
       const s = game.state;
       const list = s.party.includes(mon) ? s.party : s.box;
-      if (list === s.party && s.party.length === 1) { this.toast(PG.t('You need at least one Pokémon with you.')); return false; }
-      const ball = ITEMS[mon.ball].name;
-      if (!confirm(PG.t('Release {name}? It goes back to the wild, and you get back the {ball} you caught it with.', { name: mon.name, ball }))) return false;
-      this.takeItem(game, mon);
-      list.splice(list.indexOf(mon), 1);
-      s.balls[mon.ball] = game.ballCount(mon.ball) + 1;
-      this.toast(PG.t('{name} went back to the wild. You got back a {ball}.', { name: mon.name, ball }));
-      return true;
+      if (list === s.party && s.party.length === 1) { this.toast(PG.t('You need at least one Pokémon with you.')); return; }
+      const { tradeHead, tradeView, sectionHead, itemChip } = UI.markup;
+      const name = escapeHtml(mon.name);
+      const box = this.modal(tradeView(tradeHead(PG.t('Release {name}?', { name }), { closeAct: 'keep', closeLabel: PG.t('Keep it') }), `
+        <section class="catch-stage" style="--c:${TYPES[mon.types[0]].color}">
+          <div class="catch-target">${portraitImg(mon.species, mon)}</div>
+          <b>${name}${nameMarks(mon)}</b>
+          <small>Lv ${mon.level}</small>
+          <p class="catch-note">${PG.t('It goes back to the wild and cannot be brought back.')}</p>
+        </section>
+        ${sectionHead(PG.t('You get back'))}
+        <div class="trade-grid">${itemChip(mon.ball, 1)}${mon.item ? itemChip(mon.item, 1) : ''}</div>`,
+      `<button class="btn" data-act="keep">${PG.t('Keep it')}</button><button class="btn primary" data-act="release">${PG.t('Release')}</button>`),
+      { cls: 'tcard-modal trade-modal rank-popup' });
+      box.onclick = (ev) => {
+        const b = ev.target.closest('[data-act]');
+        if (!b) return;
+        const released = b.dataset.act === 'release';
+        if (released) {
+          if (mon.item) s.items[mon.item] = (s.items[mon.item] || 0) + 1;
+          list.splice(list.indexOf(mon), 1);
+          s.balls[mon.ball] = game.ballCount(mon.ball) + 1;
+          game.save();
+          this.toast(PG.t('{name} went back to the wild. You got back a {ball}.', { name, ball: ITEMS[mon.ball].name }));
+        }
+        after(released);
+      };
     },
 
     // ---------- Poke Center: heal + storage grid ----------
+    // Kho PC kiểu Trainer Card: Pokémon đứng trên bóng Poké Ball mờ (như ô đội hình của thẻ), thuộc tính bằng icon (hệ, giới tính,
+    // món đang cầm, sao shiny ở góc như trang chi tiết). Thẻ gọn, không nút: chạm thẻ mở trang chi tiết (thêm vào đội, chiêu, món cầm,
+    // thả về tự nhiên...); chạm ô đội hình để gửi Pokémon về kho.
     openCenter(game, sort) {
       const s = game.state;
       sort = sort || this.centerSort || 'party';
@@ -1245,46 +1276,37 @@
         dex: (a, b) => a.data.dex - b.data.dex,
       }[sort];
       const sorted = all.slice().sort(order);
-      const shares = s.items.exp_share || 0;
-      const slots = [];
-      for (let i = 0; i < CONFIG.PARTY_SIZE; i++) {
+      const { tradeHead, tradeView, sectionHead } = UI.markup;
+      const slots = Array.from({ length: CONFIG.PARTY_SIZE }, (_, i) => {
         const m = s.party[i];
-        slots.push(m
-          ? `<button class="pc-slot filled" data-act="remove" data-uid="${m.uid}" title="${PG.t('Remove from party')}">
-               ${portraitImg(m.species, m)}<small>Lv${m.level}</small>${i === 0 ? `<span class="lead-tag">${PG.t('LEAD')}</span>` : ''}</button>`
-          : `<div class="pc-slot empty">+</div>`);
-      }
+        return m ? `<button class="pc-slot ${i === 0 ? 'lead' : ''}" data-act="remove" data-uid="${m.uid}" title="${PG.t('Remove from party')}" aria-label="${escapeHtml(m.name)}: ${PG.t('Remove from party')}">
+            ${portraitImg(m.species, m)}<b>Lv ${m.level}</b>${i === 0 ? `<span class="lead-tag">${PG.t('LEAD')}</span>` : ''}</button>`
+          : '<span class="pc-slot empty"></span>';
+      }).join('');
       const card = (m) => {
         const inParty = s.party.indexOf(m);
         const hp = m.hp / m.maxHp;
-        return `<div class="pc-card ${inParty >= 0 ? 'in' : ''}" data-act="toggle" data-uid="${m.uid}">
-          ${inParty >= 0 ? `<span class="pc-badge">${inParty + 1}</span>` : ''}
-          ${m.item ? `<span class="pc-item" title="${ITEMS[m.item].name}">${itemIcon(m.item)}</span>` : ''}
-          ${portraitImg(m.species, m)}
-          <b>${m.name}</b>${nameMarks(m)}
-          <small>Lv ${m.level} · IV ${PG.ivPercent(m.ivs)}% ${m.types.map(t => `<i class="tdot" style="background:${TYPES[t].color}" title="${TYPES[t].name}"></i>`).join('')}</small>
-          <span class="bar"><span style="width:${hp * 100}%;background:${hpColor(hp)}"></span></span>
-          <span class="pc-actions">
-            <button class="btn xs" data-act="info" data-uid="${m.uid}">${PG.t('Info')}</button>
-            <button class="btn xs" data-act="moves" data-uid="${m.uid}">${PG.t('Moves')}${m.learnableMoves().length ? ` <span class="dot-new">${m.learnableMoves().length}</span>` : ''}</button>
-            ${m.item ? `<button class="btn xs" data-act="take" data-uid="${m.uid}">${PG.t('Take {item}', { item: itemIcon(m.item) })}</button>`
-              : shares ? `<button class="btn xs" data-act="give" data-uid="${m.uid}">${PG.t('Give {item}', { item: itemIcon('exp_share') })}</button>` : ''}
-            <button class="btn xs danger" data-act="release" data-uid="${m.uid}">${itemIcon(m.ball)} ${PG.t('Release')}</button>
+        return `<button class="pc-card ${inParty >= 0 ? 'in' : ''}" data-act="info" data-uid="${m.uid}" aria-label="${escapeHtml(m.name)}">
+          <span class="pc-art">
+            ${portraitImg(m.species, m)}
+            ${inParty >= 0 ? `<span class="pc-badge">${inParty + 1}</span>` : ''}
+            ${m.item ? `<span class="pc-item" title="${ITEMS[m.item].name}">${itemIcon(m.item)}</span>` : ''}
+            ${m.shiny ? `<span class="pc-shiny" title="Shiny">${SHINY_STAR}</span>` : ''}
           </span>
-        </div>`;
+          <b class="pc-name"><span>${escapeHtml(m.name)}</span>${nameMarks(m)}</b>
+          <small class="pc-meta"><span>Lv ${m.level}</span><span>IV ${PG.ivPercent(m.ivs)}%</span></small>
+          <span class="pc-foot">${m.types.map(typeDot).join('')}<span class="bar"><span style="width:${hp * 100}%;background:${hpColor(hp)}"></span></span></span>
+        </button>`;
       };
       const sortLabels = { party: PG.t('Party first'), level: PG.t('Level'), dex: PG.t('Dex #'), name: PG.t('Name') };
-      const box = this.modal(`
-        <div class="modal-head"><h2>${PG.t('PC Storage')}</h2><button class="btn" data-act="close" aria-label="${PG.t('Close')}">${uiIcon('close')}</button></div>
+      const box = this.modal(tradeView(tradeHead(PG.t('PC Storage'), { closeAct: 'close' }), `
         <p class="muted small">${PG.t("Store Pokémon here and choose who travels with you. Heal at the nurse's counter.")}</p>
-        <h3>${PG.t('Party ({count}/{max})', { count: s.party.length, max: CONFIG.PARTY_SIZE })} <small class="muted">${PG.t('— tap a slot to send it to storage')}</small></h3>
-        <div class="pc-party">${slots.join('')}</div>
-        <div class="pc-toolbar">
-          <h3>${PG.t('All Pokémon ({count})', { count: all.length })} <small class="muted">${PG.t('— tap to add or remove from your party')}</small></h3>
-          <div class="seg">${['party', 'level', 'dex', 'name'].map(k => `<button class="${k === sort ? 'on' : ''}" data-act="sort" data-sort="${k}">${sortLabels[k]}</button>`).join('')}</div>
-        </div>
-        ${shares ? `<p class="muted small">${PG.t('You have {count} {item} to give.', { count: shares, item: `${itemIcon('exp_share')} Exp. Share` })}</p>` : ''}
-        <div class="pc-grid">${sorted.map(card).join('')}</div>`, { cls: 'wide' });
+        ${sectionHead(PG.t('Party'), `${s.party.length} / ${CONFIG.PARTY_SIZE}`)}
+        <div class="pc-party">${slots}</div>
+        ${sectionHead(PG.t('All Pokémon'), all.length)}
+        <div class="tcard-toggle pc-sort">${['party', 'level', 'dex', 'name'].map(k => `<button class="${k === sort ? 'on' : ''}" data-act="sort" data-sort="${k}">${sortLabels[k]}</button>`).join('')}</div>
+        <p class="muted small">${PG.t('Tap a Pokémon for its details. Tap a party slot to send it back to the PC.')}</p>
+        <div class="pc-grid">${sorted.map(card).join('')}</div>`), { cls: 'wide tcard-modal trade-modal pc-modal' });
       box.onclick = (ev) => {
         const b = ev.target.closest('[data-act]');
         if (!b) return;
@@ -1293,24 +1315,11 @@
           case 'close': this.closeModal(); this.updateWorldHud(game); return;
           case 'sort': this.openCenter(game, b.dataset.sort); return;
           case 'info': this.openSummary(game, mon, () => this.openCenter(game, sort)); return;
-          case 'moves': this.openMoves(game, mon, () => this.openCenter(game, sort)); return;
-          case 'give': this.giveItem(game, mon, 'exp_share'); break;
-          case 'take': this.takeItem(game, mon); break;
-          case 'release': if (!this.releaseMon(game, mon)) return; break;
           case 'remove':
-          case 'toggle': {
-            const i = s.party.indexOf(mon);
-            if (i >= 0) {
-              if (s.party.length === 1) { this.toast(PG.t('You need at least one Pokémon with you.')); return; }
-              s.party.splice(i, 1);
-              s.box.push(mon);
-            } else {
-              if (s.party.length >= CONFIG.PARTY_SIZE) { this.toast(PG.t('Party is full — tap a party slot to make room.')); return; }
-              s.box.splice(s.box.indexOf(mon), 1);
-              s.party.push(mon);
-            }
+            if (s.party.length === 1) { this.toast(PG.t('You need at least one Pokémon with you.')); return; }
+            s.party.splice(s.party.indexOf(mon), 1);
+            s.box.push(mon);
             break;
-          }
         }
         game.save();
         this.openCenter(game, sort);

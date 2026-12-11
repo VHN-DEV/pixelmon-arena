@@ -115,7 +115,7 @@ kbd { font: 600 10px ui-monospace, monospace; background: rgba(0,0,0,0.35); bord
 .slot .bar.xp { height: 3px; }
 .slot .bar i { display: block; height: 100%; background: #4cd964; transition: width 0.2s; }
 .slot .bar.xp i { background: #4aa3ff; }
-.lead-tag { position: absolute; top: -9px; left: 50%; transform: translateX(-50%); background: var(--accent); color: #1a1a1a;
+.lead-tag { position: absolute; top: -9px; left: 50%; transform: translateX(-50%); white-space: nowrap; background: var(--accent); color: #1a1a1a;
   font-size: 9px; font-weight: 800; padding: 1px 6px; border-radius: 6px; letter-spacing: 0.04em; }
 
 /* ---------- post-battle XP ---------- */
@@ -432,34 +432,9 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
 .small { font-size: 12px; }
 .btn.xs { padding: 2px 8px; font-size: 11px; border-radius: 8px; }
 .ok-note { background: rgba(76,217,100,0.12); border: 1px solid rgba(76,217,100,0.35); border-radius: 10px; padding: 8px 12px; color: #b9f5c6; }
-.slot-item, .pc-item { position: absolute; top: 3px; right: 4px; color: #7cd1ff; font-size: 13px; text-shadow: 0 0 6px rgba(124,209,255,0.8); }
+.slot-item { position: absolute; top: 3px; right: 4px; color: #7cd1ff; font-size: 13px; text-shadow: 0 0 6px rgba(124,209,255,0.8); }
 .share-tag { font-size: 11px; color: #7cd1ff; border: 1px solid rgba(124,209,255,0.5); border-radius: 6px; padding: 0 5px; }
-.tdot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-left: 3px; vertical-align: middle; }
 
-.pc-party { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
-.pc-slot { position: relative; aspect-ratio: 1; border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  font: inherit; color: var(--text); }
-.pc-slot.filled { background: #2a3146; border: 2px solid #4a5574; cursor: pointer; }
-.pc-slot.filled:hover { border-color: var(--danger); }
-.pc-slot.filled img { width: 80%; height: 80%; margin-bottom: -6px; }
-.pc-slot.filled small { font-weight: 700; font-size: 11px; }
-.pc-slot.empty { border: 2px dashed #3a4258; color: #4a5574; font-size: 22px; }
-.pc-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
-.seg { display: inline-flex; background: #262c3c; border-radius: 10px; padding: 3px; gap: 2px; }
-.seg button { font: inherit; font-size: 12px; color: var(--muted); background: none; border: 0; padding: 5px 10px; border-radius: 8px; cursor: pointer; }
-.seg button.on { background: #3a4258; color: var(--text); }
-.pc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; margin-top: 8px; }
-.pc-card { position: relative; background: #262c3c; border: 2px solid transparent; border-radius: 14px; padding: 6px 8px 8px;
-  display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer; text-align: center; transition: transform 0.1s, border-color 0.1s; }
-.pc-card:hover { transform: translateY(-2px); border-color: #556; }
-.pc-card.in { border-color: var(--accent); background: linear-gradient(180deg, rgba(255,203,5,0.14), #262c3c 60%); }
-.pc-card img { width: 76px; height: 76px; margin: -4px 0 -8px; }
-.pc-card b { font-size: 13px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pc-card small { color: var(--muted); font-size: 11px; }
-.pc-card .bar { display: block; width: 100%; height: 4px; margin: 2px 0; }
-.pc-card .bar > span { display: block; height: 100%; }
-.pc-badge { position: absolute; top: 5px; left: 6px; background: var(--accent); color: #111; font-weight: 800; font-size: 11px;
-  width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; }
 
 .bag { display: flex; gap: 8px; flex-wrap: wrap; }
 .bag-item { display: flex; align-items: center; gap: 8px; background: #262c3c; border-radius: 10px; padding: 6px 12px; font-size: 14px; }
@@ -507,8 +482,6 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
 .dex-card.caught { --tint: 45%; }
 
 @media (max-width: 640px) {
-  .pc-party { grid-template-columns: repeat(3, 1fr); }
-  .pc-grid { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); }
   .shop-item { flex-wrap: wrap; }
 }
 
@@ -521,7 +494,6 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
 .pick-move:hover { border-color: var(--accent); }
 .move-row.locked { opacity: 0.6; }
 .dot-new { display: inline-grid; place-items: center; min-width: 16px; height: 16px; border-radius: 8px; background: var(--accent); color: #111; font-size: 10px; font-weight: 800; padding: 0 4px; }
-.pc-actions { display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; margin-top: 2px; }
 .xp-moves { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 2px; font-size: 12px; }
 .new-move { color: var(--accent); font-weight: 700; }
 
@@ -846,7 +818,7 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
 .modal > :first-child:not(.modal-head) { margin-top: 20px; }
 
 /* cards */
-.mon-card, .xp-row, .shop-item, .bag-item, .pc-card, .dex-card, .gym-team .mini, .dex-stat {
+.mon-card, .xp-row, .shop-item, .bag-item, .dex-card, .gym-team .mini, .dex-stat {
   background: linear-gradient(180deg, var(--card-2), var(--card)); border: 1px solid var(--line); }
 .mon-card { border-radius: 16px; padding: 10px; }
 .card-link .mon-card { transition: transform 0.12s, border-color 0.12s; cursor: pointer; }
@@ -975,7 +947,7 @@ img[src*="/sprites/pokemon/"] { image-rendering: pixelated; }
   color: var(--tcard-red); background: #1b2033; border: 2px solid #2b3148; box-shadow: 0 3px 0 #0b0e17; }
 .tcard-close .ui-ico { width: 24px; height: 24px; }
 /* Poké Ball dạng bóng tối mờ phía sau, luôn nằm trọn trong khung (contain) để không bị cắt mép */
-.tcard-hero, .tcard-party > span { background: rgba(255,255,255,0.05) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' stroke='%23fff' stroke-opacity='0.06' stroke-width='4'%3E%3Ccircle cx='50' cy='50' r='46' fill='%23000' fill-opacity='0.14'/%3E%3Cpath d='M4 50H36M64 50H96'/%3E%3Ccircle cx='50' cy='50' r='14' fill='%23000' fill-opacity='0.12'/%3E%3C/svg%3E") center / contain no-repeat; }
+.tcard-hero, .tcard-party > span, .pc-slot, .pc-art { background: rgba(255,255,255,0.05) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' stroke='%23fff' stroke-opacity='0.06' stroke-width='4'%3E%3Ccircle cx='50' cy='50' r='46' fill='%23000' fill-opacity='0.14'/%3E%3Cpath d='M4 50H36M64 50H96'/%3E%3Ccircle cx='50' cy='50' r='14' fill='%23000' fill-opacity='0.12'/%3E%3C/svg%3E") center / contain no-repeat; }
 .tcard-hero { padding: 12px; background-origin: content-box; }
 .tcard-party > span { background-size: 86%; }
 .tcard-front { display: grid; grid-template-columns: 220px 1fr; gap: 18px; }

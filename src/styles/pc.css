@@ -1,0 +1,56 @@
+/* Kho PC (ui/ui.js, openCenter) theo kiểu Trainer Card. Khung, tiêu đề mục, nút gạt sắp xếp và nút đóng dùng chung với thẻ trainer
+   và màn trao đổi (.tcard-*, .trade-*); bóng Poké Ball mờ sau Pokémon dùng chung luật với ô đội hình của thẻ (main.css).
+   File này chỉ thêm ô đội hình và thẻ Pokémon: gọn, không chữ nào rớt dòng, thuộc tính bằng icon. */
+
+.pc-modal .trade-body > p.muted { margin: 14px 0 0; }
+
+/* sáu ô đội hình như trên Trainer Card (màn ngang không to quá 88px để còn chỗ cho thẻ); chạm ô để gửi Pokémon vào kho */
+.pc-party { display: grid; grid-template-columns: repeat(6, minmax(0, 88px)); gap: 10px; }
+.pc-slot { position: relative; aspect-ratio: 1; display: grid; place-items: center; padding: 0; border-radius: 12px;
+  border: 2px solid rgba(255, 255, 255, 0.08); background-size: 86%; font: inherit; color: var(--text); cursor: pointer; }
+.pc-slot:not(.empty):hover { border-color: rgba(232, 67, 75, 0.7); }
+.pc-slot.lead { border-color: rgba(255, 216, 74, 0.55); }
+.pc-slot.empty { background: rgba(255, 255, 255, 0.025); border-color: transparent; cursor: default; }
+.pc-slot > img { width: 78%; height: 78%; object-fit: contain; image-rendering: pixelated; }
+.pc-slot > b { position: absolute; left: 0; right: 0; bottom: 2px; font-size: 11px; text-align: center; white-space: nowrap;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9); }
+.pc-slot .lead-tag { font-size: 9px; padding: 1px 6px; }
+
+/* nút gạt sắp xếp trải hết bề ngang; mỗi nút rộng theo chữ của nó rồi chia phần còn lại, để chữ dài nhất không bị cắt */
+.pc-sort { display: flex; width: 100%; margin-top: 10px; }
+.pc-sort button { flex: 1 1 auto; padding: 6px 8px; font-size: 15px; white-space: nowrap; }
+
+.pc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px; margin-top: 10px; }
+.pc-card { position: relative; display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 6px 6px 8px; border-radius: 14px;
+  background: rgba(255, 255, 255, 0.05); border: 2px solid rgba(255, 255, 255, 0.06); text-align: center; cursor: pointer;
+  font: inherit; color: var(--text);
+  transition: border-color 0.12s, transform 0.12s; }
+.pc-card:hover { transform: translateY(-2px); border-color: rgba(255, 255, 255, 0.16); }
+.pc-card.in { border-color: rgba(255, 216, 74, 0.55); background: rgba(255, 216, 74, 0.07); }
+/* ảnh Pokémon trên bóng Poké Ball; góc: số thứ tự trong đội, sao shiny, món đang cầm */
+.pc-art { position: relative; height: 84px; display: grid; place-items: center; border-radius: 10px; }
+.pc-art > img { width: 76px; height: 76px; object-fit: contain; image-rendering: pixelated; }
+.pc-badge { position: absolute; top: 4px; left: 4px; width: 20px; height: 20px; display: grid; place-items: center; border-radius: 50%;
+  background: #ffd84a; color: #2a1f00; font-size: 11px; font-weight: 800; }
+.pc-item { position: absolute; right: 2px; bottom: 2px; line-height: 0; }
+.pc-item .item-icon { width: 26px; height: 26px; margin: 0; }
+/* sao shiny ở góc như trang chi tiết (.pd-shiny), nên bên cạnh tên chỉ còn giới tính */
+.pc-shiny { position: absolute; top: 4px; right: 6px; font-size: 18px; line-height: 1; color: #ffd84a;
+  filter: drop-shadow(0 0 4px rgba(255, 216, 74, 0.9)); }
+.pc-name .shiny-mark { display: none; }
+.pc-name { display: flex; justify-content: center; align-items: center; gap: 2px; min-width: 0; font-size: 13px; white-space: nowrap; }
+.pc-name > span { overflow: hidden; text-overflow: ellipsis; }
+.pc-name .gender { flex: none; }
+.pc-meta { display: flex; justify-content: center; gap: 8px; color: var(--muted); font-size: 11px; white-space: nowrap; }
+/* icon hệ và thanh máu chung một hàng */
+.pc-foot { display: flex; align-items: center; gap: 4px; }
+.pc-foot .type-dot { width: 20px; height: 20px; flex: none; }
+.pc-foot .type-dot .type-ico { width: 13px; height: 13px; }
+.pc-foot .bar { flex: 1; height: 5px; margin: 0 0 0 2px; }
+.pc-foot .bar > span { display: block; height: 100%; }
+
+@media (max-width: 640px) {
+  .pc-party { gap: 6px; }
+  .pc-grid { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 8px; }
+  .pc-sort button { padding: 6px 6px; font-size: 13px; }
+}
