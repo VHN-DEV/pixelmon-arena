@@ -170,7 +170,18 @@
     enterRankedRoom(game, team, match, role) {
       const profile = { name: game.state.playerName, trainer: game.state.trainer, team: team.map(mon => mon.toJSON()) };
       const isInBattle = () => Boolean(game.battle && game.battle.pvp);
-      const fail = (message) => { leaveRanked(); this.showRankedMessage(game, message); };
+      // Trận đã ghép mà không đánh được (đối thủ không vào phòng, mất kết nối trước khi bắt đầu): báo "không đánh xong"
+      // để đối thủ không tự nhận thắng một mình được, rồi mới đóng kết nối xếp hạng
+      const fail = (message) => {
+        const unfinished = session;
+        session = null;
+        leaveRanked();
+        if (unfinished) {
+          unfinished.onClosed = () => {};
+          unfinished.reportResult(match, 'draw').then(() => unfinished.close());
+        }
+        this.showRankedMessage(game, message);
+      };
       const current = PG.Pvp.connect({ code: match, role, profile }, {
         onWaiting: () => {},
         onReady: (setup) => game.beginPvpBattle(setup, current, { session: handOverSession(), match, team }),

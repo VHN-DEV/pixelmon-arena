@@ -25,10 +25,16 @@ export function sanitizePlayerName(raw) {
 
 // Một Pokémon trong đội: như Pokémon nhận khi trao đổi (bỏ biệt danh, máu, trạng thái), cộng thêm giới tính, tính cách
 // và đủ IV. Thiếu thì lấy giá trị cố định chứ không tung ngẫu nhiên, để hai máy dựng ra đúng một con.
+// Chiêu chỉ giữ những chiêu loài này học được tới cấp hiện tại (save hay game bị sửa có thể gắn chiêu của loài khác);
+// không còn chiêu nào thì lấy các chiêu mới nhất của loài như Pokémon mới bắt.
 // tables: { species, moves, items, maxMoves, natures, statKeys, maxIv, partySize, trainerKeys }
 export function sanitizeBattleMon(raw, tables) {
   const mon = sanitizeTradedMon(raw, tables);
   if (!mon) return null;
+  const learnable = findLearnableMoves(tables.species, mon.species, mon.level);
+  const knownMoves = mon.moves.filter((id) => learnable.includes(id));
+  const moves = knownMoves.length ? knownMoves : learnable.slice(-tables.maxMoves);
+  if (!moves.length) return null;
   const ivs = {};
   for (const stat of tables.statKeys) {
     const value = mon.ivs ? mon.ivs[stat] : undefined;
@@ -36,10 +42,25 @@ export function sanitizeBattleMon(raw, tables) {
   }
   return {
     ...mon,
+    moves,
     ivs,
     gender: mon.gender === undefined ? null : mon.gender,
     nature: typeof mon.nature === 'string' && Object.hasOwn(tables.natures, mon.nature) ? mon.nature : NEUTRAL_NATURE,
   };
+}
+
+// Mọi chiêu loài speciesId (kể cả các dạng trước khi tiến hoá) học được tới cấp level, không trùng, theo thứ tự học.
+// Cùng cách game tính chiêu học được (fullLearnset trong pokemon.js).
+function findLearnableMoves(species, speciesId, level) {
+  const evolvedFrom = {};
+  for (const [id, entry] of Object.entries(species)) if (entry.evolves) evolvedFrom[entry.evolves.into] = id;
+  const chain = [];
+  for (let id = speciesId; id; id = evolvedFrom[id]) chain.unshift(id);
+  const moves = [];
+  for (const id of chain) {
+    for (const [moveLevel, move] of species[id].learnset || []) if (moveLevel <= level && !moves.includes(move)) moves.push(move);
+  }
+  return moves;
 }
 
 // Hồ sơ một người chơi { name, trainer, team }: đội 1 tới partySize con hợp lệ, không có con nào thì null.

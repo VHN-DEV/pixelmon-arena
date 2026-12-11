@@ -27,6 +27,9 @@ export const RANK_TIERS = RANK_BALLS.flatMap(({ name, emblem, ranks, lossPoints,
   ? { name: `${name} Rank`, ballName: name, level: null, ball: emblem, emblem, minPoints, lossPoints, reward }
   : { name: `${name} Rank ${index + 1}`, ballName: name, level: index + 1, ball: emblem, emblem: `${emblem}${index + 1}`, minPoints, lossPoints, reward: index === 0 ? reward : null })));
 
+// Mốc trận bot thôi tính điểm (calculatePointChange)
+const BOT_POINT_CEILING = RANK_TIERS.find((tier) => tier.ball === 'greatball').minPoints;
+
 export function findTierIndex(points) {
   let index = 0;
   while (index + 1 < RANK_TIERS.length && points >= RANK_TIERS[index + 1].minPoints) index++;
@@ -38,7 +41,10 @@ export function calculatePointChange(points, winStreak, hasWon, isBotMatch) {
   const change = hasWon
     ? WIN_POINTS + WIN_STREAK_BONUS[Math.min(winStreak + 1, WIN_STREAK_BONUS.length - 1)]
     : 0 - RANK_TIERS[findTierIndex(points)].lossPoints;
-  return Math.round(isBotMatch ? change * BOT_MATCH_SHARE : change);
+  if (!isBotMatch) return change;
+  // trận bot chỉ tính dưới Great Ball Rank 1 và không đưa điểm vượt mốc đó: rank cao chỉ lên được nhờ thắng người thật
+  if (points >= BOT_POINT_CEILING) return 0;
+  return Math.min(Math.round(change * BOT_MATCH_SHARE), BOT_POINT_CEILING - points);
 }
 
 // Điểm không bao giờ âm

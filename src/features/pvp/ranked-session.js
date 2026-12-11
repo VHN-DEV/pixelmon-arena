@@ -76,7 +76,8 @@ class RankedSession {
 
   // Báo kết quả trận của mình; trả về điểm mới, hoặc null nếu máy chủ chưa chốt kịp (đối thủ chưa báo, mất mạng).
   // Kết nối đã mất giữa trận thì kết nối lại để báo.
-  async reportResult(match, hasWon) {
+  // result: 'win', 'loss', hoặc 'draw' (hoà, hay trận không đánh xong: lệch nhau giữa hai máy, đối thủ không vào phòng).
+  async reportResult(match, result) {
     if (!this.isOpen()) {
       try {
         await this.open();
@@ -88,7 +89,7 @@ class RankedSession {
     return new Promise((resolve) => {
       const timer = setTimeout(() => this.finishWaiting(match, null), RESULT_WAIT_MS);
       this.resultWaiters.set(match, (rank) => { clearTimeout(timer); resolve(rank); });
-      this.send({ t: 'result', match, won: hasWon });
+      this.send({ t: 'result', match, result });
     });
   }
 

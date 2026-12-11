@@ -3,8 +3,12 @@ import assert from 'node:assert/strict';
 import { sanitizeProfile, sanitizeCommand, sanitizePlayerName } from './pvp-rules.js';
 
 const tables = {
-  species: { pikachu: { name: 'Pikachu' }, venusaur_mega: { name: 'Mega Venusaur', megaFrom: 'venusaur' } },
-  moves: { spark: {}, quick_attack: {} },
+  species: {
+    pichu: { name: 'Pichu', learnset: [[1, 'thunder_shock']], evolves: { into: 'pikachu' } },
+    pikachu: { name: 'Pikachu', learnset: [[1, 'spark'], [10, 'quick_attack'], [40, 'thunder']] },
+    venusaur_mega: { name: 'Mega Venusaur', megaFrom: 'venusaur' },
+  },
+  moves: { spark: {}, quick_attack: {}, thunder_shock: {}, thunder: {}, hydro_pump: {} },
   items: { oran_berry: { hold: true }, potion: { use: true } },
   maxMoves: 4,
   natures: { hardy: {}, timid: {} },
@@ -29,6 +33,14 @@ test('drops broken Pokémon, caps the team and rejects a team with nothing usabl
   assert.equal(profile.trainer, 'red');
   assert.equal(sanitizeProfile({ name: 'x', team: [{ species: 'venusaur_mega', level: 50, moves: ['spark'] }] }, tables), null);
   assert.equal(sanitizeProfile({ name: 'x', team: 'pikachu' }, tables), null);
+});
+
+test('keeps only moves the species line learns by its level', () => {
+  const read = (level, moves) => sanitizeProfile({ name: 'x', team: [{ species: 'pikachu', level, moves }] }, tables).team[0].moves;
+  // chiêu của loài khác và chiêu chưa tới cấp bị bỏ; chiêu của dạng trước khi tiến hoá vẫn giữ
+  assert.deepEqual(read(30, ['hydro_pump', 'thunder', 'quick_attack', 'thunder_shock']), ['quick_attack', 'thunder_shock']);
+  // không còn chiêu hợp lệ nào thì lấy các chiêu mới nhất học được tới cấp đó
+  assert.deepEqual(read(5, ['hydro_pump']), ['thunder_shock', 'spark']);
 });
 
 test('strips HTML characters from player names', () => {

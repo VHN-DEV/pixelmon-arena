@@ -39,10 +39,17 @@ test('a loss costs nothing in Beginner and more at higher ranks', () => {
   assert.equal(calculatePointChange(2000, 0, false, false), -10);
 });
 
+test('bot matches stop counting at Great Ball Rank 1', () => {
+  assert.equal(calculatePointChange(350, 0, true, true), 5);
+  assert.equal(calculatePointChange(352, 0, true, true), 3);
+  assert.equal(calculatePointChange(355, 0, true, true), 0);
+  assert.equal(calculatePointChange(800, 0, false, true), 0);
+});
+
 test('a bot match counts half', () => {
   assert.equal(calculatePointChange(0, 0, true, true), 5);
   assert.equal(calculatePointChange(0, 0, false, true), 0);
-  assert.equal(calculatePointChange(2000, 0, false, true), -5);
+  assert.equal(calculatePointChange(200, 0, false, true), -2);
 });
 
 test('points never go below zero', () => {

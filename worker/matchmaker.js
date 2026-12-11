@@ -1,9 +1,11 @@
 // Máy chủ đấu xếp hạng: một Durable Object chung cho cả game. Giữ điểm rank của từng tài khoản Google (SQLite),
-// ghép người chờ theo điểm, hết hạn chờ thì cho đấu bot, và làm trọng tài: chỉ cộng trừ điểm khi kết quả hai máy báo về khớp nhau.
+// ghép người chờ theo điểm, hết hạn chờ thì cho đấu bot, và làm trọng tài theo luật trong ranked-referee.js.
 // Trận đấu vẫn diễn ra trong phòng PvpRoom (worker/index.js) với mã phòng là mã trận ở đây.
 import { DurableObject } from 'cloudflare:workers';
 import { verifyFirebaseToken, findGoogleSigningKey } from './firebase-auth.js';
-import { pairQueuedPlayers, decideMatchOutcome, findDeadlineAfterReport, MAX_MATCH_MS } from './ranked-referee.js';
+import {
+  pairQueuedPlayers, decideMatchOutcome, findDeadlineAfterReport, resolveDispute, MAX_MATCH_MS, MAX_RANKED_REMATCHES, REMATCH_WINDOW_MS,
+} from './ranked-referee.js';
 import { START_POINTS, findTierIndex, calculatePointChange, applyPointChange } from '../src/features/pvp/ranked-rules.js';
 
 // Không phải bí mật: mã dự án Firebase cũng nằm trong bản build của game
@@ -14,6 +16,18 @@ const MATCH_ID_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const MATCH_ID_LENGTH = 16;           // cũng là mã phòng đấu: dài để không ai đoán được mà vào phòng
 // Mã đóng kết nối; ranked-session.js đổi ra lời giải thích cho người chơi
 const CLOSE_SIGN_IN_FAILED = 4401;
+// Báo cáo kết quả lưu trong bảng matches (cột số nguyên): thua 0, thắng 1, hoà / trận không đánh xong 2
+const REPORT_CODES = { loss: 0, win: 1, draw: 2 };
+const REPORTS_BY_CODE = ['loss', 'win', 'draw'];
+// Cột thêm vào bảng players sau lần chạy đầu: số trận với người, số lần tranh chấp không được xử thắng (ranked-referee.js)
+const ADDED_PLAYER_COLUMNS = ['played', 'disputes'];
+
+// Kết quả máy người chơi gửi: { result: 'win' | 'loss' | 'draw' }; bản game cũ gửi { won: true / false }
+function readReport(message) {
+  if (Object.hasOwn(REPORT_CODES, message.result)) return message.result;
+  if (typeof message.won === 'boolean') return message.won ? 'win' : 'loss';
+  return null;
+}
 
 function sendJson(socket, message) {
   try {
@@ -44,9 +58,15 @@ export class Matchmaker extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.sql = ctx.storage.sql;
-    // players: điểm, bậc cao nhất từng đạt (game phát thưởng mốc theo bậc này) và số trận thắng liên tiếp. matches: chỉ trận chưa chốt, chốt xong thì xoá.
-    // host_report / guest_report: 1 báo thắng, 0 báo thua, NULL chưa báo. deadline: lúc phải xét lại trận này.
+    // players: điểm, bậc cao nhất từng đạt (game phát thưởng mốc theo bậc này), số trận thắng liên tiếp, và ADDED_PLAYER_COLUMNS.
+    // matches: chỉ trận chưa chốt, chốt xong thì xoá. host_report / guest_report: REPORT_CODES, NULL chưa báo.
+    // deadline: lúc phải xét lại trận này. pair_matches: các trận đã chốt giữa hai tài khoản trong REMATCH_WINDOW_MS.
     this.sql.exec(`CREATE TABLE IF NOT EXISTS players (uid TEXT PRIMARY KEY, points INTEGER NOT NULL, best_tier INTEGER NOT NULL, streak INTEGER NOT NULL)`);
+    const playerColumns = this.sql.exec('PRAGMA table_info(players)').toArray().map((column) => column.name);
+    for (const column of ADDED_PLAYER_COLUMNS) {
+      if (!playerColumns.includes(column)) this.sql.exec(`ALTER TABLE players ADD COLUMN ${column} INTEGER NOT NULL DEFAULT 0`);
+    }
+    this.sql.exec('CREATE TABLE IF NOT EXISTS pair_matches (pair TEXT NOT NULL, settled_at INTEGER NOT NULL)');
     this.sql.exec(`CREATE TABLE IF NOT EXISTS matches (id TEXT PRIMARY KEY, host_uid TEXT NOT NULL, guest_uid TEXT, is_bot INTEGER NOT NULL,
       host_report INTEGER, guest_report INTEGER, created_at INTEGER NOT NULL, deadline INTEGER NOT NULL)`);
   }
@@ -75,8 +95,8 @@ export class Matchmaker extends DurableObject {
       this.matchQueuedPlayers();
     } else if (message.t === 'cancel') {
       socket.serializeAttachment({ ...state, queuedAt: 0 });
-    } else if (message.t === 'result' && typeof message.match === 'string' && typeof message.won === 'boolean') {
-      this.recordReport(state.uid, message.match, message.won);
+    } else if (message.t === 'result' && typeof message.match === 'string' && readReport(message)) {
+      this.recordReport(state.uid, message.match, readReport(message));
     }
     this.scheduleAlarm();
   }
@@ -115,18 +135,22 @@ export class Matchmaker extends DurableObject {
       return;
     }
     socket.serializeAttachment({ uid, points: 0, queuedAt: 0 });
-    sendJson(socket, { t: 'rank', ...this.readPlayer(uid) });
+    const { points, bestTier } = this.readPlayer(uid);
+    sendJson(socket, { t: 'rank', points, bestTier });
   }
 
   readPlayer(uid) {
-    const row = this.sql.exec('SELECT points, best_tier, streak FROM players WHERE uid = ?', uid).toArray()[0];
-    return row ? { points: row.points, bestTier: row.best_tier, streak: row.streak } : { points: START_POINTS, bestTier: findTierIndex(START_POINTS), streak: 0 };
+    const row = this.sql.exec('SELECT points, best_tier, streak, played, disputes FROM players WHERE uid = ?', uid).toArray()[0];
+    if (!row) return { points: START_POINTS, bestTier: findTierIndex(START_POINTS), streak: 0, played: 0, disputes: 0 };
+    return { points: row.points, bestTier: row.best_tier, streak: row.streak, played: row.played, disputes: row.disputes };
   }
 
-  writePlayer(uid, points, streak) {
+  // Gửi về game chỉ điểm và bậc cao nhất; các số còn lại chỉ máy chủ dùng
+  writePlayer(uid, { points, streak, played, disputes }) {
     const bestTier = Math.max(this.readPlayer(uid).bestTier, findTierIndex(points));
-    this.sql.exec(`INSERT INTO players (uid, points, best_tier, streak) VALUES (?, ?, ?, ?)
-      ON CONFLICT(uid) DO UPDATE SET points = excluded.points, best_tier = excluded.best_tier, streak = excluded.streak`, uid, points, bestTier, streak);
+    this.sql.exec(`INSERT INTO players (uid, points, best_tier, streak, played, disputes) VALUES (?, ?, ?, ?, ?, ?)
+      ON CONFLICT(uid) DO UPDATE SET points = excluded.points, best_tier = excluded.best_tier, streak = excluded.streak,
+        played = excluded.played, disputes = excluded.disputes`, uid, points, bestTier, streak, played, disputes);
     return { points, bestTier };
   }
 
@@ -160,15 +184,15 @@ export class Matchmaker extends DurableObject {
   }
 
   readMatch(row) {
-    const readReport = (value) => (value === null ? null : value === 1);
+    const readStoredReport = (code) => (code === null ? null : REPORTS_BY_CODE[code] || null);
     return {
       id: row.id, hostUid: row.host_uid, guestUid: row.guest_uid, isBot: row.is_bot === 1,
-      hostReport: readReport(row.host_report), guestReport: readReport(row.guest_report), createdAt: row.created_at, deadline: row.deadline,
+      hostReport: readStoredReport(row.host_report), guestReport: readStoredReport(row.guest_report), createdAt: row.created_at, deadline: row.deadline,
     };
   }
 
-  // Mỗi người chỉ báo một lần cho trận của chính mình
-  recordReport(uid, matchId, hasWon) {
+  // Mỗi người chỉ báo một lần cho trận của chính mình. report: 'win' | 'loss' | 'draw'
+  recordReport(uid, matchId, report) {
     const row = this.sql.exec('SELECT * FROM matches WHERE id = ?', matchId).toArray()[0];
     if (!row) return;
     const match = this.readMatch(row);
@@ -176,7 +200,7 @@ export class Matchmaker extends DurableObject {
       : uid === match.guestUid && match.guestReport === null ? 'guest_report' : null;
     if (!column) return;
     const deadline = findDeadlineAfterReport(match, Date.now());
-    this.sql.exec(`UPDATE matches SET ${column} = ?, deadline = ? WHERE id = ?`, hasWon ? 1 : 0, deadline, matchId);
+    this.sql.exec(`UPDATE matches SET ${column} = ?, deadline = ? WHERE id = ?`, REPORT_CODES[report], deadline, matchId);
     this.settleDueMatches();
   }
 
@@ -191,17 +215,41 @@ export class Matchmaker extends DurableObject {
 
   settleMatch(match, outcome) {
     this.sql.exec('DELETE FROM matches WHERE id = ?', match.id);
-    const hasWon = (side) => (outcome === 'void' ? null : outcome === side);
-    this.settlePlayer(match.hostUid, match.id, hasWon('host'), match.isBot);
-    if (!match.isBot) this.settlePlayer(match.guestUid, match.id, hasWon('guest'), false);
+    if (match.isBot) {
+      this.settlePlayer(match.hostUid, match.id, outcome === 'void' ? null : outcome === 'host', { isBot: true });
+      return;
+    }
+    const winner = outcome === 'dispute' ? resolveDispute(this.readPlayer(match.hostUid), this.readPlayer(match.guestUid)) : outcome;
+    const isRanked = this.countRecentRematches(match.hostUid, match.guestUid) < MAX_RANKED_REMATCHES;
+    for (const side of ['host', 'guest']) {
+      const hasWon = winner === 'void' || !isRanked ? null : winner === side;
+      // tranh chấp tính cho bên không được xử thắng (cả hai bên nếu không xử được)
+      const isDisputed = outcome === 'dispute' && winner !== side;
+      this.settlePlayer(side === 'host' ? match.hostUid : match.guestUid, match.id, hasWon, { isDisputed });
+    }
   }
 
-  // Cộng / trừ điểm và nối / ngắt chuỗi thắng của một người. hasWon null: trận bị huỷ, không đổi gì.
-  settlePlayer(uid, matchId, hasWon, isBot) {
+  // Số trận hai tài khoản này đã chốt với nhau trong REMATCH_WINDOW_MS (chưa tính trận đang chốt), rồi ghi thêm trận này
+  countRecentRematches(hostUid, guestUid) {
+    const now = Date.now(), pair = [hostUid, guestUid].sort().join('|');
+    this.sql.exec('DELETE FROM pair_matches WHERE settled_at < ?', now - REMATCH_WINDOW_MS);
+    const count = this.sql.exec('SELECT COUNT(*) AS count FROM pair_matches WHERE pair = ?', pair).toArray()[0].count;
+    this.sql.exec('INSERT INTO pair_matches (pair, settled_at) VALUES (?, ?)', pair, now);
+    return count;
+  }
+
+  // Cộng / trừ điểm và nối / ngắt chuỗi thắng của một người. hasWon null: trận không tính điểm.
+  // Trận bot không đụng tới chuỗi thắng và số trận: máy chủ không kiểm chứng được kết quả.
+  settlePlayer(uid, matchId, hasWon, { isBot = false, isDisputed = false } = {}) {
     const player = this.readPlayer(uid);
     const change = hasWon === null ? 0 : calculatePointChange(player.points, player.streak, hasWon, isBot);
-    const streak = hasWon === null ? player.streak : hasWon ? player.streak + 1 : 0;
-    this.notifyPlayer(uid, { match: matchId, change, ...this.writePlayer(uid, applyPointChange(player.points, change), streak) });
+    const streak = hasWon === null || isBot ? player.streak : hasWon ? player.streak + 1 : 0;
+    const record = {
+      points: applyPointChange(player.points, change), streak,
+      played: isBot ? player.played : player.played + 1,
+      disputes: player.disputes + (isDisputed ? 1 : 0),
+    };
+    this.notifyPlayer(uid, { match: matchId, change, ...this.writePlayer(uid, record) });
   }
 
   // Báo điểm mới cho mọi kết nối của tài khoản đó (thường chỉ một)

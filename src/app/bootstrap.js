@@ -486,7 +486,7 @@
         controls: match.controls.player, enemyControls: match.controls.enemy,
       });
       this.connectPvpInput(match.input);
-      match.onDesync = () => this.stopPvpBattle(PG.t('The battle went out of sync between your devices, so it was stopped.'));
+      match.onDesync = () => this.stopPvpBattle(PG.t('The battle went out of sync between your devices, so it was stopped.'), 'draw');
     },
 
     // Trận xếp hạng với bot (máy chủ không tìm được người): luật y như đấu với người, chỉ khác bên kia do AI đánh.
@@ -532,12 +532,17 @@
       this.stopPvpBattle(PG.t('Lost the connection to {rival}.', { rival }));
     },
 
-    // Trận xếp hạng bị dừng thì không báo kết quả: máy chủ chốt theo báo cáo của đối thủ hoặc huỷ trận khi quá hạn
-    stopPvpBattle(message) {
+    // Trận xếp hạng bị dừng: lệch nhau giữa hai máy thì báo "không đánh xong" (rankedReport 'draw', để đối thủ không báo thắng
+    // một mình được); mất kết nối thì không báo, máy chủ chốt theo báo cáo của đối thủ hoặc huỷ trận khi quá hạn
+    stopPvpBattle(message, rankedReport = null) {
       if (!this.battle || !this.battle.pvp) return;
       if (this.pvpConnection) this.pvpConnection.close();
       this.pvpConnection = null;
-      if (this.rankedMatch) this.rankedMatch.session.close();
+      if (this.rankedMatch) {
+        const { session, match } = this.rankedMatch;
+        if (rankedReport) session.reportResult(match, rankedReport).then(() => session.close());
+        else session.close();
+      }
       this.rankedMatch = null;
       UI.closeModal();   // bảng đổi Pokémon / hỏi đầu hàng còn mở thì sẽ che màn tiêu đề
       UI.toast(message);
@@ -562,9 +567,10 @@
     async endRankedBattle(battle) {
       const { session, match, team } = this.rankedMatch;
       this.rankedMatch = null;
-      // hoà: hai máy cùng báo "không thắng" nên máy chủ không tính điểm (decideMatchOutcome); đấu bot thì hoà tính như thua
+      // hoà thì hai máy cùng báo 'draw' nên máy chủ không tính điểm (decideMatchOutcome)
       const hasWon = battle.localResult === 'win';
-      const rank = await session.reportResult(match, hasWon);
+      const result = hasWon ? 'win' : battle.localResult === 'draw' ? 'draw' : 'loss';
+      const rank = await session.reportResult(match, result);
       session.close();
       // XP như đánh trainer: mỗi con đối thủ đã bị hạ góp XP, chia đều cho cả đội mang vào trận (thua vẫn giữ phần đã kiếm)
       const totalXp = battle.teamOf(battle.foe.side).filter(mon => mon.fainted).reduce((sum, mon) => sum + mon.xpYield(true), 0);
