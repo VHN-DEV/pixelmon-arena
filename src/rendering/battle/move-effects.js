@@ -349,11 +349,11 @@
   const FIRE = { flame: PALETTES.flame, core: PALETTES.flameCore, ember: PALETTES.ember, rgb: [255, 150, 50] };
   const DRAGONFIRE = { flame: PALETTES.dragon, core: PALETTES.dragonGlow, ember: PALETTES.dragon, rgb: [150, 100, 255] };
   const PROJECTILE_LOOK = {
-    ember: 'fireball', fire_blast: 'fireball', flamethrower: 'flamethrower', dragon_rage: 'flame', dragon_breath: 'flame',
-    water_gun: 'water', hydro_pump: 'jet', bubble_beam: 'bubble', octazooka: 'orb', water_pulse: 'waterpulse',
+    ember: 'ember', fire_blast: 'fireball', flamethrower: 'flamethrower', dragon_rage: 'flame', dragon_breath: 'flame',
+    water_gun: 'watergun', hydro_pump: 'jet', bubble_beam: 'bubble', octazooka: 'orb', water_pulse: 'waterpulse',
     thunder_shock: 'bolt', thunderbolt: 'thunderbolt', air_slash: 'airslash',
     hyper_beam: 'beam', solar_beam: 'beam', ice_beam: 'beam', aurora_beam: 'beam', psybeam: 'beam', signal_beam: 'beam', aeroblast: 'beam',
-    shadow_ball: 'orb', dark_pulse: 'orb', dragon_pulse: 'orb', moonblast: 'orb', sludge: 'orb', acid: 'orb', confusion: 'orb',
+    shadow_ball: 'orb', dark_pulse: 'orb', dragon_pulse: 'orb', moonblast: 'orb', sludge: 'orb', acid: 'orb', confusion: 'confusion',
     absorb: 'drain', mega_drain: 'drain', giga_drain: 'drain', swift: 'star', razor_leaf: 'leaf',
     rock_throw: 'rock', stone_edge: 'stoneedge', ancient_power: 'rock', bone_club: 'rock', bonemerang: 'rock', mud_slap: 'rock',
     gust: 'wind', icy_wind: 'wind', fairy_wind: 'wind', poison_sting: 'needle', twineedle: 'needle',
@@ -363,7 +363,7 @@
   const ORB = {
     shadow_ball: ['ghost', [140, 80, 225]], dark_pulse: ['dark', [140, 90, 170]], dragon_pulse: ['energy', [120, 110, 255]],
     moonblast: ['energy', [255, 175, 230]], sludge: ['sludge', [190, 90, 230]], acid: ['sludge', [175, 85, 205]],
-    confusion: ['energy', [255, 110, 190]], octazooka: ['water', [70, 80, 110]],
+    octazooka: ['water', [70, 80, 110]],
   };
   // màu [viền ngoài, thân, lõi], dải màu hạt, ánh sáng, mảnh vụn dọc tia (theo Ice Beam của pbranked)
   const BEAM = {
@@ -378,7 +378,7 @@
   // Độ dài tối đa của thân tia (pixel sprite): tia trông như được bắn đi, không nối liền hai bên
   const BEAM_LEN = 70;
   // Thân tia Thunderbolt và dòng lửa Flamethrower dài tối đa chừng này (pixel sprite)
-  const THUNDERBOLT_LENGTH = 60, FLAME_STREAM_LENGTH = 46;
+  const THUNDERBOLT_LENGTH = 60, FLAME_STREAM_LENGTH = 46, WATER_GUN_LENGTH = 34;
   // Cột đá Stone Edge: trồi lên, đứng một lúc rồi lún xuống (tick)
   const STONE_SPIKE_LIFE = 34, STONE_SPIKE_RISE_TICKS = 4, STONE_SPIKE_SINK_TICKS = 8;
   // Vết nứt mạng nhện của Earthquake: lan hết trong chừng này tick, rồi mờ dần (vết vẫn còn trên sàn)
@@ -780,6 +780,64 @@
         if (pr.age % 3 === 0) fx.add({ x: geometry.x, y: geometry.y, life: 8, size: geometry.size * 0.8, size1: geometry.size, stops: PALETTES.wind, shape: 'crescent', rot: pr.age * 0.5 });
       },
     },
+    // Water Gun: tia nước mảnh bắn thẳng, giọt nước rơi lả tả dọc đường
+    watergun: {
+      body(ctx, pr, geometry, fx) {
+        const length = Math.min(geometry.traveled, WATER_GUN_LENGTH);
+        const tailX = geometry.x - Math.cos(geometry.angle) * length, tailY = geometry.y - Math.sin(geometry.angle) * length;
+        drawRibbon(ctx, tailX, tailY, geometry.x, geometry.y, [
+          { w: geometry.size * 0.7, color: '#47b4ff', a: 0.9 },
+          { w: geometry.size * 0.25, color: '#e8faff', a: 1 },
+        ], fx.tick, 0.12, 0.8);
+        ctx.fillStyle = '#e8faff'; drawPixelCircle(ctx, geometry.x, geometry.y, geometry.size * 0.4);
+      },
+      trail(fx, pr, geometry) {
+        if (pr.age % 2 === 0) {
+          const back = random.range(0, 3);
+          fx.add({ x: geometry.x - geometry.vx * back, y: geometry.y - geometry.vy * back, z: 3, vx: random.range(-0.3, 0.3), vy: random.range(-0.2, 0.2), vz: random.range(0, 0.8), grav: 0.2, life: random.int(12, 20), size: random.range(1, 1.6), stops: PALETTES.water, shape: 'px', glow: 1.5 });
+        }
+        fx.light(geometry.x, geometry.y, 16, [90, 180, 255], 0.4);
+      },
+    },
+    // Ember: đốm lửa nhỏ chập chờn, ba tàn lửa xoay quanh, tàn rơi lại phía sau
+    ember: {
+      body(ctx, pr, geometry) {
+        const radius = geometry.size * 0.35 * (1 + 0.2 * Math.sin(pr.age * 0.9));
+        drawGlow(ctx, geometry.x, geometry.y, radius * 6, [255, 120, 30], 0.6);
+        ctx.fillStyle = '#ff9a30'; drawPixelCircle(ctx, geometry.x, geometry.y, radius * 1.3);
+        ctx.fillStyle = '#fff2b0'; drawPixelCircle(ctx, geometry.x, geometry.y, radius * 0.6);
+        ctx.fillStyle = '#ffd060';
+        for (let k = 0; k < 3; k++) {
+          const angle = pr.age * 0.35 + (k * TAU) / 3;
+          ctx.fillRect(Math.round(geometry.x + Math.cos(angle) * radius * 3), Math.round(geometry.y + Math.sin(angle) * radius * 3), 1, 1);
+        }
+      },
+      trail(fx, pr, geometry) {
+        fx.add({ x: geometry.x, y: geometry.y, vx: -geometry.vx * 0.1 + random.range(-0.3, 0.3), vy: -geometry.vy * 0.1 + random.range(-0.4, 0.1), vz: random.range(0.2, 0.8), grav: 0.06, life: random.int(10, 18), size: 1, stops: PALETTES.ember, shape: 'px', glow: 3 });
+        if (pr.age % 3 === 0) fx.add({ x: geometry.x, y: geometry.y, vx: -geometry.vx * 0.15, vy: -geometry.vy * 0.15 - 0.2, life: random.int(8, 12), size: geometry.size * 0.25, size1: geometry.size * 0.5, stops: PALETTES.flame, shape: 'pxpuff', add: false, turb: 0.3 });
+        fx.light(geometry.x, geometry.y, geometry.size * 2.5, [255, 130, 40], 0.5);
+      },
+    },
+    // Confusion: sóng niệm lực hồng, hai vòng elip xoay ngược chiều quanh lõi sáng
+    confusion: {
+      body(ctx, pr, geometry) {
+        const radius = geometry.size * 0.7;
+        drawGlow(ctx, geometry.x, geometry.y, radius * 2.5, [255, 110, 190], 0.6);
+        ctx.save(); ctx.translate(geometry.x, geometry.y); ctx.lineWidth = 1.2;
+        for (const [spin, color] of [[pr.age * 0.25, 'rgba(255,150,220,0.9)'], [-pr.age * 0.2, 'rgba(255,220,250,0.8)']]) {
+          ctx.save(); ctx.rotate(spin); ctx.strokeStyle = color;
+          ctx.beginPath(); ctx.ellipse(0, 0, radius, radius * 0.45, 0, 0, TAU); ctx.stroke();
+          ctx.restore();
+        }
+        ctx.restore();
+        ctx.fillStyle = '#ffffff'; drawPixelCircle(ctx, geometry.x, geometry.y, radius * 0.3);
+      },
+      trail(fx, pr, geometry) {
+        if (pr.age % 4 === 0) fx.add({ x: geometry.x, y: geometry.y, life: 14, size: geometry.size * 0.4, size1: geometry.size * 1.6, stops: PALETTES.psy, shape: 'ring', width: 1, squash: 1 });
+        if (pr.age % 3 === 0) fx.add({ x: geometry.x + random.range(-3, 3), y: geometry.y + random.range(-3, 3), vy: -0.3, life: 14, size: 2, size1: 0, stops: PALETTES.psy, shape: 'star', rot: random.range(0, 3) });
+        fx.light(geometry.x, geometry.y, geometry.size * 2.5, [255, 120, 220], 0.45);
+      },
+    },
     // Water Pulse: quả cầu nước phập phồng, toả các vòng sóng ra quanh mình
     waterpulse: {
       body(ctx, pr, geometry) {
@@ -802,16 +860,18 @@
   };
 
   const MELEE_LOOK = {
-    tackle: 'tackle', struggle: 'tackle', slam: 'tackle', scratch: 'claw', slash: 'claw', metal_claw: 'claw', fury_cutter: 'claw',
+    tackle: 'tacklehit', struggle: 'tackle', slam: 'tackle', scratch: 'claw', slash: 'slash', metal_claw: 'claw', fury_cutter: 'claw',
     dragon_claw: 'dragonclaw', night_slash: 'nightslash', aqua_tail: 'aquatail', pursuit: 'claw', thief: 'claw', bite: 'fang', hyper_fang: 'fang', crunch: 'fang', fire_fang: 'fang',
     bug_bite: 'fang', leech_life: 'fang', peck: 'peck', karate_chop: 'chop', brick_break: 'chop', iron_tail: 'chop', crabhammer: 'chop',
     low_kick: 'kick', dynamic_punch: 'punch', fire_punch: 'punch', ice_punch: 'punch', thunder_punch: 'punch',
     vine_whip: 'vine', lick: 'tongue', wing_attack: 'wing', draining_kiss: 'kiss', play_rough: 'brawl',
+    astonish: 'astonish', flail: 'flail', fury_swipes: 'furyswipes', pound: 'pound', assurance: 'assurance', knock_off: 'knockoff',
   };
   const DASH_LOOK = {
     spark: 'spark', flame_wheel: 'flame', swim: 'water', waterfall: 'water', outrage: 'dragon', faint_attack: 'shade',
     quick_attack: 'quickattack', close_combat: 'combat', thrash: 'thrash', sucker_punch: 'sucker', aerial_ace: 'aerial',
-    body_slam: 'heavy', headbutt: 'heavy', take_down: 'heavy', double_edge: 'heavy', rollout: 'heavy', megahorn: 'heavy',
+    hammer_arm: 'hammerarm', flare_blitz: 'flareblitz',
+    body_slam: 'heavy', headbutt: 'heavy', take_down: 'takedown', double_edge: 'doubleedge', rollout: 'heavy', megahorn: 'heavy',
     submission: 'heavy', cross_chop: 'heavy',
   };
   const STRIKE_LOOK = {
@@ -1366,6 +1426,116 @@
           this.light(x, y, 30, [90, 180, 255], 0.7, 8);
           break;
         }
+        case 'tacklehit': {
+          // húc trọn người: chớp trắng, vòng sóng, vạch va chạm bắn về phía trước và bụi dưới chân mục tiêu
+          this.add({ x, y, life: 9, size: 9, size1: 1, stops: PALETTES.white, shape: 'star', rot: random.range(0, 1) });
+          this.add({ x, y, life: 12, size: 3, size1: 20, stops: PALETTES.white, shape: 'ring', width: 2.5, squash: 1 });
+          for (let i = 0; i < 6; i++) {
+            const angle = ang + random.range(-1.1, 1.1), speed = random.range(2.5, 4.5);
+            this.add({ x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, drag: 0.15, life: random.int(5, 8), size: 1.6, stops: PALETTES.white, shape: 'streak', stretch: 3 });
+          }
+          if (connected) this.dustAt(x, (hy + 22) / SPRITE_SCALE, 4, 1);
+          this.shake(3);
+          break;
+        }
+        case 'slash': {
+          // một đường chém dài sắc trắng, ánh loé chạy dọc lưỡi chém
+          const tilt = ang + 0.8, half = 20, x0 = x - Math.cos(tilt) * half, y0 = y - Math.sin(tilt) * half;
+          this.visual('top', 12, (ctx, age) => {
+            const grow = Math.min(1, (age + 1) / 3), alpha = age < 5 ? 1 : 1 - (age - 5) / 7;
+            const x1 = x0 + Math.cos(tilt) * half * 2 * grow, y1 = y0 + Math.sin(tilt) * half * 2 * grow;
+            ctx.save(); ctx.lineCap = 'round';
+            for (const [width, color] of [[4, `rgba(200,220,255,${0.5 * alpha})`], [1.4, `rgba(255,255,255,${alpha})`]]) {
+              ctx.strokeStyle = color; ctx.lineWidth = width; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+            }
+            ctx.restore();
+          });
+          this.run(6, (i) => {
+            const along = (half * 2 * (i + 1)) / 6;
+            this.add({ x: x0 + Math.cos(tilt) * along, y: y0 + Math.sin(tilt) * along, life: 6, size: 4, size1: 0, stops: PALETTES.white, shape: 'star', rot: tilt });
+          });
+          if (connected && this.marks) this.marks.claw(x, (hy + 22) / SPRITE_SCALE, tilt, 16);
+          break;
+        }
+        case 'astonish': {
+          // bóng ma bất ngờ ló ra doạ: khói tím bung, vòng sóng và ba vạch giật mình phía trên mục tiêu
+          for (let i = 0; i < 8; i++) {
+            const angle = random.range(0, TAU), speed = random.range(0.6, 1.8);
+            this.add({ x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed - 0.2, drag: 0.06, life: random.int(16, 26), size: 3, size1: 7, stops: PALETTES.ghost, shape: 'pxpuff', add: false });
+          }
+          this.add({ x, y, life: 14, size: 4, size1: 22, stops: PALETTES.ghost, shape: 'ring', width: 2.5, squash: 1 });
+          this.visual('top', 14, (ctx, age) => {
+            const alpha = age < 8 ? 1 : 1 - (age - 8) / 6, pop = Math.min(1, (age + 1) / 3);
+            ctx.save(); ctx.strokeStyle = `rgba(230,200,255,${alpha})`; ctx.lineWidth = 1.4; ctx.lineCap = 'round';
+            for (const offset of [-0.5, 0, 0.5]) {
+              const angle = -Math.PI / 2 + offset, inner = 14, outer = 14 + 7 * pop;
+              ctx.beginPath(); ctx.moveTo(x + Math.cos(angle) * inner, y - 6 + Math.sin(angle) * inner); ctx.lineTo(x + Math.cos(angle) * outer, y - 6 + Math.sin(angle) * outer); ctx.stroke();
+            }
+            ctx.restore();
+          });
+          this.light(x, y, 26, [150, 100, 255], 0.5, 8);
+          break;
+        }
+        case 'flail':
+          // vùng vẫy loạn xạ: các cú đập nhỏ loé ra khắp quanh mục tiêu
+          this.run(14, (i) => {
+            if (i % 2 !== 0) return;
+            const hitX = x + random.range(-12, 12), hitY = y + random.range(-10, 8), angle = random.range(0, TAU);
+            this.add({ x: hitX, y: hitY, life: 7, size: 5, size1: 1, stops: PALETTES.white, shape: 'star', rot: random.range(0, 1) });
+            this.add({ x: hitX, y: hitY, vx: Math.cos(angle) * 3, vy: Math.sin(angle) * 3, drag: 0.15, life: 6, size: 1.4, stops: PALETTES.white, shape: 'streak', stretch: 3 });
+          });
+          break;
+        case 'furyswipes':
+          // ba lượt cào liên tiếp, đổi chiều mỗi lượt
+          this.run(12, (i) => {
+            if (i % 4 !== 0) return;
+            const slash = ang + (i % 8 === 0 ? 0.9 : -0.9), normalX = -Math.sin(slash), normalY = Math.cos(slash);
+            const lines = [-1, 0, 1].map(k => ({ x: x + normalX * k * 4 + random.range(-3, 3), y: y + normalY * k * 4 + random.range(-3, 3) }));
+            this.visual('top', 8, (ctx, age) => {
+              const grow = Math.min(1, (age + 1) / 3), alpha = 1 - age / 8;
+              ctx.save(); ctx.lineCap = 'round'; ctx.strokeStyle = `rgba(255,255,255,${alpha})`; ctx.lineWidth = 1.3;
+              for (const line of lines) {
+                const x0 = line.x - Math.cos(slash) * 9, y0 = line.y - Math.sin(slash) * 9;
+                ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0 + Math.cos(slash) * 18 * grow, y0 + Math.sin(slash) * 18 * grow); ctx.stroke();
+              }
+              ctx.restore();
+            });
+            this.add({ x, y, life: 6, size: 4, size1: 1, stops: PALETTES.white, shape: 'star', rot: slash });
+          });
+          if (connected && this.marks) this.marks.claw(x, (hy + 22) / SPRITE_SCALE, ang + 0.9, 12);
+          break;
+        case 'pound':
+          // vỗ mạnh bằng lòng bàn tay: quầng trắng dẹt, hai vòng sóng nối tiếp và vạch vung tay phía sau
+          this.add({ x, y, life: 8, size: 10, size1: 4, stops: PALETTES.white, shape: 'glow' });
+          this.add({ x, y, life: 10, size: 3, size1: 16, stops: PALETTES.white, shape: 'ring', width: 2, squash: 1 });
+          this.run(5, (i) => { if (i === 4) this.add({ x, y, life: 12, size: 6, size1: 24, stops: PALETTES.white, shape: 'ring', width: 1.5, squash: 1 }); });
+          for (const offset of [-0.4, 0, 0.4]) {
+            const angle = ang + Math.PI + offset;
+            this.add({ x: x + Math.cos(angle) * 8, y: y + Math.sin(angle) * 8, vx: Math.cos(angle) * 2, vy: Math.sin(angle) * 2, drag: 0.1, life: 7, size: 1.4, stops: PALETTES.white, shape: 'streak', stretch: 3 });
+          }
+          break;
+        case 'assurance':
+          // cú đánh bóng tối hai nhịp: nhịp đầu loé tím, nhịp sau mạnh hơn
+          this.run(7, (i) => {
+            if (i !== 0 && i !== 6) return;
+            const power = i === 0 ? 1 : 1.4;
+            this.add({ x, y, life: 9, size: 6 * power, size1: 1, stops: PALETTES.white, shape: 'star', rot: random.range(0, 1) });
+            this.add({ x, y, life: 12, size: 3, size1: 16 * power, stops: PALETTES.dark, shape: 'ring', width: 2.5, squash: 1, add: false });
+            for (let k = 0; k < 6; k++) {
+              const angle = random.range(0, TAU), speed = random.range(1.5, 3.5) * power;
+              this.add({ x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, drag: 0.12, life: random.int(8, 14), size: 2, stops: PALETTES.dark, shape: 'streak', stretch: 2.5, add: false });
+            }
+          });
+          this.light(x, y, 24, [200, 160, 255], 0.4, 10);
+          break;
+        case 'knockoff': {
+          // vả ngang bằng bóng tối, một vật sáng văng khỏi mục tiêu rồi rơi nảy trên sàn
+          this.add({ x: x - Math.cos(ang) * 4, y: y - Math.sin(ang) * 4, life: 10, size: 9, size1: 13, stops: PALETTES.dark, shape: 'crescent', rot: ang - 0.4, add: false });
+          this.add({ x, y, life: 8, size: 7, size1: 1, stops: PALETTES.white, shape: 'star', rot: random.range(0, 1) });
+          const away = ang + random.range(-0.5, 0.5);
+          this.add({ x, y, z: 6, vx: Math.cos(away) * 2.2, vy: Math.sin(away) * 1.4, vz: 3, grav: 0.25, bounce: 0.4, life: 34, size: 2.5, size1: 2.5, stops: PALETTES.star, shape: 'star', rot: 0, vrot: 0.3, glow: 1.5 });
+          break;
+        }
         case 'kiss':
           for (let i = 0; i < 5; i++) this.add({ x: x + random.range(-6, 6), y: y + random.range(-6, 6), vy: -random.range(0.3, 0.8), life: random.int(16, 26), size: random.range(2, 3.5), size1: 0, stops: PALETTES.fairy, shape: 'star', rot: random.range(0, 3), glow: 1.5 });
           this.add({ x, y, life: 12, size: 3, size1: 12, stops: PALETTES.fairy, shape: 'glow' });
@@ -1433,6 +1603,22 @@
           // lướt gió: vệt gió xanh nhạt và chấm sáng
           this.add({ x: c.x + random.range(-8, 8), y: c.y + random.range(-8, 8), vx: Math.cos(back) * 3.5, vy: Math.sin(back) * 3.5, drag: 0.1, life: random.int(7, 11), size: 1.4, stops: PALETTES.wind, shape: 'streak', stretch: 4 });
           if (tick % 4 === 0) this.add({ x: c.x + random.range(-10, 10), y: c.y + random.range(-10, 10), life: 10, size: 2.5, size1: 0, stops: PALETTES.white, shape: 'star', rot: random.range(0, 3) });
+        } else if (look === 'takedown') {
+          // lao cắm đầu: bụi dày dưới chân
+          this.dustAt(p.x, p.y, 2, 1.2);
+        } else if (look === 'doubleedge') {
+          // liều mạng: bụi dày và quầng cam trắng bám quanh thân
+          this.dustAt(p.x, p.y, 1, 1.3);
+          this.add({ x: c.x + random.range(-8, 8), y: c.y + random.range(-8, 8), vx: Math.cos(a) * 2.5, vy: Math.sin(a) * 2.5, drag: 0.1, life: random.int(6, 10), size: 1.8, stops: PALETTES.hyper, shape: 'streak', stretch: 3, glow: 1.5 });
+          this.light(c.x, c.y, 30, [255, 200, 120], 0.45);
+        } else if (look === 'hammerarm') {
+          // vung tay lấy đà: vệt cam phía sau
+          this.add({ x: c.x + random.range(-6, 6), y: c.y + random.range(-6, 6), vx: Math.cos(a) * 2, vy: Math.sin(a) * 2, drag: 0.1, life: random.int(6, 10), size: 1.8, stops: PALETTES.fight, shape: 'streak', stretch: 2.5, glow: 1 });
+        } else if (look === 'flareblitz') {
+          // lửa trùm kín người lao tới, tàn lửa bay theo
+          for (let i = 0; i < 2; i++) this.add({ x: c.x + random.range(-10, 10), y: c.y + random.range(-10, 8), vx: Math.cos(a) * 1.2, vy: Math.sin(a) * 1.2 - 0.4, life: random.int(10, 16), size: 3, size1: 8, stops: PALETTES.flame, shape: 'pxpuff', add: false, turb: 0.35 });
+          if (tick % 2 === 0) this.add({ x: c.x, y: c.y, vx: random.range(-1, 1), vy: random.range(-1, 0.5), vz: random.range(0.5, 1.5), grav: 0.08, life: random.int(14, 24), size: 1, stops: PALETTES.ember, shape: 'px', glow: 3 });
+          this.light(c.x, c.y, 40, [255, 130, 40], 0.7);
         } else if (look === 'heavy' && tick % 2 === 0) {
           this.add({ x: c.x + random.range(-6, 6), y: c.y + random.range(-6, 6), vx: Math.cos(a) * 2, vy: Math.sin(a) * 2, drag: 0.1, life: random.int(6, 10), size: 1.6, stops: typeRamp(getTypeRgb(mv.type)), shape: 'streak', stretch: 2.5, glow: 1 });
         }
@@ -1490,6 +1676,46 @@
           ctx.restore();
         });
         this.add({ x: c.x, y: c.y, life: 14, size: 3, size1: 22, stops: PALETTES.wind, shape: 'ring', width: 2, squash: 1 });
+      } else if (look === 'takedown') {
+        // va sầm: vạch va chạm toả rộng, bụi tung mù
+        for (let i = 0; i < 10; i++) {
+          const angle = random.range(0, TAU), speed = random.range(2.5, 5);
+          this.add({ x: c.x, y: c.y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed * 0.7, drag: 0.15, life: random.int(6, 10), size: 1.6, stops: PALETTES.white, shape: 'streak', stretch: 3 });
+        }
+        this.dustAt(p.x, p.y, 8, 1.3);
+        this.shake(8);
+      } else if (look === 'doubleedge') {
+        // va chạm liều mạng: chớp lớn, hai vòng sóng, tia lửa giật ngược về người ra chiêu
+        this.add({ x: c.x, y: c.y, life: 12, size: 13, size1: 1, stops: PALETTES.white, shape: 'star', rot: random.range(0, 1) });
+        this.add({ x: c.x, y: c.y, life: 14, size: 4, size1: 30, stops: PALETTES.hyper, shape: 'ring', width: 3, squash: 1 });
+        this.dustAt(p.x, p.y, 10, 1.5);
+        const self = getBodyCenter(f);
+        for (let i = 0; i < 8; i++) {
+          const angle = forward + Math.PI + random.range(-0.8, 0.8), speed = random.range(1.5, 3.5);
+          this.add({ x: self.x, y: self.y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, drag: 0.12, life: random.int(8, 14), size: 1.6, stops: PALETTES.spark, shape: 'streak', stretch: 2.5, glow: 1.5 });
+        }
+        this.light(c.x, c.y, 44, [255, 200, 120], 0.8, 8);
+        this.shake(12);
+      } else if (look === 'hammerarm') {
+        // nắm đấm nện thẳng từ trên xuống: ánh cam rơi xuống, sàn lõm và nứt
+        this.run(6, (i) => {
+          this.add({ x: c.x, y: c.y - 20 + i * 4, life: 4, size: 6, size1: 4, stops: PALETTES.fight, shape: 'glow' });
+          if (i !== 5) return;
+          this.add({ x: c.x, y: c.y, life: 10, size: 10, size1: 1, stops: PALETTES.white, shape: 'star', rot: random.range(0, 1) });
+          this.add({ x: p.x, y: p.y, life: 18, size: 4, size1: 34, stops: PALETTES.dust, shape: 'ring', layer: 'ground', width: 3, add: false });
+          this.dustAt(p.x, p.y, 6, 1.2);
+          if (this.marks) {
+            this.marks.crater(p.x, p.y, 5);
+            for (let k = 0; k < 4; k++) this.marks.crack(p.x, p.y, random.range(6, 10), random.range(0, TAU));
+          }
+          this.shake(10);
+        });
+      } else if (look === 'flareblitz') {
+        // nổ lửa lớn khi va vào, để lại vết cháy
+        this.hitAt('fire', c.x, c.y, 2, forward);
+        this.blast(p.x, p.y, 14, [255, 140, 40], 1.3);
+        if (this.marks) this.marks.scorch(p.x, p.y, 7);
+        this.shake(12);
       }
     },
 
