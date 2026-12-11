@@ -52,10 +52,6 @@
     snow:   { name: 'snow',     base: '#d6e2ec', edge: '#8fa6bb', out: '#1c2836' },
     volcano:{ name: 'volcano',  base: '#4a3a36', edge: '#24160f', out: '#160c0a' },
   };
-  const AMBIENT = {
-    meadow: 'petal', forest: 'firefly', beach: 'spray', mountain: 'dust', lake: 'firefly', plaza: 'petal', gym: 'sparkle', ocean: 'spray', league: 'sparkle',
-    shrine: 'maple', snow: 'snow', volcano: 'ember',
-  };
   // Sàn 2D của pbranked đã chụp thành ảnh (tools/bake-pbranked-arenas.mjs): mỗi trận chọn ngẫu nhiên một sàn hợp chủ đề.
   // Chủ đề không có trong bảng (biển khi đang bơi, hồ bơi của gym hệ Nước) giữ sàn vẽ bằng code: pbranked không có sàn nước.
   const PBRANKED_ARENAS = {
@@ -335,9 +331,6 @@
       this.flash = null;  // { color, a }
       this.hitStop = 0;
       this.time = 0;
-      this.ambient = [];
-      const kind = AMBIENT[this.arena.name];
-      for (let i = 0; i < 22; i++) this.ambient.push(this.newAmbient(kind, true));
       // Hạt, ánh sáng và vết trên sàn của hiệu ứng chiêu (move-effects.js)
       this.initMoveFx();
     }
@@ -355,26 +348,6 @@
       if (this.flash) { this.flash.a -= dt * 2.5; if (this.flash.a <= 0) this.flash = null; }
       this.hitStop = Math.max(0, this.hitStop - dt);
       this.cheerT = Math.max(0, this.cheerT - dt);
-      const kind = AMBIENT[this.arena.name];
-      for (const m of this.ambient) {
-        m.t += dt; m.x += m.vx * dt; m.y += m.vy * dt;
-        if (kind === 'firefly') { m.vx += Math.sin(m.t * 1.7 + m.s) * 12 * dt; m.vy += Math.cos(m.t * 1.3 + m.s) * 12 * dt; }
-        if (m.x < -20 || m.x > ARENA_W + 20 || m.y < -20 || m.y > ARENA_H + 20) Object.assign(m, this.newAmbient(kind, false));
-      }
-    }
-
-    newAmbient(kind, anywhere) {
-      const x = anywhere ? Math.random() * ARENA_W : -10, y = Math.random() * ARENA_H;
-      const s = Math.random() * 10;
-      switch (kind) {
-        case 'petal':   return { kind, x, y, vx: rand(20, 45), vy: rand(4, 16), t: 0, s, color: pick(['#ffd1e8', '#fff', '#ffe9a8']) };
-        case 'firefly': return { kind, x: Math.random() * ARENA_W, y, vx: rand(-10, 10), vy: rand(-10, 10), t: 0, s, color: '#e9ff8a' };
-        case 'spray':   return { kind, x, y, vx: rand(60, 110), vy: rand(-4, 4), t: 0, s, color: '#ffffff' };
-        case 'dust':    return { kind, x, y, vx: rand(10, 30), vy: rand(-6, 6), t: 0, s, color: '#e8dcc0' };
-        case 'maple':   return { kind, x, y, vx: rand(15, 35), vy: rand(15, 30), t: 0, s, color: pick(['#e8622c', '#f39c32', '#c8402a', '#f5c242']) };
-        case 'snow':    return { kind, x: Math.random() * ARENA_W, y: anywhere ? y : -10, vx: rand(-12, 12), vy: rand(25, 55), t: 0, s, color: '#ffffff' };
-        default:        return { kind, x: Math.random() * ARENA_W, y: anywhere ? y : ARENA_H + 10, vx: rand(-5, 5), vy: rand(-30, -12), t: 0, s, color: kind === 'ember' ? pick(['#ff8c00', '#ffd23f']) : this.arena.accent };
-      }
     }
 
     // ---------- drawing ----------
@@ -396,43 +369,6 @@
       this.cheerT = Math.min(2.5, this.cheerT + amount * 2);
       if (amount >= 0.6) this.confetti(18);
       PG.Audio.sfx('cheer', amount);
-    }
-
-    drawAmbient(ctx) {
-      if (this.arena.name === 'league') {
-        // two sweeping stadium spotlights
-        ctx.globalCompositeOperation = 'lighter';
-        for (const [sx, ph] of [[60, 0], [ARENA_W - 60, Math.PI]]) {
-          const a = Math.PI / 2 + Math.sin(this.time * 0.6 + ph) * 0.55;
-          const ex = sx + Math.cos(a) * 700, ey = -40 + Math.sin(a) * 700;
-          const g = ctx.createLinearGradient(sx, -40, ex, ey);
-          g.addColorStop(0, 'rgba(255,240,190,0.34)'); g.addColorStop(1, 'rgba(255,240,190,0)');
-          ctx.fillStyle = g;
-          const nx = -Math.sin(a), ny = Math.cos(a);
-          ctx.beginPath(); ctx.moveTo(sx - nx * 6, -40 - ny * 6); ctx.lineTo(ex - nx * 120, ey - ny * 120); ctx.lineTo(ex + nx * 120, ey + ny * 120); ctx.lineTo(sx + nx * 6, -40 + ny * 6); ctx.closePath(); ctx.fill();
-        }
-        ctx.globalCompositeOperation = 'source-over';
-      }
-      for (const m of this.ambient) {
-        if (m.kind === 'firefly' || m.kind === 'sparkle' || m.kind === 'ember') {
-          const a = 0.35 + 0.35 * Math.sin(m.t * 3 + m.s);
-          ctx.globalCompositeOperation = 'lighter';
-          glow(ctx, m.x, m.y, 7, m.color, a);
-          ctx.globalCompositeOperation = 'source-over';
-        } else if (m.kind === 'petal' || m.kind === 'maple') {
-          ctx.fillStyle = rgba(m.color, 0.8);
-          ctx.save(); ctx.translate(m.x, m.y); ctx.rotate(m.t * 2 + m.s); ctx.beginPath(); ctx.ellipse(0, 0, 3.5, 2, 0, 0, TAU); ctx.fill(); ctx.restore();
-        } else if (m.kind === 'snow') {
-          ctx.fillStyle = 'rgba(255,255,255,0.85)';
-          ctx.beginPath(); ctx.arc(m.x + Math.sin(m.t * 2 + m.s) * 6, m.y, 2.4, 0, TAU); ctx.fill();
-        } else if (m.kind === 'spray') {
-          ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = 1.5;
-          ctx.beginPath(); ctx.moveTo(m.x, m.y); ctx.lineTo(m.x - 18, m.y); ctx.stroke();
-        } else {
-          ctx.fillStyle = rgba(m.color, 0.35);
-          ctx.beginPath(); ctx.arc(m.x, m.y, 2, 0, TAU); ctx.fill();
-        }
-      }
     }
 
     drawGhosts(ctx) {

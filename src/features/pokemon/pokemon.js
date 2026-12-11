@@ -15,10 +15,19 @@ import {
 
   // Dạng Mega (mega-forms.js) thành loài trong SPECIES để mọi chỗ tra theo id (chỉ số, hệ, sprite, chân dung) dùng như loài thường,
   // nhưng không liệt kê được (enumerable: false) để không lọt vào Pokédex, Pokémon hoang dã hay giải đấu. Đá Mega là món cầm, bán ở Poké Mart.
+  // Dạng Nguyên thuỷ (primal: Primal Kyogre, Primal Groudon) làm cùng cách, "đá" là quả cầu (Blue Orb, Red Orb).
+  // FIRST_MEGA: loài -> dạng Mega đầu tiên của nó (Charizard: Mega Charizard X), dạng hoá được khi thân thiết tối đa mà không cầm đá.
+  const FIRST_MEGA = {};
   for (const [id, form] of Object.entries(PG.MEGA_FORMS)) {
     const from = SPECIES[form.megaFrom];
     Object.defineProperty(SPECIES, id, { value: { ...from, ...form, evolves: undefined }, enumerable: false });
     if (form.shinySprite) PG.SPRITE_VARIANTS[id] = { shiny: form.shinySprite };
+    if (form.primal) {
+      ITEMS[form.stone] = { name: form.stoneName, pocket: 'mega', price: MEGA_STONE_PRICE, hold: true, primal: id,
+        desc: PG.t('Give it to {from}: it returns to its primal form, {form}, as soon as it enters battle.', { from: from.name, form: form.name }) };
+      continue;
+    }
+    FIRST_MEGA[form.megaFrom] = FIRST_MEGA[form.megaFrom] || id;
     ITEMS[form.stone] = { name: form.stoneName, pocket: 'mega', price: MEGA_STONE_PRICE, hold: true, mega: id,
       desc: PG.t('Give it to {from}: once per battle it can Mega Evolve into {form}.', { from: from.name, form: form.name }) };
   }
@@ -164,9 +173,13 @@ import {
       }
       this.recalc();
       this.hp = opts.hp !== undefined ? Math.min(opts.hp, this.maxHp) : this.maxHp;
+      // dạng Mega hoá ngoài trận được lưu lại; chỉ giữ khi vẫn đủ điều kiện (cầm đá hay thân thiết tối đa)
+      if (opts.mega && opts.mega === this.megaForm()) this.megaEvolve(opts.mega, false);
     }
 
     get data() { return SPECIES[this.species]; }
+    // loài gốc khi đang ở dạng Mega / Nguyên thuỷ: dùng cho bảng chiêu, lưu, trao đổi, nhà trẻ
+    get baseSpecies() { return this.megaFrom || this.species; }
     get name() { return this.nickname || this.data.name; }
     get types() { return this.data.types; }
     get fainted() { return this.hp <= 0; }
@@ -232,7 +245,7 @@ import {
         this.level++;
         this.recalcKeepingDamage();
         events.push({ type: 'level', level: this.level });
-        for (const [lv, m] of fullLearnset(this.species)) {
+        for (const [lv, m] of fullLearnset(this.baseSpecies)) {
           if (lv === this.level && !this.moves.includes(m)) events.push({ type: 'learn', move: m });
         }
       }
@@ -259,7 +272,7 @@ import {
     // Moves this Pokemon has unlocked by level but doesn't currently know.
     learnableMoves() {
       const out = [];
-      for (const [lv, m] of fullLearnset(this.species)) {
+      for (const [lv, m] of fullLearnset(this.baseSpecies)) {
         if (lv <= this.level && !this.moves.includes(m) && !out.includes(m)) out.push(m);
       }
       return out;
@@ -268,7 +281,7 @@ import {
     // Moves still to come: [{ level, move }] sorted by level.
     upcomingMoves() {
       const out = [];
-      for (const [lv, m] of fullLearnset(this.species)) {
+      for (const [lv, m] of fullLearnset(this.baseSpecies)) {
         if (lv > this.level && !this.moves.includes(m) && !out.some(o => o.move === m)) out.push({ level: lv, move: m });
       }
       return out.sort((a, b) => a.level - b.level);
@@ -314,18 +327,27 @@ import {
       return true;
     }
 
-    // Dạng Mega con này hoá thành khi đang cầm đúng đá Mega của loài nó; null nếu không
+    // Dạng Mega con này hoá được: cầm đúng đá Mega của loài nó, hoặc không có đá mà thân thiết tối đa (tình cảm với người chơi
+    // thay cho đá, như trong phim) thì dạng Mega đầu tiên của loài; null nếu không. Tính theo loài gốc nên đang Mega vẫn trả về dạng đó.
     megaForm() {
       const form = this.item && ITEMS[this.item].mega;
-      return form && SPECIES[form].megaFrom === this.species ? form : null;
+      if (form && SPECIES[form].megaFrom === this.baseSpecies) return form;
+      return (this.friendship >= MAX_FRIENDSHIP && FIRST_MEGA[this.baseSpecies]) || null;
     }
 
-    // Tiến hoá Mega trong trận: đổi hệ, chỉ số và hình sang dạng Mega, máu giữ nguyên (dạng Mega có cùng HP gốc). Hết trận gọi revertMega.
-    megaEvolve() {
-      const form = this.megaForm();
-      if (!form) return false;
+    // Dạng Nguyên thuỷ khi cầm đúng quả cầu của loài (Blue Orb cho Kyogre, Red Orb cho Groudon): tự hoá khi ra trận (battle-engine.js)
+    primalForm() {
+      const form = this.item && ITEMS[this.item].primal;
+      return form && SPECIES[form].megaFrom === this.baseSpecies ? form : null;
+    }
+
+    // Đổi sang dạng Mega (hay Nguyên thuỷ): hệ, chỉ số và hình mới, máu giữ nguyên (cùng HP gốc).
+    // inBattle: hoá trong trận thì hết trận trở lại (battleForm, battle-engine.js gọi revertMega); hoá ngoài trận thì giữ và lưu vào save.
+    megaEvolve(form = this.megaForm(), inBattle = true) {
+      if (!form || this.megaFrom) return false;
       this.megaFrom = this.species;
       this.species = form;
+      this.battleForm = inBattle;
       this.recalc();
       this.hp = Math.min(this.hp, this.maxHp);
       return true;
@@ -335,13 +357,14 @@ import {
       if (!this.megaFrom) return;
       this.species = this.megaFrom;
       this.megaFrom = null;
+      this.battleForm = false;
       this.recalc();
       this.hp = Math.min(this.hp, this.maxHp);
     }
 
     toJSON() {
-      // lưu giữa trận vẫn ghi loài gốc: dạng Mega chỉ tồn tại trong trận
-      return { uid: this.uid, species: this.megaFrom || this.species, level: this.level, xp: this.xp, hp: this.hp, moves: this.moves, nickname: this.nickname, item: this.item, ivs: this.ivs, evs: this.evs, friendship: this.friendship, careAt: this.careAt, nature: this.nature, gender: this.gender, shiny: this.shiny, status: this.status };
+      // luôn ghi loài gốc; mega: dạng Mega hoá ngoài trận (dạng hoá trong trận không lưu, kể cả khi lưu giữa trận)
+      return { uid: this.uid, species: this.baseSpecies, mega: this.megaFrom && !this.battleForm ? this.species : undefined, level: this.level, xp: this.xp, hp: this.hp, moves: this.moves, nickname: this.nickname, item: this.item, ivs: this.ivs, evs: this.evs, friendship: this.friendship, careAt: this.careAt, nature: this.nature, gender: this.gender, shiny: this.shiny, status: this.status };
     }
 
     static fromJSON(o) {

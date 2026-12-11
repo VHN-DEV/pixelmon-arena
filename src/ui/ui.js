@@ -941,19 +941,29 @@
           <small>${isMax ? PG.t('{name} trusts you completely.', { name: mon.name }) : PG.t('Pet it, play with it, feed it berries and battle together to grow closer.')}</small>
         </div>`;
       };
-      // loài chưa gặp lần nào thì hiện bóng đen và ???, như Pokédex
-      const known = id => id === mon.species || s.seen.includes(id) || s.caught.includes(id);
-      const line = evolutionLine(mon.species);
+      // Tiến hoá Mega ngoài trận, giữ tới khi cho trở lại: khi cầm đúng đá Mega, hay thân thiết tối đa với loài có dạng Mega.
+      // Dạng hoá trong trận (battleForm) không đổi ở đây.
+      const megaForm = mon.megaForm();
+      const megaBlock = !megaForm || mon.battleForm ? '' : `<div class="pd-candy">
+        ${itemIcon(SPECIES[megaForm].stone)}
+        <span><b>${SPECIES[megaForm].name}</b><small>${mon.megaFrom ? PG.t('Stays Mega Evolved until you change it back. Only one Pokémon can be Mega Evolved at a time.')
+          : mon.item === SPECIES[megaForm].stone ? PG.t('{item}: it can Mega Evolve now or once in each battle.', { item: ITEMS[mon.item].name })
+          : PG.t('Full friendship: it can Mega Evolve without a Mega Stone.')}</small></span>
+        <button class="btn sm" data-act="mega">${mon.megaFrom ? PG.t('Change back') : PG.t('Mega Evolve')}</button>
+      </div>`;
+      // loài chưa gặp lần nào thì hiện bóng đen và ???, như Pokédex (dòng tiến hoá, bảng chiêu theo loài gốc khi đang Mega)
+      const known = id => id === mon.baseSpecies || s.seen.includes(id) || s.caught.includes(id);
+      const line = evolutionLine(mon.baseSpecies);
       const evolutionHtml = line.length < 2 ? `<p class="muted small">${PG.t('This Pokémon does not evolve.')}</p>` : line.map((id, i) => `
         ${i ? (({ item, level }) => item
           ? `<div class="pd-evo-step item" title="${PG.t('Use a {item}', { item: ITEMS[item].name })}">${itemIcon(item, 'large')}<small>${ITEMS[item].name}</small></div>`
           : `<div class="pd-evo-step"><span>➜</span><small>Lv ${level}</small></div>`)(SPECIES[line[i - 1]].evolves) : ''}
-        <div class="pd-evo-stage ${id === mon.species ? 'on' : ''} ${known(id) ? '' : 'unknown'}">
+        <div class="pd-evo-stage ${id === mon.baseSpecies ? 'on' : ''} ${known(id) ? '' : 'unknown'}">
           ${portraitImg(id)}<b>${known(id) ? SPECIES[id].name : '???'}</b><small>#${String(SPECIES[id].dex).padStart(3, '0')}</small>
         </div>`).join('');
       // mọi chiêu học theo cấp của cả dòng tiến hoá, mỗi chiêu lấy cấp sớm nhất
       const learnset = [];
-      for (const [level, id] of [...PG.fullLearnset(mon.species)].sort((a, b) => a[0] - b[0])) {
+      for (const [level, id] of [...PG.fullLearnset(mon.baseSpecies)].sort((a, b) => a[0] - b[0])) {
         if (!learnset.some(([, other]) => other === id)) learnset.push([level, id]);
       }
       const learnedCount = learnset.filter(([level]) => level <= mon.level).length;
@@ -990,7 +1000,6 @@
         <div class="pd">
           <section class="pd-card" style="--c1:${TYPES[mainType].color}; --c2:${TYPES[secondType].color}">
             ${mon.shiny ? `<span class="pd-shiny" title="Shiny">${SHINY_STAR}</span>` : ''}
-            ${mon.megaForm() ? `<span class="pd-mega" title="${PG.t('{item}: can Mega Evolve in battle', { item: ITEMS[mon.item].name })}">${itemIcon(mon.item)}</span>` : ''}
             <h2 class="pd-name">${mon.name}${nameMarks(mon)}</h2>
             <div class="pd-types">${mon.types.map(typeBadge).join('')} ${statusPill(mon)}</div>
             <div class="pd-art">
@@ -1011,6 +1020,7 @@
             </div>
             ${ownedCandies.length ? `<div class="pd-candy-list">${ownedCandies.map(id => `<button class="btn sm" data-act="feed" data-id="${id}" title="${ITEMS[id].name}: ${ITEMS[id].desc}" ${canFeed ? '' : 'disabled'}>${itemIcon(id)} ×${s.items[id]}</button>`).join('')}</div>` : ''}
             ${careBlock()}
+            ${megaBlock}
             <div class="pd-foot"><span>Pokédex <b>#${String(mon.data.dex).padStart(3, '0')}</b></span><span>${PG.t('Level')} <b>${mon.level}</b></span></div>
           </section>
           <section class="pd-panel pd-moves">
@@ -1092,6 +1102,17 @@
           case 'lead': this.setLead(game, s.party.indexOf(mon)); break;
           case 'give': this.giveItem(game, mon, b.dataset.id); break;
           case 'take': this.takeItem(game, mon); break;
+          // Mega ngoài trận: mỗi lúc chỉ một con giữ dạng Mega (như mỗi trận chỉ một), con khác đang Mega trở lại dạng thường
+          case 'mega':
+            if (mon.megaFrom) mon.revertMega();
+            else {
+              const before = mon.name;
+              for (const other of [...s.party, ...s.box]) if (!other.battleForm) other.revertMega();
+              mon.megaEvolve(mon.megaForm(), false);
+              PG.Audio.sfx('levelUp');
+              this.toast(PG.t('{name} has Mega Evolved into {form}!', { name: before, form: mon.data.name }));
+            }
+            break;
         }
         game.save();
         this.updateWorldHud(game);
@@ -1185,6 +1206,8 @@
       s.items[mon.item] = (s.items[mon.item] || 0) + 1;
       this.toast(PG.t('Took the {item} from {name}.', { item: ITEMS[mon.item].name, name: mon.name }));
       mon.item = null;
+      // bỏ đá thì hết dạng Mega hoá ngoài trận, trừ khi thân thiết tối đa (vẫn hoá được không cần đá)
+      if (mon.megaFrom && mon.megaForm() !== mon.species) mon.revertMega();
     },
 
     // ---------- Poke Center: heal + storage grid ----------
@@ -1368,9 +1391,9 @@
       const list = Object.entries(SPECIES).sort((a, b) => a[1].dex - b[1].dex);
       const st = PG.dexStats(s);
       // Pokédex chỉ lưu theo loài: loài được đánh dấu shiny khi đang có ít nhất một con shiny trong đội hoặc PC
-      const shinyOwned = new Set([...s.party, ...s.box].filter(m => m.shiny).map(m => m.species));
-      // loài -> đá Mega đang có con cầm đúng đá của nó
-      const megaStone = new Map([...s.party, ...s.box].filter(m => m.megaForm()).map(m => [m.species, m.item]));
+      const shinyOwned = new Set([...s.party, ...s.box].filter(m => m.shiny).map(m => m.baseSpecies));
+      // loài -> đá Mega của dạng Mega có con hoá được (cầm đúng đá, hay thân thiết tối đa)
+      const megaStone = new Map([...s.party, ...s.box].filter(m => m.megaForm()).map(m => [m.baseSpecies, SPECIES[m.megaForm()].stone]));
       const keep = {
         all: () => true,
         caught: (id) => s.caught.includes(id),
@@ -1655,8 +1678,9 @@
       if (megaBtn) {
         const canMega = battle.canMega();
         megaBtn.classList.toggle('hidden', !canMega);
-        // icon đúng viên đá đang cầm; chỉ đổi khi đổi Pokémon hoặc đá
-        if (canMega && megaBtn.dataset.item !== p.mon.item) { megaBtn.dataset.item = p.mon.item; megaBtn.querySelector('.mega-ico').innerHTML = itemIcon(p.mon.item); }
+        // icon viên đá của dạng Mega sắp hoá (thân thiết tối đa không cầm đá vẫn hiện đá đó); chỉ đổi khi đổi Pokémon hoặc dạng
+        const stone = canMega && SPECIES[p.mon.megaForm()].stone;
+        if (stone && megaBtn.dataset.item !== stone) { megaBtn.dataset.item = stone; megaBtn.querySelector('.mega-ico').innerHTML = itemIcon(stone); }
       }
       const bondBtn = document.querySelector('#battle-hud .bond-btn');
       if (bondBtn && bondBtn.classList.contains('on') !== battle.bond) {

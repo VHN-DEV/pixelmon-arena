@@ -182,6 +182,8 @@ import {
 
     // Gửi một Pokémon (người gọi đã bỏ nó ra khỏi đội / Box). Đủ hai con hợp nhau thì bắt đầu đếm giờ tới quả trứng đầu.
     depositInDaycare(daycare, mon, now) {
+      // rời người chơi thì dạng Mega hoá ngoài trận trở lại dạng thường (nhóm trứng và loài của trứng tính theo loài gốc)
+      mon.revertMega();
       daycare.parents.push(mon);
       daycare.eggAt = this.canDaycareBreed(daycare) ? now + DAYCARE_EGG_MS : null;
     },

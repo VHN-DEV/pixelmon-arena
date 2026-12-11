@@ -362,12 +362,16 @@
       // đã tiến hoá Mega chưa (mỗi trận một lần như game gốc), AI di chuyển cho Pokémon khi tự đánh
       const createSide = (controls) => ({ controls, bond: false, megaUsed: false, ai: { think: 0, moveDelay: 0.6, strafe: 1, strafeT: 0 } });
       this.sides = { player: createSide(opts.controls || localControls), enemy: createSide(opts.enemyControls || null) };
+      // mỗi trainer chỉ một Pokémon Mega mỗi trận: con đã hoá Mega từ ngoài trận dùng mất lượt đó
+      this.sides.player.megaUsed = opts.party.some(m => m.megaFrom);
       this.kind = opts.kind;
       this.party = opts.party;
       this.enemies = opts.enemies;
-      // tải trước ảnh Gen 5 của cả hai đội và dạng Mega của con cầm đá, để lúc ra sân hay tiến hoá hiện đúng hình ngay
+      // tải trước ảnh Gen 5 của cả hai đội và dạng Mega / Nguyên thuỷ con nào hoá được, để lúc ra sân hay tiến hoá hiện đúng hình ngay
       for (const m of [...this.party, ...this.enemies]) PG.loadBattleMon(m.species, m);
-      for (const m of this.pvp ? [...this.party, ...this.enemies] : this.party) if (m.megaForm()) PG.loadBattleMon(m.megaForm(), m);
+      for (const m of this.pvp ? [...this.party, ...this.enemies] : this.party) {
+        for (const form of [m.megaForm(), m.primalForm()]) if (form) PG.loadBattleMon(form, m);
+      }
       this.enemyIndex = 0;
       this.aiSkill = opts.aiSkill || 0.45;
       this.projectiles = [];
@@ -512,10 +516,11 @@
       return !this.moveLocked(f, id) && isMoveInRange(MOVES[id], Math.hypot(target.x - f.x, target.y - f.y));
     }
 
-    // Nút Mega bấm được: đang đánh, chưa dùng trong trận này và Pokémon trên sân cầm đúng đá Mega của nó
+    // Nút Mega bấm được: đang đánh, chưa dùng trong trận này, Pokémon trên sân hoá Mega được (cầm đúng đá hay thân thiết tối đa)
+    // và chưa ở dạng Mega / Nguyên thuỷ
     canMega(f = this.me) {
       const mon = f.mon;
-      return this.state === 'fight' && this.introT <= 0 && !this.sides[f.side].megaUsed && !mon.fainted && !!mon.megaForm();
+      return this.state === 'fight' && this.introT <= 0 && !this.sides[f.side].megaUsed && !mon.fainted && !mon.megaFrom && !!mon.megaForm();
     }
 
     // Tiến hoá Mega như trong phim: Pokémon loé sáng rồi bung ra trong hình mới, giữ nguyên chỉ số tăng/giảm đang có
@@ -718,7 +723,6 @@
         this.fx.shake(3 + charge * 5);
       }
       f.lastMove = { name: mv.name };   // giao diện hiện thành nhãn dưới thẻ bên này (ui.js); mỗi lần tung là một vật mới
-      this.floatText(f.x, f.y - 50, mv.name, '#fff');   // chữ trắng viền đen như HUD; màu hệ đã có ở nút chiêu và hiệu ứng
       this.fx.cast(f, target, mv, ang);
       PG.Audio.sfx('move', mv);
 
@@ -927,11 +931,23 @@
       f.summon = { t: -delay };
     }
 
-    // Pokémon shiny lấp lánh khi vừa ra sân, như trong phim và game gốc
+    // Pokémon vừa ra sân: con cầm quả cầu của nó trở về dạng Nguyên thuỷ; con shiny lấp lánh, như trong phim và game gốc
     shinyEntrance(f) {
+      this.primalReversion(f);
       if (!f.mon.shiny) return;
       this.fx.statusFx(f.x, f.y, 'shiny');
       PG.Audio.sfx('shiny');
+    }
+
+    // Trở về nguyên thuỷ như trong phim: Kyogre / Groudon cầm quả cầu tự hoá ngay khi ra sân, không tính là lượt Mega của trainer
+    primalReversion(f) {
+      const before = f.mon.name;
+      if (f.mon.megaFrom || !f.mon.megaEvolve(f.mon.primalForm())) return;
+      f.spawnT = 0.45;
+      this.floatText(f.x, f.y - 70, PG.t('PRIMAL REVERSION!'), '#ffb347', 'big');
+      this.fx.screenFlash('#ffe2b8', 0.45);
+      PG.Audio.sfx('levelUp');
+      this.log(PG.t('{name} reverted to its primal form, {form}!', { name: before, form: f.mon.data.name }));
     }
 
     // The trainer calls a Pokémon back in a red beam (a fainted one from where it lies); the fighter stays hidden from then on.
@@ -1110,8 +1126,9 @@
       // trainers call back whoever is still standing
       this.recall(this.player);
       this.recall(this.enemy);
-      // dạng Mega chỉ có trong trận: trở lại loài gốc trước khi tính XP, tiến hoá và lưu
-      for (const mon of this.party) mon.revertMega();
+      // dạng Mega / Nguyên thuỷ hoá trong trận chỉ có trong trận: trở lại loài gốc trước khi tính XP, tiến hoá và lưu
+      // (Mega hoá từ ngoài trận thì giữ)
+      for (const mon of this.party) if (mon.battleForm) mon.revertMega();
       if (this.localResult === 'win') PG.Audio.sfx('victory');
       else if (this.localResult === 'lose') PG.Audio.sfx('defeat');
       this.opts.onEnd(result, this);
@@ -1903,12 +1920,11 @@
       for (const f of [this.player, this.enemy].sort((a, b) => a.y - b.y)) this.drawFighter(ctx, f);
       this.drawSummons(ctx);
 
-      // air layer: attacks, particles, ambient
+      // air layer: attacks, particles
       for (const pr of this.projectiles) fx.drawProjectile(ctx, pr);
       for (const s of this.strikes) fx.drawStrikeAir(ctx, s);
       fx.drawAnims(ctx);
       fx.drawParticles(ctx);
-      fx.drawAmbient(ctx);
 
       fx.drawFlash(ctx);
       ctx.restore();

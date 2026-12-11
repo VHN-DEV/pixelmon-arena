@@ -148,7 +148,7 @@
       if (!box.isConnected) return;
       const mine = myOffers.filter((offer) => offer.status === 'open').map(readOfferMon).filter((entry) => entry.mon);
       const others = boardOffers.map(readOfferMon).filter((entry) => entry.mon);
-      const ownedSpecies = new Set(PG.Trade.ownedMons(game).map((mon) => mon.species));
+      const ownedSpecies = new Set(PG.Trade.ownedMons(game).map((mon) => mon.baseSpecies));
       const canPost = mine.length < PG.Trade.MAX_OPEN_OFFERS;
       const offerRow = ({ offer, mon }, action, by = '') => `<div class="trade-offer">${by ? `<p class="trade-by">${by}</p>` : ''}
         ${monChip(mon)}<span class="trade-arrow">${uiIcon('trade')}</span>${wantChip(offer)}${action}</div>`;
@@ -242,7 +242,7 @@
 
     showAcceptOffer(game, back, { offer, mon }) {
       const price = PG.Trade.readPrice(offer);
-      const candidates = price ? [] : PG.Trade.ownedMons(game).filter((owned) => owned.species === offer.wantSpecies);
+      const candidates = price ? [] : PG.Trade.ownedMons(game).filter((owned) => owned.baseSpecies === offer.wantSpecies);
       const giveSection = price
         ? `${sectionHead(PG.t('You pay'))}<div class="trade-grid">${moneyChip(price)}</div>`
         : `${sectionHead(PG.t('Choose the {name} you give', { name: SPECIES[offer.wantSpecies].name }))}

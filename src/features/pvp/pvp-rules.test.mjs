@@ -23,7 +23,16 @@ test('fills missing IVs, nature and gender with fixed values so both phones buil
   assert.deepEqual(profile.team[0].ivs, { hp: 31, atk: 0, def: 0, spAtk: 0, spDef: 0, spd: 0 });
   assert.equal(profile.team[0].nature, 'hardy');
   assert.equal(profile.team[0].gender, null);
+  assert.equal(profile.team[0].friendship, 0);
   assert.equal(profile.trainer, 'leaf');
+});
+
+test('carries friendship (0-100) so a Pokémon at full friendship can Mega Evolve without a stone on both phones', () => {
+  const read = (friendship) => sanitizeProfile({ name: 'x', team: [{ species: 'pikachu', level: 5, moves: ['spark'], friendship }] }, tables).team[0].friendship;
+  assert.equal(read(100), 100);
+  assert.equal(read(42.36), 42.4);
+  assert.equal(read(250), 100);
+  assert.equal(read('max'), 0);
 });
 
 test('drops broken Pokémon, caps the team and rejects a team with nothing usable', () => {

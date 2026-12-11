@@ -164,7 +164,7 @@ import { sanitizeTradedMon, sanitizeTradedItems, sanitizeTradedMoney, isTradeabl
       const { db, api } = firestore();
       await api.addDoc(api.collection(db, 'offers'), {
         ownerUid: currentUid(), ownerName: trainerName(game), mon: serializeMon(mon),
-        species: mon.species, level: mon.level, shiny: mon.shiny, ...(price ? { price } : { wantSpecies }), status: 'open', createdAt: Date.now(),
+        species: mon.baseSpecies, level: mon.level, shiny: mon.shiny, ...(price ? { price } : { wantSpecies }), status: 'open', createdAt: Date.now(),
       });
       removeMon(game, mon);
       game.save();
@@ -182,7 +182,7 @@ import { sanitizeTradedMon, sanitizeTradedItems, sanitizeTradedMoney, isTradeabl
         price = this.readPrice(offer);
         if (price) {
           if (game.state.money < price) throw new Error(PG.t('You do not have enough money.'));
-        } else if (!mon || offer.wantSpecies !== mon.species) {
+        } else if (!mon || offer.wantSpecies !== mon.baseSpecies) {
           throw new Error(PG.t('This trainer wants a different Pokémon.'));
         }
         receivedData = sanitizeTradedMon(offer.mon, dataTables());

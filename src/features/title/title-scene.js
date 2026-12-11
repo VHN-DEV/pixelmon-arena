@@ -167,7 +167,6 @@
       for (const strike of this.strikes) fx.drawStrikeAir(ctx, strike);
       fx.drawAnims(ctx);
       fx.drawParticles(ctx);
-      fx.drawAmbient(ctx);
       fx.drawFlash(ctx);
       ctx.restore();
       // Tối dần ở trên và dưới để logo và nút đọc rõ trên nền động

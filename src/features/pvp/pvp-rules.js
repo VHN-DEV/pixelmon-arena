@@ -2,6 +2,7 @@
 // Dữ liệu đi qua mạng nên không đáng tin. Hai máy chạy cùng các hàm này trên cùng dữ liệu (kể cả dữ liệu của chính mình)
 // nên ra cùng kết quả: trận mô phỏng ở hai nơi vẫn khớp nhau.
 import { sanitizeTradedMon } from '../trade/trade-rules.js';
+import { readFriendship } from '../pokemon/growth-rules.js';
 
 // Nút gửi được qua mạng. Ném bóng không dùng được với Pokémon của trainer; đổi Pokémon gửi bằng switchTo;
 // bỏ chạy thành đầu hàng (forfeit) sau khi người chơi xác nhận.
@@ -23,8 +24,8 @@ export function sanitizePlayerName(raw) {
   return name || DEFAULT_PLAYER_NAME;
 }
 
-// Một Pokémon trong đội: như Pokémon nhận khi trao đổi (bỏ biệt danh, máu, trạng thái), cộng thêm giới tính, tính cách
-// và đủ IV. Thiếu thì lấy giá trị cố định chứ không tung ngẫu nhiên, để hai máy dựng ra đúng một con.
+// Một Pokémon trong đội: như Pokémon nhận khi trao đổi (bỏ biệt danh, máu, trạng thái), cộng thêm giới tính, tính cách,
+// độ thân thiết (thân thiết tối đa hoá Mega được không cần đá) và đủ IV. Thiếu thì lấy giá trị cố định chứ không tung ngẫu nhiên, để hai máy dựng ra đúng một con.
 // Chiêu chỉ giữ những chiêu loài này học được tới cấp hiện tại hoặc học được bằng đĩa TM (save hay game bị sửa có thể gắn chiêu của loài khác);
 // không còn chiêu nào thì lấy các chiêu mới nhất của loài như Pokémon mới bắt.
 // tables: { species, moves, items, maxMoves, natures, statKeys, maxIv, partySize, trainerKeys }
@@ -47,6 +48,7 @@ export function sanitizeBattleMon(raw, tables) {
     ivs,
     gender: mon.gender === undefined ? null : mon.gender,
     nature: typeof mon.nature === 'string' && Object.hasOwn(tables.natures, mon.nature) ? mon.nature : NEUTRAL_NATURE,
+    friendship: readFriendship(raw.friendship),
   };
 }
 
