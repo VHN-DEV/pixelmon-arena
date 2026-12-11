@@ -73,6 +73,20 @@
     });
   }
 
+  // Bảng thưởng: huy hiệu lớn nảy ra trên quầng sáng, dòng nhỏ (label) trên tên rank, rồi các ô phần thưởng
+  function showRewardPopup(ui, title, label, tier, reward) {
+    const { money, balls, items } = reward;
+    const chips = [...Object.entries({ ...balls, ...items }).map(([id, count]) => itemChip(id, count)), ...(money ? [moneyChip(money)] : [])];
+    return showPopup(ui, title, `
+      <section class="rank-up rank-${tier.ball}">
+        ${rankEmblem(tier, 'hero')}
+        <small>${label}</small>
+        <b>${tier.name}</b>
+      </section>
+      ${sectionHead(PG.t('Rewards'))}
+      <div class="trade-grid">${chips.join('')}</div>`, PG.t('Collect'));
+  }
+
   function formatReward(reward) {
     const parts = Object.entries({ ...reward.balls, ...reward.items }).map(([id, count]) => `${PG.ITEMS[id].name} ×${count}`);
     if (reward.money) parts.push(`₽${reward.money.toLocaleString()}`);
@@ -114,7 +128,7 @@
       }
       if (session !== current) return;
       current.onClosed = (message) => { leaveRanked(); this.showRankedMessage(game, message); };
-      await game.giveRankRewards(rank.bestTier, rank.season);
+      await game.giveRankRewards(rank);
       if (session === current) this.showRankView(game);
     },
 
@@ -126,6 +140,7 @@
         ${sectionHead(PG.t('Your rank'), formatSeason(rank))}
         ${rankCard(rank.points)}
         ${milestone ? `<p class="muted small">${PG.t('Reach {rank} to get {reward}.', { rank: milestone.name, reward: formatReward(milestone.reward) })}</p>` : ''}
+        <p class="muted small">${PG.t('If the season ended now, you would get {reward}.', { reward: formatReward(tiers[PG.Ranked.findTierIndex(rank.points)].seasonReward) })}</p>
         <p class="muted">${PG.t('Battle trainers near your rank in real time. Each win gives 10 rank points, plus a bonus for 2 or more wins in a row. A loss costs nothing in Beginner ranks and a few points from Poké Ball Rank up. Your Pokémon earn XP in every ranked battle, and both teams fight at full health.')}</p>`,
       `<button class="btn primary" data-act="ranked-find">${PG.t('Find a match')}</button>`), { cls: RANKED_MODAL });
       box.onclick = (ev) => {
@@ -221,18 +236,12 @@
 
     // Lần đầu lên Rank 1 của một loại bóng: huy hiệu mới và phần thưởng (đã cộng vào túi trước khi hiện)
     async showRankRewards(tiers) {
-      for (const tier of tiers) {
-        const { money, balls, items } = tier.reward;
-        const chips = [...Object.entries({ ...balls, ...items }).map(([id, count]) => itemChip(id, count)), ...(money ? [moneyChip(money)] : [])];
-        await showPopup(this, PG.t('Rank up!'), `
-          <section class="rank-up rank-${tier.ball}">
-            ${rankEmblem(tier, 'hero')}
-            <small>${PG.t('New rank reached')}</small>
-            <b>${tier.name}</b>
-          </section>
-          ${sectionHead(PG.t('Rewards'))}
-          <div class="trade-grid">${chips.join('')}</div>`, PG.t('Collect'));
-      }
+      for (const tier of tiers) await showRewardPopup(this, PG.t('Rank up!'), PG.t('New rank reached'), tier, tier.reward);
+    },
+
+    // Mùa trước đã kết thúc: rank cuối cùng và thưởng cuối mùa (đã cộng vào túi trước khi hiện)
+    showSeasonReward(season, tier) {
+      return showRewardPopup(this, PG.t('Season {number} results', { number: PG.Ranked.findSeasonNumber(season) }), PG.t('Final rank'), tier, tier.seasonReward);
     },
   });
 })();

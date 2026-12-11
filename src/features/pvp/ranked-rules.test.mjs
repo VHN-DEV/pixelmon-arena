@@ -54,6 +54,13 @@ test('a bot match counts half', () => {
   assert.equal(calculatePointChange(200, 0, false, true), -2);
 });
 
+test('every rank has an end-of-season reward that grows with the rank', () => {
+  const money = RANK_TIERS.map((tier) => tier.seasonReward.money);
+  assert.ok(money.every((amount, index) => index === 0 || amount > money[index - 1]), money.join(','));
+  assert.deepEqual(RANK_TIERS[0].seasonReward, { money: 500, balls: { poke_ball: 5 } });
+  assert.deepEqual(RANK_TIERS[RANK_TIERS.length - 1].seasonReward, { money: 30000, balls: { master_ball: 1 }, items: { rare_candy: 3 } });
+});
+
 test('each calendar month (UTC) is one season, starting with December 2026 as Season 1', () => {
   assert.equal(findSeason(Date.UTC(2026, 11, 11)), FIRST_SEASON);
   assert.equal(findSeasonNumber(findSeason(Date.UTC(2026, 11, 31, 23, 59, 59, 999))), 1);

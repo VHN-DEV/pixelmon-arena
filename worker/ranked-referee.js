@@ -92,10 +92,14 @@ export function decideMatchOutcome(match, now) {
 }
 
 // Bản ghi người chơi trong mùa season: sang mùa mới thì điểm, rank cao nhất và chuỗi thắng tính lại từ đầu, còn uy tín
-// (played, disputes) giữ qua các mùa. record: { points, bestTier, streak, played, disputes, season }
+// (played, disputes) giữ qua các mùa. Mùa cũ được ghi lại cùng rank lúc kết thúc (lastSeason, lastTier) để game phát
+// thưởng cuối mùa. record: { points, bestTier, streak, played, disputes, season, lastSeason, lastTier }
 export function carryIntoSeason(record, season) {
   if (record.season === season) return record;
-  return { ...record, points: START_POINTS, bestTier: findTierIndex(START_POINTS), streak: 0, season };
+  return {
+    ...record, points: START_POINTS, bestTier: findTierIndex(START_POINTS), streak: 0, season,
+    lastSeason: record.season, lastTier: findTierIndex(record.points),
+  };
 }
 
 // Tài khoản hay cãi kết quả. record: { played, disputes } của tài khoản đó (số trận với người, số lần tranh chấp không được xử thắng)

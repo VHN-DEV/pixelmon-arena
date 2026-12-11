@@ -61,8 +61,10 @@ test('a win reported at the start of a battle is not trusted alone before the ba
 });
 
 test('a new season starts points, best rank and win streak again but keeps the dispute record', () => {
-  const lastSeason = { points: 800, bestTier: 12, streak: 3, played: 50, disputes: 2, season: 100 };
-  assert.deepEqual(carryIntoSeason(lastSeason, 101), { points: 0, bestTier: 0, streak: 0, played: 50, disputes: 2, season: 101 });
+  const lastSeason = { points: 800, bestTier: 13, streak: 3, played: 50, disputes: 2, season: 100, lastSeason: 0, lastTier: 0 };
+  // 800 điểm lúc hết mùa là Ultra Ball Rank 1 (bậc 12): thưởng cuối mùa theo bậc này, không theo bậc cao nhất từng đạt
+  assert.deepEqual(carryIntoSeason(lastSeason, 101),
+    { points: 0, bestTier: 0, streak: 0, played: 50, disputes: 2, season: 101, lastSeason: 100, lastTier: 12 });
   assert.equal(carryIntoSeason(lastSeason, 100), lastSeason);
 });
 

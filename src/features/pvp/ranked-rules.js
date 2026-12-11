@@ -13,19 +13,46 @@ const BOT_MATCH_SHARE = 0.5;
 // ranks: điểm cần để lên từng rank. lossPoints: điểm bị trừ khi thua ở loại bóng đó (Beginner thua không mất điểm).
 // emblem: ảnh public/assets/ranks/<emblem>.png, huy hiệu mùa A4 lấy từ trang Serebii ở trên
 // rồi xoá chữ "A4" trên tấm biển (tô lại bằng màu nền của biển) vì game không chia mùa.
-// reward: thưởng một lần ở lần đầu lên Rank 1 của mỗi loại bóng (balls/items: mã trong PG.ITEMS, money: ₽).
+// reward: thưởng mốc, một lần mỗi mùa ở lần đầu lên Rank 1 của mỗi loại bóng (balls/items: mã trong PG.ITEMS, money: ₽).
+// seasonMoney, seasonItems: thưởng cuối mùa theo rank lúc mùa kết thúc; tiền theo từng rank, vật phẩm theo loại bóng.
 const RANK_BALLS = [
-  { name: 'Beginner', emblem: 'beginner', ranks: [0, 20, 50, 95], lossPoints: 0, reward: null },
-  { name: 'Poké Ball', emblem: 'pokeball', ranks: [145, 195, 245, 300], lossPoints: 5, reward: { money: 2000, balls: { poke_ball: 10 } } },
-  { name: 'Great Ball', emblem: 'greatball', ranks: [355, 420, 490, 600], lossPoints: 5, reward: { money: 5000, balls: { great_ball: 10 } } },
-  { name: 'Ultra Ball', emblem: 'ultraball', ranks: [710, 860, 1010, 1225], lossPoints: 7, reward: { money: 10000, balls: { ultra_ball: 10 } } },
-  { name: 'Master Ball', emblem: 'masterball', ranks: [1450], lossPoints: 10, reward: { money: 50000, balls: { master_ball: 1 }, items: { rare_candy: 3 } } },
+  {
+    name: 'Beginner', emblem: 'beginner', ranks: [0, 20, 50, 95], lossPoints: 0, reward: null,
+    seasonMoney: [500, 1000, 1500, 2000], seasonItems: { balls: { poke_ball: 5 } },
+  },
+  {
+    name: 'Poké Ball', emblem: 'pokeball', ranks: [145, 195, 245, 300], lossPoints: 5, reward: { money: 2000, balls: { poke_ball: 10 } },
+    seasonMoney: [3000, 3500, 4000, 4500], seasonItems: { balls: { great_ball: 5 } },
+  },
+  {
+    name: 'Great Ball', emblem: 'greatball', ranks: [355, 420, 490, 600], lossPoints: 5, reward: { money: 5000, balls: { great_ball: 10 } },
+    seasonMoney: [6000, 7000, 8000, 9000], seasonItems: { balls: { ultra_ball: 5 } },
+  },
+  {
+    name: 'Ultra Ball', emblem: 'ultraball', ranks: [710, 860, 1010, 1225], lossPoints: 7, reward: { money: 10000, balls: { ultra_ball: 10 } },
+    seasonMoney: [12000, 14000, 16000, 18000], seasonItems: { balls: { ultra_ball: 10 }, items: { rare_candy: 1 } },
+  },
+  {
+    name: 'Master Ball', emblem: 'masterball', ranks: [1450], lossPoints: 10, reward: { money: 50000, balls: { master_ball: 1 }, items: { rare_candy: 3 } },
+    seasonMoney: [30000], seasonItems: { balls: { master_ball: 1 }, items: { rare_candy: 3 } },
+  },
 ];
 // ball: loại bóng, ranked-ui.js tô màu thẻ rank theo nó (rank-<ball> trong pvp.css).
 // ballName, level: để game dịch tên bậc (ranked-session.js); level null với Master Ball Rank
-export const RANK_TIERS = RANK_BALLS.flatMap(({ name, emblem, ranks, lossPoints, reward }) => ranks.map((minPoints, index) => (ranks.length === 1
-  ? { name: `${name} Rank`, ballName: name, level: null, ball: emblem, emblem, minPoints, lossPoints, reward }
-  : { name: `${name} Rank ${index + 1}`, ballName: name, level: index + 1, ball: emblem, emblem: `${emblem}${index + 1}`, minPoints, lossPoints, reward: index === 0 ? reward : null })));
+export const RANK_TIERS = RANK_BALLS.flatMap((ball) => ball.ranks.map((minPoints, index) => {
+  const isSingleRank = ball.ranks.length === 1;
+  return {
+    name: isSingleRank ? `${ball.name} Rank` : `${ball.name} Rank ${index + 1}`,
+    ballName: ball.name,
+    level: isSingleRank ? null : index + 1,
+    ball: ball.emblem,
+    emblem: isSingleRank ? ball.emblem : `${ball.emblem}${index + 1}`,
+    minPoints,
+    lossPoints: ball.lossPoints,
+    reward: index === 0 ? ball.reward : null,
+    seasonReward: { money: ball.seasonMoney[index], ...ball.seasonItems },
+  };
+}));
 
 // Mốc trận bot thôi tính điểm (calculatePointChange)
 const BOT_POINT_CEILING = RANK_TIERS.find((tier) => tier.ball === 'greatball').minPoints;

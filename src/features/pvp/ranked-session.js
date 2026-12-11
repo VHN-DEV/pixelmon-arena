@@ -25,13 +25,16 @@ function translateTierName(tier) {
 }
 
 // Điểm máy chủ gửi về: { points, bestTier, change, match? }
-// season, seasonEnd: mùa của điểm này và lúc mùa kết thúc (thiếu thì theo đồng hồ máy này)
+// season, seasonEnd: mùa của điểm này và lúc mùa kết thúc (thiếu thì theo đồng hồ máy này).
+// lastSeason, lastTier: mùa trước người này có đánh và rank lúc mùa đó kết thúc; lastSeason 0 là chưa có.
 function readRank(message) {
+  const readTier = (value) => (Number.isInteger(value) ? Math.max(0, Math.min(RANK_TIERS.length - 1, value)) : 0);
   const points = Number.isInteger(message.points) && message.points >= 0 ? message.points : 0;
-  const bestTier = Number.isInteger(message.bestTier) ? Math.max(0, Math.min(RANK_TIERS.length - 1, message.bestTier)) : 0;
   const season = Number.isInteger(message.season) && message.season >= FIRST_SEASON ? message.season : findSeason(Date.now());
+  const hasLastSeason = Number.isInteger(message.lastSeason) && message.lastSeason >= FIRST_SEASON && message.lastSeason < season;
   return {
-    points, bestTier, season, seasonEnd: findSeasonEnd(season),
+    points, bestTier: readTier(message.bestTier), season, seasonEnd: findSeasonEnd(season),
+    lastSeason: hasLastSeason ? message.lastSeason : 0, lastTier: hasLastSeason ? readTier(message.lastTier) : 0,
     change: Number.isInteger(message.change) ? message.change : 0, match: typeof message.match === 'string' ? message.match : null,
   };
 }

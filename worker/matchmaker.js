@@ -38,6 +38,13 @@ function sendJson(socket, message) {
   }
 }
 
+// Phần gửi về game: điểm, bậc cao nhất trong mùa, mùa và lúc kết thúc, mùa trước và rank cuối mùa đó (0 nếu chưa có).
+// Chuỗi thắng và uy tín chỉ máy chủ dùng.
+function describeRank(record) {
+  const { points, bestTier, season, lastSeason, lastTier } = record;
+  return { points, bestTier, season, seasonEnd: findSeasonEnd(season), lastSeason, lastTier };
+}
+
 function createMatchId() {
   const values = crypto.getRandomValues(new Uint32Array(MATCH_ID_LENGTH));
   return Array.from(values, (value) => MATCH_ID_ALPHABET[value % MATCH_ID_ALPHABET.length]).join('');
@@ -59,13 +66,14 @@ export class Matchmaker extends DurableObject {
     super(ctx, env);
     this.sql = ctx.storage.sql;
     // players: điểm, bậc cao nhất đạt được trong mùa (game phát thưởng mốc theo bậc này), số trận thắng liên tiếp, và các cột
-    // thêm sau lần chạy đầu: số trận với người, số lần tranh chấp không được xử thắng (ranked-referee.js), mùa của điểm đang lưu.
+    // thêm sau lần chạy đầu: số trận với người, số lần tranh chấp không được xử thắng (ranked-referee.js), mùa của điểm đang lưu,
+    // mùa trước đó người này có đánh và rank lúc mùa đó kết thúc (game phát thưởng cuối mùa theo rank này).
     // matches: chỉ trận chưa chốt, chốt xong thì xoá. host_report / guest_report: REPORT_CODES, NULL chưa báo.
     // deadline: lúc phải xét lại trận này. pair_matches: các trận đã chốt giữa hai tài khoản trong REMATCH_WINDOW_MS.
     this.sql.exec(`CREATE TABLE IF NOT EXISTS players (uid TEXT PRIMARY KEY, points INTEGER NOT NULL, best_tier INTEGER NOT NULL, streak INTEGER NOT NULL)`);
     const playerColumns = this.sql.exec('PRAGMA table_info(players)').toArray().map((column) => column.name);
     // người chơi có từ trước khi thêm cột season thuộc mùa hiện tại, để không bị xoá điểm ngay lúc cập nhật máy chủ
-    const addedColumns = { played: 0, disputes: 0, season: findSeason(Date.now()) };
+    const addedColumns = { played: 0, disputes: 0, season: findSeason(Date.now()), last_season: 0, last_tier: 0 };
     for (const [column, value] of Object.entries(addedColumns)) {
       if (!playerColumns.includes(column)) this.sql.exec(`ALTER TABLE players ADD COLUMN ${column} INTEGER NOT NULL DEFAULT ${value}`);
     }
@@ -138,27 +146,32 @@ export class Matchmaker extends DurableObject {
       return;
     }
     socket.serializeAttachment({ uid, points: 0, queuedAt: 0 });
-    const { points, bestTier, season } = this.readPlayer(uid);
-    sendJson(socket, { t: 'rank', points, bestTier, season, seasonEnd: findSeasonEnd(season) });
+    sendJson(socket, { t: 'rank', ...describeRank(this.readPlayer(uid)) });
   }
 
   // Điểm của mùa hiện tại: người chưa đánh trận nào trong mùa này bắt đầu lại từ đầu (không cần dọn bảng lúc sang mùa)
   readPlayer(uid) {
     const season = findSeason(Date.now());
-    const row = this.sql.exec('SELECT points, best_tier, streak, played, disputes, season FROM players WHERE uid = ?', uid).toArray()[0];
-    if (!row) return { points: START_POINTS, bestTier: findTierIndex(START_POINTS), streak: 0, played: 0, disputes: 0, season };
-    const record = { points: row.points, bestTier: row.best_tier, streak: row.streak, played: row.played, disputes: row.disputes, season: row.season };
+    const row = this.sql.exec(`SELECT points, best_tier, streak, played, disputes, season, last_season, last_tier
+      FROM players WHERE uid = ?`, uid).toArray()[0];
+    if (!row) return { points: START_POINTS, bestTier: findTierIndex(START_POINTS), streak: 0, played: 0, disputes: 0, season, lastSeason: 0, lastTier: 0 };
+    const record = {
+      points: row.points, bestTier: row.best_tier, streak: row.streak, played: row.played, disputes: row.disputes,
+      season: row.season, lastSeason: row.last_season, lastTier: row.last_tier,
+    };
     return carryIntoSeason(record, season);
   }
 
-  // Gửi về game chỉ điểm, bậc cao nhất và mùa; các số còn lại chỉ máy chủ dùng
   writePlayer(uid, { points, streak, played, disputes }) {
-    const { bestTier: previousBest, season } = this.readPlayer(uid);
-    const bestTier = Math.max(previousBest, findTierIndex(points));
-    this.sql.exec(`INSERT INTO players (uid, points, best_tier, streak, played, disputes, season) VALUES (?, ?, ?, ?, ?, ?, ?)
+    const current = this.readPlayer(uid);
+    const record = { ...current, points, streak, played, disputes, bestTier: Math.max(current.bestTier, findTierIndex(points)) };
+    this.sql.exec(`INSERT INTO players (uid, points, best_tier, streak, played, disputes, season, last_season, last_tier)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(uid) DO UPDATE SET points = excluded.points, best_tier = excluded.best_tier, streak = excluded.streak,
-        played = excluded.played, disputes = excluded.disputes, season = excluded.season`, uid, points, bestTier, streak, played, disputes, season);
-    return { points, bestTier, season, seasonEnd: findSeasonEnd(season) };
+        played = excluded.played, disputes = excluded.disputes, season = excluded.season,
+        last_season = excluded.last_season, last_tier = excluded.last_tier`,
+    uid, record.points, record.bestTier, record.streak, record.played, record.disputes, record.season, record.lastSeason, record.lastTier);
+    return describeRank(record);
   }
 
   queuedPlayers() {
