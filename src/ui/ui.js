@@ -4,7 +4,8 @@
   const regionBadges = (s) => PG.gyms().filter(g => s.badges.includes(g.id)).length;
   const $ = (sel) => document.querySelector(sel);
   const ITEM_ICON_BASE = `${import.meta.env.BASE_URL}assets/items/`;
-  // icon 32×32 viền đậm cho các mục của Menu (tools/import-ui-icons.mjs, lấy từ menu của PokéCatch Online)
+  // icon 32×32 viền đậm cho các mục của Menu (tools/import-ui-icons.mjs, lấy từ menu của PokéCatch Online);
+  // bag.png và options.png vẽ riêng cho game theo cùng phong cách vì PokéCatch không có
   const MENU_ICON_BASE = `${import.meta.env.BASE_URL}assets/icons/menu/`;
 
   // Icon vật phẩm (ảnh 30×30 từ tools/import-item-icons.mjs); size: 'inline' trong dòng chữ, 'large' ở cửa hàng
@@ -428,7 +429,7 @@
             <span class="title-icon">${uiIcon('trophy')}</span><span><b>${PG.t('Ranked')}</b><small>${PG.t('Climb the ranks against other trainers')}</small></span>
           </button>` : ''}
           <button class="title-btn" data-act="adventure">
-            <span class="title-icon">${itemIcon('explorer_kit', 'large')}</span><span><b>${PG.t('Adventure')}</b><small>${PG.t('Explore, catch Pokémon, earn badges')}</small></span>
+            <span class="title-icon">🧭</span><span><b>${PG.t('Adventure')}</b><small>${PG.t('Explore, catch Pokémon, earn badges')}</small></span>
           </button>` : `
           <button class="title-btn primary" data-act="new">
             <i class="pb"></i><span><b>${PG.t('New Game')}</b><small>${PG.t('Pick a name, a trainer and a partner')}</small></span>
@@ -748,7 +749,7 @@
         </div>
         ${head(PG.t('Party'), `${s.party.length} / ${CONFIG.PARTY_SIZE}`)}
         <div class="tcard-party">${Array.from({ length: CONFIG.PARTY_SIZE }, (_, i) => s.party[i]
-          ? `<span title="${escapeHtml(s.party[i].name)}">${portraitImg(s.party[i].species, s.party[i])}<b>${s.party[i].level}</b></span>`
+          ? `<span title="${escapeHtml(s.party[i].name)}">${portraitImg(s.party[i].species, s.party[i])}</span>`
           : '<span class="empty"></span>').join('')}</div>
         ${head(PG.t('{region} badges', { region: PG.region().name }), `${regionBadges(s)} / ${PG.gyms().length}`)}
         <div class="tcard-badges">${PG.gyms().map(g => `<span class="${s.badges.includes(g.id) ? 'got' : ''}" title="${s.badges.includes(g.id) ? g.badge : '???'}"><i>${badgeIcon(g)}</i></span>`).join('')}</div>`;
@@ -820,7 +821,7 @@
         return rows ? `<h3>${title}</h3><div class="bag">${rows}</div>` : '';
       }).join('') || `<p class="muted">${PG.t('Your bag is empty. Buy items at the Poké Mart.')}</p>`;
       const tab = this.menuTab || 'party';
-      const tabs = [['party', menuIcon('team'), PG.t('Party')], ['bag', itemIcon('seal_bag'), PG.t('Bag')], ['badges', menuIcon('achievements'), PG.t('Badges')], ['options', uiIcon('settings'), PG.t('Options')]];
+      const tabs = [['party', menuIcon('team'), PG.t('Party')], ['bag', menuIcon('bag'), PG.t('Bag')], ['badges', menuIcon('achievements'), PG.t('Badges')], ['options', menuIcon('options'), PG.t('Options')]];
       const badgesHtml = PG.gyms().map((g, i) => {
         const got = s.badges.includes(g.id);
         return `<div class="badge-card ${got ? 'got' : ''}" style="--c:${TYPES[g.type].color}">

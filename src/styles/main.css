@@ -828,6 +828,14 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
 @keyframes modal-in { from { transform: translateY(14px) scale(0.97); opacity: 0; } }
 .modal::-webkit-scrollbar { width: 8px; }
 .modal::-webkit-scrollbar-thumb { background: #3a4466; border-radius: 8px; }
+/* modal chỉ cuộn dọc: thứ gì lỡ rộng hơn cũng không làm cả bảng trượt ngang */
+.modal { overflow-x: hidden; }
+/* màn cảm ứng: ẩn mọi thanh cuộn cho gọn, vẫn vuốt cuộn được như thường.
+   !important vì .modal, intro.css, trade.css tự đặt scrollbar-width: thin bằng selector mạnh hơn * */
+@media (pointer: coarse) {
+  * { scrollbar-width: none !important; }
+  *::-webkit-scrollbar { display: none; }
+}
 .modal-head { position: sticky; top: 0; z-index: 3; margin: 0 -20px 12px; padding: 16px 20px 12px;
   background: linear-gradient(180deg, #1b2136 75%, rgba(27,33,54,0)); }
 .modal-head::before { content: ''; position: absolute; left: 20px; right: 20px; top: 0; height: 3px; border-radius: 0 0 3px 3px;
@@ -966,8 +974,10 @@ img[src*="/sprites/pokemon/"] { image-rendering: pixelated; }
 .tcard-close { width: 44px; height: 44px; padding: 0; border-radius: 10px; display: grid; place-items: center; cursor: pointer;
   color: var(--tcard-red); background: #1b2033; border: 2px solid #2b3148; box-shadow: 0 3px 0 #0b0e17; }
 .tcard-close .ui-ico { width: 24px; height: 24px; }
-/* Poké Ball nét mảnh làm nền mờ (cùng hình với thẻ Pokédex) */
-.tcard-hero, .tcard-party > span { background: rgba(255,255,255,0.05) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' fill='none' stroke='%23fff' stroke-opacity='0.07' stroke-width='5'%3E%3Ccircle cx='50' cy='50' r='46'/%3E%3Cpath d='M4 50H35M65 50H96'/%3E%3Ccircle cx='50' cy='50' r='15'/%3E%3C/svg%3E") center / 86% no-repeat; }
+/* Poké Ball dạng bóng tối mờ phía sau, luôn nằm trọn trong khung (contain) để không bị cắt mép */
+.tcard-hero, .tcard-party > span { background: rgba(255,255,255,0.05) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' stroke='%23fff' stroke-opacity='0.06' stroke-width='4'%3E%3Ccircle cx='50' cy='50' r='46' fill='%23000' fill-opacity='0.14'/%3E%3Cpath d='M4 50H36M64 50H96'/%3E%3Ccircle cx='50' cy='50' r='14' fill='%23000' fill-opacity='0.12'/%3E%3C/svg%3E") center / contain no-repeat; }
+.tcard-hero { padding: 12px; background-origin: content-box; }
+.tcard-party > span { background-size: 86%; }
 .tcard-front { display: grid; grid-template-columns: 220px 1fr; gap: 18px; }
 .tcard-left { min-width: 0; }
 /* ô nhân vật cùng kiểu góc với khung avatar: góc dưới-trái bo lớn */
@@ -977,7 +987,8 @@ img[src*="/sprites/pokemon/"] { image-rendering: pixelated; }
 .tcard-trainer img { width: 1200%; transform: translateX(-50%); image-rendering: pixelated; }
 /* hình toàn thân 80x80 phóng đúng 3 lần cho pixel đều; lệch sang trái để chừa chỗ cho Pokémon bạn đồng hành */
 .tcard-art { position: absolute; left: 50%; bottom: 2px; width: 240px; transform: translateX(-62%); image-rendering: pixelated; }
-.tcard-partner { position: absolute; right: 2px; bottom: 6px; width: 104px; height: 104px; object-fit: contain; image-rendering: pixelated; }
+/* đáy đặt sao cho chân Pokémon ngang chân HLV (ảnh chân dung thường chừa 5/144 khoảng trống dưới chân) */
+.tcard-partner { position: absolute; right: 2px; bottom: 2px; width: 104px; height: 104px; object-fit: contain; image-rendering: pixelated; }
 .tcard-partner-name { display: flex; align-items: center; gap: 6px; margin-top: 8px; color: #c9d1e6; font-size: 16px; min-width: 0; }
 .tcard-partner-name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tcard-info { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
@@ -1002,11 +1013,11 @@ img[src*="/sprites/pokemon/"] { image-rendering: pixelated; }
 .modal h3.tcard-head { display: flex; justify-content: space-between; margin: 14px 0 10px; color: #9aa3bb; font-size: 15px; letter-spacing: 0.14em; }
 .tcard-head span { color: #e6eaf5; letter-spacing: 0.04em; }
 .tcard-party { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
+/* ô nhỏ nên bo đều bốn góc */
 .tcard-party > span { position: relative; aspect-ratio: 1; display: grid; place-items: center; border: 2px solid rgba(255,255,255,0.08);
-  border-radius: 14px 14px 14px 26px; }
+  border-radius: 12px; }
 .tcard-party > span.empty { background: rgba(255,255,255,0.025); border-color: transparent; }
 .tcard-party img { width: 80%; height: 80%; object-fit: contain; image-rendering: pixelated; }
-.tcard-party b { position: absolute; left: 0; right: 0; bottom: 2px; text-align: center; font-size: 17px; text-shadow: 0 1px 0 #000, 0 0 3px #000; }
 /* huy hiệu xếp ô thoi so le hai hàng như hộp huy hiệu trong game */
 .tcard-badges { display: flex; justify-content: center; padding: 18px 10px 62px; border-radius: 14px; background: rgba(255,255,255,0.04); }
 .tcard-badges > span { width: 58px; height: 58px; margin: 0 8px; flex: none; display: grid; place-items: center; transform: rotate(45deg);
@@ -1038,13 +1049,46 @@ img[src*="/sprites/pokemon/"] { image-rendering: pixelated; }
 .frame-progress { display: flex; align-items: center; gap: 8px; }
 .frame-progress .bar { flex: 1; max-width: 240px; }
 @media (max-width: 640px) {
-  .tcard-front { grid-template-columns: 1fr; }
   .tcard-modal .modal-head h2 { font-size: 26px; }
+  /* nút đóng ở cùng hàng tiêu đề, nút lật mặt xuống hàng dưới và trải đủ ngang */
+  .tcard-modal .modal-head .tcard-close { order: 1; }
+  .tcard-modal .modal-head .tcard-toggle { order: 2; flex-basis: 100%; }
+  .tcard-modal .modal-head .tcard-toggle button { flex: 1; }
   .tcard-toggle button { font-size: 15px; padding: 5px 10px; }
-  .tcard-name b { font-size: 32px; }
+  /* mặt trước vẫn hai cột như thẻ của PokéCatch: ô nhân vật hẹp bên trái, thông tin thu gọn bên phải */
+  .tcard-front { grid-template-columns: 104px 1fr; gap: 10px; }
+  /* cỡ ảnh chia chẵn để pixel đều: hình HLV 80px phóng đúng 2 lần, chân dung Pokémon 144px thu đúng một nửa */
+  .tcard-hero { height: 170px; padding: 6px; border-radius: 14px 14px 14px 30px; }
+  .tcard-art { bottom: 4px; width: 160px; transform: translateX(-60%); }
+  .tcard-trainer { left: 2px; bottom: 8px; width: 96px; }
+  .tcard-partner { right: -2px; bottom: 2px; width: 72px; height: 72px; }
+  .tcard-partner-name { font-size: 13px; gap: 4px; }
+  .tcard-info { gap: 8px; }
+  .tcard-name { gap: 6px; }
+  .tcard-name .avatar { --size: 38px; }
+  .tcard-name b { font-size: 24px; }
+  .tcard-name small { font-size: 13px; margin-bottom: 3px; }
+  .tcard-edit { width: 32px; height: 32px; }
+  .tcard-facts { gap: 6px; }
+  .tcard-facts > span, .tcard-dex { padding: 6px 10px; border-radius: 12px; }
+  .tcard-facts small { font-size: 12px; }
+  .tcard-facts b { font-size: 15px; }
+  .tcard-dex { gap: 8px; }
+  .tcard-ring { width: 50px; height: 50px; font-size: 14px; }
+  .tcard-dex > span > b { font-size: 15px; }
+  .tcard-dex small { font-size: 11px; }
   .tcard-grid { grid-template-columns: 1fr; }
-  .tcard-badges > span { width: 44px; height: 44px; margin: 0 4px; }
-  .tcard-badges > span:nth-child(even) { margin-top: 34px; margin-bottom: -34px; }
+  /* 8 huy hiệu phải vừa bề ngang điện thoại 360px: ô nhỏ hơn, các ô so le chồng nửa lên nhau */
+  .tcard-badges { padding: 16px 6px 46px; }
+  .tcard-badges > span { width: 36px; height: 36px; margin: 0 -3px; border-radius: 9px; border-width: 2px; }
+  .tcard-badges > span:nth-child(even) { margin-top: 27px; margin-bottom: -27px; }
+  .tcard-badges .badge-ico { width: 26px; height: 26px; }
+}
+/* điện thoại hẹp (~360px): bớt lề hai bên và ô nhân vật để cột thông tin rộng như trên máy 390px, tên và chữ không bị cắt hay rớt dòng */
+@media (max-width: 380px) {
+  .tcard-modal { padding-left: 12px; padding-right: 12px; }
+  .tcard-modal .modal-head { margin-left: -12px; margin-right: -12px; padding-left: 14px; padding-right: 14px; }
+  .tcard-front { grid-template-columns: 92px 1fr; gap: 8px; }
 }
 /* lớp tối cũ chồng lên nền đặc của modal: giữ nguyên màu nhưng hết trong suốt khi dính ở trên lúc cuộn */
 .tabs { display: flex; gap: 4px; background: linear-gradient(rgba(0,0,0,0.25), rgba(0,0,0,0.25)), #1b2136; border-radius: 14px; padding: 4px; margin-bottom: 12px; position: sticky; top: 66px; z-index: 2; }
@@ -1205,8 +1249,7 @@ img[src*="/sprites/pokemon/"] { image-rendering: pixelated; }
 .title-btn small { display: block; font-size: 13px; color: var(--muted); }
 .title-btn .pb { width: 34px; height: 34px; margin: 0 3px; }
 .title-btn .pb::after { width: 10px; height: 10px; }
-.title-icon { width: 40px; text-align: center; flex: none; }
-.title-icon .item-icon.large { width: 40px; height: 40px; }
+.title-icon { width: 40px; text-align: center; font-size: 28px; flex: none; }
 .title-card { cursor: pointer; background: rgba(12,16,30,0.78); animation-delay: 0.16s; }
 .title-card .avatar { --size: 64px; }
 .title-card-info { min-width: 0; }
@@ -1219,10 +1262,10 @@ img[src*="/sprites/pokemon/"] { image-rendering: pixelated; }
 .title-foot span + span::before { content: '•'; margin-right: 10px; color: var(--accent); }
 /* điện thoại hẹp (360px): giãn chữ ít lại để chân trang nằm gọn một dòng, không để dấu • rơi xuống đầu dòng sau */
 @media (max-width: 380px) { .title-foot { letter-spacing: 0.06em; } }
-/* nút cài đặt (ngôn ngữ, âm thanh) ở góc trên phải, nằm ngoài bố cục nên không đẩy logo và menu */
-.title-settings { position: absolute; top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); color: #fff; }
-/* màn dọc hẹp: góc trên chạm vào logo, nên xếp nút vào dòng, sát phải, phía trên logo */
-@media (max-width: 480px) { .title-settings { position: static; align-self: flex-end; flex-shrink: 0; } }
+/* nút cài đặt (ngôn ngữ, âm thanh): nhỏ, nổi sát góc trên phải, nằm ngoài bố cục nên không đẩy logo và menu */
+.title-settings { position: absolute; top: max(8px, env(safe-area-inset-top)); right: max(8px, env(safe-area-inset-right));
+  width: 34px; height: 34px; border-radius: 9px; color: #fff; }
+.title-settings .ui-ico { width: 20px; height: 20px; }
 /* đăng nhập Google: nền tối như thẻ HLV để không tranh chú ý với nút chính */
 .title-google { background: rgba(12,16,30,0.78); animation-delay: 0.24s; }
 button.title-google { cursor: pointer; transition: transform 0.12s, border-color 0.15s; }
