@@ -25,12 +25,14 @@
   const TAP_ACTIONS = ['move0', 'move1', 'move2', 'move3', 'bond', 'mega', 'dodge', 'ult', 'ball', 'ballnext', 'switch', 'run'];
   // Lệnh người chơi trong một bước { x, y, held: [4 bool], taps: [hành động] } là JSON thuần, gửi qua mạng được.
   // Đây là nguồn lệnh từ bàn phím / cảm ứng của máy này; PvP sẽ thêm nguồn lệnh cùng dạng nhận từ đối thủ.
+  let pendingSwitchTo = null;   // nút đổi nhanh trên HUD: số thứ tự con muốn đổi trong đội, đi kèm lệnh của bước kế tiếp
   const localControls = {
     read() {
-      const I = PG.Input, a = I.axis();
-      return { x: a.x, y: a.y, held: MOVE_SLOTS.map(i => I.held('move' + i)), taps: TAP_ACTIONS.filter(action => I.consume(action)) };
+      const I = PG.Input, a = I.axis(), switchTo = pendingSwitchTo;
+      pendingSwitchTo = null;
+      return { x: a.x, y: a.y, held: MOVE_SLOTS.map(i => I.held('move' + i)), taps: TAP_ACTIONS.filter(action => I.consume(action)), switchTo };
     },
-    discard() { PG.Input.clear(); },
+    discard() { PG.Input.clear(); pendingSwitchTo = null; },
   };
   // Chữ, màu và âm thanh khi vùng nguy hiểm gây sát thương
   const HAZARD_LOOK = {
@@ -873,10 +875,11 @@
       this.log(`${this.ownerName(side)} sent out ${next.name}!`);
     }
 
-    // Đấu với bạn: đổi Pokémon theo lệnh (số thứ tự trong đội). Trận không dừng chờ ai chọn nên lệnh có thể đã lỡ thời: bỏ qua.
+    // Đổi Pokémon theo lệnh (số thứ tự trong đội): nút đổi nhanh trên HUD, hoặc lệnh của bạn khi đấu với bạn.
+    // Trận không dừng chờ ai chọn nên lệnh có thể đã lỡ thời: bỏ qua.
     switchTo(side, index) {
       const current = this[side], mon = this.teamOf(side)[index];
-      if (!this.pvp || this.state !== 'fight' || !mon || mon.fainted || mon === current.mon || current.mon.fainted || current.summon) return;
+      if (this.state !== 'fight' || !mon || mon.fainted || mon === current.mon || current.mon.fainted || current.summon) return;
       this.bringIn(side, mon);
       this.log(`${this.ownerName(side)} sent out ${mon.name}!`);
     }
@@ -2468,5 +2471,6 @@
 
   PG.Battle = Battle;
   Battle.localControls = localControls;   // pvp-session.js đọc bàn phím / cảm ứng qua đây rồi gửi lệnh cho máy bên kia
+  Battle.requestSwitch = (index) => { pendingSwitchTo = index; };   // nút đổi nhanh trên HUD
   PG.moveCooldown = moveCooldown;
 })();

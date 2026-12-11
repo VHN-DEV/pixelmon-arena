@@ -118,7 +118,7 @@ class LockstepMatch {
     // đổi Pokémon và bỏ chạy cần người chơi chọn / xác nhận trên máy này trước, rồi mới gửi lệnh
     if (raw.taps.includes('switch')) this.onSwitchRequest();
     if (raw.taps.includes('run')) this.onForfeitRequest();
-    const command = sanitizeCommand({ ...raw, taps: [...raw.taps, ...this.pendingTaps], switchTo: this.pendingSwitch }, this.partySize);
+    const command = sanitizeCommand({ ...raw, taps: [...raw.taps, ...this.pendingTaps], switchTo: this.pendingSwitch ?? raw.switchTo }, this.partySize);
     this.pendingTaps = [];
     this.pendingSwitch = null;
     this.commands[this.localSide].set(step, command);
