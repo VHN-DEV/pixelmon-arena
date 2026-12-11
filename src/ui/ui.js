@@ -187,7 +187,7 @@
     if (m.status) {
       const chance = { chance: Math.round(m.status.chance * 100) };
       lines.push({
-        poison: PG.t('{chance}% chance to poison the target.', chance),
+        poison: m.status.toxic ? PG.t('{chance}% chance to badly poison the target.', chance) : PG.t('{chance}% chance to poison the target.', chance),
         burn: PG.t('{chance}% chance to burn the target.', chance),
         freeze: PG.t('{chance}% chance to freeze the target.', chance),
         paralysis: PG.t('{chance}% chance to paralyze the target.', chance),

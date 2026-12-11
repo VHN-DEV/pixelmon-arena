@@ -6,7 +6,8 @@
   const RADIUS = 30;
   const LUNGE_SPEED = 1100;
   // Arena-fighter mechanics
-  const ROLL_TIME = 0.3, ROLL_SPEED = 620, ROLL_CD = 0.85;   // dodge roll: invulnerable while rolling
+  const ROLL_TIME = 0.3, ROLL_SPEED = 620;   // dodge roll: invulnerable while rolling
+  const ROLL_CD = 1.5;                        // chờ chừng này giữa hai lần né (pbranked)
   const CHARGE_FULL = 0.8;                                     // hold a move this long for a full charge
   // Each type's ultimate (unlocked when the special meter is full). look: which strike visuals to borrow.
   const ULTS = {
@@ -49,12 +50,14 @@
   const FAST_BALL_MIN_SPEED = 100;       // Fast Ball: loài có chỉ số Tốc gốc từ mức này
   const BERRY_EAT_HP_RATIO = 0.5;        // quả mọng được ăn khi máu còn từ một nửa trở xuống
   // Trạng thái như trong phim: chiêu có status { kind, chance } gây ra khi trúng (tỉ lệ của bản gốc), vùng độc/lửa trên sàn cũng có thể gây.
-  // Trận diễn ra liên tục nên "mỗi lượt" của bản gốc đổi thành mỗi STATUS_TICK_SECONDS giây; độc mất máu gấp đôi bỏng như bản gốc.
-  const STATUS_TICK_SECONDS = 2;
+  // Trận diễn ra liên tục nên "mỗi lượt" của bản gốc đổi thành mỗi STATUS_TICK_SECONDS giây. Số liệu theo Guide của pbranked:
+  // mỗi lần độc mất 1/10 máu, bỏng 1/16; lossCap: mất tổng chừng này phần máu vì trạng thái đó thì tự khỏi.
+  const STATUS_TICK_SECONDS = 3;
+  const TOXIC_TICK_STEP = 1 / 16;        // trúng độc nặng (Toxic): lần đầu 1/16 máu, rồi 2/16, 3/16...
   // Dính / hết trạng thái chỉ hiện chữ nổi trên sân và chấm trạng thái trên thẻ, không bật hộp thông báo
   const STATUS_LOOK = {
-    poison: { label: PG.t('PSN'), color: '#a040c0', tickRatio: 1 / 16, icon: '☠', fx: 'poison', sfx: 'poison' },
-    burn: { label: PG.t('BRN'), color: '#e0562a', tickRatio: 1 / 32, icon: '🔥', fx: 'fire', sfx: 'burn' },
+    poison: { label: PG.t('PSN'), color: '#a040c0', tickRatio: 1 / 10, lossCap: 0.5, icon: '☠', fx: 'poison', sfx: 'poison' },
+    burn: { label: PG.t('BRN'), color: '#e0562a', tickRatio: 1 / 16, lossCap: 0.25, icon: '🔥', fx: 'fire', sfx: 'burn' },
     freeze: { label: PG.t('FRZ'), color: '#3aa8e0', fx: 'freeze' },
     paralysis: { label: PG.t('PAR'), color: '#e8c020', fx: 'electric' },
     sleep: { label: PG.t('SLP'), color: '#8a90b0' },
@@ -69,9 +72,8 @@
   const HAZARD_STATUS = { poison: 'poison', fire: 'burn' };   // vùng độc làm trúng độc, nền lửa làm bỏng
   const HAZARD_STATUS_CHANCE = 0.1;      // cơ hội mỗi lần vùng nguy hiểm gây sát thương
   const BURN_CONTACT_POWER = 0.5;        // bỏng: đòn cận chiến chỉ còn một nửa sức (bản gốc: đòn vật lý)
-  const FREEZE_MIN_SECONDS = 2, FREEZE_MAX_SECONDS = 4;   // băng tự tan sau khoảng này; trúng chiêu hệ Lửa thì tan ngay
-  const FREEZE_IMMUNE_SECONDS = 4;       // vừa tan băng thì chưa bị đóng băng lại, để không bị khoá cứng liên tục
-  const randomFreezeTime = (rng) => FREEZE_MIN_SECONDS + rng() * (FREEZE_MAX_SECONDS - FREEZE_MIN_SECONDS);
+  const FREEZE_SECONDS = 1.7;            // băng tự tan sau chừng này (pbranked); trúng chiêu hệ Lửa thì tan ngay
+  const FREEZE_IMMUNE_SECONDS = 3;       // vừa tan băng thì chưa bị đóng băng lại, để không bị khoá cứng liên tục
   // Tê liệt, ngủ, lú lẫn: số liệu theo Guide của pbranked (trận thời gian thực nên đổi lượt thành giây như các trạng thái khác)
   const PARALYSIS_SPEED = 0.55;          // tê liệt: chạy còn 55% tốc độ, kéo dài tới khi được chữa
   const PARALYSIS_FAIL_CHANCE = 0.22;    // tê liệt: chừng này phần lần ra chiêu bị cứng người, chiêu không ra
@@ -328,10 +330,13 @@
       this.combo = 0; this.comboT = 0;            // consecutive hits landed
       this.meter = mon._meter || 0;               // special meter (0-100), kept when switching out
       this.statusT = STATUS_TICK_SECONDS;         // tới lần mất máu kế tiếp vì độc/bỏng
-      this.frozenT = mon.status === 'freeze' ? randomFreezeTime(rng) : 0;   // còn bao lâu nữa thì tan băng
+      this.frozenT = mon.status === 'freeze' ? FREEZE_SECONDS : 0;   // còn bao lâu nữa thì tan băng
       this.freezeImmuneT = 0;
       this.sleepT = mon.status === 'sleep' ? randomSleepTime(rng) : 0;     // còn bao lâu nữa thì tỉnh
       this.confusedT = 0;   // còn lú lẫn bao lâu (mất khi về bóng: Fighter mới mỗi lần ra sân)
+      // trúng độc nặng: lần mất máu kế tiếp là toxicStep × TOXIC_TICK_STEP; 0 là độc thường.
+      // Về bóng thì thành độc thường (Fighter mới), như Toxic ở Gen 1.
+      this.toxicStep = 0;
       this.buffUses = 0;    // số lần dùng chiêu tăng chỉ số trong lần ra sân này
       this.enteredAt = 0;   // battle.time lúc ra sân (bringIn ghi lại), để tính thời gian tối thiểu ở sân
     }
@@ -382,7 +387,8 @@
       this.pp = new Map();      // mon uid -> { moveId: uses left }
       this.healUses = new Map(); // mon uid -> số lần đã dùng chiêu hồi máu trong trận (moveLocked)
       this.lastSwitchAt = { player: -Infinity, enemy: -Infinity };   // battle.time lần tự đổi Pokémon gần nhất mỗi bên
-      for (const m of [...opts.party, ...opts.enemies]) m._meter = 0;
+      // _statusLoss: máu đã mất vì độc / bỏng đang dính, tính cả khi đổi ra đổi vào (xem lossCap)
+      for (const m of [...opts.party, ...opts.enemies]) { m._meter = 0; m._statusLoss = 0; }
       this.cinematic = null;    // ultimate cut-in { t, max, name, by, color }
       this.introT = INTRO_TIME; // nobody can act until it ends
       this.participants = new Set();
@@ -548,7 +554,7 @@
     // Gây trạng thái nếu Pokémon chưa có trạng thái chính nào và không miễn nhiễm (mỗi lúc chỉ một: độc, bỏng, băng, tê liệt, ngủ)
     // (hệ Độc/Thép không trúng độc, hệ Lửa không bỏng, hệ Băng không đóng băng, hệ Điện không tê liệt, như bản gốc).
     // Lú lẫn tính riêng: có thể đi cùng trạng thái chính.
-    inflictStatus(f, kind) {
+    inflictStatus(f, kind, isToxic = false) {
       const mon = f.mon;
       if (mon.fainted || f.summon) return;
       if (STATUS_IMMUNE_TYPES[kind].some(type => mon.types.includes(type))) return;
@@ -559,8 +565,10 @@
         if (mon.status) return;
         if (kind === 'freeze' && f.freezeImmuneT > 0) return;
         mon.status = kind;
+        mon._statusLoss = 0;
+        f.toxicStep = isToxic ? 1 : 0;
         f.statusT = STATUS_TICK_SECONDS;
-        if (kind === 'freeze') { f.frozenT = randomFreezeTime(this.rng); f.dash = null; f.charge = null; }
+        if (kind === 'freeze') { f.frozenT = FREEZE_SECONDS; f.dash = null; f.charge = null; }
         if (kind === 'sleep') { f.sleepT = randomSleepTime(this.rng); f.statusT = SLEEP_SNORE_SECONDS; f.dash = null; f.charge = null; }
       }
       const look = STATUS_LOOK[kind];
@@ -609,12 +617,17 @@
       if (f.statusT > 0) return;
       f.statusT = STATUS_TICK_SECONDS;
       const look = STATUS_LOOK[kind];
-      const damage = Math.max(1, Math.floor(f.mon.maxHp * look.tickRatio));
+      const ratio = f.toxicStep ? TOXIC_TICK_STEP * f.toxicStep++ : look.tickRatio;
+      // lần cuối chỉ mất phần còn lại tới lossCap
+      const lossLeft = Math.ceil(f.mon.maxHp * look.lossCap - f.mon._statusLoss);
+      const damage = Math.max(1, Math.min(Math.floor(f.mon.maxHp * ratio), lossLeft));
       f.mon.hp = Math.max(0, f.mon.hp - damage);
+      f.mon._statusLoss += damage;
       PG.Audio.sfx(look.sfx);
       this.floatText(f.x + (Math.random() - 0.5) * 16, f.y - 30, `-${damage} ${look.icon}`, look.color);
       this.fx.statusFx(f.x, f.y + 10, look.fx);
       if (f.mon.fainted) this.onFaint(f);
+      else if (f.mon._statusLoss >= f.mon.maxHp * look.lossCap) { f.mon.status = null; f.toxicStep = 0; }
     }
 
     // Quả mọng đang cầm: Pokémon tự ăn khi máu còn một nửa trở xuống, hoặc ngay khi dính trạng thái mà quả chữa được (như Pokémon của Ash trong phim), ăn xong là hết
@@ -819,7 +832,7 @@
       if (target.roll) { this.floatText(target.x, target.y - 60, PG.t('Dodged!'), '#bfe6ff'); return; }
       // chiêu chỉ gây trạng thái: không gây sát thương
       if (!mv.power) {
-        if (statusWouldLand(mv, target)) this.inflictStatus(target, mv.status.kind);
+        if (statusWouldLand(mv, target)) this.inflictStatus(target, mv.status.kind, mv.status.toxic);
         else this.floatText(target.x, target.y - 70, PG.t('No effect...'), '#aaa');
         return;
       }
@@ -880,7 +893,7 @@
         this.floatText(attacker.x, attacker.y - 35, '+' + heal, '#7fdc7f');
       }
       if (dmg > 0 && target.mon.status === 'freeze' && mv.type === 'fire') this.thaw(target);
-      else if (dmg > 0 && mv.status && this.rng() < mv.status.chance) this.inflictStatus(target, mv.status.kind);
+      else if (dmg > 0 && mv.status && this.rng() < mv.status.chance) this.inflictStatus(target, mv.status.kind, mv.status.toxic);
       if (target.mon.fainted) this.onFaint(target);
     }
 

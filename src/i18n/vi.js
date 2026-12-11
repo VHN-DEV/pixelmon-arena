@@ -46,6 +46,7 @@ export default {
   'Heals the user by {percent}% of the damage dealt.': 'Hồi cho bản thân {percent}% sát thương gây ra.',
   'The user takes {percent}% of the damage dealt.': 'Bản thân chịu {percent}% sát thương gây ra.',
   '{chance}% chance to poison the target.': '{chance}% khả năng làm mục tiêu trúng độc.',
+  '{chance}% chance to badly poison the target.': '{chance}% khả năng làm mục tiêu trúng độc nặng.',
   '{chance}% chance to burn the target.': '{chance}% khả năng làm mục tiêu bị bỏng.',
   '{chance}% chance to freeze the target.': '{chance}% khả năng làm mục tiêu đóng băng.',
   '{chance}% chance to paralyze the target.': '{chance}% khả năng làm mục tiêu tê liệt.',

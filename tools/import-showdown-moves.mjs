@@ -33,7 +33,7 @@ const OWN_MOVES = ['swim'];
 
 // Chỉ số Showdown -> khoá trong game (Showdown: spd là Sp. Def, spe là Speed). Độ chính xác/né tránh không có trong game.
 const STAT = { atk: 'atk', def: 'def', spa: 'spAtk', spd: 'spDef', spe: 'spd' };
-// Trạng thái Showdown -> trạng thái trong game (trúng độc nặng tính như trúng độc)
+// Trạng thái Showdown -> trạng thái trong game (trúng độc nặng là trúng độc kèm toxic: true, mất máu tăng dần)
 const STATUS = { psn: 'poison', tox: 'poison', brn: 'burn', frz: 'freeze', par: 'paralysis', slp: 'sleep' };
 // Chiêu tự hồi máu: như Recover của game (30% máu, hồi chiêu lâu, ít lượt)
 const SELF_HEALS = new Set(['recover', 'softboiled', 'milkdrink', 'slackoff', 'roost', 'healorder', 'shoreup', 'synthesis', 'moonlight',
@@ -60,12 +60,12 @@ function boostsOf(boosts) {
 // Trạng thái chiêu gây ra: chiêu trạng thái thì chắc chắn, chiêu đánh thì theo tỉ lệ hiệu ứng phụ (lấy hiệu ứng trạng thái đầu tiên)
 function statusOf(m) {
   if (m.category === 'Status') {
-    if (m.status) return { kind: STATUS[m.status], chance: 1 };
+    if (m.status) return { kind: STATUS[m.status], chance: 1, ...(m.status === 'tox' && { toxic: true }) };
     return m.volatileStatus === 'confusion' ? { kind: 'confusion', chance: 1 } : null;
   }
   for (const s of m.secondaries || (m.secondary ? [m.secondary] : [])) {
     const kind = s.status ? STATUS[s.status] : s.volatileStatus === 'confusion' ? 'confusion' : null;
-    if (kind) return { kind, chance: (s.chance || 100) / 100 };
+    if (kind) return { kind, chance: (s.chance || 100) / 100, ...(s.status === 'tox' && { toxic: true }) };
   }
   return null;
 }
