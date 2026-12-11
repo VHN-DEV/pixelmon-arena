@@ -1076,4 +1076,6 @@ export default {
   'Your rank will update once the result is confirmed.': 'Hạng của bạn sẽ được cập nhật khi kết quả được xác nhận.',
   'Ranked': 'Đấu hạng',
   'Climb the ranks against other trainers': 'Leo hạng khi đấu với các huấn luyện viên khác',
+  'Season {number} · ends {date}': 'Mùa {number} · kết thúc {date}',
+  'Season {number} has begun. Everyone climbs the ranks again from the start.': 'Mùa {number} đã bắt đầu. Mọi người leo hạng lại từ đầu.',
 };

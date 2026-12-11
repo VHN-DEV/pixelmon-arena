@@ -2,7 +2,7 @@
 // Ghép được người thì trận diễn ra như đấu với bạn (pvp-session.js) trong phòng có mã là mã trận.
 // Chờ lâu không có ai thì máy chủ cho đấu bot: game dựng một trainer máy ngang cấp mang tên như người chơi thật.
 import { createServerUrl } from './pvp-session.js';
-import { RANK_TIERS, findTierIndex } from './ranked-rules.js';
+import { RANK_TIERS, FIRST_SEASON, findTierIndex, findSeason, findSeasonEnd, findSeasonNumber } from './ranked-rules.js';
 
 const RESULT_WAIT_MS = 10_000;     // chờ máy chủ chốt điểm (cần cả kết quả máy đối thủ) lâu nhất chừng này
 const CLOSE_MESSAGES = {
@@ -25,10 +25,15 @@ function translateTierName(tier) {
 }
 
 // Điểm máy chủ gửi về: { points, bestTier, change, match? }
+// season, seasonEnd: mùa của điểm này và lúc mùa kết thúc (thiếu thì theo đồng hồ máy này)
 function readRank(message) {
   const points = Number.isInteger(message.points) && message.points >= 0 ? message.points : 0;
   const bestTier = Number.isInteger(message.bestTier) ? Math.max(0, Math.min(RANK_TIERS.length - 1, message.bestTier)) : 0;
-  return { points, bestTier, change: Number.isInteger(message.change) ? message.change : 0, match: typeof message.match === 'string' ? message.match : null };
+  const season = Number.isInteger(message.season) && message.season >= FIRST_SEASON ? message.season : findSeason(Date.now());
+  return {
+    points, bestTier, season, seasonEnd: findSeasonEnd(season),
+    change: Number.isInteger(message.change) ? message.change : 0, match: typeof message.match === 'string' ? message.match : null,
+  };
 }
 
 // Một lần vào Ranked. Giao diện gắn onMatch({ match, role }), onBot({ match }), onClosed(message).
@@ -140,6 +145,8 @@ class RankedSession {
 PG.Ranked = {
   tiers: RANK_TIERS.map((tier) => ({ ...tier, name: translateTierName(tier) })),
   findTierIndex,
+  firstSeason: FIRST_SEASON,
+  findSeasonNumber,
 
   // Cần mạng và tài khoản Google: điểm rank gắn với tài khoản, lưu trên máy chủ
   isAvailable() { return navigator.onLine && Boolean(PG.CloudSave.user); },

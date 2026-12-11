@@ -4,9 +4,11 @@
 import { DurableObject } from 'cloudflare:workers';
 import { verifyFirebaseToken, findGoogleSigningKey } from './firebase-auth.js';
 import {
-  pairQueuedPlayers, decideMatchOutcome, findDeadlineAfterReport, resolveDispute, MAX_MATCH_MS, MAX_RANKED_REMATCHES, REMATCH_WINDOW_MS,
+  pairQueuedPlayers, decideMatchOutcome, findDeadlineAfterReport, resolveDispute, carryIntoSeason, MAX_MATCH_MS, MAX_RANKED_REMATCHES, REMATCH_WINDOW_MS,
 } from './ranked-referee.js';
-import { START_POINTS, findTierIndex, calculatePointChange, applyPointChange } from '../src/features/pvp/ranked-rules.js';
+import {
+  START_POINTS, findTierIndex, calculatePointChange, applyPointChange, findSeason, findSeasonEnd,
+} from '../src/features/pvp/ranked-rules.js';
 
 // Không phải bí mật: mã dự án Firebase cũng nằm trong bản build của game
 const FIREBASE_PROJECT_ID = 'pixelmon-arena';
@@ -19,8 +21,6 @@ const CLOSE_SIGN_IN_FAILED = 4401;
 // Báo cáo kết quả lưu trong bảng matches (cột số nguyên): thua 0, thắng 1, hoà / trận không đánh xong 2
 const REPORT_CODES = { loss: 0, win: 1, draw: 2 };
 const REPORTS_BY_CODE = ['loss', 'win', 'draw'];
-// Cột thêm vào bảng players sau lần chạy đầu: số trận với người, số lần tranh chấp không được xử thắng (ranked-referee.js)
-const ADDED_PLAYER_COLUMNS = ['played', 'disputes'];
 
 // Kết quả máy người chơi gửi: { result: 'win' | 'loss' | 'draw' }; bản game cũ gửi { won: true / false }
 function readReport(message) {
@@ -58,13 +58,16 @@ export class Matchmaker extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.sql = ctx.storage.sql;
-    // players: điểm, bậc cao nhất từng đạt (game phát thưởng mốc theo bậc này), số trận thắng liên tiếp, và ADDED_PLAYER_COLUMNS.
+    // players: điểm, bậc cao nhất đạt được trong mùa (game phát thưởng mốc theo bậc này), số trận thắng liên tiếp, và các cột
+    // thêm sau lần chạy đầu: số trận với người, số lần tranh chấp không được xử thắng (ranked-referee.js), mùa của điểm đang lưu.
     // matches: chỉ trận chưa chốt, chốt xong thì xoá. host_report / guest_report: REPORT_CODES, NULL chưa báo.
     // deadline: lúc phải xét lại trận này. pair_matches: các trận đã chốt giữa hai tài khoản trong REMATCH_WINDOW_MS.
     this.sql.exec(`CREATE TABLE IF NOT EXISTS players (uid TEXT PRIMARY KEY, points INTEGER NOT NULL, best_tier INTEGER NOT NULL, streak INTEGER NOT NULL)`);
     const playerColumns = this.sql.exec('PRAGMA table_info(players)').toArray().map((column) => column.name);
-    for (const column of ADDED_PLAYER_COLUMNS) {
-      if (!playerColumns.includes(column)) this.sql.exec(`ALTER TABLE players ADD COLUMN ${column} INTEGER NOT NULL DEFAULT 0`);
+    // người chơi có từ trước khi thêm cột season thuộc mùa hiện tại, để không bị xoá điểm ngay lúc cập nhật máy chủ
+    const addedColumns = { played: 0, disputes: 0, season: findSeason(Date.now()) };
+    for (const [column, value] of Object.entries(addedColumns)) {
+      if (!playerColumns.includes(column)) this.sql.exec(`ALTER TABLE players ADD COLUMN ${column} INTEGER NOT NULL DEFAULT ${value}`);
     }
     this.sql.exec('CREATE TABLE IF NOT EXISTS pair_matches (pair TEXT NOT NULL, settled_at INTEGER NOT NULL)');
     this.sql.exec(`CREATE TABLE IF NOT EXISTS matches (id TEXT PRIMARY KEY, host_uid TEXT NOT NULL, guest_uid TEXT, is_bot INTEGER NOT NULL,
@@ -135,23 +138,27 @@ export class Matchmaker extends DurableObject {
       return;
     }
     socket.serializeAttachment({ uid, points: 0, queuedAt: 0 });
-    const { points, bestTier } = this.readPlayer(uid);
-    sendJson(socket, { t: 'rank', points, bestTier });
+    const { points, bestTier, season } = this.readPlayer(uid);
+    sendJson(socket, { t: 'rank', points, bestTier, season, seasonEnd: findSeasonEnd(season) });
   }
 
+  // Điểm của mùa hiện tại: người chưa đánh trận nào trong mùa này bắt đầu lại từ đầu (không cần dọn bảng lúc sang mùa)
   readPlayer(uid) {
-    const row = this.sql.exec('SELECT points, best_tier, streak, played, disputes FROM players WHERE uid = ?', uid).toArray()[0];
-    if (!row) return { points: START_POINTS, bestTier: findTierIndex(START_POINTS), streak: 0, played: 0, disputes: 0 };
-    return { points: row.points, bestTier: row.best_tier, streak: row.streak, played: row.played, disputes: row.disputes };
+    const season = findSeason(Date.now());
+    const row = this.sql.exec('SELECT points, best_tier, streak, played, disputes, season FROM players WHERE uid = ?', uid).toArray()[0];
+    if (!row) return { points: START_POINTS, bestTier: findTierIndex(START_POINTS), streak: 0, played: 0, disputes: 0, season };
+    const record = { points: row.points, bestTier: row.best_tier, streak: row.streak, played: row.played, disputes: row.disputes, season: row.season };
+    return carryIntoSeason(record, season);
   }
 
-  // Gửi về game chỉ điểm và bậc cao nhất; các số còn lại chỉ máy chủ dùng
+  // Gửi về game chỉ điểm, bậc cao nhất và mùa; các số còn lại chỉ máy chủ dùng
   writePlayer(uid, { points, streak, played, disputes }) {
-    const bestTier = Math.max(this.readPlayer(uid).bestTier, findTierIndex(points));
-    this.sql.exec(`INSERT INTO players (uid, points, best_tier, streak, played, disputes) VALUES (?, ?, ?, ?, ?, ?)
+    const { bestTier: previousBest, season } = this.readPlayer(uid);
+    const bestTier = Math.max(previousBest, findTierIndex(points));
+    this.sql.exec(`INSERT INTO players (uid, points, best_tier, streak, played, disputes, season) VALUES (?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(uid) DO UPDATE SET points = excluded.points, best_tier = excluded.best_tier, streak = excluded.streak,
-        played = excluded.played, disputes = excluded.disputes`, uid, points, bestTier, streak, played, disputes);
-    return { points, bestTier };
+        played = excluded.played, disputes = excluded.disputes, season = excluded.season`, uid, points, bestTier, streak, played, disputes, season);
+    return { points, bestTier, season, seasonEnd: findSeasonEnd(season) };
   }
 
   queuedPlayers() {

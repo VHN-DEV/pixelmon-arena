@@ -1,5 +1,6 @@
 // Luật của máy chủ đấu xếp hạng (worker/matchmaker.js): ghép ai với ai, và chốt kết quả trận từ báo cáo của hai máy.
 // Tách riêng khỏi Durable Object để chạy test bằng node (worker/ranked-referee.test.mjs).
+import { START_POINTS, findTierIndex } from '../src/features/pvp/ranked-rules.js';
 
 // Chênh điểm cho phép khi ghép: lúc đầu chỉ người gần điểm, chờ càng lâu càng nới rộng, nhưng không quá MAX_POINT_GAP
 // (rank cao không ghép được với tài khoản mới tạo để "nuôi" điểm)
@@ -88,6 +89,13 @@ export function decideMatchOutcome(match, now) {
   if (hostReport === 'draw' && guestReport === 'draw') return 'void';
   // ít nhất một bên nhận thắng mà bên kia không chịu
   return 'dispute';
+}
+
+// Bản ghi người chơi trong mùa season: sang mùa mới thì điểm, rank cao nhất và chuỗi thắng tính lại từ đầu, còn uy tín
+// (played, disputes) giữ qua các mùa. record: { points, bestTier, streak, played, disputes, season }
+export function carryIntoSeason(record, season) {
+  if (record.season === season) return record;
+  return { ...record, points: START_POINTS, bestTier: findTierIndex(START_POINTS), streak: 0, season };
 }
 
 // Tài khoản hay cãi kết quả. record: { played, disputes } của tài khoản đó (số trận với người, số lần tranh chấp không được xử thắng)

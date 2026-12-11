@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { RANK_TIERS, START_POINTS, findTierIndex, calculatePointChange, applyPointChange } from './ranked-rules.js';
+import {
+  RANK_TIERS, START_POINTS, FIRST_SEASON, findTierIndex, calculatePointChange, applyPointChange, findSeason, findSeasonEnd, findSeasonNumber,
+} from './ranked-rules.js';
 
 test('ranks follow the TCG Pocket ladder, from Beginner Rank 1 to Master Ball Rank', () => {
   const nameAt = (points) => RANK_TIERS[findTierIndex(points)].name;
@@ -50,6 +52,15 @@ test('a bot match counts half', () => {
   assert.equal(calculatePointChange(0, 0, true, true), 5);
   assert.equal(calculatePointChange(0, 0, false, true), 0);
   assert.equal(calculatePointChange(200, 0, false, true), -2);
+});
+
+test('each calendar month (UTC) is one season, starting with December 2026 as Season 1', () => {
+  assert.equal(findSeason(Date.UTC(2026, 11, 11)), FIRST_SEASON);
+  assert.equal(findSeasonNumber(findSeason(Date.UTC(2026, 11, 31, 23, 59, 59, 999))), 1);
+  assert.equal(findSeasonNumber(findSeason(Date.UTC(2027, 0, 1))), 2);
+  assert.equal(findSeasonNumber(findSeason(Date.UTC(2028, 0, 15))), 14);
+  assert.equal(findSeasonEnd(FIRST_SEASON), Date.UTC(2027, 0, 1));
+  assert.equal(findSeasonEnd(findSeason(Date.UTC(2027, 5, 9))), Date.UTC(2027, 6, 1));
 });
 
 test('points never go below zero', () => {

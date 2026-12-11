@@ -79,6 +79,12 @@
     return parts.join(', ');
   }
 
+  // "Season 1 · ends Jan 1": ngày kết thúc theo giờ máy người chơi (mùa đổi lúc 0 giờ UTC)
+  function formatSeason(rank) {
+    const date = new Date(rank.seasonEnd).toLocaleDateString(PG.lang, { day: 'numeric', month: 'short' });
+    return PG.t('Season {number} · ends {date}', { number: PG.Ranked.findSeasonNumber(rank.season), date });
+  }
+
   function formatWait(ms) {
     const seconds = Math.floor(ms / 1000);
     return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
@@ -108,7 +114,7 @@
       }
       if (session !== current) return;
       current.onClosed = (message) => { leaveRanked(); this.showRankedMessage(game, message); };
-      await game.giveRankRewards(rank.bestTier);
+      await game.giveRankRewards(rank.bestTier, rank.season);
       if (session === current) this.showRankView(game);
     },
 
@@ -117,7 +123,7 @@
       // mốc thưởng kế tiếp: bậc đầu tiên trên bậc cao nhất từng đạt
       const milestone = tiers.find((candidate, index) => index > rank.bestTier && candidate.reward);
       const box = this.modal(tradeView(tradeHead(PG.t('Ranked Battle')), `
-        ${sectionHead(PG.t('Your rank'))}
+        ${sectionHead(PG.t('Your rank'), formatSeason(rank))}
         ${rankCard(rank.points)}
         ${milestone ? `<p class="muted small">${PG.t('Reach {rank} to get {reward}.', { rank: milestone.name, reward: formatReward(milestone.reward) })}</p>` : ''}
         <p class="muted">${PG.t('Battle trainers near your rank in real time. Each win gives 10 rank points, plus a bonus for 2 or more wins in a row. A loss costs nothing in Beginner ranks and a few points from Poké Ball Rank up. Your Pokémon earn XP in every ranked battle, and both teams fight at full health.')}</p>`,

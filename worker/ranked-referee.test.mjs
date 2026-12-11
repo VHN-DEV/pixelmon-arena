@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  pairQueuedPlayers, decideMatchOutcome, findDeadlineAfterReport, resolveDispute,
+  pairQueuedPlayers, decideMatchOutcome, findDeadlineAfterReport, resolveDispute, carryIntoSeason,
   BOT_AFTER_MS, MIN_BOT_MATCH_MS, REPORT_GRACE_MS, LONGEST_BATTLE_MS,
 } from './ranked-referee.js';
 
@@ -58,6 +58,12 @@ test('waits for the second report, then trusts the one that came', () => {
 test('a win reported at the start of a battle is not trusted alone before the battle could be over', () => {
   const created = NOW - 5000;
   assert.equal(findDeadlineAfterReport({ isBot: false, createdAt: created, deadline: created + 999_999 }, NOW), created + LONGEST_BATTLE_MS);
+});
+
+test('a new season starts points, best rank and win streak again but keeps the dispute record', () => {
+  const lastSeason = { points: 800, bestTier: 12, streak: 3, played: 50, disputes: 2, season: 100 };
+  assert.deepEqual(carryIntoSeason(lastSeason, 101), { points: 0, bestTier: 0, streak: 0, played: 50, disputes: 2, season: 101 });
+  assert.equal(carryIntoSeason(lastSeason, 100), lastSeason);
 });
 
 test('a dispute goes against the account that keeps disputing results', () => {

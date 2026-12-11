@@ -25,7 +25,7 @@
     scene: 'title',
     world: new PG.World(1),
     battle: null,
-    state: { playerName: '', party: [], box: [], balls: { poke_ball: CONFIG.START_BALLS }, badges: [], money: CONFIG.START_MONEY, items: {}, seen: [], caught: [], fixes: { raichuReverted: true }, gymProgress: {}, region: 1, stash: {}, champions: {}, stats: PG.TrainerCard.newStats(), frame: 'rookie', rankRewardTier: 0 },
+    state: { playerName: '', party: [], box: [], balls: { poke_ball: CONFIG.START_BALLS }, badges: [], money: CONFIG.START_MONEY, items: {}, seen: [], caught: [], fixes: { raichuReverted: true }, gymProgress: {}, region: 1, stash: {}, champions: {}, stats: PG.TrainerCard.newStats(), frame: 'rookie', rankRewardTier: 0, rankRewardSeason: 0 },
     time: 0,
     saveTimer: 0,
     adventureTipsShown: false,   // mẹo chơi chỉ hiện ở lần vào Phiêu lưu đầu tiên mỗi phiên
@@ -54,6 +54,7 @@
         stats,
         frame: this.state.frame,
         rankRewardTier: this.state.rankRewardTier,
+        rankRewardSeason: this.state.rankRewardSeason,
         // the other region's team, box and tournament, kept while you are away
         stash: Object.fromEntries(Object.entries(this.state.stash || {}).map(([r, st]) => [r, {
           party: st.party.map(m => m.toJSON()), box: st.box.map(m => m.toJSON()), tournament: st.tournament || null, pos: st.pos || null,
@@ -107,6 +108,8 @@
         this.state.frame = d.frame || 'rookie';
         // bậc rank cao nhất đã nhận thưởng mốc (giveRankRewards)
         this.state.rankRewardTier = Number.isInteger(d.rankRewardTier) && d.rankRewardTier >= 0 ? d.rankRewardTier : 0;
+        // mùa của rankRewardTier; save từ trước khi có mùa chỉ có thể là mùa đầu tiên
+        this.state.rankRewardSeason = Number.isInteger(d.rankRewardSeason) ? d.rankRewardSeason : PG.Ranked.firstSeason;
         this.state.stash = {};
         for (const [r, st] of Object.entries(d.stash || {})) {
           this.state.stash[r] = { party: (st.party || []).filter(known).map(PG.Pokemon.fromJSON), box: (st.box || []).filter(known).map(PG.Pokemon.fromJSON), tournament: st.tournament || null, pos: st.pos || null };
@@ -580,7 +583,7 @@
       await UI.processXp(this, headline, 0);
       if (rank) {
         await UI.showRankChange(rank);
-        await this.giveRankRewards(rank.bestTier);
+        await this.giveRankRewards(rank.bestTier, rank.season);
       } else {
         UI.toast(PG.t('Your rank will update once the result is confirmed.'));
       }
@@ -589,7 +592,14 @@
     },
 
     // Thưởng mốc rank: mỗi bậc một lần, ở lần đầu lên tới bậc đó. Máy chủ nhớ bậc cao nhất từng đạt, save nhớ đã nhận tới bậc nào.
-    async giveRankRewards(bestTier) {
+    // Sang mùa mới thì bậc đã nhận tính lại từ đầu: thưởng mốc nhận lại được mỗi mùa.
+    async giveRankRewards(bestTier, season) {
+      if (season > this.state.rankRewardSeason) {
+        // người đã từng đấu ở mùa trước thì báo là mùa mới đã bắt đầu
+        if (this.state.rankRewardSeason) UI.toast(PG.t('Season {number} has begun. Everyone climbs the ranks again from the start.', { number: PG.Ranked.findSeasonNumber(season) }));
+        this.state.rankRewardSeason = season;
+        this.state.rankRewardTier = 0;
+      }
       // chỉ Rank 1 của mỗi loại bóng có thưởng; các rank khác chỉ được ghi là đã qua
       const s = this.state, reached = PG.Ranked.tiers.slice(s.rankRewardTier + 1, bestTier + 1).filter(tier => tier.reward);
       s.rankRewardTier = Math.max(s.rankRewardTier, bestTier);

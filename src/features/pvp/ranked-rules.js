@@ -47,6 +47,26 @@ export function calculatePointChange(points, winStreak, hasWon, isBotMatch) {
   return Math.min(Math.round(change * BOT_MATCH_SHARE), BOT_POINT_CEILING - points);
 }
 
+// Mùa xếp hạng: mỗi tháng dương lịch (giờ UTC) là một mùa. Sang mùa mới thì điểm, rank và thưởng mốc tính lại từ đầu
+// (máy chủ: carryIntoSeason trong worker/ranked-referee.js; game: giveRankRewards trong bootstrap.js).
+// Mã mùa là số tháng kể từ năm 0 (năm × 12 + tháng); mùa 1 là tháng ra mắt đấu xếp hạng, 12/2026.
+export const FIRST_SEASON = 2026 * 12 + 11;
+
+export function findSeason(now) {
+  const date = new Date(now);
+  return date.getUTCFullYear() * 12 + date.getUTCMonth();
+}
+
+// Lúc mùa kết thúc (ms): 0 giờ UTC ngày đầu tháng sau
+export function findSeasonEnd(season) {
+  return Date.UTC(Math.floor(season / 12), (season % 12) + 1, 1);
+}
+
+// Số thứ tự mùa hiện cho người chơi: Season 1, Season 2…
+export function findSeasonNumber(season) {
+  return season - FIRST_SEASON + 1;
+}
+
 // Điểm không bao giờ âm
 export function applyPointChange(points, change) {
   return Math.max(0, points + change);
