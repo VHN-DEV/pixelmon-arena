@@ -334,11 +334,12 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
 /* màn cảm ứng không có bàn phím: bỏ gợi ý phím cho gọn */
 @media (pointer: coarse) { #battle-hud kbd { display: none; } }
 /* Nút nhắc xoay ngang (battle-landscape.js): chỉ hiện khi đang trong trận trên điện thoại cầm dọc.
-   Sân đấu cầm dọc nằm giữa màn hình, cao chừng 86% bề ngang, nên đáy nút đặt ngay trên mép sân. */
+   Sân đấu cầm dọc nằm giữa màn hình, cao chừng 86% bề ngang (mép trên ở 50% + 43vw tính từ đáy); nút nằm trên
+   dải khán đài trang trí cao chừng 10vw ở mép trên đó, để không đè lên tên trainer khi thẻ Pokémon dài thêm. */
 .rotate-hint { display: none; }
 @media (pointer: coarse) and (orientation: portrait) {
   #battle-hud:not(.hidden) + .rotate-hint {
-    display: flex; align-items: center; gap: 6px; position: fixed; left: 50%; bottom: calc(50% + 43vw + 8px); z-index: 6;
+    display: flex; align-items: center; gap: 6px; position: fixed; left: 50%; bottom: calc(50% + 33vw); z-index: 6;
     transform: translateX(-50%); white-space: nowrap; padding: 6px 12px; border-radius: 999px;
     background: var(--panel); border: 1px solid rgba(255,255,255,0.15); color: #fff; font: 600 12px system-ui, sans-serif;
   }
@@ -357,6 +358,14 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
   .slot kbd { display: none; }
   .party-bar { gap: 4px; padding: 4px; left: auto; right: max(8px, env(safe-area-inset-right)); transform: none; }
   .moves { grid-template-columns: 1fr; }
+}
+/* Điện thoại cầm dọc: cột nút phụ, lưới chiêu và nút đổi Pokémon xếp một dòng thì rộng hơn màn hình, lẹm ra mép trái.
+   Trải hết bề ngang: các nút phụ thành một hàng ở trên (thừa thì xuống dòng), 4 chiêu thành lưới 2×2 sát ngón cái. */
+@media (max-width: 640px) and (orientation: portrait) {
+  .bh-controls { left: max(10px, env(safe-area-inset-left)); flex-wrap: wrap; align-items: stretch; }
+  .bh-controls .bh-fight, .bh-actions { flex-direction: row; flex: auto; }
+  .bh-controls .bh-fight .btn, .bh-actions > .btn, .bh-actions .ball-row { flex: auto; text-align: center; }
+  .bh-moves { order: 1; flex-basis: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 /* ---------- items, Poké Center, Mart, Pokédex ---------- */
