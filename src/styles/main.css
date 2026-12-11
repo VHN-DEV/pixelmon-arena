@@ -343,6 +343,8 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
 .bh-utils { margin-left: auto; }
 .bh-moves { grid-area: moves; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: var(--unit); gap: 6px; }
 .bh-moves .move-btn { justify-content: center; }
+/* ô chiêu trống (Pokémon chưa đủ 4 chiêu): khung mờ giữ lưới 2×2 cân đối */
+.move-empty { border-radius: 10px; border: 1.5px solid rgba(255,255,255,0.12); background: rgba(16,19,28,0.4); }
 .bh-main { grid-area: main; display: grid; grid-auto-rows: var(--unit); gap: 6px; }
 .bh-main .btn, .bh-utils .btn, .bench-btn { position: relative; overflow: hidden; margin: 0; padding: 0; border-radius: 10px;
   display: grid; place-items: center; align-content: center; line-height: 1; touch-action: none; }

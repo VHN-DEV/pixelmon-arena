@@ -1432,7 +1432,9 @@
           <span class="mv-line"><b>${m.name}</b>${effBadge(m, foe)}<kbd>${keys[i]}</kbd></span>
           <span class="mv-line"><span class="mv-kind ${m.kind === 'melee' || m.kind === 'dash' ? 'contact' : ''}">${kindIcon}</span><small>${details}</small><span class="mv-pp"></span></span>
         </button>`;
-      }).join('');
+      }).join('')
+        // chưa đủ 4 chiêu thì chừa khung trống để lưới 2×2 luôn đầy, thẳng hàng với cột ★ ⤴
+        + '<span class="move-empty" aria-hidden="true"></span>'.repeat(Math.max(0, CONFIG.MAX_MOVES - mon.moves.length));
       // tap to attack, hold to charge
       wrap.querySelectorAll('.move-btn').forEach(b => this.holdButton(b, 'move' + b.dataset.i));
     },
