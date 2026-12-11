@@ -917,7 +917,8 @@
       if (guarded) this.floatText(target.x, target.y - 50, PG.t('Guard!'), '#9fd8ff');
       const heavy = eff > 1 || dmg >= target.mon.maxHp * 0.3;
       if (heavy || mv.ult) this.fx.cheer(mv.ult ? 1 : 0.5);
-      this.floatText(target.x + (Math.random() - 0.5) * 12, target.y - 35, String(dmg), undefined, fullHit || crit ? 'dmgBig' : 'dmg');
+      // đòn vô hiệu không hiện số 0, chỉ còn chữ 'No effect...'
+      if (dmg > 0) this.floatText(target.x + (Math.random() - 0.5) * 12, target.y - 35, String(dmg), undefined, fullHit || crit ? 'dmgBig' : 'dmg');
       if (mv.recoil && dmg > 0 && !attacker.mon.fainted) {
         const self = Math.max(1, Math.round(dmg * mv.recoil));
         attacker.mon.hp = Math.max(0, attacker.mon.hp - self);

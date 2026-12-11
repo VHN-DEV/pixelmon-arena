@@ -349,13 +349,13 @@
   const FIRE = { flame: PALETTES.flame, core: PALETTES.flameCore, ember: PALETTES.ember, rgb: [255, 150, 50] };
   const DRAGONFIRE = { flame: PALETTES.dragon, core: PALETTES.dragonGlow, ember: PALETTES.dragon, rgb: [150, 100, 255] };
   const PROJECTILE_LOOK = {
-    ember: 'fireball', fire_blast: 'fireball', flamethrower: 'flame', dragon_rage: 'flame', dragon_breath: 'flame',
-    water_gun: 'water', hydro_pump: 'jet', bubble_beam: 'bubble', octazooka: 'orb',
-    thunder_shock: 'bolt', thunderbolt: 'bolt',
+    ember: 'fireball', fire_blast: 'fireball', flamethrower: 'flamethrower', dragon_rage: 'flame', dragon_breath: 'flame',
+    water_gun: 'water', hydro_pump: 'jet', bubble_beam: 'bubble', octazooka: 'orb', water_pulse: 'waterpulse',
+    thunder_shock: 'bolt', thunderbolt: 'thunderbolt', air_slash: 'airslash',
     hyper_beam: 'beam', solar_beam: 'beam', ice_beam: 'beam', aurora_beam: 'beam', psybeam: 'beam', signal_beam: 'beam', aeroblast: 'beam',
     shadow_ball: 'orb', dark_pulse: 'orb', dragon_pulse: 'orb', moonblast: 'orb', sludge: 'orb', acid: 'orb', confusion: 'orb',
     absorb: 'drain', mega_drain: 'drain', giga_drain: 'drain', swift: 'star', razor_leaf: 'leaf',
-    rock_throw: 'rock', stone_edge: 'rock', ancient_power: 'rock', bone_club: 'rock', bonemerang: 'rock', mud_slap: 'rock',
+    rock_throw: 'rock', stone_edge: 'stoneedge', ancient_power: 'rock', bone_club: 'rock', bonemerang: 'rock', mud_slap: 'rock',
     gust: 'wind', icy_wind: 'wind', fairy_wind: 'wind', poison_sting: 'needle', twineedle: 'needle',
   };
   const PROJECTILE_LOOK_BY_TYPE = { fire: 'fireball', water: 'water', electric: 'bolt', grass: 'leaf', rock: 'rock', ground: 'rock', flying: 'wind' };
@@ -377,6 +377,64 @@
   };
   // Độ dài tối đa của thân tia (pixel sprite): tia trông như được bắn đi, không nối liền hai bên
   const BEAM_LEN = 70;
+  // Thân tia Thunderbolt và dòng lửa Flamethrower dài tối đa chừng này (pixel sprite)
+  const THUNDERBOLT_LENGTH = 60, FLAME_STREAM_LENGTH = 46;
+  // Cột đá Stone Edge: trồi lên, đứng một lúc rồi lún xuống (tick)
+  const STONE_SPIKE_LIFE = 34, STONE_SPIKE_RISE_TICKS = 4, STONE_SPIKE_SINK_TICKS = 8;
+  // Vết nứt mạng nhện của Earthquake: lan hết trong chừng này tick, rồi mờ dần (vết vẫn còn trên sàn)
+  const EARTHQUAKE_CRACK_COUNT = 8, EARTHQUAKE_CRACK_GROW_TICKS = 18, EARTHQUAKE_CRACK_LIFE = 50;
+
+  // Vết nứt toả ra từ (x, y) như mạng nhện: mỗi nhánh chính đi xa gần hết bán kính, rẽ thêm nhánh con.
+  // delay: số tick nhánh bắt đầu lan (nhánh con chờ nhánh chính lan tới chỗ rẽ). Sàn nhìn nghiêng nên trục y ép lại.
+  function createSpiderCracks(x, y, radius) {
+    const cracks = [];
+    const walk = (startX, startY, angle, length, delay) => {
+      const points = [{ x: startX, y: startY }];
+      let px = startX, py = startY;
+      for (let step = 0; step < length / 2; step++) {
+        angle += random.range(-0.3, 0.3);
+        px += Math.cos(angle) * 2; py += Math.sin(angle) * 1.2;
+        points.push({ x: px, y: py });
+      }
+      cracks.push({ points, delay });
+      return points;
+    };
+    for (let k = 0; k < EARTHQUAKE_CRACK_COUNT; k++) {
+      const angle = (k / EARTHQUAKE_CRACK_COUNT) * TAU + random.range(-0.25, 0.25);
+      const main = walk(x, y, angle, radius * random.range(0.6, 1), 0);
+      for (let branch = 0; branch < 2; branch++) {
+        const at = random.int(Math.floor(main.length * 0.3), main.length - 2);
+        walk(main[at].x, main[at].y, angle + random.sign() * random.range(0.5, 1), radius * random.range(0.2, 0.4), (at / main.length) * EARTHQUAKE_CRACK_GROW_TICKS);
+      }
+    }
+    return cracks;
+  }
+
+  // Vẽ các vết nứt đang lan: rãnh tối và đường sáng nóng bên trong, sáng tắt dần khi đã lan hết
+  function drawSpiderCracks(ctx, cracks, age) {
+    const fade = age > EARTHQUAKE_CRACK_LIFE - 20 ? (EARTHQUAKE_CRACK_LIFE - age) / 20 : 1;
+    const glow = Math.max(0, 1 - Math.max(0, age - EARTHQUAKE_CRACK_GROW_TICKS) / 16);
+    ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (const crack of cracks) {
+      const grow = clamp((age - crack.delay) / EARTHQUAKE_CRACK_GROW_TICKS, 0, 1), count = Math.ceil(crack.points.length * grow);
+      if (count < 2) continue;
+      const trace = () => { ctx.beginPath(); ctx.moveTo(crack.points[0].x, crack.points[0].y); for (let i = 1; i < count; i++) ctx.lineTo(crack.points[i].x, crack.points[i].y); };
+      trace(); ctx.strokeStyle = `rgba(26,20,14,${0.9 * fade})`; ctx.lineWidth = 2.2; ctx.stroke();
+      if (glow > 0) { trace(); ctx.strokeStyle = `rgba(255,190,90,${0.85 * glow * fade})`; ctx.lineWidth = 0.8; ctx.stroke(); }
+    }
+    ctx.restore();
+  }
+
+  // Cột đá nhọn của Stone Edge đứng ở chân (x, y): viền tối, thân đá, mặt bên trái hứng sáng
+  function drawStoneSpike(ctx, x, y, height, width, lean) {
+    const tipX = x + lean * height, tipY = y - height;
+    ctx.fillStyle = '#4d3f2c';
+    ctx.beginPath(); ctx.moveTo(x - width - 1, y + 1); ctx.lineTo(tipX, tipY - 1); ctx.lineTo(x + width + 1, y + 1); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#8a7656';
+    ctx.beginPath(); ctx.moveTo(x - width, y); ctx.lineTo(tipX, tipY); ctx.lineTo(x + width, y); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#c8b89a';
+    ctx.beginPath(); ctx.moveTo(x - width, y); ctx.lineTo(tipX, tipY); ctx.lineTo(x - width * 0.1, y); ctx.closePath(); ctx.fill();
+  }
 
   // vị trí viên đạn theo đơn vị pbranked: toạ độ, vận tốc mỗi tick, hướng bay, kích thước
   function getProjectileGeometry(pr) {
@@ -653,17 +711,106 @@
         if (pr.age % 3 === 0) fx.add({ x: geometry.x, y: geometry.y, z: 1, grav: 0.1, life: random.int(12, 18), size: 1, stops: PALETTES.sludge, shape: 'px', add: false });
       },
     },
+    // Thunderbolt: tia sét lớn nối từ phía người ra chiêu tới đầu đạn, chớp liên tục và rẽ nhánh
+    thunderbolt: {
+      body(ctx, pr, geometry) {
+        drawGlow(ctx, geometry.x, geometry.y, geometry.size * 2.5, [255, 230, 90], 0.7);
+        ctx.fillStyle = '#ffffff'; drawPixelCircle(ctx, geometry.x, geometry.y, geometry.size * 0.45);
+      },
+      trail(fx, pr, geometry) {
+        const length = Math.min(geometry.traveled, THUNDERBOLT_LENGTH);
+        const tailX = geometry.x - Math.cos(geometry.angle) * length, tailY = geometry.y - Math.sin(geometry.angle) * length;
+        if (pr.age % 2 === 0 && length > 4) {
+          const path = createJaggedPath(tailX, tailY, geometry.x, geometry.y, 10, 6);
+          fx.bolt(path, 3, 2.4, [255, 240, 140]);
+          const branchFrom = path[random.int(2, path.length - 3)];
+          fx.fork(branchFrom.x, branchFrom.y, geometry.angle + random.sign() * random.range(0.6, 1.2), random.range(8, 16), 4, { life: 4 });
+        }
+        for (let i = 0; i < 2; i++) {
+          const angle = random.range(0, TAU), speed = random.range(1.5, 3.5);
+          fx.add({ x: geometry.x, y: geometry.y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, drag: 0.1, life: random.int(6, 10), size: 1.4, stops: PALETTES.elec, shape: 'streak', stretch: 2, glow: 2 });
+        }
+        fx.light(geometry.x, geometry.y, 24, [255, 230, 90], 0.5);
+        if (pr.age % 6 === 0) fx.light((tailX + geometry.x) / 2, (tailY + geometry.y) / 2, 40, [255, 240, 160], 0.25, 3);
+      },
+    },
+    // Flamethrower: dòng lửa liền từ miệng tới đầu đạn (lõi vàng trắng, viền cam), lửa và tàn bay toả ra hai bên
+    flamethrower: {
+      body(ctx, pr, geometry, fx) {
+        const length = Math.min(geometry.traveled, FLAME_STREAM_LENGTH);
+        const tailX = geometry.x - Math.cos(geometry.angle) * length, tailY = geometry.y - Math.sin(geometry.angle) * length;
+        drawRibbon(ctx, tailX, tailY, geometry.x, geometry.y, [
+          { w: geometry.size * 1.4, color: '#ff5a10', a: 0.3, add: true },
+          { w: geometry.size * 0.7, color: '#ffa030', a: 0.75, add: true },
+          { w: geometry.size * 0.25, color: '#fff4c0', a: 0.95 },
+        ], fx.tick, 0.25, 0.5);
+      },
+      trail(fx, pr, geometry) {
+        PROJECTILE_RECIPES.flame.trail(fx, pr, geometry);
+        const side = random.sign(), angle = geometry.angle + side * random.range(0.5, 1.1), speed = random.range(0.6, 1.4);
+        fx.add({ x: geometry.x, y: geometry.y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed - 0.2, life: random.int(10, 16), size: 2, size1: 6 * geometry.sizeScale, stops: PALETTES.flame, shape: 'pxpuff', add: false, turb: 0.3 });
+      },
+    },
+    // Stone Edge: đầu đá lướt sát sàn, cột đá nhọn trồi lên dọc đường đi
+    stoneedge: {
+      body(ctx, pr, geometry) {
+        drawRockPx(ctx, geometry.x, geometry.y, geometry.size * 0.4, geometry.angle, 3, '#9a8a70', '#d8ccb4');
+      },
+      trail(fx, pr, geometry) {
+        if (pr.age % 4 !== 0) return;
+        const offset = random.range(-0.5, 0.5) * geometry.size;
+        // 13: từ tâm thân xuống tới chân (pixel sprite), để cột đá mọc từ sàn
+        const groundX = geometry.x - Math.sin(geometry.angle) * offset, groundY = geometry.y + Math.cos(geometry.angle) * offset + 13;
+        fx.stoneSpike(groundX, groundY, random.range(14, 22), random.range(4, 6));
+      },
+    },
+    // Air Slash: lưỡi gió hình trăng khuyết xoay tít, để lại vệt gió
+    airslash: {
+      body(ctx, pr, geometry) {
+        const radius = geometry.size * 0.9;
+        drawGlow(ctx, geometry.x, geometry.y, radius * 2.2, [200, 240, 255], 0.5);
+        ctx.save(); ctx.translate(geometry.x, geometry.y); ctx.rotate(pr.age * 0.5); ctx.lineCap = 'round';
+        ctx.strokeStyle = 'rgba(160,220,255,0.75)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, radius, 0, Math.PI * 1.1); ctx.stroke();
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(0, 0, radius, 0.2, Math.PI * 0.9); ctx.stroke();
+        ctx.restore();
+      },
+      trail(fx, pr, geometry) {
+        const angle = geometry.angle + Math.PI + random.range(-0.3, 0.3);
+        fx.add({ x: geometry.x, y: geometry.y, vx: Math.cos(angle) * 2.5, vy: Math.sin(angle) * 2.5, drag: 0.1, life: random.int(8, 12), size: 1.4, stops: PALETTES.wind, shape: 'streak', stretch: 3 });
+        if (pr.age % 3 === 0) fx.add({ x: geometry.x, y: geometry.y, life: 8, size: geometry.size * 0.8, size1: geometry.size, stops: PALETTES.wind, shape: 'crescent', rot: pr.age * 0.5 });
+      },
+    },
+    // Water Pulse: quả cầu nước phập phồng, toả các vòng sóng ra quanh mình
+    waterpulse: {
+      body(ctx, pr, geometry) {
+        const radius = geometry.size * 0.55;
+        drawGlow(ctx, geometry.x, geometry.y, radius * 3, [90, 180, 255], 0.5);
+        drawOrb(ctx, geometry.x, geometry.y, radius * (1 + 0.15 * Math.sin(pr.age * 0.6)), 'water', [70, 160, 255]);
+        ctx.lineWidth = 1;
+        for (let ring = 0; ring < 2; ring++) {
+          const phase = (pr.age * 0.06 + ring * 0.5) % 1;
+          ctx.strokeStyle = `rgba(200,240,255,${0.8 * (1 - phase)})`;
+          ctx.beginPath(); ctx.arc(geometry.x, geometry.y, radius * (1.3 + phase * 1.8), 0, TAU); ctx.stroke();
+        }
+      },
+      trail(fx, pr, geometry) {
+        if (pr.age % 5 === 0) fx.add({ x: geometry.x, y: geometry.y, life: 16, size: geometry.size * 0.6, size1: geometry.size * 2.2, stops: PALETTES.foam, shape: 'ring', width: 1.2, squash: 1, add: false });
+        fx.add({ x: geometry.x, y: geometry.y, z: 2, vx: -geometry.vx * 0.2 + random.range(-0.5, 0.5), vy: -geometry.vy * 0.2 + random.range(-0.5, 0.5), vz: random.range(0, 1), grav: 0.15, life: random.int(10, 18), size: random.range(1, 2), stops: PALETTES.water, shape: 'px', glow: 2 });
+        fx.light(geometry.x, geometry.y, geometry.size * 3, [90, 180, 255], 0.5);
+      },
+    },
   };
 
   const MELEE_LOOK = {
     tackle: 'tackle', struggle: 'tackle', slam: 'tackle', scratch: 'claw', slash: 'claw', metal_claw: 'claw', fury_cutter: 'claw',
-    dragon_claw: 'claw', pursuit: 'claw', thief: 'claw', bite: 'fang', hyper_fang: 'fang', crunch: 'fang', fire_fang: 'fang',
+    dragon_claw: 'dragonclaw', night_slash: 'nightslash', aqua_tail: 'aquatail', pursuit: 'claw', thief: 'claw', bite: 'fang', hyper_fang: 'fang', crunch: 'fang', fire_fang: 'fang',
     bug_bite: 'fang', leech_life: 'fang', peck: 'peck', karate_chop: 'chop', brick_break: 'chop', iron_tail: 'chop', crabhammer: 'chop',
     low_kick: 'kick', dynamic_punch: 'punch', fire_punch: 'punch', ice_punch: 'punch', thunder_punch: 'punch',
     vine_whip: 'vine', lick: 'tongue', wing_attack: 'wing', draining_kiss: 'kiss', play_rough: 'brawl',
   };
   const DASH_LOOK = {
     spark: 'spark', flame_wheel: 'flame', swim: 'water', waterfall: 'water', outrage: 'dragon', faint_attack: 'shade',
+    quick_attack: 'quickattack', close_combat: 'combat', thrash: 'thrash', sucker_punch: 'sucker', aerial_ace: 'aerial',
     body_slam: 'heavy', headbutt: 'heavy', take_down: 'heavy', double_edge: 'heavy', rollout: 'heavy', megahorn: 'heavy',
     submission: 'heavy', cross_chop: 'heavy',
   };
@@ -792,6 +939,21 @@
         pts.push({ x: x + Math.cos(ang) * len * k - Math.sin(ang) * off, y: y + Math.sin(ang) * len * k + Math.cos(ang) * off });
       }
       this.bolt(pts, o.life ?? 7, o.w ?? 1.2, o.rgb ?? [255, 236, 120]);
+    },
+    // Cột đá nhọn của Stone Edge trồi khỏi sàn ở chân (x, y), đứng một lúc, lún xuống rồi vỡ vụn
+    stoneSpike(x, y, height, width) {
+      const lean = random.range(-0.25, 0.25);
+      this.visual('top', STONE_SPIKE_LIFE, (ctx, age) => {
+        const rise = Math.min(1, (age + 1) / STONE_SPIKE_RISE_TICKS);
+        const sink = Math.min(1, (STONE_SPIKE_LIFE - age) / STONE_SPIKE_SINK_TICKS);
+        drawStoneSpike(ctx, x, y, height * rise * sink, width, lean);
+      });
+      this.dustAt(x, y, 2, 0.9);
+      for (let i = 0; i < 4; i++) {
+        const angle = random.range(0, TAU), speed = random.range(0.6, 1.6);
+        this.add({ x, y, z: 2, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed * 0.6, vz: random.range(1.5, 3), grav: 0.22, bounce: 0.3, life: random.int(20, 32), size: random.range(1, 2), stops: PALETTES.rock, shape: 'px', add: false });
+      }
+      this.run(STONE_SPIKE_LIFE, (tick) => { if (tick === STONE_SPIKE_LIFE - STONE_SPIKE_SINK_TICKS) this.dustAt(x, y, 3, 1); });
     },
 
     updateMoveFx(dt) {
@@ -1145,6 +1307,65 @@
           if (connected) this.add({ x, y, life: 8, size: 6, size1: 1, stops: PALETTES.white, shape: 'star', rot: random.range(0, 1) });
           break;
         }
+        case 'dragonclaw': {
+          // ba vết vuốt rồng to, quầng tím xanh, mảnh năng lượng rồng văng theo hướng cào
+          const slash = ang + 0.9, normalX = -Math.sin(slash), normalY = Math.cos(slash);
+          const lines = [-1, 0, 1].map(i => ({ x: x + normalX * i * 6, y: y + normalY * i * 6 }));
+          this.visual('top', 14, (ctx, age) => {
+            const grow = Math.min(1, (age + 1) / 4), alpha = age < 6 ? 1 : 1 - (age - 6) / 8;
+            ctx.save(); ctx.lineCap = 'round'; ctx.globalCompositeOperation = 'lighter';
+            for (const line of lines) {
+              const x0 = line.x - Math.cos(slash) * 17, y0 = line.y - Math.sin(slash) * 17;
+              const x1 = x0 + Math.cos(slash) * 34 * grow, y1 = y0 + Math.sin(slash) * 34 * grow;
+              for (const [width, color] of [[6, `rgba(110,70,255,${0.45 * alpha})`], [3, `rgba(170,150,255,${0.8 * alpha})`], [1.2, `rgba(255,255,255,${alpha})`]]) {
+                ctx.strokeStyle = color; ctx.lineWidth = width; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+              }
+            }
+            ctx.restore();
+          });
+          for (let i = 0; i < 12; i++) {
+            const angle = slash + random.range(-0.5, 0.5), speed = random.range(1.2, 3.2);
+            this.add({ x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, drag: 0.08, life: random.int(14, 24), size: random.range(2, 3.5), stops: PALETTES.dragon, shape: 'shard', rot: angle, glow: 2 });
+          }
+          this.light(x, y, 40, [150, 100, 255], 0.8, 10);
+          if (connected && this.marks) this.marks.claw(x, (hy + 22) / SPRITE_SCALE, slash, 20);
+          break;
+        }
+        case 'nightslash': {
+          // một nhát chém tối hình trăng khuyết cắt chéo qua mục tiêu, mép trắng sắc
+          const tilt = ang - 0.7, centerX = x - Math.cos(ang) * 12, centerY = y - Math.sin(ang) * 12, radius = 20;
+          this.visual('top', 12, (ctx, age) => {
+            const sweep = Math.min(1, (age + 1) / 3), alpha = age < 5 ? 1 : 1 - (age - 5) / 7;
+            const start = tilt - 1.3, end = start + 2.6 * sweep;
+            ctx.save(); ctx.lineCap = 'round';
+            for (const [width, color, extra] of [[7, `rgba(30,10,45,${0.85 * alpha})`, 0], [3.5, `rgba(150,90,220,${0.9 * alpha})`, 0], [1.2, `rgba(255,255,255,${alpha})`, 1.5]]) {
+              ctx.strokeStyle = color; ctx.lineWidth = width; ctx.beginPath(); ctx.arc(centerX, centerY, radius + extra, start, end); ctx.stroke();
+            }
+            ctx.restore();
+          });
+          for (let i = 0; i < 10; i++) {
+            const angle = tilt + Math.PI / 2 + random.range(-0.6, 0.6), speed = random.range(1.5, 4);
+            this.add({ x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, drag: 0.12, life: random.int(8, 16), size: 2, stops: PALETTES.dark, shape: 'streak', stretch: 2.5, add: false });
+          }
+          this.add({ x, y, life: 9, size: 7, size1: 1, stops: PALETTES.white, shape: 'star', rot: tilt });
+          break;
+        }
+        case 'aquatail': {
+          // đuôi nước quét vòng cung qua mục tiêu, nước bắn tung toé theo hướng quét
+          const sweepStart = ang - 1.6, centerX = x - Math.cos(ang) * 14, centerY = y - Math.sin(ang) * 14, radius = 16;
+          this.run(10, (i) => {
+            const angle = sweepStart + (i / 10) * 3.2, pointX = centerX + Math.cos(angle) * radius, pointY = centerY + Math.sin(angle) * radius * 0.7;
+            for (let k = 0; k < 3; k++) {
+              const speed = random.range(1, 2.5);
+              this.add({ x: pointX, y: pointY, z: 4, vx: Math.cos(angle + Math.PI / 2) * speed, vy: Math.sin(angle + Math.PI / 2) * speed * 0.7, vz: random.range(0.5, 2), grav: 0.18, life: random.int(14, 24), size: random.range(1, 2.2), stops: PALETTES.water, shape: 'px', glow: 2 });
+            }
+            this.add({ x: pointX, y: pointY, life: 10, size: 4, size1: 7, stops: PALETTES.foam, shape: 'pxball', add: false });
+          });
+          this.add({ x, y: y + 8, life: 16, size: 3, size1: 20, stops: PALETTES.foam, shape: 'ring', layer: 'ground', width: 2 });
+          if (connected && this.stains) this.stains.wet(x, (hy + 22) / SPRITE_SCALE, 7);
+          this.light(x, y, 30, [90, 180, 255], 0.7, 8);
+          break;
+        }
         case 'kiss':
           for (let i = 0; i < 5; i++) this.add({ x: x + random.range(-6, 6), y: y + random.range(-6, 6), vy: -random.range(0.3, 0.8), life: random.int(16, 26), size: random.range(2, 3.5), size1: 0, stops: PALETTES.fairy, shape: 'star', rot: random.range(0, 3), glow: 1.5 });
           this.add({ x, y, life: 12, size: 3, size1: 12, stops: PALETTES.fairy, shape: 'glow' });
@@ -1167,7 +1388,7 @@
     // vệt và bóng mờ khi Pokémon lao tới
     dashTick(f, mv, dt) {
       f.ghostT = (f.ghostT || 0) - dt;
-      if (f.ghostT <= 0) { f.ghostT = 0.035; this.ghosts.push({ species: f.mon.species, x: f.x, y: f.y, flip: Math.cos(f.facing) > 0, t: 0.25, max: 0.25 }); }
+      if (f.ghostT <= 0) { f.ghostT = 0.035; this.ghosts.push({ species: f.mon.species, mon: f.mon, x: f.x, y: f.y, flip: Math.cos(f.facing) > 0, t: 0.25, max: 0.25 }); }
       f.dashAcc = (f.dashAcc || 0) + dt * TICKS_PER_SECOND;
       const look = DASH_LOOK[mv.id] || 'quick';
       while (f.dashAcc >= 1) {
@@ -1193,6 +1414,25 @@
           this.light(c.x, c.y, 30, [150, 100, 255], 0.5);
         } else if (look === 'shade') {
           this.add({ x: c.x + random.range(-8, 8), y: c.y + random.range(-8, 8), vy: -0.3, life: random.int(14, 22), size: 3, size1: 7, stops: PALETTES.ghost, shape: 'pxpuff', add: false });
+        } else if (look === 'quickattack') {
+          // vệt tốc độ trắng dài phía sau và ánh trắng quanh thân
+          for (let i = 0; i < 2; i++) this.add({ x: c.x + random.range(-8, 8), y: c.y + random.range(-8, 8), vx: Math.cos(back) * 4, vy: Math.sin(back) * 4, drag: 0.1, life: random.int(6, 9), size: 1.6, stops: PALETTES.white, shape: 'streak', stretch: 6 });
+          this.light(c.x, c.y, 26, [255, 255, 255], 0.4);
+        } else if (look === 'combat') {
+          // khí thế giao đấu: vệt cam và bụi dày
+          this.add({ x: c.x + random.range(-6, 6), y: c.y + random.range(-6, 6), vx: Math.cos(a) * 2, vy: Math.sin(a) * 2, drag: 0.1, life: random.int(6, 10), size: 1.8, stops: PALETTES.fight, shape: 'streak', stretch: 2.5, glow: 1 });
+          this.dustAt(p.x, p.y, 1, 1.1);
+        } else if (look === 'thrash') {
+          // xông bừa: bụi tung mù mịt, thỉnh thoảng loé sao
+          this.dustAt(p.x, p.y, 2, 1.3);
+          if (tick % 6 === 0) this.add({ x: c.x + random.range(-10, 10), y: c.y + random.range(-10, 4), life: 10, size: 4, size1: 0, stops: PALETTES.white, shape: 'star', rot: random.range(0, 3) });
+        } else if (look === 'sucker') {
+          // lẩn trong bóng tối mà lao tới
+          this.add({ x: c.x + random.range(-8, 8), y: c.y + random.range(-8, 8), vx: Math.cos(a) * 0.6, vy: Math.sin(a) * 0.6 - 0.2, life: random.int(12, 18), size: 3, size1: 7, stops: PALETTES.dark, shape: 'pxpuff', add: false });
+        } else if (look === 'aerial') {
+          // lướt gió: vệt gió xanh nhạt và chấm sáng
+          this.add({ x: c.x + random.range(-8, 8), y: c.y + random.range(-8, 8), vx: Math.cos(back) * 3.5, vy: Math.sin(back) * 3.5, drag: 0.1, life: random.int(7, 11), size: 1.4, stops: PALETTES.wind, shape: 'streak', stretch: 4 });
+          if (tick % 4 === 0) this.add({ x: c.x + random.range(-10, 10), y: c.y + random.range(-10, 10), life: 10, size: 2.5, size1: 0, stops: PALETTES.white, shape: 'star', rot: random.range(0, 3) });
         } else if (look === 'heavy' && tick % 2 === 0) {
           this.add({ x: c.x + random.range(-6, 6), y: c.y + random.range(-6, 6), vx: Math.cos(a) * 2, vy: Math.sin(a) * 2, drag: 0.1, life: random.int(6, 10), size: 1.6, stops: typeRamp(getTypeRgb(mv.type)), shape: 'streak', stretch: 2.5, glow: 1 });
         }
@@ -1204,6 +1444,53 @@
       this.add({ x: p.x, y: p.y, life: 18, size: 4, size1: look === 'heavy' ? 40 : 26, stops: PALETTES.white, shape: 'ring', layer: 'ground', width: 2.5 });
       if (look === 'heavy') { this.dustAt(p.x, p.y, 8, 1.3); this.shake(8); }
       if (look === 'spark') for (let i = 0; i < 4; i++) this.fork(c.x, c.y, random.range(0, TAU), random.range(12, 20), 5);
+      const forward = Math.atan2(target.y - f.y, target.x - f.x);
+      if (look === 'quickattack') {
+        // chớp trắng và vệt tốc độ bắn tiếp về phía trước
+        for (let i = 0; i < 8; i++) { const angle = forward + random.range(-0.5, 0.5), speed = random.range(2.5, 5); this.add({ x: c.x, y: c.y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, drag: 0.12, life: random.int(6, 10), size: 1.6, stops: PALETTES.white, shape: 'streak', stretch: 3 }); }
+        this.light(c.x, c.y, 26, [255, 255, 255], 0.55, 6);
+      } else if (look === 'combat') {
+        // loạt đấm đá dồn dập quanh mục tiêu
+        this.run(18, (i) => {
+          if (i % 2 !== 0) return;
+          const hitX = c.x + random.range(-10, 10), hitY = c.y + random.range(-10, 8);
+          this.add({ x: hitX, y: hitY, life: 8, size: 7, size1: 1, stops: PALETTES.white, shape: 'star', rot: random.range(0, 1) });
+          this.add({ x: hitX, y: hitY, life: 10, size: 2, size1: 12, stops: PALETTES.fight, shape: 'ring', width: 2, squash: 1 });
+          this.light(hitX, hitY, 24, [255, 140, 60], 0.7, 4);
+          if (i % 4 === 0) this.shake(4);
+        });
+      } else if (look === 'thrash') {
+        // đám bụi ẩu đả lớn, sao loé và sóng chấn động
+        this.run(20, (i) => {
+          this.add({ x: c.x + random.range(-14, 14), y: c.y + random.range(-10, 10), vx: random.range(-0.5, 0.5), vy: random.range(-0.5, 0.2), life: random.int(14, 24), size: 5, size1: 10, stops: PALETTES.dust, shape: 'pxpuff', add: false });
+          if (i % 4 === 0) this.add({ x: c.x + random.range(-14, 14), y: c.y + random.range(-12, 6), life: 10, size: 6, size1: 0, stops: PALETTES.white, shape: 'star', rot: random.range(0, 3) });
+        });
+        this.add({ x: p.x, y: p.y, life: 20, size: 6, size1: 44, stops: PALETTES.dust, shape: 'ring', layer: 'ground', width: 3, add: false });
+        this.shake(10);
+      } else if (look === 'sucker') {
+        // bóng tối hút vào mục tiêu rồi bung ra
+        this.run(10, (i) => {
+          if (i < 6) for (let k = 0; k < 3; k++) { const angle = random.range(0, TAU); this.add({ x: c.x + Math.cos(angle) * 20, y: c.y + Math.sin(angle) * 20, vx: -Math.cos(angle) * 2.6, vy: -Math.sin(angle) * 2.6, life: 7, size: 1.6, stops: PALETTES.dark, shape: 'streak', stretch: 2.5, add: false }); }
+          if (i === 6) {
+            this.add({ x: c.x, y: c.y, life: 10, size: 9, size1: 1, stops: PALETTES.white, shape: 'star', rot: random.range(0, 1) });
+            this.add({ x: c.x, y: c.y, life: 14, size: 3, size1: 22, stops: PALETTES.dark, shape: 'ring', width: 3, squash: 1, add: false });
+          }
+        });
+      } else if (look === 'aerial') {
+        // hai nhát chém gió bắt chéo hình chữ X
+        this.visual('top', 12, (ctx, age) => {
+          const grow = Math.min(1, (age + 1) / 3), alpha = age < 5 ? 1 : 1 - (age - 5) / 7;
+          ctx.save(); ctx.lineCap = 'round';
+          for (const tilt of [forward + 0.8, forward - 0.8]) {
+            const x0 = c.x - Math.cos(tilt) * 14, y0 = c.y - Math.sin(tilt) * 14, x1 = x0 + Math.cos(tilt) * 28 * grow, y1 = y0 + Math.sin(tilt) * 28 * grow;
+            for (const [width, color] of [[4, `rgba(160,220,255,${0.6 * alpha})`], [1.3, `rgba(255,255,255,${alpha})`]]) {
+              ctx.strokeStyle = color; ctx.lineWidth = width; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+            }
+          }
+          ctx.restore();
+        });
+        this.add({ x: c.x, y: c.y, life: 14, size: 3, size1: 22, stops: PALETTES.wind, shape: 'ring', width: 2, squash: 1 });
+      }
     },
 
     areaFx(f, mv) {
@@ -1233,15 +1520,43 @@
             if (i === 29 && this.stains) for (let k = 0; k < 4; k++) this.stains.wet(p.x + random.range(-Rr, Rr) * 0.6, p.y + random.range(-Rr, Rr) * 0.35, random.range(6, 10));
           });
           break;
-        case 'earthquake':
-          this.shake(16);
+        case 'earthquake': {
+          // sàn nứt toác thành mạng nhện từ chân người ra chiêu, đá và bụi bật lên ở đầu các vết nứt đang lan
+          this.shake(18);
           if (this.marks) this.marks.crater(p.x, p.y, 8);
-          this.run(30, (i) => {
+          const cracks = createSpiderCracks(p.x, p.y, Rr);
+          this.visual('ground', EARTHQUAKE_CRACK_LIFE, (ctx, age) => drawSpiderCracks(ctx, cracks, age));
+          // nhánh con lan muộn nhất tới tick GROW * 2, nên chạy đủ để kịp in vết xuống sàn
+          this.run(EARTHQUAKE_CRACK_GROW_TICKS * 2 + 1, (i) => {
             if (i % 8 === 0) this.add({ x: p.x, y: p.y, life: 20, size: 6, size1: Rr * (0.6 + i / 60), stops: PALETTES.dust, shape: 'ring', layer: 'ground', width: 3, add: false });
-            const a = random.range(0, TAU), rr = random.range(6, Rr);
-            this.add({ x: p.x + Math.cos(a) * rr, y: p.y + Math.sin(a) * rr * 0.6, z: 1, vx: random.range(-0.4, 0.4), vy: random.range(-0.2, 0.2), vz: random.range(2, 4), grav: 0.22, bounce: 0.3, life: random.int(26, 40), size: random.range(1.5, 3), stops: PALETTES.rock, shape: 'px', add: false });
-            if (i % 2 === 0) this.dustAt(p.x + Math.cos(a) * rr, p.y + Math.sin(a) * rr * 0.6, 1, 1.2);
-            if (i % 10 === 5 && this.marks) this.marks.crack(p.x, p.y, Rr * random.range(0.4, 0.8), random.range(0, TAU));
+            if (i % 6 === 0) this.shake(10);
+            for (const crack of cracks) {
+              const grow = (i - crack.delay) / EARTHQUAKE_CRACK_GROW_TICKS;
+              if (grow <= 0 || grow > 1 || i % 3 !== 0) continue;
+              const tip = crack.points[Math.floor(grow * (crack.points.length - 1))];
+              this.add({ x: tip.x, y: tip.y, z: 1, vx: random.range(-0.4, 0.4), vy: random.range(-0.2, 0.2), vz: random.range(2, 4), grav: 0.22, bounce: 0.3, life: random.int(26, 40), size: random.range(1.5, 3), stops: PALETTES.rock, shape: 'px', add: false });
+              this.dustAt(tip.x, tip.y, 1, 1.2);
+            }
+            // vết nứt lan hết thì in hẳn xuống sàn, còn lại tới cuối trận
+            if (i === EARTHQUAKE_CRACK_GROW_TICKS * 2 && this.marks) {
+              for (const crack of cracks) for (const point of crack.points) this.marks.px(point.x, point.y, [26, 20, 14], 0.95);
+            }
+          });
+          break;
+        }
+        case 'discharge':
+          // sét phóng ra mọi hướng từ thân người ra chiêu, lấp loé suốt chiêu
+          this.run(30, (i) => {
+            if (i % 3 === 0) {
+              for (let k = 0; k < 4; k++) {
+                const angle = random.range(0, TAU), length = Rr * random.range(0.6, 1);
+                const endX = c.x + Math.cos(angle) * length, endY = c.y + Math.sin(angle) * length * 0.6;
+                this.bolt(createJaggedPath(c.x, c.y, endX, endY, 8, 5), 4, 1.6, [255, 240, 140]);
+                this.add({ x: endX, y: endY, life: 8, size: 5, size1: 1, stops: PALETTES.white, shape: 'star', rot: random.range(0, 1) });
+              }
+            }
+            if (i % 10 === 0) this.add({ x: p.x, y: p.y, life: 16, size: 6, size1: Rr, stops: PALETTES.elec, shape: 'ring', layer: 'ground', width: 2 });
+            this.light(c.x, c.y, Rr * random.range(0.6, 0.9), [255, 230, 90], 0.5);
           });
           break;
         case 'hurricane': case 'twister':
