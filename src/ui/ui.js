@@ -1153,7 +1153,7 @@
           .map(([k, l]) => `<button class="${k === filter ? 'on' : ''}" data-act="filter" data-f="${k}">${l}</button>`).join('')}</div>
         <div class="dex-grid">${shown.map(([id, sp]) => {
           const caught = s.caught.includes(id), seen = s.seen.includes(id), shiny = shinyOwned.has(id), stone = megaStone.get(id);
-          return `<div class="dex-card ${caught ? 'caught' : seen ? 'seen' : 'unknown'} ${sp.legendary ? 'legend' : ''}">
+          return `<div class="dex-card ${caught ? 'caught' : seen ? 'seen' : 'unknown'} ${sp.legendary ? 'legend' : ''}"${seen ? ` style="--c1:${TYPES[sp.types[0]].color}; --c2:${TYPES[sp.types[1] || sp.types[0]].color}"` : ''}>
             <small>#${String(sp.dex).padStart(3, '0')}${sp.legendary ? ' ★' : ''}</small>
             ${portraitImg(id, null, 'loading="lazy"')}
             <b${seen ? ` title="${sp.name}"` : ''}>${seen ? sp.name : '???'}</b>
