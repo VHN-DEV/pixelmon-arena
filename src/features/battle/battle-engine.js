@@ -30,6 +30,7 @@
   const QUICK_BALL_SECONDS = 5;          // Quick Ball: mấy giây đầu sau màn giới thiệu
   const TIMER_BALL_FULL_SECONDS = 30;    // Timer Ball tăng dần tới ×4 sau ngần này giây
   const FAST_BALL_MIN_SPEED = 100;       // Fast Ball: loài có chỉ số Tốc gốc từ mức này
+  const BERRY_EAT_HP_RATIO = 0.5;        // quả mọng được ăn khi máu còn từ một nửa trở xuống
   const BALL_RULES = {
     net_ball: (battle, mon) => (mon.types.includes('water') || mon.types.includes('bug') ? 3.5 : 1),
     nest_ball: (battle, mon) => Math.max(1, (41 - mon.level) / 10),
@@ -355,6 +356,19 @@
     log(msg) { this.opts.ui.toast(msg); }
 
     // style: undefined (labels), 'dmg' (damage numbers) or 'big' (heavy / super-effective hits)
+    // Quả mọng đang cầm: Pokémon tự ăn khi máu còn một nửa trở xuống (như Pokémon của Ash trong phim), ăn xong là hết
+    eatBerry(f) {
+      const mon = f.mon, berry = mon.item && PG.ITEMS[mon.item].berry;
+      if (!berry || mon.fainted || mon.hp > mon.maxHp * BERRY_EAT_HP_RATIO) return;
+      const healAmount = berry.healHp || Math.floor(mon.maxHp * berry.healRatio);
+      const healed = Math.min(mon.maxHp - mon.hp, healAmount);
+      mon.hp += healed;
+      this.log(`${mon.name} ate its ${PG.ITEMS[mon.item].name}!`);
+      mon.item = null;
+      PG.Audio.sfx('heal');
+      this.floatText(f.x, f.y - 30, `+${healed}`, '#7fdc7f');
+    }
+
     floatText(x, y, text, color, style) { this.texts.push({ x, y, text, color, style, t: 1.1 }); }
 
     // ---------- actions ----------
@@ -794,6 +808,7 @@
         f.hitT = Math.max(0, f.hitT - dt);
         f.rollCd = Math.max(0, f.rollCd - dt);
         f.comboT = Math.max(0, f.comboT - dt); if (f.comboT <= 0) f.combo = 0;
+        this.eatBerry(f);
         if (f.roll && !f.mon.fainted) {
           f.x += f.roll.vx * dt; f.y += f.roll.vy * dt; f.roll.t -= dt;
           this.fx.ghosts.push({ species: f.mon.species, x: f.x, y: f.y, flip: f.flipK < 0, t: 0.18, max: 0.18 });

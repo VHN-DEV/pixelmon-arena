@@ -81,9 +81,10 @@
     return (ITEMS[id].ball ? state.balls[id] : state.items[id]) || 0;
   }
 
-  // Món dùng từ túi có dùng được cho Pokémon này không: thuốc khi còn thiếu máu, Revive khi đã gục, Rare Candy khi chưa cấp 100
+  // Món trong túi có dùng/đưa được cho Pokémon này không: món cầm khi tay còn trống, thuốc khi còn thiếu máu, Revive khi đã gục, Rare Candy khi chưa cấp 100
   function canUseItemOn(id, mon) {
     const item = ITEMS[id];
+    if (item.hold) return !mon.item;
     if (item.healHp) return !mon.fainted && mon.hp < mon.maxHp;
     if (item.reviveRatio) return mon.fainted;
     if (id === 'rare_candy') return mon.level < 100;
@@ -446,7 +447,7 @@
       // chỉ hiện món đang có, xếp theo ngăn túi
       const bag = Object.entries(PG.POCKETS).map(([pocket, title]) => {
         const rows = Object.entries(ITEMS).filter(([id, it]) => it.pocket === pocket && ownedCount(s, id)).map(([id, it]) =>
-          `<div class="bag-item"><span class="icon">${itemIcon(id)}</span><span><b>${it.name}</b><small>${it.desc}</small></span><span class="qty">${it.key ? 'Owned' : '×' + ownedCount(s, id)}</span>${it.use && s.party.some(m => canUseItemOn(id, m)) ? `<button class="btn sm" data-act="use-item" data-id="${id}">Use</button>` : ''}</div>`).join('');
+          `<div class="bag-item"><span class="icon">${itemIcon(id)}</span><span><b>${it.name}</b><small>${it.desc}</small></span><span class="qty">${it.key ? 'Owned' : '×' + ownedCount(s, id)}</span>${(it.use || it.hold) && s.party.some(m => canUseItemOn(id, m)) ? `<button class="btn sm" data-act="use-item" data-id="${id}">${it.hold ? 'Give' : 'Use'}</button>` : ''}</div>`).join('');
         return rows ? `<h3>${title}</h3><div class="bag">${rows}</div>` : '';
       }).join('') || '<p class="muted">Your bag is empty. Buy items at the Poké Mart.</p>';
       const tab = this.menuTab || 'party';
@@ -522,7 +523,7 @@
       if (!mon) return;
       const s = game.state;
       const partyIdx = s.party.indexOf(mon);
-      const shares = s.items.exp_share || 0;
+      const holdables = Object.keys(ITEMS).filter(id => ITEMS[id].hold && s.items[id]);
       const hp = mon.hp / mon.maxHp;
       const item = mon.item && ITEMS[mon.item];
       const stats = [['HP', 'hp', mon.maxHp], ['Attack', 'atk', mon.atk], ['Defense', 'def', mon.def], ['Speed', 'spd', mon.spd]];
@@ -559,7 +560,7 @@
           ? `<span class="shop-icon">${itemIcon(mon.item, 'large')}</span><div class="shop-info"><b>${item.name}</b><p>${item.desc}</p></div>
              <button class="btn sm" data-act="take">Take</button>`
           : `<div class="shop-info"><p>Not holding anything.</p></div>
-             ${shares ? `<button class="btn sm" data-act="give">Give ${itemIcon('exp_share')} Exp. Share (${shares})</button>` : ''}`}
+             ${holdables.map(id => `<button class="btn sm" data-act="give" data-id="${id}">Give ${itemIcon(id)} ${ITEMS[id].name} (${s.items[id]})</button>`).join('')}`}
         </div>
         <div class="row">
           ${partyIdx > 0 ? `<button class="btn sm" data-act="lead">Make lead</button>` : ''}
@@ -574,7 +575,7 @@
           case 'close': this.closeModal(); this.updateWorldHud(game); if (back) back(); return;
           case 'moves': this.openMoves(game, mon, reopen); return;
           case 'lead': this.setLead(game, s.party.indexOf(mon)); break;
-          case 'give': this.giveItem(game, mon, 'exp_share'); break;
+          case 'give': this.giveItem(game, mon, b.dataset.id); break;
           case 'take': this.takeItem(game, mon); break;
           case 'evotoggle':
             mon.noEvolve = !mon.noEvolve;
@@ -621,6 +622,7 @@
     async useItem(game, id, mon) {
       const s = game.state, item = ITEMS[id];
       if (!s.items[id] || !canUseItemOn(id, mon)) return;
+      if (item.hold) { this.giveItem(game, mon, id); return; }
       s.items[id]--;
       if (item.healHp) {
         const hpBefore = mon.hp;

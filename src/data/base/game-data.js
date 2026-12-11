@@ -66,13 +66,16 @@ PG.ITEMS = {
   max_potion:   { name: 'Max Potion',   pocket: 'medicine', price: 2500, use: true, healHp: Infinity, desc: 'Fully restores the HP of one Pokémon.' },
   revive:       { name: 'Revive',       pocket: 'medicine', price: 2000, use: true, reviveRatio: 0.5, desc: 'Revives a fainted Pokémon with half its HP.' },
   rare_candy: { name: 'Rare Candy', pocket: 'medicine', price: 1200, use: true, desc: 'Instantly raises a Pokémon by one level.' },
+  // Quả mọng: Pokémon cầm và tự ăn trong trận khi máu còn một nửa (battle-engine.js, eatBerry). berry.healHp: máu hồi; berry.healRatio: phần máu tối đa
+  oran_berry:   { name: 'Oran Berry',   pocket: 'berries', price: 150, hold: true, berry: { healHp: 10 },     desc: 'Hold it: eaten in battle when HP falls to half, restoring 10 HP.' },
+  sitrus_berry: { name: 'Sitrus Berry', pocket: 'berries', price: 500, hold: true, berry: { healRatio: 0.25 }, desc: 'Hold it: eaten in battle when HP falls to half, restoring a quarter of max HP.' },
   exp_share:  { name: 'Exp. Share', pocket: 'items', price: 1500, hold: true,
     desc: 'Give it to a Pokémon. It earns full XP from every battle you win, even if it never fought.' },
   bicycle:    { name: 'Bicycle',    pocket: 'key', price: 5000, key: true, desc: 'Ride across the world much faster. Press C or tap 🚲 to get on and off.' },
 };
 
 // Ngăn túi đồ theo thứ tự hiện trong cửa hàng và túi
-PG.POCKETS = { balls: 'Poké Balls', medicine: 'Medicine', items: 'Items', key: 'Key Items' };
+PG.POCKETS = { balls: 'Poké Balls', medicine: 'Medicine', berries: 'Berries', items: 'Items', key: 'Key Items' };
 
 
 PG.TYPES = {
