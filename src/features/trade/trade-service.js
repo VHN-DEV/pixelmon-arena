@@ -1,5 +1,6 @@
 // Trao đổi giữa người chơi qua Firestore, cần đăng nhập Google (platform/cloud/cloud-save.js).
-// - Bảng offer chung (offers/{id}): đăng một Pokémon kèm loài muốn nhận; ai có loài đó thì nhận offer.
+// - Bảng offer chung (offers/{id}): đăng một Pokémon kèm loài muốn nhận (ai có loài đó thì nhận offer)
+//   hoặc kèm giá tiền (ai đủ tiền thì mua).
 //   Pokémon đăng lên rời khỏi save ngay, nằm trong offer cho tới khi có người nhận hoặc chủ rút lại.
 // - Phòng với bạn bè (rooms/{mã}): mỗi bên chọn tuỳ ý Pokémon, vật phẩm và tiền để đưa (để trống cũng được, tức là nhận quà),
 //   cả hai xác nhận thì đổi.
@@ -125,6 +126,11 @@ import { sanitizeTradedMon, sanitizeTradedItems, sanitizeTradedMoney, isTradeabl
       return sanitizeTradedMoney(offer.money);
     },
 
+    // giá của offer bán trên bảng; 0 nếu offer đổi lấy Pokémon
+    readPrice(offer) {
+      return sanitizeTradedMoney(offer.price);
+    },
+
     // uid các Pokémon của mình đang nằm trong phần mình đưa ở phòng trao đổi
     offeredUids(offer) {
       return offer.mons.map(parseMonUid).filter(Boolean);
@@ -135,7 +141,7 @@ import { sanitizeTradedMon, sanitizeTradedItems, sanitizeTradedMoney, isTradeabl
       const { db, api } = firestore();
       const snapshot = await api.getDocs(api.query(api.collection(db, 'offers'), api.where('status', '==', 'open'), api.limit(BOARD_LIMIT)));
       return snapshot.docs.map(toRecord)
-        .filter((offer) => offer.ownerUid !== currentUid() && Object.hasOwn(PG.SPECIES, offer.wantSpecies))
+        .filter((offer) => offer.ownerUid !== currentUid() && (this.readPrice(offer) > 0 || Object.hasOwn(PG.SPECIES, offer.wantSpecies)))
         .sort((a, b) => b.createdAt - a.createdAt);
     },
 
@@ -145,42 +151,56 @@ import { sanitizeTradedMon, sanitizeTradedItems, sanitizeTradedMoney, isTradeabl
       return snapshot.docs.map(toRecord);
     },
 
-    async postOffer(game, mon, wantSpecies) {
-      if (!Object.hasOwn(PG.SPECIES, wantSpecies)) throw new Error('Choose the Pokémon you want.');
+    // Đổi lấy một loài (wantSpecies, price = 0) hoặc bán lấy tiền (price > 0), đúng một trong hai.
+    async postOffer(game, mon, wantSpecies, price = 0) {
+      if (price !== 0) {
+        if (sanitizeTradedMoney(price) !== price) throw new Error('Enter a price from ₽ 1 to ₽ 9,999,999.');
+      } else if (!Object.hasOwn(PG.SPECIES, wantSpecies)) {
+        throw new Error('Choose the Pokémon you want.');
+      }
       assertKeepsOnePokemon(game, 1);
       const openOffers = (await this.listMyOffers()).filter((offer) => offer.status === 'open');
       if (openOffers.length >= MAX_OPEN_OFFERS) throw new Error(`You can have up to ${MAX_OPEN_OFFERS} offers at a time.`);
       const { db, api } = firestore();
       await api.addDoc(api.collection(db, 'offers'), {
         ownerUid: currentUid(), ownerName: trainerName(game), mon: serializeMon(mon),
-        species: mon.species, level: mon.level, shiny: mon.shiny, wantSpecies, status: 'open', createdAt: Date.now(),
+        species: mon.species, level: mon.level, shiny: mon.shiny, ...(price ? { price } : { wantSpecies }), status: 'open', createdAt: Date.now(),
       });
       removeMon(game, mon);
       game.save();
     },
 
-    // Đưa mon của mình cho offer đang mở, nhận Pokémon trong offer. Trả về Pokémon nhận được.
-    async acceptOffer(game, offerId, mon) {
+    // Nhận offer đang mở: đưa mon của mình (offer đổi) hoặc trả tiền (offer bán, mon = null). Trả về Pokémon nhận được.
+    async acceptOffer(game, offerId, mon = null) {
       const { db, api } = firestore();
       const ref = api.doc(db, 'offers', offerId);
-      let receivedData = null;
+      let receivedData = null, price = 0;
       await api.runTransaction(db, async (transaction) => {
         const snapshot = await transaction.get(ref);
         if (!snapshot.exists() || snapshot.data().status !== 'open') throw new Error('This offer is no longer available.');
         const offer = snapshot.data();
-        if (offer.wantSpecies !== mon.species) throw new Error('This trainer wants a different Pokémon.');
+        price = this.readPrice(offer);
+        if (price) {
+          if (game.state.money < price) throw new Error('You do not have enough money.');
+        } else if (!mon || offer.wantSpecies !== mon.species) {
+          throw new Error('This trainer wants a different Pokémon.');
+        }
         receivedData = sanitizeTradedMon(offer.mon, dataTables());
         if (!receivedData) throw new Error('This offer has broken Pokémon data.');
-        transaction.update(ref, { status: 'taken', takerUid: currentUid(), takerName: trainerName(game), takerMon: serializeMon(mon) });
+        const update = { status: 'taken', takerUid: currentUid(), takerName: trainerName(game) };
+        if (!price) update.takerMon = serializeMon(mon);
+        transaction.update(ref, update);
       });
-      removeMon(game, mon);
+      if (price) game.state.money -= price;
+      else removeMon(game, mon);
       const received = receiveMon(game, receivedData);
       game.save();
       return received;
     },
 
-    // Đóng offer của mình: còn mở thì lấy lại Pokémon đã đăng, đã có người nhận thì lấy Pokémon họ đưa.
-    // Trả về { isTraded, mon, partnerName }; mon là null nếu Pokémon người kia đưa có dữ liệu hỏng.
+    // Đóng offer của mình: còn mở thì lấy lại Pokémon đã đăng; đã có người nhận thì lấy Pokémon họ đưa, hoặc tiền nếu là offer bán.
+    // Trả về { kind, mon, money, soldName, partnerName }; kind là 'returned', 'traded', 'sold'
+    // hoặc 'broken' (Pokémon người kia đưa có dữ liệu hỏng, mon là null).
     async closeOffer(game, offerId) {
       const { db, api } = firestore();
       const ref = api.doc(db, 'offers', offerId);
@@ -192,10 +212,20 @@ import { sanitizeTradedMon, sanitizeTradedItems, sanitizeTradedMoney, isTradeabl
         transaction.delete(ref);
       });
       const isTraded = offer.status === 'taken';
+      const partnerName = offer.takerName || '';
+      const price = this.readPrice(offer);
+      if (isTraded && price) {
+        game.state.money += price;
+        game.save();
+        const soldMon = this.readMon(offer.mon);
+        return { kind: 'sold', money: price, soldName: soldMon ? soldMon.name : 'your Pokémon', partnerName };
+      }
       const monData = sanitizeTradedMon(isTraded ? offer.takerMon : offer.mon, dataTables());
       const mon = monData ? receiveMon(game, monData) : null;
       game.save();
-      return { isTraded, mon, partnerName: offer.takerName || '' };
+      let kind = isTraded ? 'traded' : 'returned';
+      if (isTraded && !mon) kind = 'broken';
+      return { kind, mon, partnerName };
     },
 
     // ---------- phòng trao đổi với bạn bè ----------
@@ -335,10 +365,7 @@ import { sanitizeTradedMon, sanitizeTradedItems, sanitizeTradedMoney, isTradeabl
       const { db, api } = firestore();
       const notices = [];
       for (const offer of (await this.listMyOffers()).filter((record) => record.status === 'taken')) {
-        const result = await this.closeOffer(game, offer.id);
-        notices.push(result.mon
-          ? { kind: 'traded', mon: result.mon, partnerName: result.partnerName }
-          : { kind: 'broken', partnerName: result.partnerName });
+        notices.push(await this.closeOffer(game, offer.id));
       }
       const roomQueries = ['hostUid', 'guestUid'].map((field) => api.getDocs(api.query(api.collection(db, 'rooms'), api.where(field, '==', currentUid()))));
       const rooms = (await Promise.all(roomQueries)).flatMap((snapshot) => snapshot.docs);

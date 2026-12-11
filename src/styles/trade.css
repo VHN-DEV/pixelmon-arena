@@ -86,6 +86,10 @@ button.trade-chip:hover { border-color: #46507a; transform: translateY(-1px); }
 .trade-modal .name-input { background: #11141f; border: 2px solid #2b3148; border-radius: 12px; }
 .trade-modal .name-input:focus { border-color: var(--tcard-red); }
 .trade-modal select.name-input { width: 100%; }
+/* đăng offer: nút gạt Pokémon / Money cạnh ô chọn loài hoặc ô nhập giá */
+.trade-want { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.trade-want .name-input { flex: 1 1 200px; width: auto; }
+.trade-want [hidden] { display: none; }
 
 /* Bạn bè: hai thẻ cao bằng nhau, nút nằm cùng một hàng ở đáy thẻ */
 .trade-friend { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -131,6 +135,6 @@ button.trade-chip:hover { border-color: #46507a; transform: translateY(-1px); }
   .trade-offer { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
   .trade-offer > .btn { grid-column: 1 / -1; }
   .trade-offer .trade-chip { flex-direction: column; align-items: stretch; gap: 6px; padding: 8px; text-align: center; }
-  .trade-offer .trade-chip > img { align-self: center; }
+  .trade-offer .trade-chip > img, .trade-offer .trade-chip > .trade-coin { align-self: center; }
   .trade-code { padding: 0 8px; font-size: 17px; letter-spacing: 0.12em; }
 }

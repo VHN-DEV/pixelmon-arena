@@ -39,8 +39,14 @@
     return `<div class="trade-chip">${itemIcon(id, 'large')}<span class="trade-info"><b>${ITEMS[id].name}</b><small>×${count}</small></span></div>`;
   }
 
-  function moneyChip(amount) {
-    return `<div class="trade-chip"><span class="trade-coin">₽</span><span class="trade-info"><b>₽ ${amount.toLocaleString()}</b><small>Money</small></span></div>`;
+  function moneyChip(amount, note = 'Money', cls = '') {
+    return `<div class="trade-chip ${cls}"><span class="trade-coin">₽</span><span class="trade-info"><b>₽ ${amount.toLocaleString()}</b><small>${note}</small></span></div>`;
+  }
+
+  // phần người đăng offer muốn nhận: một giá tiền hoặc một loài Pokémon
+  function wantChip(offer) {
+    const price = PG.Trade.readPrice(offer);
+    return price ? moneyChip(price, 'price', 'wanted') : speciesChip(offer.wantSpecies, 'wanted');
   }
 
   function describeReceived(mons, items, money = 0) {
@@ -53,6 +59,7 @@
     const partner = escapeHtml(notice.partnerName);
     if (notice.kind === 'broken') return `${partner} took your offer, but the Pokémon they sent could not be read.`;
     if (notice.kind === 'traded') return `${partner} took your offer: ${escapeHtml(notice.mon.name)} joined you!`;
+    if (notice.kind === 'sold') return `${partner} bought ${escapeHtml(notice.soldName)} for ₽ ${notice.money.toLocaleString()}.`;
     // không nhận gì mà phòng vẫn chốt được thì mình là người tặng
     if (!notice.mons.length && !Object.keys(notice.items).length && !notice.money && !notice.brokenCount) return `Your gift to ${partner} was delivered.`;
     const broken = notice.brokenCount ? ` ${notice.brokenCount} Pokémon could not be read.` : '';
@@ -140,18 +147,19 @@
       const ownedSpecies = new Set(PG.Trade.ownedMons(game).map((mon) => mon.species));
       const canPost = mine.length < PG.Trade.MAX_OPEN_OFFERS;
       const offerRow = ({ offer, mon }, action, by = '') => `<div class="trade-offer">${by ? `<p class="trade-by">${by}</p>` : ''}
-        ${monChip(mon)}<span class="trade-arrow">${uiIcon('trade')}</span>${speciesChip(offer.wantSpecies, 'wanted')}${action}</div>`;
+        ${monChip(mon)}<span class="trade-arrow">${uiIcon('trade')}</span>${wantChip(offer)}${action}</div>`;
       box.innerHTML = tradeShell('board', `
         ${sectionHead('Your offers', `${mine.length} / ${PG.Trade.MAX_OPEN_OFFERS}`)}
         ${mine.map((entry) => offerRow(entry, `<button class="btn sm" data-act="withdraw" data-id="${escapeHtml(entry.offer.id)}">Withdraw</button>`)).join('')
           || '<p class="muted small">No open offers. A Pokémon you post leaves your team until someone trades or you withdraw it.</p>'}
         ${sectionHead('Offers from trainers', others.length)}
         ${others.map((entry) => {
-          const canTrade = ownedSpecies.has(entry.offer.wantSpecies);
-          return offerRow(entry, `<button class="btn sm" data-act="accept" data-id="${escapeHtml(entry.offer.id)}" ${canTrade ? '' : 'disabled'}>Trade</button>`,
+          const price = PG.Trade.readPrice(entry.offer);
+          const canTrade = price ? game.state.money >= price : ownedSpecies.has(entry.offer.wantSpecies);
+          return offerRow(entry, `<button class="btn sm" data-act="accept" data-id="${escapeHtml(entry.offer.id)}" ${canTrade ? '' : 'disabled'}>${price ? 'Buy' : 'Trade'}</button>`,
             `From <b>${escapeHtml(entry.offer.ownerName)}</b>`);
         }).join('') || '<p class="muted small">No offers right now. Check back later.</p>'}`,
-        `<p class="muted small">${canPost ? 'Offer a Pokémon for one you want.' : `You already have ${PG.Trade.MAX_OPEN_OFFERS} open offers.`}</p>
+        `<p class="muted small">${canPost ? 'Trade a Pokémon for one you want, or sell it for money.' : `You already have ${PG.Trade.MAX_OPEN_OFFERS} open offers.`}</p>
         <button class="btn primary" data-act="post" ${canPost ? '' : 'disabled'}>Post an offer</button>`);
       let isBusy = false;
       box.onclick = async (ev) => {
@@ -168,8 +176,7 @@
         try {
           const result = await PG.Trade.closeOffer(game, button.dataset.id);
           // có thể vừa có người nhận offer ngay trước khi rút
-          this.toast(result.isTraded ? describeNotice(result.mon ? { kind: 'traded', ...result } : { kind: 'broken', ...result })
-            : `${escapeHtml(result.mon.name)} came back to you.`);
+          this.toast(result.kind === 'returned' ? `${escapeHtml(result.mon.name)} came back to you.` : describeNotice(result));
           this.updateWorldHud(game);
         } catch (error) {
           reportError('could not withdraw the offer', error);
@@ -182,13 +189,17 @@
       const mons = PG.Trade.ownedMons(game);
       const speciesIds = Object.keys(SPECIES).filter((id) => !SPECIES[id].megaFrom).sort((a, b) => SPECIES[a].name.localeCompare(SPECIES[b].name));
       const box = this.modal(tradeView(tradeHead('Post an offer', { closeAct: 'cancel', closeLabel: 'Back' }), `
-        ${sectionHead('Pokémon you want')}
-        <select class="name-input" data-want><option value="">Choose a Pokémon…</option>
-          ${speciesIds.map((id) => `<option value="${id}">${SPECIES[id].name}</option>`).join('')}</select>
+        ${sectionHead('In exchange for')}
+        <div class="trade-want">
+          <div class="tcard-toggle"><button class="on" data-act="want-kind" data-kind="species">Pokémon</button><button data-act="want-kind" data-kind="price">Money</button></div>
+          <select class="name-input" data-want><option value="">Choose a Pokémon…</option>
+            ${speciesIds.map((id) => `<option value="${id}">${SPECIES[id].name}</option>`).join('')}</select>
+          <input class="name-input" data-price type="number" min="1" max="9999999" step="1" inputmode="numeric" placeholder="Price in ₽" hidden>
+        </div>
         ${sectionHead('Pokémon you give')}
         <div class="trade-grid">${mons.map((mon) => monChip(mon, { act: 'pick' })).join('')}</div>`,
-        '<p class="muted small">Choose the Pokémon you want and the one you give.</p><button class="btn primary" data-act="post">Post offer</button>'), { cls: TRADE_MODAL });
-      let pickedMon = null, isBusy = false;
+        '<p class="muted small">Choose the Pokémon you give and what you want for it.</p><button class="btn primary" data-act="post">Post offer</button>'), { cls: TRADE_MODAL });
+      let pickedMon = null, isSale = false, isBusy = false;
       box.onclick = async (ev) => {
         const button = ev.target.closest('[data-act]');
         if (!button) return;
@@ -198,14 +209,24 @@
           box.querySelectorAll('[data-act="pick"]').forEach((chip) => chip.classList.toggle('on', chip === button));
           return;
         }
-        const wantSpecies = box.querySelector('[data-want]').value;
+        if (button.dataset.act === 'want-kind') {
+          isSale = button.dataset.kind === 'price';
+          box.querySelectorAll('[data-act="want-kind"]').forEach((tab) => tab.classList.toggle('on', tab === button));
+          box.querySelector('[data-want]').hidden = isSale;
+          box.querySelector('[data-price]').hidden = !isSale;
+          return;
+        }
+        if (button.dataset.act !== 'post') return;
+        const wantSpecies = isSale ? '' : box.querySelector('[data-want]').value;
+        const price = isSale ? Math.floor(Number(box.querySelector('[data-price]').value || 0)) : 0;
         if (!pickedMon) { this.toast('Choose the Pokémon you give.'); return; }
-        if (!wantSpecies) { this.toast('Choose the Pokémon you want.'); return; }
+        if (!isSale && !wantSpecies) { this.toast('Choose the Pokémon you want.'); return; }
+        if (isSale && !(price > 0)) { this.toast('Enter a price.'); return; }
         if (isBusy) return;
         isBusy = true;
         try {
-          await PG.Trade.postOffer(game, pickedMon, wantSpecies);
-          this.toast(`${escapeHtml(pickedMon.name)} is up for trade.`);
+          await PG.Trade.postOffer(game, pickedMon, wantSpecies, price);
+          this.toast(`${escapeHtml(pickedMon.name)} is up for ${isSale ? 'sale' : 'trade'}.`);
           this.updateWorldHud(game);
           this.showOfferBoard(game, back);
         } catch (error) {
@@ -216,12 +237,18 @@
     },
 
     showAcceptOffer(game, back, { offer, mon }) {
-      const candidates = PG.Trade.ownedMons(game).filter((owned) => owned.species === offer.wantSpecies);
-      const box = this.modal(tradeView(tradeHead(`Trade with ${escapeHtml(offer.ownerName)}`, { closeAct: 'cancel', closeLabel: 'Back' }), `
-        ${sectionHead('You get')}<div class="trade-grid">${monChip(mon)}</div>
-        ${sectionHead(`Choose the ${SPECIES[offer.wantSpecies].name} you give`)}
-        <div class="trade-grid">${candidates.map((owned) => monChip(owned, { act: 'give' })).join('')}</div>`,
-        '<p class="muted small">The trade happens as soon as you confirm.</p><button class="btn primary" data-act="confirm" disabled>Trade</button>'), { cls: TRADE_MODAL });
+      const price = PG.Trade.readPrice(offer);
+      const candidates = price ? [] : PG.Trade.ownedMons(game).filter((owned) => owned.species === offer.wantSpecies);
+      const giveSection = price
+        ? `${sectionHead('You pay')}<div class="trade-grid">${moneyChip(price)}</div>`
+        : `${sectionHead(`Choose the ${SPECIES[offer.wantSpecies].name} you give`)}
+          <div class="trade-grid">${candidates.map((owned) => monChip(owned, { act: 'give' })).join('')}</div>`;
+      const foot = price
+        ? `<p class="muted small">You have ₽ ${game.state.money.toLocaleString()}.</p><button class="btn primary" data-act="confirm">Buy</button>`
+        : '<p class="muted small">The trade happens as soon as you confirm.</p><button class="btn primary" data-act="confirm" disabled>Trade</button>';
+      const title = `${price ? 'Buy from' : 'Trade with'} ${escapeHtml(offer.ownerName)}`;
+      const box = this.modal(tradeView(tradeHead(title, { closeAct: 'cancel', closeLabel: 'Back' }),
+        `${sectionHead('You get')}<div class="trade-grid">${monChip(mon)}</div>${giveSection}`, foot), { cls: TRADE_MODAL });
       let given = null, isBusy = false;
       box.onclick = async (ev) => {
         const button = ev.target.closest('[data-act]');
@@ -233,11 +260,12 @@
           box.querySelector('[data-act="confirm"]').disabled = !given;
           return;
         }
-        if (button.dataset.act !== 'confirm' || !given || isBusy) return;
+        if (button.dataset.act !== 'confirm' || (!price && !given) || isBusy) return;
         isBusy = true;
         try {
           const received = await PG.Trade.acceptOffer(game, offer.id, given);
-          this.toast(`You traded ${escapeHtml(given.name)} for ${escapeHtml(received.name)}!`);
+          this.toast(price ? `You bought ${escapeHtml(received.name)} for ₽ ${price.toLocaleString()}!`
+            : `You traded ${escapeHtml(given.name)} for ${escapeHtml(received.name)}!`);
           this.updateWorldHud(game);
         } catch (error) {
           reportError('could not accept the offer', error);

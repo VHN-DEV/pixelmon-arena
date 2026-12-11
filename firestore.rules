@@ -21,17 +21,21 @@ service cloud.firestore {
     }
 
     // Bảng offer chung (features/trade/trade-service.js): ai đăng nhập cũng xem được.
-    // Chủ offer tạo và xoá; người khác chỉ được nhận offer đang mở, bằng tên và Pokémon của chính mình.
+    // Offer đòi đúng một thứ: một loài Pokémon (wantSpecies) hoặc một giá tiền (price).
+    // Chủ offer tạo và xoá; người khác chỉ được nhận offer đang mở, bằng tên và Pokémon của chính mình (offer bán thì không kèm Pokémon).
     match /offers/{offerId} {
       allow read: if isSignedIn();
       allow create: if isSignedIn()
-        && request.resource.data.keys().hasOnly(['ownerUid', 'ownerName', 'mon', 'species', 'level', 'shiny', 'wantSpecies', 'status', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['ownerUid', 'ownerName', 'mon', 'species', 'level', 'shiny', 'wantSpecies', 'price', 'status', 'createdAt'])
+        && request.resource.data.keys().hasAny(['wantSpecies']) != request.resource.data.keys().hasAny(['price'])
+        && (!request.resource.data.keys().hasAny(['wantSpecies']) || isShortString(request.resource.data.wantSpecies, 40))
+        && (!request.resource.data.keys().hasAny(['price'])
+          || (request.resource.data.price is int && request.resource.data.price > 0 && request.resource.data.price <= 9999999))
         && request.resource.data.ownerUid == request.auth.uid
         && request.resource.data.status == 'open'
         && isShortString(request.resource.data.ownerName, 40)
         && isShortString(request.resource.data.mon, 4000)
         && isShortString(request.resource.data.species, 40)
-        && isShortString(request.resource.data.wantSpecies, 40)
         && request.resource.data.level is int
         && request.resource.data.shiny is bool
         && request.resource.data.createdAt is int;
@@ -42,7 +46,8 @@ service cloud.firestore {
         && request.resource.data.status == 'taken'
         && request.resource.data.takerUid == request.auth.uid
         && isShortString(request.resource.data.takerName, 40)
-        && isShortString(request.resource.data.takerMon, 4000);
+        && ((resource.data.keys().hasAny(['price']) && !request.resource.data.keys().hasAny(['takerMon']))
+          || (!resource.data.keys().hasAny(['price']) && isShortString(request.resource.data.takerMon, 4000)));
       allow delete: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
     }
 
