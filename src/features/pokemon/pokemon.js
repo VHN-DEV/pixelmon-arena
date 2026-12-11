@@ -1,6 +1,18 @@
 // Pokemon instances: stats, experience, levelling, move learning, evolution.
 (function () {
-  const { CONFIG, SPECIES, MOVES } = PG;
+  const { CONFIG, SPECIES, MOVES, ITEMS } = PG;
+  // Giá đá Mega ở Poké Mart: đắt như món hiếm, vì tiến hoá Mega tăng mạnh chỉ số suốt phần còn lại của trận
+  const MEGA_STONE_PRICE = 10000;
+
+  // Dạng Mega (mega-forms.js) thành loài trong SPECIES để mọi chỗ tra theo id (chỉ số, hệ, sprite, chân dung) dùng như loài thường,
+  // nhưng không liệt kê được (enumerable: false) để không lọt vào Pokédex, Pokémon hoang dã hay giải đấu. Đá Mega là món cầm, bán ở Poké Mart.
+  for (const [id, form] of Object.entries(PG.MEGA_FORMS)) {
+    const from = SPECIES[form.megaFrom];
+    Object.defineProperty(SPECIES, id, { value: { ...from, ...form, evolves: undefined }, enumerable: false });
+    if (form.shinySprite) PG.SPRITE_VARIANTS[id] = { shiny: form.shinySprite };
+    ITEMS[form.stone] = { name: form.stoneName, pocket: 'mega', price: MEGA_STONE_PRICE, hold: true, mega: id,
+      desc: `Give it to ${from.name}: once per battle it can Mega Evolve into ${form.name}.` };
+  }
 
   // species -> the species it evolved from (for inheriting learnsets)
   const PREVO = {};
@@ -252,8 +264,34 @@
       return true;
     }
 
+    // Dạng Mega con này hoá thành khi đang cầm đúng đá Mega của loài nó; null nếu không
+    megaForm() {
+      const form = this.item && ITEMS[this.item].mega;
+      return form && SPECIES[form].megaFrom === this.species ? form : null;
+    }
+
+    // Tiến hoá Mega trong trận: đổi hệ, chỉ số và hình sang dạng Mega, máu giữ nguyên (dạng Mega có cùng HP gốc). Hết trận gọi revertMega.
+    megaEvolve() {
+      const form = this.megaForm();
+      if (!form) return false;
+      this.megaFrom = this.species;
+      this.species = form;
+      this.recalc();
+      this.hp = Math.min(this.hp, this.maxHp);
+      return true;
+    }
+
+    revertMega() {
+      if (!this.megaFrom) return;
+      this.species = this.megaFrom;
+      this.megaFrom = null;
+      this.recalc();
+      this.hp = Math.min(this.hp, this.maxHp);
+    }
+
     toJSON() {
-      return { uid: this.uid, species: this.species, level: this.level, xp: this.xp, hp: this.hp, moves: this.moves, nickname: this.nickname, item: this.item, noEvolve: this.noEvolve, ivs: this.ivs, nature: this.nature, gender: this.gender, shiny: this.shiny, status: this.status };
+      // lưu giữa trận vẫn ghi loài gốc: dạng Mega chỉ tồn tại trong trận
+      return { uid: this.uid, species: this.megaFrom || this.species, level: this.level, xp: this.xp, hp: this.hp, moves: this.moves, nickname: this.nickname, item: this.item, noEvolve: this.noEvolve, ivs: this.ivs, nature: this.nature, gender: this.gender, shiny: this.shiny, status: this.status };
     }
 
     static fromJSON(o) {
@@ -268,6 +306,14 @@
     `${import.meta.env.BASE_URL}assets/sprites/pokemon/`;
 
   const VARIANT_SPRITE_BASE = `${import.meta.env.BASE_URL}assets/sprites/pokemon-variants/`;
+
+  const MEGA_SPRITE_BASE = `${import.meta.env.BASE_URL}assets/sprites/pokemon-mega/`;
+
+  // Thư mục sheet của loài (hoặc biến thể của nó): dạng Mega nằm thư mục riêng (tools/import-mega-forms.mjs), bản shiny là thư mục con
+  function spriteDir(speciesId, variant) {
+    if (SPECIES[speciesId].megaFrom) return `${MEGA_SPRITE_BASE}${speciesId}/${variant ? variant + '/' : ''}`;
+    return variant ? `${VARIANT_SPRITE_BASE}${speciesId}/${variant}/` : `${LOCAL_SPRITE_BASE}${speciesId}/`;
+  }
 
   // Biến thể ngoại hình (sprite-variants.js) của con mon khi mang hình loài speciesId; null: sprite thường.
   // Ưu tiên cái-shiny, rồi dáng cái, rồi màu shiny. Nhận cả loài khác loài của mon để màn tiến hoá vẽ đúng hình loài mới.
@@ -288,8 +334,7 @@
   // Still icon for the UI (first idle frame). The animated sheets are drawn on the canvas by PG.drawMon.
   // mon (tuỳ chọn): con Pokémon cụ thể, để hiện đúng ngoại hình của nó
   function spriteUrl(speciesId, mon) {
-    const variant = spriteVariant(speciesId, mon);
-    return variant ? `${VARIANT_SPRITE_BASE}${speciesId}/${variant}/icon.png` : `${LOCAL_SPRITE_BASE}${speciesId}/icon.png`;
+    return spriteDir(speciesId, spriteVariant(speciesId, mon)) + 'icon.png';
   }
 
   // Ảnh chân dung cho thẻ trận đấu, đội hình và Pokédex (sprite Gen 5 trong Pokédex Showdown, nét hơn icon),
@@ -324,7 +369,7 @@
         entry.failed = true;
       };
 
-      img.src = variant ? `${VARIANT_SPRITE_BASE}${speciesId}/${variant}/${anim}.png` : `${LOCAL_SPRITE_BASE}${speciesId}/${anim}.png`;
+      img.src = spriteDir(speciesId, variant) + anim + '.png';
 
       spriteCache[key] = entry;
     }

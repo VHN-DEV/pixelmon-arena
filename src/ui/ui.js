@@ -236,10 +236,11 @@
     return (ITEMS[id].ball ? state.balls[id] : state.items[id]) || 0;
   }
 
-  // Món trong túi có dùng/đưa được cho Pokémon này không: món cầm khi tay còn trống, đá cho loài tiến hoá bằng nó, thuốc khi còn thiếu máu, Revive khi đã gục,
+  // Món trong túi có dùng/đưa được cho Pokémon này không: món cầm khi tay còn trống (đá Mega chỉ cho đúng loài của nó), đá cho loài tiến hoá bằng nó, thuốc khi còn thiếu máu, Revive khi đã gục,
   // thuốc chữa khi đang dính đúng trạng thái, Rare Candy khi chưa cấp 100
   function canUseItemOn(id, mon) {
     const item = ITEMS[id];
+    if (item.mega) return !mon.item && SPECIES[item.mega].megaFrom === mon.species;
     if (item.hold) return !mon.item;
     if (item.healHp) return !mon.fainted && mon.hp < mon.maxHp;
     if (item.reviveRatio) return mon.fainted;
@@ -495,7 +496,7 @@
       return `<div class="controls"><h4>Controls</h4>
         <div class="ctl-grid">
           <span>${k('W', 'A', 'S', 'D')} move</span><span>${k('1', '2', '3', '4')} moves</span><span>${k('Q')} throw ball</span><span>${k('B')} ball type</span>
-          <span>${k('E')} switch</span><span>${k('R')} run</span><span>${k('C')} bicycle</span><span>${k('M')} map</span><span>${k('V')} 2.5D view</span><span>hold ${k('1')} charge</span><span>${k('Tab')} dodge</span><span>${k('U')} ultimate</span><span>${k('P')} pixel look</span><span>${k('Esc')} menu</span><span>${k('Enter')} use / talk</span>
+          <span>${k('E')} switch</span><span>${k('R')} run</span><span>${k('C')} bicycle</span><span>${k('M')} map</span><span>${k('V')} 2.5D view</span><span>hold ${k('1')} charge</span><span>${k('Tab')} dodge</span><span>${k('U')} ultimate</span><span>${k('X')} mega</span><span>${k('P')} pixel look</span><span>${k('Esc')} menu</span><span>${k('Enter')} use / talk</span>
         </div>
         <p>${uiIcon('phone')} On a phone: drag on the left half of the screen to move and tap the buttons. After every move a Pokémon is tired for a moment, longer the more HP it has lost.</p></div>`;
     },
@@ -780,6 +781,7 @@
         <div class="pd">
           <section class="pd-card" style="--c1:${TYPES[mainType].color}; --c2:${TYPES[secondType].color}">
             ${mon.shiny ? `<span class="pd-shiny" title="Shiny">${SHINY_STAR}</span>` : ''}
+            ${mon.megaForm() ? `<span class="pd-mega" title="${ITEMS[mon.item].name}: can Mega Evolve in battle">${itemIcon(mon.item)}</span>` : ''}
             <h2 class="pd-name">${mon.name}${nameMarks(mon)}</h2>
             <div class="pd-types">${mon.types.map(typeBadge).join('')} ${statusPill(mon)}</div>
             <div class="pd-art">
@@ -1125,6 +1127,8 @@
       const st = PG.dexStats(s);
       // Pokédex chỉ lưu theo loài: loài được đánh dấu shiny khi đang có ít nhất một con shiny trong đội hoặc PC
       const shinyOwned = new Set([...s.party, ...s.box].filter(m => m.shiny).map(m => m.species));
+      // loài -> đá Mega đang có con cầm đúng đá của nó
+      const megaStone = new Map([...s.party, ...s.box].filter(m => m.megaForm()).map(m => [m.species, m.item]));
       const keep = {
         all: () => true,
         caught: (id) => s.caught.includes(id),
@@ -1148,12 +1152,12 @@
         <div class="seg dex-filter">${[['all', 'All'], ['caught', 'Caught'], ['seen', 'Seen'], ['missing', 'Missing'], ['kanto', 'Kanto'], ['johto', 'Johto'], ['legendary', '★ Legendary']]
           .map(([k, l]) => `<button class="${k === filter ? 'on' : ''}" data-act="filter" data-f="${k}">${l}</button>`).join('')}</div>
         <div class="dex-grid">${shown.map(([id, sp]) => {
-          const caught = s.caught.includes(id), seen = s.seen.includes(id), shiny = shinyOwned.has(id);
+          const caught = s.caught.includes(id), seen = s.seen.includes(id), shiny = shinyOwned.has(id), stone = megaStone.get(id);
           return `<div class="dex-card ${caught ? 'caught' : seen ? 'seen' : 'unknown'} ${sp.legendary ? 'legend' : ''}">
             <small>#${String(sp.dex).padStart(3, '0')}${sp.legendary ? ' ★' : ''}</small>
             ${portraitImg(id, null, 'loading="lazy"')}
             <b${seen ? ` title="${sp.name}"` : ''}>${seen ? sp.name : '???'}</b>
-            ${shiny ? `<span class="dex-corner"><span class="dex-shiny" title="Shiny">${SHINY_STAR}</span></span>` : ''}
+            ${shiny || stone ? `<span class="dex-corner">${stone ? `<span title="${ITEMS[stone].name}">${itemIcon(stone)}</span>` : ''}${shiny ? `<span class="dex-shiny" title="Shiny">${SHINY_STAR}</span>` : ''}</span>` : ''}
             ${seen ? `<span class="dex-types" title="${sp.types.join(' / ')}">${sp.types.map(typeDot).join('')}</span>` : ''}
           </div>`;
         }).join('') || '<p class="muted">Nothing here yet.</p>'}</div>`, { cls: 'wide' });
@@ -1222,6 +1226,7 @@
           <div class="bh-fight">
             <button class="btn act ult-btn" data-a="ult" title="Ultimate (U), needs a full meter"><i class="ultfill"></i><span>★ Ultimate</span> <kbd>U</kbd></button>
             <button class="btn act" data-a="dodge" title="Dodge roll (Tab): you can't be hit while rolling">⤴ Dodge <kbd>Tab</kbd></button>
+            <button class="btn act mega-btn hidden" data-a="mega" title="Mega Evolve (X): once per battle, when your Pokémon holds its Mega Stone"><span class="mega-ico"></span><span>Mega</span> <kbd>X</kbd></button>
             <button class="btn act bond-btn" data-a="bond" title="Bond (G): fight as one and steer your Pokémon yourself. Off: it moves on its own and waits for your orders">◈ <span class="bond-label">Bond</span> <kbd>G</kbd></button>
           </div>
           <div class="bh-moves" id="bh-moves"></div>
@@ -1301,8 +1306,9 @@
       const r = this.battleRefs;
       if (!r) return;
       const p = battle.player, e = battle.enemy;
-      if (r.monUid !== p.mon.uid || r.monLevel !== p.mon.level) {
-        r.monUid = p.mon.uid; r.monLevel = p.mon.level;
+      // tiến hoá Mega đổi loài giữa trận: dựng lại thẻ cho đúng tên, hệ và chân dung mới
+      if (r.monUid !== p.mon.uid || r.monLevel !== p.mon.level || r.monSpecies !== p.mon.species) {
+        r.monUid = p.mon.uid; r.monLevel = p.mon.level; r.monSpecies = p.mon.species;
         $('#bh-player').innerHTML = this.fighterCard(battle, p);
         r.lastHp = null;
         this.renderMoveButtons(battle);
@@ -1354,6 +1360,13 @@
         // chiêu đã ra lệnh, Pokémon đang áp sát hoặc chờ hết mệt để tung
         b.classList.toggle('queued', !!p.command && p.command.i === +b.dataset.i);
       });
+      const megaBtn = document.querySelector('#battle-hud .mega-btn');
+      if (megaBtn) {
+        const canMega = battle.canMega();
+        megaBtn.classList.toggle('hidden', !canMega);
+        // icon đúng viên đá đang cầm; chỉ đổi khi đổi Pokémon hoặc đá
+        if (canMega && megaBtn.dataset.item !== p.mon.item) { megaBtn.dataset.item = p.mon.item; megaBtn.querySelector('.mega-ico').innerHTML = itemIcon(p.mon.item); }
+      }
       const bondBtn = document.querySelector('#battle-hud .bond-btn');
       if (bondBtn && bondBtn.classList.contains('on') !== battle.bond) {
         bondBtn.classList.toggle('on', battle.bond);

@@ -1,5 +1,6 @@
 // Ảnh chân dung Pokémon cho thẻ trận đấu, đội hình và Pokédex -> public/assets/portraits/<id>.png, nét hơn icon của bộ sprite động;
-// loài có ngoại hình riêng (public/assets/sprites/pokemon-variants/<id>/<biến thể>) có thêm <id>-<biến thể>.png.
+// loài có ngoại hình riêng (public/assets/sprites/pokemon-variants/<id>/<biến thể>) có thêm <id>-<biến thể>.png;
+// dạng Mega (public/assets/sprites/pokemon-mega/<id>, từ tools/import-mega-forms.mjs) làm như loài, bản shiny của nó là thư mục con shiny/.
 // Nguồn: sprite Gen 5 96×96 của Showdown (ảnh trong trang Pokédex) trong dự án D:\Projects\pokemon (assets/sprites, thư mục gen5
 // và gen5-shiny), có thể truyền đường dẫn thư mục sprites khác làm tham số.
 // Mỗi ảnh được cắt sát phần có hình (bỏ viền trong suốt) thành ô vuông rồi đưa về cùng một cỡ, để Pokémon nhỏ hay lớn đều lấp đầy khung.
@@ -15,6 +16,7 @@ const ROOT = process.cwd();
 const SOURCE_DIR = process.argv[2] || 'D:/Projects/pokemon/assets/sprites';
 const SPECIES_DIR = path.join(ROOT, 'public/assets/sprites/pokemon');
 const VARIANTS_DIR = path.join(ROOT, 'public/assets/sprites/pokemon-variants');
+const MEGA_DIR = path.join(ROOT, 'public/assets/sprites/pokemon-mega');
 // ảnh thường và từng biến thể ngoại hình -> chỗ Showdown để sprite: shiny nằm ở thư mục riêng, con cái thêm hậu tố -f (pikachu-f.png)
 const NORMAL_SOURCE = { folder: 'gen5', suffix: '' };
 const VARIANT_SOURCES = {
@@ -84,12 +86,12 @@ function portrait(image) {
 
 fs.mkdirSync(OUTPUT_DIR, { recursive: true });
 const subdirs = dir => fs.existsSync(dir) ? fs.readdirSync(dir, { withFileTypes: true }).filter(entry => entry.isDirectory()).map(entry => entry.name) : [];
-const ids = subdirs(SPECIES_DIR);
+const ids = [...subdirs(SPECIES_DIR), ...subdirs(MEGA_DIR)];
 for (const id of ids) {
   writePortraits(id, NORMAL_SOURCE, id);
 }
 let variantCount = 0;
-for (const id of subdirs(VARIANTS_DIR)) for (const variant of subdirs(path.join(VARIANTS_DIR, id))) {
+for (const dir of [VARIANTS_DIR, MEGA_DIR]) for (const id of subdirs(dir)) for (const variant of subdirs(path.join(dir, id))) {
   // biến thể mới chưa khai báo: báo lỗi để thêm vào VARIANT_SOURCES, thay vì lặng lẽ thiếu ảnh
   assert.ok(VARIANT_SOURCES[variant], `${id}: unknown variant ${variant}, add it to VARIANT_SOURCES`);
   writePortraits(id, VARIANT_SOURCES[variant], `${id}-${variant}`);

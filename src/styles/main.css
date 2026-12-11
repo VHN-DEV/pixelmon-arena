@@ -391,10 +391,11 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
 .dex-card img { width: 64px; height: 64px; margin: -6px 0 -6px; }
 /* Tên dài (dạng vùng miền) giữ 1 dòng, cắt bằng "…" để các thẻ cao đều nhau */
 .dex-card b { font-size: 12px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* góc phải thẻ: sao shiny */
+/* góc phải thẻ: đá Mega (có con đang cầm đúng đá của loài này) rồi sao shiny */
 /* cùng dòng với số thứ tự: top bằng padding thẻ, cao bằng dòng chữ số 10px, icon căn giữa dòng đó */
 .dex-corner { position: absolute; top: 6px; right: 5px; height: 14px; display: flex; align-items: center; gap: 1px; }
 .dex-corner > * { display: flex; }
+.dex-corner .item-icon.inline { width: 26px; height: 26px; margin: -4px -2px; }
 .dex-shiny { font-size: 14px; line-height: 1; color: #ffd84a; filter: drop-shadow(0 0 3px rgba(255,216,74,0.9)); }
 /* hệ: ký hiệu hệ trong vòng tròn màu hệ, như Pokédex trong game */
 .dex-types { display: flex; gap: 3px; margin-top: 3px; }
@@ -471,6 +472,9 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
 .pd-shiny { position: absolute; top: 12px; right: 14px; font-size: 20px; line-height: 1; color: #ffd84a;
   filter: drop-shadow(0 0 4px rgba(255,216,74,0.9)) drop-shadow(0 1px 0 rgba(0,0,0,0.35)); }
 .pd-name .shiny-mark { display: none; }
+/* đá Mega ở góc trái card: Pokémon cầm đúng đá của nó, tiến hoá Mega được trong trận */
+.pd-mega { position: absolute; top: 4px; left: 6px; line-height: 0; filter: drop-shadow(0 0 4px rgba(255,255,255,0.75)); }
+.pd-mega .item-icon.inline { width: 44px; height: 44px; margin: 0; }
 .pd-name { margin: 0; font: 900 28px/1.1 "Arial Black", "Segoe UI Black", system-ui, sans-serif; letter-spacing: 0.01em;
   text-shadow: 0 3px 0 rgba(0,0,0,0.3), 0 0 18px rgba(0,0,0,0.25); }
 .pd-name .gender { font-size: 22px; margin-left: 6px; text-shadow: 0 2px 0 rgba(0,0,0,0.35); }
@@ -919,6 +923,9 @@ img[src*="/sprites/pokemon/"] { image-rendering: pixelated; }
 .ult-btn.ready { background: linear-gradient(90deg, #ff5f6d, #ffc371, #7cf, #b28cff); background-size: 300% 100%; animation: ult-shine 1.6s linear infinite; color: #1a1a1a; text-shadow: none; box-shadow: 0 0 18px rgba(255,203,5,0.8); }
 @keyframes ult-shine { to { background-position: 300% 0; } }
 /* Hợp nhất đang bật: nút sáng xanh nước; nút chiêu đã ra lệnh mà Pokémon chưa tung thì viền trắng nhấp nháy */
+/* nút Mega chỉ hiện khi bấm được: sáng nhiều màu như năng lượng tiến hoá Mega, kèm icon viên đá đang cầm */
+.mega-btn { background: linear-gradient(90deg, #ff7ae0, #8a7dff, #5ee0ff); color: #fff; box-shadow: 0 0 14px rgba(255,122,224,0.7); }
+.mega-btn .item-icon.inline { width: 22px; height: 22px; margin: -6px 2px -6px -4px; }
 .bond-btn.on { background: linear-gradient(180deg, #5ec8ff, #2a7fd4); color: #fff; box-shadow: 0 0 16px rgba(94,200,255,0.8); }
 .move-btn.queued { outline: 3px solid #fff; outline-offset: 2px; animation: queued-blink 0.5s steps(2) infinite; }
 @keyframes queued-blink { 50% { outline-color: rgba(255,255,255,0.35); } }

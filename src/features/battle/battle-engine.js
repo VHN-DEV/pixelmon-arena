@@ -288,6 +288,11 @@
       this.enemies = opts.enemies;
       // tải trước sheet Faint để Pokémon nào gục cũng phát hoạt ảnh ngay từ khung đầu
       for (const m of [...this.party, ...this.enemies]) if (m.data.sprite.faint) PG.getSprite(m.species, 'faint', PG.spriteForAnim(m.species, 'faint', m).variant);
+      // tải trước sheet dạng Mega của con nào cầm đá, để lúc tiến hoá hiện hình mới ngay, không chớp hình tròn tạm
+      for (const m of this.party) {
+        const form = m.megaForm();
+        if (form) for (const anim of Object.keys(PG.SPECIES[form].sprite)) if (Array.isArray(PG.SPECIES[form].sprite[anim])) PG.getSprite(form, anim, PG.spriteForAnim(form, anim, m).variant);
+      }
       this.enemyIndex = 0;
       this.aiSkill = opts.aiSkill || 0.45;
       this.projectiles = [];
@@ -307,6 +312,7 @@
       this.ai = { think: 0, moveDelay: 0.6, strafe: 1, strafeT: 0 };
       this.partnerAi = { think: 0, moveDelay: 0.6, strafe: 1, strafeT: 0 };   // AI di chuyển cho Pokémon người chơi khi tự đánh
       this.bond = false;        // Hợp nhất: người chơi điều khiển thẳng Pokémon
+      this.megaUsed = false;    // mỗi trận chỉ tiến hoá Mega được một lần, như game gốc
       this.bubbles = {};        // lời huấn luyện viên theo phía: { text, from, until }
       this.result = null;
 
@@ -421,6 +427,26 @@
       this.trainerSay('player', this.bond ? `${p.mon.name}, let's fight as one!` : `${p.mon.name}, I'm counting on you!`);
       this.floatText(p.x, p.y - 70, this.bond ? 'BOND!' : 'AUTO', this.bond ? '#5ec8ff' : '#e0e0e0', 'big');
       if (this.bond) { this.fx.screenFlash('#5ec8ff', 0.3); PG.Audio.sfx('levelUp'); }
+    }
+
+    // Nút Mega bấm được: đang đánh, chưa dùng trong trận này và Pokémon trên sân cầm đúng đá Mega của nó
+    canMega() {
+      const mon = this.player.mon;
+      return this.state === 'fight' && this.introT <= 0 && !this.megaUsed && !mon.fainted && !!mon.megaForm();
+    }
+
+    // Tiến hoá Mega như trong phim: huấn luyện viên hô, Pokémon loé sáng rồi bung ra trong hình mới, giữ nguyên chỉ số tăng/giảm đang có
+    megaEvolve() {
+      const p = this.player, before = p.mon.name;
+      if (!this.canMega() || !p.mon.megaEvolve()) return;
+      this.megaUsed = true;
+      p.spawnT = 0.45;
+      this.trainerSay('player', `${before}, Mega Evolve!`);
+      this.floatText(p.x, p.y - 70, 'MEGA EVOLUTION!', '#ff7ae0', 'big');
+      this.fx.screenFlash('#ffd6fb', 0.45);
+      this.fx.statusFx(p.x, p.y, 'shiny');
+      PG.Audio.sfx('levelUp');
+      this.log(`${before} has Mega Evolved into ${p.mon.data.name}!`);
     }
 
     // Lời huấn luyện viên trong bong bóng trên đầu (Pokémon hoang dã không có trainer thì thôi).
@@ -870,6 +896,8 @@
       // trainers call back whoever is still standing
       this.recall(this.player);
       this.recall(this.enemy);
+      // dạng Mega chỉ có trong trận: trở lại loài gốc trước khi tính XP, tiến hoá và lưu
+      for (const mon of this.party) mon.revertMega();
       if (result === 'win') PG.Audio.sfx('victory');
       else if (result === 'lose') PG.Audio.sfx('defeat');
       this.opts.onEnd(result, this);
@@ -937,6 +965,7 @@
         }
         if (!this.bond) this.followCommand(p);
         if (I.consume('bond')) this.toggleBond();
+        if (I.consume('mega')) this.megaEvolve();
         // dodge roll, ultimate
         if (I.consume('dodge')) this.startRoll(p, a.x, a.y);
         if (I.consume('pixel')) { PG.setBattlePixel(!PG.battlePixel()); this.log(PG.battlePixel() ? 'Pixel-art battle view' : 'Smooth battle view'); }

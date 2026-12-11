@@ -86,7 +86,8 @@ PG.ITEMS = {
 };
 
 // Ngăn túi đồ theo thứ tự hiện trong cửa hàng và túi
-PG.POCKETS = { balls: 'Poké Balls', medicine: 'Medicine', berries: 'Berries', items: 'Items', key: 'Key Items' };
+// mega: đá Mega, thêm từ mega-forms.js lúc nạp (features/pokemon/pokemon.js)
+PG.POCKETS = { balls: 'Poké Balls', medicine: 'Medicine', berries: 'Berries', items: 'Items', mega: 'Mega Stones', key: 'Key Items' };
 
 
 PG.TYPES = {

@@ -12,7 +12,7 @@
     '5': 'slot4', '6': 'slot5',
     'j': 'move0', 'k': 'move1', 'l': 'move2', ';': 'move3',
     'q': 'ball', 'b': 'ballnext', 'c': 'bike', 'n': 'map', 'tab': 'dodge', 'u': 'ult', 'e': 'switch', 'r': 'run',
-    'escape': 'menu', 'm': 'map', 'v': 'view', 'p': 'pixel', 'g': 'bond',
+    'escape': 'menu', 'm': 'map', 'v': 'view', 'p': 'pixel', 'g': 'bond', 'x': 'mega',
     'enter': 'interact', ' ': 'interact',
   };
 
