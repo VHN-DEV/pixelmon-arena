@@ -7,6 +7,8 @@ const CACHE_NAME = 'pixelmon-v1';
 const PAGE_KEY = '/';
 // file tĩnh cùng domain không đổi theo Origin; bỏ qua Vary để script module (gửi kèm Origin) vẫn khớp bản đã lưu
 const MATCH_OPTIONS = { ignoreVary: true };
+// file do nút "Download for offline play" tải: trang tự lưu nên service worker để yên, tránh ghi hai lần
+const DOWNLOAD_HEADER = 'x-offline-download';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.add(PAGE_KEY)).then(() => self.skipWaiting()));
@@ -25,7 +27,9 @@ self.addEventListener('message', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const request = event.request;
-  if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
+  const url = new URL(request.url);
+  if (request.method !== 'GET' || url.origin !== self.location.origin || request.headers.has(DOWNLOAD_HEADER)) return;
+  if (url.pathname.endsWith('/offline-files.json')) return;   // danh sách file luôn lấy bản mới nhất
   if (request.mode === 'navigate') event.respondWith(fetchPageFirst(request));
   else event.respondWith(fetchCachedFirst(request, event));
 });

@@ -42,6 +42,7 @@
     home: '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
     phone: '<rect x="6" y="2" width="12" height="20" rx="2" ry="2"/><path d="M12 18h.01"/>',
     trade: '<path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/>',
+    download: '<path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/>',
     pencil: '<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>',
   };
   // Ngôi sao 4 cánh cạnh cong: biểu tượng shiny như trong game gốc. Vẽ SVG để máy nào cũng hiện giống nhau, không phụ thuộc font của ký tự ✦
@@ -811,10 +812,12 @@
             <label>Effects <input type="range" min="0" max="1" step="0.05" data-vol="sfx" value="${PG.Audio.settings.sfx}"></label>
             <button class="btn sm" data-act="mute">${itemIcon('gb_sounds')} ${PG.Audio.settings.muted ? 'Sound off: turn on' : 'Sound on: mute'}</button>
           </div>
+          ${this.offlinePanel()}
           <div class="help">${this.controlsHelp()}</div>
           <div class="row"><button class="btn" data-act="title">${uiIcon('home')} Main menu</button><button class="btn" data-act="save">${itemIcon('journal')} Save</button><button class="btn danger" data-act="reset">Reset game</button></div>
         </section>`, { cls: 'wide' });
       box.querySelectorAll('[data-vol]').forEach(r => r.addEventListener('input', () => { PG.Audio.set(r.dataset.vol, +r.value); if (r.dataset.vol === 'sfx') PG.Audio.sfx('click'); }));
+      if (tab === 'options') this.refreshOfflinePanel();
       box.onclick = async (ev) => {
         const b = ev.target.closest('[data-act]');
         if (!b) return;
@@ -827,6 +830,7 @@
           case 'card': this.openTrainerCard(game, () => this.openMenu(game)); return;
           case 'dex': this.openDex(game, () => this.openMenu(game)); return;
           case 'trade': this.openTrade(game, () => this.openMenu(game)); return;
+          case 'offline-download': this.startOfflineDownload(); return;
           case 'info': this.openSummary(game, m, () => this.openMenu(game)); return;
           case 'moves': this.openMoves(game, m, () => this.openMenu(game)); return;
           case 'lead': [s.party[0], s.party[i]] = [s.party[i], s.party[0]]; break;
