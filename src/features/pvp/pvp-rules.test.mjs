@@ -5,10 +5,10 @@ import { sanitizeProfile, sanitizeCommand, sanitizePlayerName } from './pvp-rule
 const tables = {
   species: {
     pichu: { name: 'Pichu', learnset: [[1, 'thunder_shock']], evolves: { into: 'pikachu' } },
-    pikachu: { name: 'Pikachu', learnset: [[1, 'spark'], [10, 'quick_attack'], [40, 'thunder']] },
+    pikachu: { name: 'Pikachu', learnset: [[1, 'spark'], [10, 'quick_attack'], [40, 'thunder']], tms: ['surf'] },
     venusaur_mega: { name: 'Mega Venusaur', megaFrom: 'venusaur' },
   },
-  moves: { spark: {}, quick_attack: {}, thunder_shock: {}, thunder: {}, hydro_pump: {} },
+  moves: { spark: {}, quick_attack: {}, thunder_shock: {}, thunder: {}, hydro_pump: {}, surf: {} },
   items: { oran_berry: { hold: true }, potion: { use: true } },
   maxMoves: 4,
   natures: { hardy: {}, timid: {} },
@@ -41,6 +41,8 @@ test('keeps only moves the species line learns by its level', () => {
   assert.deepEqual(read(30, ['hydro_pump', 'thunder', 'quick_attack', 'thunder_shock']), ['quick_attack', 'thunder_shock']);
   // không còn chiêu hợp lệ nào thì lấy các chiêu mới nhất học được tới cấp đó
   assert.deepEqual(read(5, ['hydro_pump']), ['thunder_shock', 'spark']);
+  // chiêu dạy bằng đĩa TM giữ ở mọi cấp
+  assert.deepEqual(read(5, ['surf', 'spark']), ['surf', 'spark']);
 });
 
 test('strips HTML characters from player names', () => {

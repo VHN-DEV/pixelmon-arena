@@ -64,9 +64,10 @@ PG.ITEMS = {
   hyper_potion: { name: 'Hyper Potion', pocket: 'medicine', price: 1500, use: true, healHp: 120, desc: PG.t('Restores 120 HP to one Pokémon.') },
   max_potion:   { name: 'Max Potion',   pocket: 'medicine', price: 2500, use: true, healHp: Infinity, desc: PG.t('Fully restores the HP of one Pokémon.') },
   revive:       { name: 'Revive',       pocket: 'medicine', price: 2000, use: true, reviveRatio: 0.5, desc: PG.t('Revives a fainted Pokémon with half its HP.') },
-  // cures: trạng thái chữa được. Không có Ice Heal vì băng tự tan khi hết trận
+  // cures: trạng thái chữa được. Không có Ice Heal và Awakening vì hết trận thì băng tự tan, Pokémon tự tỉnh
   antidote:     { name: 'Antidote',     pocket: 'medicine', price: 200,  use: true, cures: ['poison'], desc: PG.t('Cures one Pokémon of poison.') },
   burn_heal:    { name: 'Burn Heal',    pocket: 'medicine', price: 300,  use: true, cures: ['burn'],   desc: PG.t('Heals one Pokémon of a burn.') },
+  paralyze_heal: { name: 'Paralyze Heal', pocket: 'medicine', price: 300, use: true, cures: ['paralysis'], desc: PG.t('Cures one Pokémon of paralysis.') },
   full_heal:    { name: 'Full Heal',    pocket: 'medicine', price: 600,  use: true, cures: ['poison', 'burn', 'freeze', 'paralysis', 'sleep'], desc: PG.t('Cures one Pokémon of any status problem.') },
   rare_candy: { name: 'Rare Candy', pocket: 'medicine', price: 1200, use: true, desc: PG.t('Instantly raises a Pokémon by one level.') },
   // Kẹo kinh nghiệm: xp là số XP cho. Lên cấp bằng kẹo không có điểm nỗ lực như khi chiến đấu (growth-rules.js)
@@ -82,6 +83,8 @@ PG.ITEMS = {
   pecha_berry:  { name: 'Pecha Berry',  pocket: 'berries', price: 200, hold: true, berry: { cures: ['poison'] }, desc: PG.t('Hold it: eaten in battle as soon as its holder is poisoned, curing it.') },
   rawst_berry:  { name: 'Rawst Berry',  pocket: 'berries', price: 200, hold: true, berry: { cures: ['burn'] },   desc: PG.t('Hold it: eaten in battle as soon as its holder is burned, healing the burn.') },
   aspear_berry: { name: 'Aspear Berry', pocket: 'berries', price: 200, hold: true, berry: { cures: ['freeze'] }, desc: PG.t('Hold it: eaten in battle as soon as its holder is frozen, thawing it out.') },
+  cheri_berry:  { name: 'Cheri Berry',  pocket: 'berries', price: 200, hold: true, berry: { cures: ['paralysis'] }, desc: PG.t('Hold it: eaten in battle as soon as its holder is paralyzed, curing it.') },
+  chesto_berry: { name: 'Chesto Berry', pocket: 'berries', price: 200, hold: true, berry: { cures: ['sleep'] }, desc: PG.t('Hold it: eaten in battle as soon as its holder falls asleep, waking it up.') },
   lum_berry:    { name: 'Lum Berry',    pocket: 'berries', price: 800, hold: true, berry: { cures: ['poison', 'burn', 'freeze', 'paralysis', 'sleep'] }, desc: PG.t('Hold it: eaten in battle to cure any status problem at once.') },
   // Quả cho ăn: treat.friendship là độ thân thiết tăng khi cho Pokémon của mình ăn (growth-rules.js);
   // treat.catchRate nhân tỉ lệ bắt khi cho Pokémon hoang dã ăn trước lần ném bóng kế tiếp (catch-ui.js), như Razz Berry trong Pokémon GO
@@ -102,14 +105,32 @@ PG.ITEMS = {
   prism_scale:   { name: 'Prism Scale',   pocket: 'items', price: 3000, use: true, evolution: true, desc: PG.t('A mysterious rainbow scale that makes Feebas evolve into Milotic.') },
   peat_block:    { name: 'Peat Block',    pocket: 'items', price: 3000, use: true, evolution: true, desc: PG.t('A block of muddy material that makes Ursaring evolve into Ursaluna.') },
   metal_alloy:   { name: 'Metal Alloy',   pocket: 'items', price: 3000, use: true, evolution: true, desc: PG.t('A peculiar metal that makes Duraludon evolve into Archaludon.') },
+  // Vật phẩm cầm tăng 20% sức chiêu một hệ như bản gốc (battle-engine.js, hit). Hệ Thép không có vì Metal Coat ở game này là vật phẩm tiến hoá
+  silk_scarf:     { name: 'Silk Scarf',     pocket: 'items', price: 2000, hold: true, boostType: 'normal',   desc: PG.t('Hold it: {type}-type moves hit 20% harder.', { type: PG.t('Normal') }) },
+  charcoal:       { name: 'Charcoal',       pocket: 'items', price: 2000, hold: true, boostType: 'fire',     desc: PG.t('Hold it: {type}-type moves hit 20% harder.', { type: PG.t('Fire') }) },
+  mystic_water:   { name: 'Mystic Water',   pocket: 'items', price: 2000, hold: true, boostType: 'water',    desc: PG.t('Hold it: {type}-type moves hit 20% harder.', { type: PG.t('Water') }) },
+  miracle_seed:   { name: 'Miracle Seed',   pocket: 'items', price: 2000, hold: true, boostType: 'grass',    desc: PG.t('Hold it: {type}-type moves hit 20% harder.', { type: PG.t('Grass') }) },
+  magnet:         { name: 'Magnet',         pocket: 'items', price: 2000, hold: true, boostType: 'electric', desc: PG.t('Hold it: {type}-type moves hit 20% harder.', { type: PG.t('Electric') }) },
+  never_melt_ice: { name: 'Never-Melt Ice', pocket: 'items', price: 2000, hold: true, boostType: 'ice',      desc: PG.t('Hold it: {type}-type moves hit 20% harder.', { type: PG.t('Ice') }) },
+  black_belt:     { name: 'Black Belt',     pocket: 'items', price: 2000, hold: true, boostType: 'fighting', desc: PG.t('Hold it: {type}-type moves hit 20% harder.', { type: PG.t('Fighting') }) },
+  poison_barb:    { name: 'Poison Barb',    pocket: 'items', price: 2000, hold: true, boostType: 'poison',   desc: PG.t('Hold it: {type}-type moves hit 20% harder.', { type: PG.t('Poison') }) },
+  soft_sand:      { name: 'Soft Sand',      pocket: 'items', price: 2000, hold: true, boostType: 'ground',   desc: PG.t('Hold it: {type}-type moves hit 20% harder.', { type: PG.t('Ground') }) },
+  sharp_beak:     { name: 'Sharp Beak',     pocket: 'items', price: 2000, hold: true, boostType: 'flying',   desc: PG.t('Hold it: {type}-type moves hit 20% harder.', { type: PG.t('Flying') }) },
+  twisted_spoon:  { name: 'Twisted Spoon',  pocket: 'items', price: 2000, hold: true, boostType: 'psychic',  desc: PG.t('Hold it: {type}-type moves hit 20% harder.', { type: PG.t('Psychic') }) },
+  silver_powder:  { name: 'Silver Powder',  pocket: 'items', price: 2000, hold: true, boostType: 'bug',      desc: PG.t('Hold it: {type}-type moves hit 20% harder.', { type: PG.t('Bug') }) },
+  hard_stone:     { name: 'Hard Stone',     pocket: 'items', price: 2000, hold: true, boostType: 'rock',     desc: PG.t('Hold it: {type}-type moves hit 20% harder.', { type: PG.t('Rock') }) },
+  spell_tag:      { name: 'Spell Tag',      pocket: 'items', price: 2000, hold: true, boostType: 'ghost',    desc: PG.t('Hold it: {type}-type moves hit 20% harder.', { type: PG.t('Ghost') }) },
+  dragon_fang:    { name: 'Dragon Fang',    pocket: 'items', price: 2000, hold: true, boostType: 'dragon',   desc: PG.t('Hold it: {type}-type moves hit 20% harder.', { type: PG.t('Dragon') }) },
+  black_glasses:  { name: 'Black Glasses',  pocket: 'items', price: 2000, hold: true, boostType: 'dark',     desc: PG.t('Hold it: {type}-type moves hit 20% harder.', { type: PG.t('Dark') }) },
+  fairy_feather:  { name: 'Fairy Feather',  pocket: 'items', price: 2000, hold: true, boostType: 'fairy',    desc: PG.t('Hold it: {type}-type moves hit 20% harder.', { type: PG.t('Fairy') }) },
   exp_share:  { name: 'Exp. Share', pocket: 'items', price: 1500, hold: true,
     desc: PG.t('Give it to a Pokémon. It earns full XP from every battle you win, even if it never fought.') },
   bicycle:    { name: 'Bicycle',    pocket: 'key', price: 5000, key: true, desc: PG.t('Ride across the world much faster. Press C or tap 🚲 to get on and off.') },
 };
 
 // Ngăn túi đồ theo thứ tự hiện trong cửa hàng và túi
-// mega: đá Mega, thêm từ mega-forms.js lúc nạp (features/pokemon/pokemon.js)
-PG.POCKETS = { balls: PG.t('Poké Balls'), medicine: PG.t('Medicine'), berries: PG.t('Berries'), items: PG.t('Items'), mega: PG.t('Mega Stones'), key: PG.t('Key Items') };
+// mega: đá Mega, thêm từ mega-forms.js lúc nạp (features/pokemon/pokemon.js); tms: đĩa TM, thêm từ PG.TM_MOVES cũng ở đó
+PG.POCKETS = { balls: PG.t('Poké Balls'), medicine: PG.t('Medicine'), berries: PG.t('Berries'), items: PG.t('Items'), mega: PG.t('Mega Stones'), tms: PG.t('TMs'), key: PG.t('Key Items') };
 
 
 PG.TYPES = {

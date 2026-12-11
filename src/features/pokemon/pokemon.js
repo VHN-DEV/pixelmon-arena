@@ -23,6 +23,15 @@ import {
       desc: PG.t('Give it to {from}: once per battle it can Mega Evolve into {form}.', { from: from.name, form: form.name }) };
   }
 
+  // Đĩa TM: mỗi chiêu trong PG.TM_MOVES (showdown-moves.js) một đĩa, dạy cho loài có chiêu đó trong SPECIES[id].tms; học xong là hết như ở Gen 9.
+  // Giá theo sức chiêu: chiêu trạng thái 1.500, chiêu 90 sức 5.100. icon: dùng chung hình đĩa theo hệ (tools/import-item-icons.mjs)
+  const TM_BASE_PRICE = 1500, TM_PRICE_PER_POWER = 40;
+  for (const move of PG.TM_MOVES) {
+    const m = MOVES[move];
+    ITEMS['tm_' + move] = { name: 'TM ' + m.name, pocket: 'tms', price: TM_BASE_PRICE + TM_PRICE_PER_POWER * m.power, use: true, tm: move, icon: 'tm_' + m.type,
+      desc: PG.t('Teaches {move} to a Pokémon that can learn it. Used up once learned.', { move: m.name }) };
+  }
+
   // species -> the species it evolved from (for inheriting learnsets)
   const PREVO = {};
   for (const [id, s] of Object.entries(SPECIES)) {

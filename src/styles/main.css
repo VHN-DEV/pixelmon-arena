@@ -470,6 +470,10 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
 .shop-info { flex: 1; min-width: 0; }
 .shop-info p { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
 .shop-buy { display: flex; flex-direction: column; gap: 4px; }
+/* chọn hệ cho đĩa TM ở Poké Mart: hệ đang chọn sáng, các hệ khác mờ */
+.tm-types { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.tm-types button { padding: 0; border: 0; background: none; cursor: pointer; opacity: 0.45; }
+.tm-types button.on { opacity: 1; }
 
 .dex-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; }
 .dex-card { position: relative; background: #262c3c; border-radius: 12px; padding: 6px; display: flex; flex-direction: column; align-items: center; text-align: center; isolation: isolate; }

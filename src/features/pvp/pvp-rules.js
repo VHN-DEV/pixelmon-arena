@@ -25,14 +25,15 @@ export function sanitizePlayerName(raw) {
 
 // Một Pokémon trong đội: như Pokémon nhận khi trao đổi (bỏ biệt danh, máu, trạng thái), cộng thêm giới tính, tính cách
 // và đủ IV. Thiếu thì lấy giá trị cố định chứ không tung ngẫu nhiên, để hai máy dựng ra đúng một con.
-// Chiêu chỉ giữ những chiêu loài này học được tới cấp hiện tại (save hay game bị sửa có thể gắn chiêu của loài khác);
+// Chiêu chỉ giữ những chiêu loài này học được tới cấp hiện tại hoặc học được bằng đĩa TM (save hay game bị sửa có thể gắn chiêu của loài khác);
 // không còn chiêu nào thì lấy các chiêu mới nhất của loài như Pokémon mới bắt.
 // tables: { species, moves, items, maxMoves, natures, statKeys, maxIv, partySize, trainerKeys }
 export function sanitizeBattleMon(raw, tables) {
   const mon = sanitizeTradedMon(raw, tables);
   if (!mon) return null;
   const learnable = findLearnableMoves(tables.species, mon.species, mon.level);
-  const knownMoves = mon.moves.filter((id) => learnable.includes(id));
+  const taught = tables.species[mon.species].tms || [];
+  const knownMoves = mon.moves.filter((id) => learnable.includes(id) || taught.includes(id));
   const moves = knownMoves.length ? knownMoves : learnable.slice(-tables.maxMoves);
   if (!moves.length) return null;
   const ivs = {};

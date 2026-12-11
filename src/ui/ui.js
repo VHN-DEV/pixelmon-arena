@@ -96,7 +96,8 @@
   // Chữ G 4 màu theo hướng dẫn thương hiệu của Google cho nút đăng nhập, giữ nguyên màu và tỉ lệ
   const GOOGLE_LOGO = `<svg class="google-logo" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>`;
   function itemIcon(id, size = 'inline') {
-    return `<img class="item-icon ${size}" src="${ITEM_ICON_BASE}${id}.png" alt="">`;
+    // đĩa TM dùng chung hình theo hệ (ITEMS[id].icon)
+    return `<img class="item-icon ${size}" src="${ITEM_ICON_BASE}${(ITEMS[id] && ITEMS[id].icon) || id}.png" alt="">`;
   }
   function menuIcon(name) {
     return `<img class="item-icon inline menu-icon" src="${MENU_ICON_BASE}${name}.png" alt="">`;
@@ -306,9 +307,10 @@
   }
 
   // Món trong túi có dùng/đưa được cho Pokémon này không: món cầm khi tay còn trống (đá Mega chỉ cho đúng loài của nó), đá cho loài tiến hoá bằng nó, thuốc khi còn thiếu máu, Revive khi đã gục,
-  // thuốc chữa khi đang dính đúng trạng thái, Rare Candy và kẹo kinh nghiệm khi chưa cấp 100
+  // thuốc chữa khi đang dính đúng trạng thái, Rare Candy và kẹo kinh nghiệm khi chưa cấp 100, đĩa TM cho loài học được mà chưa biết chiêu đó
   function canUseItemOn(id, mon) {
     const item = ITEMS[id];
+    if (item.tm) return (mon.data.tms || []).includes(item.tm) && !mon.moves.includes(item.tm);
     if (item.mega) return !mon.item && SPECIES[item.mega].megaFrom === mon.species;
     if (item.hold) return !mon.item;
     if (item.healHp) return !mon.fainted && mon.hp < mon.maxHp;
@@ -1156,6 +1158,13 @@
       const s = game.state, item = ITEMS[id];
       if (!s.items[id] || !canUseItemOn(id, mon)) return;
       if (item.hold) { this.giveItem(game, mon, id); return; }
+      if (item.tm) {
+        // đĩa chỉ mất khi Pokémon học được chiêu; bỏ qua chiêu mới thì giữ đĩa
+        this.closeModal();
+        await this.offerMove(mon, item.tm);
+        if (mon.moves.includes(item.tm)) s.items[id]--;
+        return;
+      }
       if (item.evolution) {
         // chọn "Not now" thì giữ lại viên đá
         this.closeModal();
@@ -1288,11 +1297,14 @@
     // ---------- Poke Mart ----------
     openMart(game) {
       const s = game.state;
+      // đĩa TM nhiều nên chỉ hiện đĩa của một hệ (mặc định hệ của con dẫn đầu), chọn hệ bằng hàng nút
+      const tmType = this.martTmType || (s.party[0] ? s.party[0].types[0] : 'normal');
       const box = this.modal(`
         <div class="modal-head"><h2>Poké Mart</h2><button class="btn" data-act="close" aria-label="${PG.t('Close')}">${uiIcon('close')}</button></div>
         <p>${PG.t('Wallet:')} <span class="pill gold">₽ ${s.money.toLocaleString()}</span> <small class="muted">${PG.t('Earn money by winning battles and catching Pokémon.')}</small></p>
         ${Object.entries(PG.POCKETS).map(([pocket, title]) => `<h3>${title}</h3>
-        <div class="shop">${Object.entries(ITEMS).filter(([, it]) => it.pocket === pocket).map(([id, it]) => {
+        ${pocket === 'tms' ? `<div class="tm-types">${Object.keys(TYPES).map(t => `<button class="${t === tmType ? 'on' : ''}" data-act="tm-type" data-type="${t}">${typeBadge(t)}</button>`).join('')}</div>` : ''}
+        <div class="shop">${Object.entries(ITEMS).filter(([, it]) => it.pocket === pocket && (!it.tm || MOVES[it.tm].type === tmType)).map(([id, it]) => {
           const owned = ownedCount(s, id);
           const qtys = it.ball && id !== 'master_ball' ? [1, 5, 10] : [1];
           if (it.key && owned) return `<div class="shop-item"><span class="shop-icon">${itemIcon(id, 'large')}</span>
@@ -1309,6 +1321,9 @@
         const b = ev.target.closest('[data-act]');
         if (!b) return;
         if (b.dataset.act === 'close') { this.closeModal(); this.updateWorldHud(game); return; }
+        // vẽ lại cửa hàng mà giữ chỗ đang cuộn (đĩa TM nằm gần cuối)
+        const reopen = () => { const top = box.scrollTop; this.openMart(game); $('#modal-root .modal').scrollTop = top; };
+        if (b.dataset.act === 'tm-type') { this.martTmType = b.dataset.type; reopen(); return; }
         if (b.dataset.act === 'buy') {
           const id = b.dataset.id, q = +b.dataset.q, cost = ITEMS[id].price * q;
           if (s.money < cost) return;
@@ -1319,7 +1334,7 @@
           this.toast(PG.t('Bought {item}!', { item: `${q > 1 ? q + '× ' : ''}${ITEMS[id].name}` }));
           if (ITEMS[id].key && id === 'bicycle') this.toast(PG.t('Press C (or tap the Bicycle at the top) outside to ride it.'));
           game.save();
-          this.openMart(game);
+          reopen();
         }
       };
     },

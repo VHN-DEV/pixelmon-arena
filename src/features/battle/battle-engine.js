@@ -83,6 +83,7 @@
   const randomSleepTime = (rng) => SLEEP_MIN_SECONDS + rng() * (SLEEP_MAX_SECONDS - SLEEP_MIN_SECONDS);
   const randomConfuseTime = (rng) => CONFUSE_MIN_SECONDS + rng() * (CONFUSE_MAX_SECONDS - CONFUSE_MIN_SECONDS);
   const CRIT_CHANCE = 1 / 20, CRIT_MULT = 1.5;   // chí mạng (pbranked): 1 trong 20 đòn, mạnh gấp rưỡi
+  const TYPE_ITEM_BOOST = 1.2;   // vật phẩm cầm tăng sức một hệ (Charcoal, Mystic Water...): +20% như bản gốc
   // Chống kéo dài trận (pbranked): mỗi con hồi máu 2 lần mỗi trận, tăng chỉ số 2 lần mỗi lần ra sân;
   // tự đổi Pokémon cách nhau 10 giây và con vừa ra phải ở sân ít nhất 4 giây
   const HEAL_USES_PER_BATTLE = 2;
@@ -611,6 +612,7 @@
       PG.Audio.sfx('heal');
       if (berry.cures) {
         if (mon.status === 'freeze') this.thaw(f);
+        else if (mon.status === 'sleep') this.wakeUp(f);
         else mon.status = null;
         return;
       }
@@ -806,6 +808,8 @@
       scale *= this.suddenDeath;   // phần tư cuối của trận có giới hạn giờ: đòn mạnh dần
       const crit = this.rng() < CRIT_CHANCE * (mv.critRatio || 1);
       if (crit) scale *= CRIT_MULT;
+      const held = attacker.mon.item && PG.ITEMS[attacker.mon.item];
+      if (held && held.boostType === mv.type) scale *= TYPE_ITEM_BOOST;
       const eff = PG.effectiveness(mv.type, target.mon.types);
       const stab = attacker.mon.types.includes(mv.type) ? 1.5 : 1;
       const L = attacker.mon.level;

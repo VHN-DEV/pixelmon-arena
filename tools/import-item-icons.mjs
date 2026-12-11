@@ -32,11 +32,20 @@ const SHEET_ICONS = {
   thunder_stone: 492,
   // vật phẩm tiến hoá (src/data/pokemon/evolution-data.js)
   metal_coat: 286, protector: 367, electirizer: 119, razor_claw: 382, prism_scale: 365, metal_alloy: 761,
+  cheri_berry: 63, chesto_berry: 65,
+  // vật phẩm cầm tăng sức chiêu một hệ
+  silk_scarf: 444, charcoal: 61, mystic_water: 300, miracle_seed: 292, magnet: 273, never_melt_ice: 305, black_belt: 32,
+  poison_barb: 343, soft_sand: 456, sharp_beak: 436, twisted_spoon: 520, silver_powder: 447, hard_stone: 187, spell_tag: 461,
+  dragon_fang: 106, black_glasses: 35, fairy_feather: 754,
 };
 // id vật phẩm trong game -> tên file PokeAPI
 const POKEAPI_ICONS = {
   potion: 'potion', super_potion: 'super-potion', hyper_potion: 'hyper-potion', max_potion: 'max-potion', revive: 'revive',
-  antidote: 'antidote', burn_heal: 'burn-heal', full_heal: 'full-heal',
+  antidote: 'antidote', burn_heal: 'burn-heal', paralyze_heal: 'paralyze-heal', full_heal: 'full-heal',
+  // đĩa TM: một hình cho mỗi hệ, mọi đĩa cùng hệ dùng chung (ITEMS[id].icon)
+  tm_normal: 'tm-normal', tm_fire: 'tm-fire', tm_water: 'tm-water', tm_grass: 'tm-grass', tm_electric: 'tm-electric', tm_ice: 'tm-ice',
+  tm_fighting: 'tm-fighting', tm_poison: 'tm-poison', tm_ground: 'tm-ground', tm_flying: 'tm-flying', tm_psychic: 'tm-psychic', tm_bug: 'tm-bug',
+  tm_rock: 'tm-rock', tm_ghost: 'tm-ghost', tm_dragon: 'tm-dragon', tm_dark: 'tm-dark', tm_steel: 'tm-steel', tm_fairy: 'tm-fairy',
   rare_candy: 'rare-candy', exp_share: 'exp-share', bicycle: 'bicycle',
   // quả cho ăn: tăng độ thân thiết, giúp bắt Pokémon hoang dã (treat trong game-data.js)
   nanab_berry: 'nanab-berry', razz_berry: 'razz-berry', golden_razz_berry: 'golden-razz-berry',
