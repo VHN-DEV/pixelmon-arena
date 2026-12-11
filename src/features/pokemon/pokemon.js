@@ -29,7 +29,7 @@ import {
     }
     FIRST_MEGA[form.megaFrom] = FIRST_MEGA[form.megaFrom] || id;
     ITEMS[form.stone] = { name: form.stoneName, pocket: 'mega', price: MEGA_STONE_PRICE, hold: true, mega: id,
-      desc: PG.t('Give it to {from}: once per battle it can Mega Evolve into {form}.', { from: from.name, form: form.name }) };
+      desc: PG.t('Give it to {from} to Mega Evolve it into {form}: once in a battle, or any time from its details page.', { from: from.name, form: form.name }) };
   }
 
   // Đĩa TM: mỗi chiêu trong PG.TM_MOVES (showdown-moves.js) một đĩa, dạy cho loài có chiêu đó trong SPECIES[id].tms; học xong là hết như ở Gen 9.

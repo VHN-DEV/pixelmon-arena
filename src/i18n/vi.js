@@ -668,7 +668,7 @@ export default {
   'Dark': 'Bóng tối',
   'Steel': 'Thép',
   'Fairy': 'Tiên',
-  'Give it to {from}: once per battle it can Mega Evolve into {form}.': 'Cho {from} cầm: mỗi trận có thể tiến hóa Mega một lần thành {form}.',
+  'Give it to {from} to Mega Evolve it into {form}: once in a battle, or any time from its details page.': 'Cho {from} cầm để tiến hóa Mega thành {form}: một lần trong trận, hoặc bất cứ lúc nào ở trang chi tiết.',
   'Give it to {from}: it returns to its primal form, {form}, as soon as it enters battle.': 'Cho {from} cầm: vừa ra trận là trở về dạng nguyên thủy, {form}.',
   'Hardy': 'Cứng cỏi',
   'Lonely': 'Cô đơn',
@@ -788,7 +788,7 @@ export default {
   // Nút trong trận đấu
   'Battle time': 'Thời gian trận đấu',
   'Mega Evolve': 'Tiến hóa Mega',
-  'Mega Evolve (X): once per battle, when your Pokémon holds its Mega Stone': 'Tiến hóa Mega (X): một lần mỗi trận, khi Pokémon của bạn cầm Mega Stone',
+  'Mega Evolve (X): once per battle, when your Pokémon holds its Mega Stone or has full friendship': 'Tiến hóa Mega (X): một lần mỗi trận, khi Pokémon của bạn cầm Mega Stone hoặc thân thiết tối đa',
   'Throw a ball, hold to change ball type': 'Ném bóng, giữ để đổi loại bóng',
   'Throw a ball (Q). Hold to change ball type (B)': 'Ném bóng (Q). Giữ để đổi loại bóng (B)',
   'Give up (R)': 'Đầu hàng (R)',

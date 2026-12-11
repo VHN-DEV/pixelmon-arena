@@ -1556,7 +1556,7 @@
           <div class="bh-row">
             <div class="bh-bench" id="bh-bench"></div>
             <div class="bh-utils">
-              <button class="btn act mega-btn hidden" data-a="mega" aria-label="${PG.t('Mega Evolve')}" title="${PG.t('Mega Evolve (X): once per battle, when your Pokémon holds its Mega Stone')}"><span class="mega-ico"></span><span class="bh-label">Mega</span> <kbd>X</kbd></button>
+              <button class="btn act mega-btn hidden" data-a="mega" aria-label="${PG.t('Mega Evolve')}" title="${PG.t('Mega Evolve (X): once per battle, when your Pokémon holds its Mega Stone or has full friendship')}"><span class="mega-ico"></span><span class="bh-label">Mega</span> <kbd>X</kbd></button>
               ${battle.pvp ? `<button class="btn act" data-a="run" aria-label="${PG.t('Give up')}" title="${PG.t('Give up (R)')}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><path d="M4 22v-7"/></svg> <span class="bh-label">${PG.t('Give up')}</span> <kbd>R</kbd></button>` : ''}
               <button class="btn act bond-btn" data-a="bond" aria-label="${PG.t('Bond')}" title="${PG.t('Bond (G): fight as one and steer your Pokémon yourself. Off: it moves on its own and waits for your orders')}">◈ <span class="bond-label bh-label">${PG.t('Bond')}</span> <kbd>G</kbd></button>
             </div>
