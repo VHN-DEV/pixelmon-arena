@@ -9,11 +9,12 @@ import { readPng, writePng } from './png.mjs';
 // Loài pbranked không có (SHOWDOWN_SPECIES) cũng lấy sheet SpriteCollab cùng commit đó.
 const SPRITE_OVERRIDES = {
   gyarados: 'tools/sprite-overrides/gyarados', kyogre: 'tools/sprite-overrides/kyogre', groudon: 'tools/sprite-overrides/groudon',
+  charmander: 'tools/sprite-overrides/charmander',
 };
 
 // Loài pbranked không có: import-pbranked.mjs lấy chỉ số, hệ, chiêu từ dữ liệu Showdown (tên như Pokédex Showdown -> số dex),
 // sheet sprite ở tools/sprite-overrides/<id> như trên
-export const SHOWDOWN_SPECIES = { Kyogre: 382, Groudon: 383 };
+export const SHOWDOWN_SPECIES = { Kyogre: 382, Groudon: 383, Charmander: 4 };
 
 // Thư mục sheet sprite thường của một loài (dex: thư mục của nó trong pbranked)
 export function speciesSpriteDir(root, id, dex) {

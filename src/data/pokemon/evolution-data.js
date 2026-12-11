@@ -274,6 +274,7 @@ PG.EVOLUTION_STAGES = {
   hydrapple: 3,
   kyogre: 0,
   groudon: 0,
+  charmander: 1,
 };
 
 PG.EVOLUTION_RULES = {
@@ -296,4 +297,5 @@ PG.EVOLUTION_RULES = {
   feebas: {"item":"prism_scale"},
   bisharp: {"level":55},
   duraludon: {"item":"metal_alloy"},
+  charmander: {"level":30},
 };

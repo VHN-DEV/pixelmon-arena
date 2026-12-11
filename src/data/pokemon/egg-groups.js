@@ -272,4 +272,5 @@ PG.EGG_GROUPS = {
   hydrapple: ["grass","dragon"],
   kyogre: ["undiscovered"],
   groudon: ["undiscovered"],
+  charmander: ["monster","dragon"],
 };

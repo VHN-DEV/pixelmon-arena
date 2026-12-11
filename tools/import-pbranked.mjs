@@ -27,7 +27,7 @@ const LEGEND_SPAWN = { kyogre: { habitat: ['ocean'], minLv: 50 }, groudon: { hab
 // pbranked has no evolution data: lines where both ends are in the roster (by id).
 // [into, level] tiến hoá khi lên cấp; [into, 'item_id'] chỉ tiến hoá bằng vật phẩm đó (như trong phim: Pikachu cần Thunder Stone).
 const EVOLVES = {
-  bulbasaur: ['venusaur', 32], squirtle: ['blastoise', 36], pikachu: ['raichu', 'thunder_stone'], machoke: ['machamp', 40],
+  bulbasaur: ['venusaur', 32], charmander: ['charizard', 36], squirtle: ['blastoise', 36], pikachu: ['raichu', 'thunder_stone'], machoke: ['machamp', 40],
   graveler: ['golem', 36], magneton: ['magnezone', 40], onix: ['steelix', 40], rhydon: ['rhyperior', 48],
   scyther: ['scizor', 40], electabuzz: ['electivire', 45], magikarp: ['gyarados', 20], dragonair: ['dragonite', 55],
   sneasel: ['weavile', 40], ursaring: ['ursaluna', 45], piloswine: ['mamoswine', 40], lairon: ['aggron', 42],
@@ -45,7 +45,7 @@ const HABITAT = {
 // Meowstic để nửa nửa: Showdown tách Meowstic cái thành một dạng riêng, game này dùng ngoại hình cái (import-sprite-variants.mjs).
 const FEMALE_RATIO = {
   0: ['nidoking', 'tauros', 'hitmontop', 'gallade', 'braviary', 'grimmsnarl'],
-  0.125: ['bulbasaur', 'venusaur', 'charizard', 'squirtle', 'blastoise', 'jolteon', 'omastar', 'aerodactyl', 'snorlax', 'meganium',
+  0.125: ['bulbasaur', 'venusaur', 'charmander', 'charizard', 'squirtle', 'blastoise', 'jolteon', 'omastar', 'aerodactyl', 'snorlax', 'meganium',
     'typhlosion', 'typhlosion_hisui', 'feraligatr', 'espeon', 'umbreon', 'sceptile', 'blaziken', 'swampert', 'cradily', 'armaldo',
     'relicanth', 'torterra', 'infernape', 'empoleon', 'lucario', 'togekiss', 'serperior', 'samurott', 'samurott_hisui', 'simipour',
     'carracosta', 'archeops', 'zoroark', 'chesnaught', 'delphox', 'greninja', 'tyrantrum', 'aurorus', 'sylveon', 'decidueye',
