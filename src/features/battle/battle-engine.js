@@ -51,14 +51,15 @@
   // Trạng thái như trong phim: chiêu có status { kind, chance } gây ra khi trúng (tỉ lệ của bản gốc), vùng độc/lửa trên sàn cũng có thể gây.
   // Trận diễn ra liên tục nên "mỗi lượt" của bản gốc đổi thành mỗi STATUS_TICK_SECONDS giây; độc mất máu gấp đôi bỏng như bản gốc.
   const STATUS_TICK_SECONDS = 2;
+  // Dính / hết trạng thái chỉ hiện chữ nổi trên sân và chấm trạng thái trên thẻ, không bật hộp thông báo
   const STATUS_LOOK = {
-    poison: { label: PG.t('PSN'), message: (name) => PG.t('{name} was poisoned!', { name }), color: '#a040c0', tickRatio: 1 / 16, icon: '☠', fx: 'poison', sfx: 'poison' },
-    burn: { label: PG.t('BRN'), message: (name) => PG.t('{name} was burned!', { name }), color: '#e0562a', tickRatio: 1 / 32, icon: '🔥', fx: 'fire', sfx: 'burn' },
-    freeze: { label: PG.t('FRZ'), message: (name) => PG.t('{name} was frozen solid!', { name }), color: '#3aa8e0', fx: 'freeze' },
-    paralysis: { label: PG.t('PAR'), message: (name) => PG.t('{name} is paralyzed! It may be unable to move!', { name }), color: '#e8c020', fx: 'electric' },
-    sleep: { label: PG.t('SLP'), message: (name) => PG.t('{name} fell asleep!', { name }), color: '#8a90b0' },
+    poison: { label: PG.t('PSN'), color: '#a040c0', tickRatio: 1 / 16, icon: '☠', fx: 'poison', sfx: 'poison' },
+    burn: { label: PG.t('BRN'), color: '#e0562a', tickRatio: 1 / 32, icon: '🔥', fx: 'fire', sfx: 'burn' },
+    freeze: { label: PG.t('FRZ'), color: '#3aa8e0', fx: 'freeze' },
+    paralysis: { label: PG.t('PAR'), color: '#e8c020', fx: 'electric' },
+    sleep: { label: PG.t('SLP'), color: '#8a90b0' },
     // lú lẫn không phải trạng thái chính (không ghi vào mon.status): đi cùng độc / bỏng… được, mất khi về bóng
-    confusion: { label: PG.t('CNF'), message: (name) => PG.t('{name} became confused!', { name }), color: '#d070c0' },
+    confusion: { label: PG.t('CNF'), color: '#d070c0' },
   };
   // hệ Điện không bị tê liệt như bản gốc (từ Gen 6)
   const STATUS_IMMUNE_TYPES = { poison: ['poison', 'steel'], burn: ['fire'], freeze: ['ice'], paralysis: ['electric'], sleep: [], confusion: [] };
@@ -565,13 +566,11 @@
       const look = STATUS_LOOK[kind];
       if (look.fx) this.fx.statusFx(f.x, f.y + 10, look.fx);
       this.floatText(f.x, f.y - 60, look.label, look.color, 'big');
-      this.log(look.message(mon.name));
     }
 
     wakeUp(f) {
       f.mon.status = null;
       f.sleepT = 0; f.stagger = 0;
-      this.log(PG.t('{name} woke up!', { name: f.mon.name }));
     }
 
     thaw(f) {
@@ -579,7 +578,6 @@
       f.frozenT = 0; f.stagger = 0;
       f.freezeImmuneT = FREEZE_IMMUNE_SECONDS;
       this.fx.statusFx(f.x, f.y + 10, 'freeze');
-      this.log(PG.t('{name} thawed out!', { name: f.mon.name }));
     }
 
     // Mỗi khung: trúng độc/bỏng mất máu theo nhịp; đóng băng thì đứng im (dùng stagger: không đi, không đánh) tới khi tan
@@ -589,7 +587,6 @@
       if (f.mon.fainted || f.summon || this.state !== 'fight') return;
       if (f.confusedT > 0) {
         f.confusedT -= dt;
-        if (f.confusedT <= 0) this.log(PG.t('{name} snapped out of its confusion!', { name: f.mon.name }));
       }
       const kind = f.mon.status;
       if (!kind) return;
