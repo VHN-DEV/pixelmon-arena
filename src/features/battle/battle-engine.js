@@ -160,6 +160,15 @@
 
   // Which of two clashing attacks wins: 'a', 'b', or null (they cancel out).
   // Type matchup decides first (Water beats Fire); otherwise a clearly stronger attack (1.5x) wins.
+  // Chiêu chỉ gây trạng thái (Thunder Wave, Spore) có ăn vào con này không: miễn nhiễm theo hệ như chiêu đánh (Thunder Wave với hệ Đất),
+  // bột phấn không ăn hệ Cỏ, hệ miễn trạng thái đó, hay đã dính sẵn (mỗi lúc một trạng thái chính; lú lẫn tính riêng)
+  function statusWouldLand(mv, target) {
+    const types = target.mon.types, kind = mv.status.kind;
+    if (PG.effectiveness(mv.type, types) === 0 || (mv.powder && types.includes('grass'))) return false;
+    if (STATUS_IMMUNE_TYPES[kind].some(type => types.includes(type))) return false;
+    return kind === 'confusion' ? !(target.confusedT > 0) : !target.mon.status;
+  }
+
   function clashWinner(ma, scaleA, mb, scaleB) {
     const ea = PG.effectiveness(ma.type, [mb.type]), eb = PG.effectiveness(mb.type, [ma.type]);
     if (ea > eb) return 'a';
@@ -751,15 +760,16 @@
           this.strikes.push(s);
           break;
         }
-        case 'buff': {
-          f.buffUses++;
-          f.stages[mv.stat] = Math.max(-4, Math.min(4, f.stages[mv.stat] + mv.stages));
-          this.floatText(f.x, f.y - 30, `${mv.stat.toUpperCase()} ↑`, '#7fdc7f');
-          break;
-        }
+        case 'buff':
         case 'debuff': {
-          target.stages[mv.stat] = Math.max(-4, Math.min(4, target.stages[mv.stat] + mv.stages));
-          this.floatText(target.x, target.y - 30, `${mv.stat.toUpperCase()} ↓`, '#ff8080');
+          // đổi một hay nhiều chỉ số cùng lúc (Dragon Dance: Attack và Speed; Shell Smash tăng ba, giảm hai), mỗi chỉ số trong ±4 bậc
+          const who = mv.kind === 'buff' ? f : target;
+          if (mv.kind === 'buff') f.buffUses++;
+          const label = Object.entries(mv.boosts).map(([stat, stages]) => {
+            who.stages[stat] = Math.max(-4, Math.min(4, who.stages[stat] + stages));
+            return `${stat.toUpperCase()} ${stages > 0 ? '↑' : '↓'}`;
+          }).join(' ');
+          this.floatText(who.x, who.y - 30, label, mv.kind === 'buff' ? '#7fdc7f' : '#ff8080');
           break;
         }
         case 'heal': {
@@ -780,6 +790,12 @@
       if (target.mon.fainted || target.summon) return;
       // dodge roll: invulnerable
       if (target.roll) { this.floatText(target.x, target.y - 60, PG.t('Dodged!'), '#bfe6ff'); return; }
+      // chiêu chỉ gây trạng thái: không gây sát thương
+      if (!mv.power) {
+        if (statusWouldLand(mv, target)) this.inflictStatus(target, mv.status.kind);
+        else this.floatText(target.x, target.y - 70, PG.t('No effect...'), '#aaa');
+        return;
+      }
       const contact = isContact(mv);
       if (contact && attacker.mon.status === 'burn') scale *= BURN_CONTACT_POWER;
       // combos: hits landed in quick succession build a damage bonus (up to +40%)
@@ -788,7 +804,7 @@
       target.combo = 0; target.comboT = 0;
       scale *= 1 + Math.min(0.4, 0.06 * (attacker.combo - 1));
       scale *= this.suddenDeath;   // phần tư cuối của trận có giới hạn giờ: đòn mạnh dần
-      const crit = this.rng() < CRIT_CHANCE;
+      const crit = this.rng() < CRIT_CHANCE * (mv.critRatio || 1);
       if (crit) scale *= CRIT_MULT;
       const eff = PG.effectiveness(mv.type, target.mon.types);
       const stab = attacker.mon.types.includes(mv.type) ? 1.5 : 1;
@@ -1801,8 +1817,9 @@
         const m = MOVES[id];
         let score;
         if (m.kind === 'heal') score = e.mon.hp < e.mon.maxHp * 0.45 ? 120 : 0;
-        else if (m.kind === 'buff') score = e.stages[m.stat] < 2 && dist > 200 ? 35 : 5;
-        else if (m.kind === 'debuff') score = p.stages[m.stat] > -2 ? 25 : 3;
+        else if (m.kind === 'buff') score = Object.entries(m.boosts).some(([stat, n]) => n > 0 && e.stages[stat] < 2) && dist > 200 ? 35 : 5;
+        else if (m.kind === 'debuff') score = Object.keys(m.boosts).some(stat => p.stages[stat] > -2) ? 25 : 3;
+        else if (!m.power) score = statusWouldLand(m, p) ? 30 : 2;
         else if (m.kind === 'none') score = 1;
         else {
           const eff = PG.effectiveness(m.type, p.mon.types);

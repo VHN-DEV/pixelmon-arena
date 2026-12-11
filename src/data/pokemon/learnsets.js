@@ -1,10 +1,10 @@
-// More classic Gen 1-2 moves. Species learnsets are generated into roster.js (tools/import-pbranked.mjs).
+// More classic Gen 1-2 moves. Mọi chiêu khác và bảng học chiêu theo cấp nằm ở showdown-moves.js (tools/import-showdown-moves.mjs).
 (function () {
   const { MOVES } = PG;
 
   Object.assign(MOVES, {
     slam:          { name: 'Slam',          type: 'normal',   power: 80,  kind: 'melee', range: 110 },
-    slash:         { name: 'Slash',         type: 'normal',   power: 70,  kind: 'melee' },
+    slash:         { name: 'Slash',         type: 'normal',   power: 70,  kind: 'melee', critRatio: 2 },
     take_down:     { name: 'Take Down',     type: 'normal',   power: 90,  kind: 'dash', dashSpeed: 650, recoil: 0.25 },
     double_edge:   { name: 'Double-Edge',   type: 'normal',   power: 120, kind: 'dash', dashSpeed: 700, recoil: 0.33 },
     thief:         { name: 'Thief',         type: 'dark',     power: 60,  kind: 'melee' },
@@ -16,7 +16,7 @@
     thunder_punch: { name: 'Thunder Punch', type: 'electric', power: 75,  kind: 'melee', status: { kind: 'paralysis', chance: 0.1 } },
     flame_wheel:   { name: 'Flame Wheel',   type: 'fire',     power: 60,  kind: 'dash', dashSpeed: 800, status: { kind: 'burn', chance: 0.1 } },
     waterfall:     { name: 'Waterfall',     type: 'water',    power: 80,  kind: 'dash', dashSpeed: 750 },
-    crabhammer:    { name: 'Crabhammer',    type: 'water',    power: 100, kind: 'melee', recharge: 1.2 },
+    crabhammer:    { name: 'Crabhammer',    type: 'water',    power: 100, kind: 'melee', recharge: 1.2, critRatio: 2 },
     absorb:        { name: 'Absorb',        type: 'grass',    power: 30,  kind: 'projectile', speed: 420, size: 8, drain: 0.5 },
     blizzard:      { name: 'Blizzard',      type: 'ice',      power: 110, kind: 'area', radius: 150, recharge: 1.5, status: { kind: 'freeze', chance: 0.1 } },
     sludge:        { name: 'Sludge',        type: 'poison',   power: 65,  kind: 'projectile', speed: 440, size: 12, hazard: { kind: 'poison', dur: 1.5, r: 35, pct: 0.02 }, status: { kind: 'poison', chance: 0.3 } },

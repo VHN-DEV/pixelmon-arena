@@ -1287,7 +1287,7 @@
     },
 
     buffFx(f, mv) {
-      const c = getBodyCenter(f), p = getFeetPoint(f), rgb = STAT_RGB[mv.stat] || [127, 220, 127], st = typeRamp(rgb);
+      const c = getBodyCenter(f), p = getFeetPoint(f), rgb = STAT_RGB[Object.keys(mv.boosts)[0]] || [127, 220, 127], st = typeRamp(rgb);
       this.add({ x: p.x, y: p.y, life: 22, size: 6, size1: 26, stops: st, shape: 'ring', layer: 'ground', width: 2.5 });
       this.run(18, (i) => {
         if (i % 2 === 0) this.add({ x: c.x + random.range(-14, 14), y: p.y - random.range(0, 6), vy: -random.range(1.6, 2.8), drag: 0.02, life: random.int(12, 18), size: 1.8, stops: st, shape: 'streak', stretch: 3, glow: 1.5 });

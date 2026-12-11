@@ -148,8 +148,10 @@
       projectile: m.homing ? PG.t('Fires a shot that homes in on the target.') : PG.t("Fires at the target's position, so it can be dodged."),
       area: PG.t('Bursts all around the user.'),
       strike: PG.t('Marks the ground under the target and lands {seconds}s later, so it can be dodged.', { seconds: m.delay }),
-      buff: PG.t("Raises the user's {stat} by {stages}.", { stat: STAT_NAMES[m.stat], stages: m.stages }),
-      debuff: PG.t("Lowers the target's {stat} by {stages}.", { stat: STAT_NAMES[m.stat], stages: -m.stages }),
+      buff: Object.entries(m.boosts || {}).map(([stat, stages]) => stages > 0
+        ? PG.t("Raises the user's {stat} by {stages}.", { stat: STAT_NAMES[stat], stages })
+        : PG.t("Lowers the user's {stat} by {stages}.", { stat: STAT_NAMES[stat], stages: -stages })).join(' '),
+      debuff: Object.entries(m.boosts || {}).map(([stat, stages]) => PG.t("Lowers the target's {stat} by {stages}.", { stat: STAT_NAMES[stat], stages: -stages })).join(' '),
       heal: PG.t("Restores {percent}% of the user's max HP.", { percent: Math.round(m.amount * 100) }),
       none: PG.t('Does nothing at all.'),
     }[m.kind]];
@@ -162,8 +164,13 @@
         poison: PG.t('{chance}% chance to poison the target.', chance),
         burn: PG.t('{chance}% chance to burn the target.', chance),
         freeze: PG.t('{chance}% chance to freeze the target.', chance),
+        paralysis: PG.t('{chance}% chance to paralyze the target.', chance),
+        sleep: PG.t('{chance}% chance to put the target to sleep.', chance),
+        confusion: PG.t('{chance}% chance to confuse the target.', chance),
       }[m.status.kind]);
     }
+    if (m.powder) lines.push(PG.t('Grass-type Pokémon are immune.'));
+    if (m.critRatio) lines.push(m.critRatio >= 20 ? PG.t('Always lands a critical hit.') : PG.t('High chance of a critical hit.'));
     if (m.hazard) {
       const seconds = { seconds: m.hazard.dur };
       lines.push(m.hazard.kind === 'poison' ? PG.t('Leaves a poison pool on the ground for {seconds}s.', seconds) : PG.t('Leaves a patch of fire on the ground for {seconds}s.', seconds));

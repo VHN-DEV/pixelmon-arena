@@ -22,6 +22,8 @@ import "../data/pokemon/sprite-variants.js";
 import "../data/pokemon/mega-forms.js";
 import "../data/regions/johto.js";
 import "../data/pokemon/learnsets.js";
+// Mọi chiêu còn lại của Showdown và bảng học chiêu theo cấp (ghi đè bảng trong roster.js), nạp sau mọi chiêu chỉnh tay
+import "../data/pokemon/showdown-moves.js";
 import "../data/pokemon/egg-groups.js";
 import "../data/trainers.js";
 import "../data/arenas/pbranked-arena-props.js";

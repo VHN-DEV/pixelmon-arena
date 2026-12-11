@@ -180,13 +180,15 @@ PG.effectiveness = function (moveType, defTypes) {
 //  projectile - fired at the target's current position (dodgeable); count/spread for multi-shot
 //  area       - burst around the user
 //  strike     - telegraphed circle at the target's position, lands after a delay (dodgeable)
-//  buff/debuff- stat stage change on self / target
+//  buff/debuff- stat stage changes on self / target: boosts { atk, def, spAtk, spDef, spd: stages }
 //  heal       - restore a fraction of max HP
 //  none       - does nothing (Splash)
 // drain: fraction of damage dealt returned as HP.
 // hazard: leaves a zone after landing ({ kind: 'poison'|'fire', dur s, r px, pct of max HP per 0.5s tick });
 //   only hurts the other side, and Poison / Fire types are immune to their own kind.
 // status: { kind: 'poison'|'burn'|'freeze'|'paralysis'|'sleep'|'confusion', chance }: trạng thái gây ra khi trúng, tỉ lệ của bản gốc (battle-engine.js, inflictStatus).
+//   Chiêu power 0 có status (Thunder Wave, Spore) là đạn chỉ gây trạng thái. powder: chiêu bột phấn, hệ Cỏ miễn nhiễm.
+// critRatio: tỉ lệ chí mạng nhân lên (Slash: 2; 20 là luôn chí mạng).
 // pp: uses per battle (default from PG.movePP). recoil: fraction of damage dealt taken by the user.
 // special: chiêu Đặc biệt theo loại của bản gốc (Sp. Atk đánh vào Sp. Def); không ghi là chiêu Vật lý (Attack đánh vào Defense).
 // recharge: cooldown multiplier for heavy moves (Hyper Beam must recharge, big instant areas and heals are slow).
@@ -199,8 +201,8 @@ PG.MOVES = {
   body_slam:     { name: 'Body Slam',     type: 'normal',   power: 80,  kind: 'dash', dashSpeed: 650, status: { kind: 'paralysis', chance: 0.3 } },
   swift:         { name: 'Swift',         type: 'normal',   power: 60,  kind: 'projectile', special: true, speed: 420, homing: true, size: 9 },
   hyper_beam:    { name: 'Hyper Beam',    type: 'normal',   power: 120, kind: 'projectile', special: true, speed: 620, size: 16, recharge: 1.6 },
-  growl:         { name: 'Growl',         type: 'normal',   power: 0,   kind: 'debuff', stat: 'atk', stages: -1 },
-  harden:        { name: 'Harden',        type: 'normal',   power: 0,   kind: 'buff', stat: 'def', stages: 1 },
+  growl:         { name: 'Growl',         type: 'normal',   power: 0,   kind: 'debuff', boosts: { atk: -1 } },
+  harden:        { name: 'Harden',        type: 'normal',   power: 0,   kind: 'buff', boosts: { def: 1 } },
   recover:       { name: 'Recover',       type: 'normal',   power: 0,   kind: 'heal', amount: 0.3, recharge: 2, pp: 5 },
   splash:        { name: 'Splash',        type: 'normal',   power: 0,   kind: 'none' },
   // Used automatically once every move is out of PP. Hurts the user too.
@@ -221,7 +223,7 @@ PG.MOVES = {
   hydro_pump:    { name: 'Hydro Pump',    type: 'water',    power: 110, kind: 'projectile', special: true, speed: 380, size: 20 },
 
   vine_whip:     { name: 'Vine Whip',     type: 'grass',    power: 45,  kind: 'melee', range: 120 },
-  razor_leaf:    { name: 'Razor Leaf',    type: 'grass',    power: 55,  kind: 'projectile', speed: 520, size: 7, count: 3, spread: 0.3 },
+  razor_leaf:    { name: 'Razor Leaf',    type: 'grass',    power: 55,  kind: 'projectile', speed: 520, size: 7, count: 3, spread: 0.3, critRatio: 2 },
   mega_drain:    { name: 'Mega Drain',    type: 'grass',    power: 45,  kind: 'projectile', special: true, speed: 420, size: 10, drain: 0.5 },
   solar_beam:    { name: 'Solar Beam',    type: 'grass',    power: 120, kind: 'projectile', special: true, speed: 330, size: 22 },
 
@@ -233,16 +235,16 @@ PG.MOVES = {
   ice_beam:      { name: 'Ice Beam',      type: 'ice',      power: 90,  kind: 'projectile', special: true, speed: 560, size: 12, status: { kind: 'freeze', chance: 0.1 } },
   aurora_beam:   { name: 'Aurora Beam',   type: 'ice',      power: 65,  kind: 'projectile', special: true, speed: 500, size: 10 },
 
-  karate_chop:   { name: 'Karate Chop',   type: 'fighting', power: 50,  kind: 'melee' },
+  karate_chop:   { name: 'Karate Chop',   type: 'fighting', power: 50,  kind: 'melee', critRatio: 2 },
   low_kick:      { name: 'Low Kick',      type: 'fighting', power: 65,  kind: 'melee' },
-  cross_chop:    { name: 'Cross Chop',    type: 'fighting', power: 100, kind: 'dash', dashSpeed: 700 },
-  bulk_up:       { name: 'Bulk Up',       type: 'fighting', power: 0,   kind: 'buff', stat: 'atk', stages: 1 },
+  cross_chop:    { name: 'Cross Chop',    type: 'fighting', power: 100, kind: 'dash', dashSpeed: 700, critRatio: 2 },
+  bulk_up:       { name: 'Bulk Up',       type: 'fighting', power: 0,   kind: 'buff', boosts: { atk: 1 } },
 
   poison_sting:  { name: 'Poison Sting',  type: 'poison',   power: 30,  kind: 'projectile', speed: 520, size: 6, status: { kind: 'poison', chance: 0.3 } },
   acid:          { name: 'Acid',          type: 'poison',   power: 45,  kind: 'projectile', special: true, speed: 420, size: 10, count: 2, spread: 0.2, hazard: { kind: 'poison', dur: 2, r: 40, pct: 0.02 } },
   sludge_bomb:   { name: 'Sludge Bomb',   type: 'poison',   power: 90,  kind: 'strike', special: true, radius: 80, delay: 0.8, hazard: { kind: 'poison', dur: 2.5, r: 75, pct: 0.02 }, status: { kind: 'poison', chance: 0.3 } },
 
-  sand_attack:   { name: 'Sand Attack',   type: 'ground',   power: 0,   kind: 'debuff', stat: 'spd', stages: -1 },
+  sand_attack:   { name: 'Sand Attack',   type: 'ground',   power: 0,   kind: 'debuff', boosts: { spd: -1 } },
   mud_slap:      { name: 'Mud-Slap',      type: 'ground',   power: 40,  kind: 'projectile', special: true, speed: 460, size: 10 },
   dig:           { name: 'Dig',           type: 'ground',   power: 80,  kind: 'strike', radius: 65, delay: 1.0 },
   earthquake:    { name: 'Earthquake',    type: 'ground',   power: 90,  kind: 'area', radius: 150, recharge: 1.5 },
@@ -256,14 +258,14 @@ PG.MOVES = {
   psybeam:       { name: 'Psybeam',       type: 'psychic',  power: 65,  kind: 'projectile', special: true, speed: 560, size: 11, status: { kind: 'confusion', chance: 0.1 } },
   psychic:       { name: 'Psychic',       type: 'psychic',  power: 90,  kind: 'strike', special: true, radius: 80, delay: 0.7 },
 
-  string_shot:   { name: 'String Shot',   type: 'bug',      power: 0,   kind: 'debuff', stat: 'spd', stages: -2 },
+  string_shot:   { name: 'String Shot',   type: 'bug',      power: 0,   kind: 'debuff', boosts: { spd: -2 } },
   bug_bite:      { name: 'Bug Bite',      type: 'bug',      power: 60,  kind: 'melee' },
   leech_life:    { name: 'Leech Life',    type: 'bug',      power: 60,  kind: 'melee', drain: 0.5 },
   signal_beam:   { name: 'Signal Beam',   type: 'bug',      power: 75,  kind: 'projectile', special: true, speed: 500, size: 11, status: { kind: 'confusion', chance: 0.1 } },
 
   rock_throw:    { name: 'Rock Throw',    type: 'rock',     power: 50,  kind: 'projectile', speed: 400, size: 13 },
   rock_slide:    { name: 'Rock Slide',    type: 'rock',     power: 75,  kind: 'strike', radius: 90, delay: 0.85 },
-  stone_edge:    { name: 'Stone Edge',    type: 'rock',     power: 100, kind: 'projectile', speed: 520, size: 15, count: 2, spread: 0.15 },
+  stone_edge:    { name: 'Stone Edge',    type: 'rock',     power: 100, kind: 'projectile', speed: 520, size: 15, count: 2, spread: 0.15, critRatio: 2 },
 
   lick:          { name: 'Lick',          type: 'ghost',    power: 30,  kind: 'melee', status: { kind: 'paralysis', chance: 0.3 } },
   night_shade:   { name: 'Night Shade',   type: 'ghost',    power: 60,  kind: 'strike', special: true, radius: 70, delay: 0.6 },

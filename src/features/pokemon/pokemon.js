@@ -38,6 +38,15 @@ import {
     return out;
   }
 
+  // Chiêu của Pokémon mới gặp: các chiêu học gần nhất, nhưng giữ ít nhất 2 chiêu gây sát thương (nếu đã học) để không ra trận
+  // chỉ với chiêu trạng thái (bảng chiêu thật thường dồn nhiều chiêu trạng thái ở cấp thấp, như Pikachu có Charm, Growl, Tail Whip...)
+  const MIN_STARTING_ATTACKS = 2;
+  function pickStartingMoves(known) {
+    const attacks = known.filter(id => MOVES[id].power > 0).slice(-MIN_STARTING_ATTACKS);
+    const others = known.filter(id => !attacks.includes(id)).slice(-(CONFIG.MAX_MOVES - attacks.length));
+    return known.filter(id => attacks.includes(id) || others.includes(id));
+  }
+
   function xpForLevel(level) {
     return Math.floor(0.8 * level * level * level);
   }
@@ -138,10 +147,11 @@ import {
         this.moves = opts.moves.slice(0, CONFIG.MAX_MOVES);
       } else {
         const known = [];
-        for (const [lv, m] of fullLearnset(speciesId)) {
+        // theo cấp học, kể cả chiêu của dạng trước tiến hoá: chiêu học gần nhất nằm cuối
+        for (const [lv, m] of fullLearnset(speciesId).sort((a, b) => a[0] - b[0])) {
           if (lv <= level && !known.includes(m)) known.push(m);
         }
-        this.moves = known.slice(-CONFIG.MAX_MOVES);
+        this.moves = pickStartingMoves(known);
       }
       this.recalc();
       this.hp = opts.hp !== undefined ? Math.min(opts.hp, this.maxHp) : this.maxHp;
@@ -263,13 +273,15 @@ import {
     evolve() {
       const into = this.data.evolves.into;
       const hpLost = this.maxHp - this.hp;
+      // chiêu dạng cũ đã mở tới cấp này thì không hỏi lại (bảng chiêu thật của dạng mới lặp lại gần hết, vẫn học lại được ở màn Moves)
+      const unlocked = new Set(fullLearnset(this.species).filter(([lv]) => lv <= this.level).map(([, m]) => m));
       this.species = into;
       this.recalc();
       this.hp = Math.max(1, this.maxHp - hpLost);
       const offers = [];
-      // Offer every move the new form knows by now, including ones missed by postponing evolution.
+      // Offer every new move the new form knows by now, including ones missed by postponing evolution.
       for (const [lv, m] of SPECIES[into].learnset) {
-        if (lv <= this.level && !this.moves.includes(m) && !offers.includes(m)) offers.push(m);
+        if (lv <= this.level && !unlocked.has(m) && !this.moves.includes(m) && !offers.includes(m)) offers.push(m);
       }
       return offers;
     }
