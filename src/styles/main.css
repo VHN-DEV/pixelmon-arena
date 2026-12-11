@@ -1072,6 +1072,15 @@ img[src*="/sprites/pokemon/"] { image-rendering: pixelated; }
   .title-hero { margin-top: 14px; }
   .logo { font-size: 36px; }
   .tc-stats { grid-template-columns: repeat(2, 1fr); }
+  /* thẻ đầu menu: avatar + chỉ số chiếm dòng trên, các nút xuống dòng dưới chia đều (chen chung một dòng thì tràn ra ngoài) */
+  .trainer-card { flex-wrap: wrap; row-gap: 10px; }
+  .tc-stats { flex-basis: 60%; }
+  .trainer-card > .btn { flex: 1 1 0; align-self: stretch; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 6px 4px; font-size: 12px; line-height: 1.2; }
+  /* icon ảnh (sổ, radar) và icon svg (trao đổi) vốn khác cỡ: ép cùng 20px để ba nút cao bằng nhau */
+  .trainer-card > .btn > :first-child { width: 20px; height: 20px; margin: 0; }
+  /* bốn tab chia đều bề ngang hẹp: biểu tượng trên, chữ dưới ở mọi tab (trước đây chỉ vài tab rớt dòng nên lệch nhau) */
+  .tabs button { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 2px; font-size: 12px; }
+  .tabs button > :first-child { width: 20px; height: 20px; margin: 0; }
   .hud-status span { padding: 6px 8px; font-size: 12px; }
   .area-ico { width: 28px; height: 28px; font-size: 16px; }
   .shop-buy { padding-left: 0; }
@@ -1126,6 +1135,9 @@ img[src*="/sprites/pokemon/"] { image-rendering: pixelated; }
 .sound-panel h4 { margin: 0; width: 100%; }
 .sound-panel label { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
 .sound-panel input[type=range] { accent-color: var(--accent); width: 140px; }
+/* một dòng tuỳ chọn: tên + mô tả nhỏ bên trái, công tắc tcard bên phải */
+.opt-label { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 14px; font-weight: 700; }
+.opt-label small { font-size: 11px; font-weight: 400; color: var(--muted); }
 .region-tag { position: absolute; top: 6px; right: 8px; z-index: 1; font-size: 10px; font-weight: 800; padding: 1px 7px; border-radius: 999px; background: #3d7be0; color: #fff; }
 
 /* ---------- arena-fighter controls ---------- */

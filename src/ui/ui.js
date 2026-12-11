@@ -868,8 +868,9 @@
           </div>
           <div class="sound-panel">
             <h4>${uiIcon('swords')} ${PG.t('Battle screen')}</h4>
-            <button class="btn sm" data-act="calm-camera">${PG.calmCamera() ? PG.t('Calm camera: on') : PG.t('Calm camera: off')}</button>
-            <p class="muted small">${PG.t('Calm camera turns off screen shake and zoom in battles.')}</p>
+            <span class="opt-label">${PG.t('Calm camera')}<small>${PG.t('No screen shake or zoom in battles')}</small></span>
+            <div class="tcard-toggle" role="group" aria-label="${PG.t('Calm camera')}">${[[false, PG.t('Off')], [true, PG.t('On')]].map(([on, label]) =>
+              `<button class="${PG.calmCamera() === on ? 'on' : ''}" data-act="calm-camera" data-on="${on}" aria-pressed="${PG.calmCamera() === on}">${label}</button>`).join('')}</div>
           </div>
           ${this.offlinePanel()}
           <div class="help">${this.controlsHelp()}</div>
@@ -886,7 +887,7 @@
           case 'close': this.closeModal(); return;
           case 'tab': this.menuTab = b.dataset.tab; this.openMenu(game); return;
           case 'mute': PG.Audio.toggleMute(); this.openMenu(game); return;
-          case 'calm-camera': PG.setCalmCamera(!PG.calmCamera()); this.openMenu(game); return;
+          case 'calm-camera': PG.setCalmCamera(b.dataset.on === 'true'); this.openMenu(game); return;
           case 'language':
             if (b.dataset.lang === PG.lang) return;
             game.save();

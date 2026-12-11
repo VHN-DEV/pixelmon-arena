@@ -1039,9 +1039,10 @@ export default {
   "It's a draw!": 'Hoà rồi!',
   'A draw with {rival}!': 'Hoà với {rival}!',
   'Battle screen': 'Màn chiến đấu',
-  'Calm camera: on': 'Camera êm: đang bật',
-  'Calm camera: off': 'Camera êm: đang tắt',
-  'Calm camera turns off screen shake and zoom in battles.': 'Camera êm tắt rung màn hình và phóng to khi đấu.',
+  'Calm camera': 'Camera êm',
+  'No screen shake or zoom in battles': 'Không rung màn hình, không phóng to khi đấu',
+  'On': 'Bật',
+  'Off': 'Tắt',
 
   // Đấu hạng
   'rank points': 'điểm hạng',
