@@ -1,0 +1,53 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { pairQueuedPlayers, decideMatchOutcome, findDeadlineAfterReport, BOT_AFTER_MS, MIN_BOT_MATCH_MS, REPORT_GRACE_MS } from './ranked-referee.js';
+
+const NOW = 1_000_000;
+const player = (uid, points, waitedMs) => ({ uid, points, queuedAt: NOW - waitedMs });
+
+test('pairs the closest players first and leaves far-apart ones waiting', () => {
+  const a = player('a', 1000, 5000), b = player('b', 1400, 4000), c = player('c', 1050, 1000), d = player('d', 1350, 0);
+  const { pairs, bots } = pairQueuedPlayers([d, c, b, a], NOW);
+  assert.deepEqual(pairs.map(([host, guest]) => host.uid + guest.uid), ['ac', 'bd']);
+  assert.equal(bots.length, 0);
+  // vừa vào hàng chờ thì 400 điểm là quá xa
+  assert.deepEqual(pairQueuedPlayers([player('x', 1000, 0), player('y', 1400, 0)], NOW).pairs, []);
+});
+
+test('widens the allowed gap the longer someone waits', () => {
+  const { pairs } = pairQueuedPlayers([player('x', 1000, 25_000), player('y', 1300, 0)], NOW);
+  assert.equal(pairs.length, 1);
+});
+
+test('gives a bot after the wait limit, never pairs an account with itself', () => {
+  const { pairs, bots } = pairQueuedPlayers([player('a', 1000, BOT_AFTER_MS), player('a', 1000, 1000)], NOW);
+  assert.equal(pairs.length, 0);
+  assert.deepEqual(bots.map((entry) => entry.queuedAt), [NOW - BOT_AFTER_MS]);
+});
+
+const humanMatch = (hostReport, guestReport, deadline = NOW + 1) => ({ isBot: false, hostReport, guestReport, deadline });
+
+test('settles a human match when both devices agree, voids it when they disagree', () => {
+  assert.equal(decideMatchOutcome(humanMatch(true, false), NOW), 'host');
+  assert.equal(decideMatchOutcome(humanMatch(false, true), NOW), 'guest');
+  assert.equal(decideMatchOutcome(humanMatch(true, true), NOW), 'void');
+  assert.equal(decideMatchOutcome(humanMatch(false, false), NOW), 'void');
+});
+
+test('waits for the second report, then trusts the one that came', () => {
+  assert.equal(decideMatchOutcome(humanMatch(true, null), NOW), null);
+  assert.equal(decideMatchOutcome(humanMatch(true, null, NOW), NOW), 'host');
+  assert.equal(decideMatchOutcome(humanMatch(null, false, NOW), NOW), 'host');
+  assert.equal(decideMatchOutcome(humanMatch(null, null, NOW), NOW), 'void');
+  assert.equal(findDeadlineAfterReport({ isBot: false, createdAt: NOW, deadline: NOW + 999_999 }, NOW), NOW + REPORT_GRACE_MS);
+});
+
+test('a bot win counts only after the minimum length, a missing bot report is a loss', () => {
+  const created = NOW - 1000;
+  const reported = { isBot: true, hostReport: true, guestReport: null, createdAt: created };
+  reported.deadline = findDeadlineAfterReport({ ...reported, deadline: created + 999_999 }, NOW);
+  assert.equal(reported.deadline, created + MIN_BOT_MATCH_MS);
+  assert.equal(decideMatchOutcome(reported, NOW), null);
+  assert.equal(decideMatchOutcome(reported, created + MIN_BOT_MATCH_MS), 'host');
+  assert.equal(decideMatchOutcome({ isBot: true, hostReport: null, guestReport: null, deadline: NOW }, NOW), 'guest');
+});

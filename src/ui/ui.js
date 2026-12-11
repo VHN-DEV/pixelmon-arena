@@ -45,6 +45,7 @@
     home: '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
     phone: '<rect x="6" y="2" width="12" height="20" rx="2" ry="2"/><path d="M12 18h.01"/>',
     trade: '<path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/>',
+    trophy: '<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>',
     swords: '<polyline points="14.5 17.5 3 6 3 3 6 3 17.5 14.5"/><line x1="13" x2="19" y1="19" y2="13"/><line x1="16" x2="20" y1="16" y2="20"/><line x1="19" x2="21" y1="21" y2="19"/><polyline points="14.5 6.5 18 3 21 3 21 6 17.5 9.5"/><line x1="5" x2="9" y1="14" y2="18"/><line x1="7" x2="4" y1="17" y2="20"/><line x1="3" x2="5" y1="19" y2="21"/>',
     download: '<path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/>',
     pencil: '<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>',
@@ -392,8 +393,11 @@
             <i class="pb"></i><span><b>${PG.t('Battle')}</b><small>${PG.t('Random match against a trainer')}</small></span>
           </button>
           <button class="title-btn" data-act="friend-battle">
-            <span class="title-icon">${uiIcon('swords')}</span><span><b>Friend Battle</b><small>Battle a friend with a room code</small></span>
-          </button>
+            <span class="title-icon">${uiIcon('swords')}</span><span><b>${PG.t('Friend Battle')}</b><small>${PG.t('Battle a friend with a room code')}</small></span>
+          </button>${PG.CloudSave.isConfigured ? `
+          <button class="title-btn" data-act="ranked">
+            <span class="title-icon">${uiIcon('trophy')}</span><span><b>Ranked</b><small>Climb the ranks against other trainers</small></span>
+          </button>` : ''}
           <button class="title-btn" data-act="adventure">
             <span class="title-icon">${itemIcon('explorer_kit', 'large')}</span><span><b>${PG.t('Adventure')}</b><small>${PG.t('Explore, catch Pokémon, earn badges')}</small></span>
           </button>` : `
@@ -410,6 +414,7 @@
         PG.Audio.sfx('click');
         if (b.dataset.act === 'battle') game.startQuickMatch();
         else if (b.dataset.act === 'friend-battle') this.openFriendBattle(game);
+        else if (b.dataset.act === 'ranked') this.openRanked(game);
         else if (b.dataset.act === 'adventure') game.enterAdventure();
         else if (b.dataset.act === 'new') game.setupProfile(() => game.showTitle());
         else if (b.dataset.act === 'card') this.openTrainerCard(game, () => this.showTitleMenu(game));

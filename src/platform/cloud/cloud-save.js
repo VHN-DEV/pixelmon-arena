@@ -115,6 +115,11 @@ import { isNativeApp } from '../native-app.js';
     firestore() {
       return { db: firebase.db, api: firebase.firestoreApi };
     },
+
+    // ID token để máy chủ đấu xếp hạng (worker/matchmaker.js) biết đây là tài khoản nào. Hết hạn thì Firebase tự lấy mới.
+    getIdToken() {
+      return firebase.auth.currentUser.getIdToken();
+    },
   };
 
   function saveRef() {

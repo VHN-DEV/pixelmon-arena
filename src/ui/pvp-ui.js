@@ -42,18 +42,25 @@
       };
     },
 
-    // Mang 1 tới 6 con, theo thứ tự trong đội: con đầu ra sân trước, ngất thì con kế tiếp tự ra
     chooseFriendBattleTeam(game, room) {
+      this.choosePvpTeam(game, {
+        confirm: room.role === 'host' ? PG.t('Create room') : PG.t('Join room'),
+        onDone: (team) => this.enterFriendBattleRoom(game, room, team),
+        onCancel: () => this.openFriendBattle(game),
+      });
+    },
+
+    // Đấu với bạn và xếp hạng: mang 1 tới 6 con, theo thứ tự trong đội. Con đầu ra sân trước, ngất thì con kế tiếp tự ra.
+    choosePvpTeam(game, { confirm, onDone, onCancel }) {
       const party = game.state.party;
-      const start = (team) => this.enterFriendBattleRoom(game, room, team);
-      if (party.length === 1) { start(party); return; }
+      if (party.length === 1) { onDone(party); return; }
       this.pickTeam({
         head: `<h2>${PG.t('Choose your team')}</h2>
           <p class="muted">${PG.t('Bring 1 to {count} Pokémon. When one faints, the next in line comes out.', { count: party.length })}</p>`,
         list: party.map(mon => ({ id: mon.species, mon, name: mon.name, level: mon.level })),
-        min: 1, max: party.length, picked: party.map((_, i) => i), confirm: room.role === 'host' ? 'Create room' : 'Join room', cancel: 'Back',
-        onDone: (chosen) => start(chosen.map(it => it.mon)),
-        onCancel: () => this.openFriendBattle(game),
+        min: 1, max: party.length, picked: party.map((_, i) => i), confirm, cancel: PG.t('Back'),
+        onDone: (chosen) => onDone(chosen.map(it => it.mon)),
+        onCancel,
       });
     },
 
@@ -107,9 +114,9 @@
 
     // Nút bỏ chạy giữa trận với bạn là đầu hàng: hỏi lại cho khỏi bấm nhầm. Trận vẫn chạy trong lúc hỏi.
     confirmPvpForfeit(onConfirm) {
-      const box = this.modal(tradeView(tradeHead('Give up?', { closeAct: 'pvp-keep', closeLabel: 'Keep battling' }),
-        '<p>Your friend wins if you give up.</p>',
-        '<button class="btn" data-act="pvp-keep">Keep battling</button><button class="btn primary" data-act="pvp-forfeit">Give up</button>'), { cls: PVP_MODAL });
+      const box = this.modal(tradeView(tradeHead(PG.t('Give up?'), { closeAct: 'pvp-keep', closeLabel: PG.t('Keep battling') }),
+        `<p>${PG.t('Your opponent wins if you give up.')}</p>`,
+        `<button class="btn" data-act="pvp-keep">${PG.t('Keep battling')}</button><button class="btn primary" data-act="pvp-forfeit">${PG.t('Give up')}</button>`), { cls: PVP_MODAL });
       box.onclick = (ev) => {
         const button = ev.target.closest('[data-act]');
         if (!button) return;

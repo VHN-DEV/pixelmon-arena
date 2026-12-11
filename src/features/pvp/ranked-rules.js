@@ -1,0 +1,46 @@
+// Luật đấu xếp hạng dùng chung cho máy chủ (worker/matchmaker.js tính điểm) và game (hiện bậc, phát thưởng mốc).
+// Thang rank, điểm thắng / thua và thưởng chuỗi thắng theo đấu xếp hạng của Pokémon TCG Pocket (mùa A4,
+// bảng ở https://www.serebii.net/tcgpocket/rankedmatch/seasona4.shtml): thắng luôn +10, thua bị trừ nhiều hơn khi rank cao.
+
+export const START_POINTS = 0;
+const WIN_POINTS = 10;
+// Thưởng thêm theo số trận thắng liên tiếp tính cả trận này: 2 trận +3, 3 trận +6, 4 trận +9, từ 5 trận +12
+const WIN_STREAK_BONUS = [0, 0, 3, 6, 9, 12];
+// Trận với bot không có người thứ hai xác nhận kết quả (máy tự báo) nên chỉ tính nửa điểm
+const BOT_MATCH_SHARE = 0.5;
+
+// Beginner, Poké Ball, Great Ball, Ultra Ball mỗi loại chia Rank 1–4, trên cùng là Master Ball Rank.
+// ranks: điểm cần để lên từng rank. lossPoints: điểm bị trừ khi thua ở loại bóng đó (Beginner thua không mất điểm).
+// emblem: ảnh public/assets/ranks/<emblem>.png, huy hiệu mùa A4 lấy từ trang Serebii ở trên
+// rồi xoá chữ "A4" trên tấm biển (tô lại bằng màu nền của biển) vì game không chia mùa.
+// reward: thưởng một lần ở lần đầu lên Rank 1 của mỗi loại bóng (balls/items: mã trong PG.ITEMS, money: ₽).
+const RANK_BALLS = [
+  { name: 'Beginner', emblem: 'beginner', ranks: [0, 20, 50, 95], lossPoints: 0, reward: null },
+  { name: 'Poké Ball', emblem: 'pokeball', ranks: [145, 195, 245, 300], lossPoints: 5, reward: { money: 2000, balls: { poke_ball: 10 } } },
+  { name: 'Great Ball', emblem: 'greatball', ranks: [355, 420, 490, 600], lossPoints: 5, reward: { money: 5000, balls: { great_ball: 10 } } },
+  { name: 'Ultra Ball', emblem: 'ultraball', ranks: [710, 860, 1010, 1225], lossPoints: 7, reward: { money: 10000, balls: { ultra_ball: 10 } } },
+  { name: 'Master Ball', emblem: 'masterball', ranks: [1450], lossPoints: 10, reward: { money: 50000, balls: { master_ball: 1 }, items: { rare_candy: 3 } } },
+];
+// ball: loại bóng, ranked-ui.js tô màu thẻ rank theo nó (rank-<ball> trong pvp.css)
+export const RANK_TIERS = RANK_BALLS.flatMap(({ name, emblem, ranks, lossPoints, reward }) => ranks.map((minPoints, index) => (ranks.length === 1
+  ? { name: `${name} Rank`, ball: emblem, emblem, minPoints, lossPoints, reward }
+  : { name: `${name} Rank ${index + 1}`, ball: emblem, emblem: `${emblem}${index + 1}`, minPoints, lossPoints, reward: index === 0 ? reward : null })));
+
+export function findTierIndex(points) {
+  let index = 0;
+  while (index + 1 < RANK_TIERS.length && points >= RANK_TIERS[index + 1].minPoints) index++;
+  return index;
+}
+
+// Điểm cộng (dương) hoặc trừ (âm) sau một trận. winStreak: số trận thắng liên tiếp ngay trước trận này.
+export function calculatePointChange(points, winStreak, hasWon, isBotMatch) {
+  const change = hasWon
+    ? WIN_POINTS + WIN_STREAK_BONUS[Math.min(winStreak + 1, WIN_STREAK_BONUS.length - 1)]
+    : 0 - RANK_TIERS[findTierIndex(points)].lossPoints;
+  return Math.round(isBotMatch ? change * BOT_MATCH_SHARE : change);
+}
+
+// Điểm không bao giờ âm
+export function applyPointChange(points, change) {
+  return Math.max(0, points + change);
+}

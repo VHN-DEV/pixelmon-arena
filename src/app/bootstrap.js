@@ -3,6 +3,9 @@
   const { CONFIG, GYMS, UI } = PG;
   const SPECIES_TYPE = (o) => PG.SPECIES[o.team[0][0]].types[0];
   const SAVE_KEY = 'pg-save-v1';
+  const RANKED_BATTLE_NAME = 'Ranked Battle';
+  // ở lại phòng thêm chút sau trận PvP để máy đối thủ (có thể chậm hơn vài bước) nhận đủ lệnh và tự kết thúc trận
+  const PVP_END_WAIT_MS = 3000;
 
   const canvas = document.getElementById('game');
   const ctx = canvas.getContext('2d');
@@ -22,7 +25,7 @@
     scene: 'title',
     world: new PG.World(1),
     battle: null,
-    state: { playerName: '', party: [], box: [], balls: { poke_ball: CONFIG.START_BALLS }, badges: [], money: CONFIG.START_MONEY, items: {}, seen: [], caught: [], fixes: { raichuReverted: true }, gymProgress: {}, region: 1, stash: {}, champions: {}, stats: PG.TrainerCard.newStats(), frame: 'rookie' },
+    state: { playerName: '', party: [], box: [], balls: { poke_ball: CONFIG.START_BALLS }, badges: [], money: CONFIG.START_MONEY, items: {}, seen: [], caught: [], fixes: { raichuReverted: true }, gymProgress: {}, region: 1, stash: {}, champions: {}, stats: PG.TrainerCard.newStats(), frame: 'rookie', rankRewardTier: 0 },
     time: 0,
     saveTimer: 0,
     adventureTipsShown: false,   // mẹo chơi chỉ hiện ở lần vào Phiêu lưu đầu tiên mỗi phiên
@@ -50,6 +53,7 @@
         playerName: this.state.playerName || '',
         stats,
         frame: this.state.frame,
+        rankRewardTier: this.state.rankRewardTier,
         // the other region's team, box and tournament, kept while you are away
         stash: Object.fromEntries(Object.entries(this.state.stash || {}).map(([r, st]) => [r, {
           party: st.party.map(m => m.toJSON()), box: st.box.map(m => m.toJSON()), tournament: st.tournament || null, pos: st.pos || null,
@@ -101,6 +105,8 @@
         this.state.playerName = typeof d.playerName === 'string' ? d.playerName : '';
         this.state.stats = { ...PG.TrainerCard.newStats(), ...d.stats, playTime: d.playTime || 0 };
         this.state.frame = d.frame || 'rookie';
+        // bậc rank cao nhất đã nhận thưởng mốc (giveRankRewards)
+        this.state.rankRewardTier = Number.isInteger(d.rankRewardTier) && d.rankRewardTier >= 0 ? d.rankRewardTier : 0;
         this.state.stash = {};
         for (const [r, st] of Object.entries(d.stash || {})) {
           this.state.stash[r] = { party: (st.party || []).filter(known).map(PG.Pokemon.fromJSON), box: (st.box || []).filter(known).map(PG.Pokemon.fromJSON), tournament: st.tournament || null, pos: st.pos || null };
@@ -460,46 +466,79 @@
       UI.showBattleHud(this.battle);
     },
 
-    // ---------- đấu với bạn (pvp-session.js) ----------
-    // Hai đội là bản sao đầy máu dựng lại từ dữ liệu đã kiểm tra; đội thật trong save không đổi gì, trận không có thưởng.
-    beginPvpBattle(setup, connection) {
+    // ---------- đấu với bạn và đấu xếp hạng (pvp-session.js, ranked-session.js) ----------
+    // Hai đội là bản sao đầy máu dựng lại từ dữ liệu đã kiểm tra; đội thật trong save không đổi gì.
+    // Đấu với bạn không có thưởng. Đấu xếp hạng (ranked: { session, match, team }) có điểm rank và XP, xem endRankedBattle.
+    beginPvpBattle(setup, connection, ranked = null) {
       const { seed, localSide, host, guest, match } = setup;
       const stages = PG.REGIONS[1].league.stages;   // sân của giải Kanto như trận nhanh, hai máy chọn theo cùng seed
       this.pvpConnection = connection;
+      this.rankedMatch = ranked;
       UI.closeModal();
       UI.hideTitleMenu();
       this.beginBattle({
-        kind: 'gym', pvp: true, seed, localSide, lockstep: match,
+        kind: 'gym', pvp: true, ranked: Boolean(ranked), seed, localSide, lockstep: match,
         party: host.team, enemies: guest.team,
         trainer: host.trainer, enemyTrainer: guest.trainer, playerName: host.name,
-        gym: { id: null, leader: guest.name, type: guest.team[0].types[0], name: 'Friend Battle' },
+        gym: { id: null, leader: guest.name, type: guest.team[0].types[0], name: ranked ? RANKED_BATTLE_NAME : 'Friend Battle' },
         stage: stages[seed % stages.length],
         controls: match.controls.player, enemyControls: match.controls.enemy,
       });
-      match.onSwitchRequest = () => {
-        const battle = this.battle;
-        if (UI.modalOpen || battle.state !== 'fight') return;
-        const team = battle.teamOf(localSide);
-        UI.chooseFighter(team, battle.me.mon, false, (mon) => { if (mon) match.queueSwitch(team.indexOf(mon)); });
-      };
-      match.onForfeitRequest = () => {
-        if (!UI.modalOpen && this.battle.state === 'fight') UI.confirmPvpForfeit(() => match.queueForfeit());
-      };
+      this.connectPvpInput(match.input);
       match.onDesync = () => this.stopPvpBattle('The battle went out of sync between your devices, so it was stopped.');
     },
 
-    // Bạn rời phòng giữa trận thì coi như bỏ cuộc; trận lệch nhau giữa hai máy thì dừng, không tính ai thắng.
+    // Trận xếp hạng với bot (máy chủ không tìm được người): luật y như đấu với người, chỉ khác bên kia do AI đánh.
+    beginRankedBotBattle(ranked) {
+      const opponent = PG.Ranked.createBotOpponent(ranked.team, this.state.trainer);
+      const seed = crypto.getRandomValues(new Uint32Array(1))[0];
+      const stages = PG.REGIONS[1].league.stages;
+      const party = PG.Pvp.createBattleTeam(ranked.team);
+      const input = PG.Pvp.createLocalInput(party.length);
+      this.rankedMatch = ranked;
+      UI.closeModal();
+      UI.hideTitleMenu();
+      this.beginBattle({
+        kind: 'gym', pvp: true, ranked: true, seed, localSide: 'player',
+        party, enemies: opponent.team, enemyTrainer: opponent.trainerKey, aiSkill: opponent.aiSkill,
+        gym: { id: null, leader: opponent.name, type: opponent.team[0].types[0], name: RANKED_BATTLE_NAME },
+        stage: stages[seed % stages.length],
+        controls: input,
+      });
+      this.connectPvpInput(input);
+    },
+
+    // Nút đổi Pokémon / bỏ chạy giữa trận PvP: chọn con hoặc xác nhận đầu hàng trên máy này, rồi mới thành lệnh.
+    // Trận không dừng trong lúc chọn vì đối thủ vẫn đánh tiếp.
+    connectPvpInput(input) {
+      input.onSwitchRequest = () => {
+        const battle = this.battle;
+        if (UI.modalOpen || battle.state !== 'fight') return;
+        const team = battle.teamOf(battle.localSide);
+        UI.chooseFighter(team, battle.me.mon, false, (mon) => { if (mon) input.queueSwitch(team.indexOf(mon)); });
+      };
+      input.onForfeitRequest = () => {
+        if (!UI.modalOpen && this.battle.state === 'fight') UI.confirmPvpForfeit(() => input.queueForfeit());
+      };
+    },
+
+    // Đối thủ rời phòng giữa trận thì coi như bỏ cuộc; trận lệch nhau giữa hai máy thì dừng, không tính ai thắng.
     handlePvpClosed(reason) {
       const battle = this.battle;
       if (!battle || !battle.pvp || battle.state === 'over') return;
-      if (reason === 'left') { UI.toast('Your friend left the battle.'); battle.forfeit(battle.foe.side); return; }
-      this.stopPvpBattle('Lost the connection to your friend.');
+      const rival = battle.ownerName(battle.foe.side);
+      if (reason === 'left') { UI.toast(`${rival} left the battle.`); battle.forfeit(battle.foe.side); return; }
+      this.stopPvpBattle(`Lost the connection to ${rival}.`);
     },
 
+    // Trận xếp hạng bị dừng thì không báo kết quả: máy chủ chốt theo báo cáo của đối thủ hoặc huỷ trận khi quá hạn
     stopPvpBattle(message) {
       if (!this.battle || !this.battle.pvp) return;
       if (this.pvpConnection) this.pvpConnection.close();
       this.pvpConnection = null;
+      if (this.rankedMatch) this.rankedMatch.session.close();
+      this.rankedMatch = null;
+      UI.closeModal();   // bảng đổi Pokémon / hỏi đầu hàng còn mở thì sẽ che màn tiêu đề
       UI.toast(message);
       this.showTitle();
     },
@@ -507,12 +546,52 @@
     async endPvpBattle(battle) {
       const connection = this.pvpConnection;
       this.pvpConnection = null;
-      // ở lại phòng thêm chút để máy bạn (có thể chậm hơn vài bước) nhận đủ lệnh và tự kết thúc trận
-      await new Promise(r => setTimeout(r, 3000));
+      await new Promise(r => setTimeout(r, PVP_END_WAIT_MS));
       if (connection) connection.close();
+      // trận đã xong: bảng đổi Pokémon / hỏi đầu hàng còn mở thì đóng, không thì nó che màn tiêu đề
+      UI.closeModal();
+      if (battle.opts.ranked) { await this.endRankedBattle(battle); return; }
       const rival = battle.ownerName(battle.foe.side);
-      UI.toast(battle.localResult === 'win' ? `You beat ${rival}!` : `${rival} won this time.`);
+      UI.toast(battle.localResult === 'win' ? PG.t('You beat {rival}!', { rival }) : PG.t('{rival} won this time.', { rival }));
       this.showTitle();
+    },
+
+    // Trận xếp hạng xong: báo kết quả cho máy chủ, cộng XP cho đội thật, báo điểm rank mới và phát thưởng mốc nếu lên bậc mới
+    async endRankedBattle(battle) {
+      const { session, match, team } = this.rankedMatch;
+      this.rankedMatch = null;
+      const hasWon = battle.localResult === 'win';
+      const rank = await session.reportResult(match, hasWon);
+      session.close();
+      // XP như đánh trainer: mỗi con đối thủ đã bị hạ góp XP, chia đều cho cả đội mang vào trận (thua vẫn giữ phần đã kiếm)
+      const totalXp = battle.teamOf(battle.foe.side).filter(mon => mon.fainted).reduce((sum, mon) => sum + mon.xpYield(true), 0);
+      if (totalXp > 0) for (const mon of team) UI.queueXp(mon, Math.max(1, Math.floor(totalXp / team.length)));
+      const rival = battle.ownerName(battle.foe.side);
+      await UI.processXp(this, hasWon ? `You beat ${rival}!` : `${rival} won this time`, 0);
+      if (rank) {
+        await UI.showRankChange(rank);
+        await this.giveRankRewards(rank.bestTier);
+      } else {
+        UI.toast('Your rank will update once the result is confirmed.');
+      }
+      this.save();
+      this.showTitle();
+    },
+
+    // Thưởng mốc rank: mỗi bậc một lần, ở lần đầu lên tới bậc đó. Máy chủ nhớ bậc cao nhất từng đạt, save nhớ đã nhận tới bậc nào.
+    async giveRankRewards(bestTier) {
+      // chỉ Rank 1 của mỗi loại bóng có thưởng; các rank khác chỉ được ghi là đã qua
+      const s = this.state, reached = PG.Ranked.tiers.slice(s.rankRewardTier + 1, bestTier + 1).filter(tier => tier.reward);
+      s.rankRewardTier = Math.max(s.rankRewardTier, bestTier);
+      if (!reached.length) return;
+      for (const { reward } of reached) {
+        s.money += reward.money || 0;
+        for (const [id, count] of Object.entries(reward.balls || {})) s.balls[id] = this.ballCount(id) + count;
+        for (const [id, count] of Object.entries(reward.items || {})) s.items[id] = (s.items[id] || 0) + count;
+      }
+      this.save();
+      PG.Audio.sfx('badge');
+      await UI.showRankRewards(reached);
     },
 
     // ---------- Pokémon League tournament ----------

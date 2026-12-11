@@ -2,7 +2,7 @@
 // cả trận (lockstep): cùng seed, cùng hai đội và cùng lệnh từng bước thì hai máy ra cùng một trận.
 // Chủ phòng là bên 'player' của trận, khách là bên 'enemy'; mỗi máy chỉ đổi góc nhìn (Battle.localSide).
 import { isNativeApp } from '../../platform/native-app.js';
-import { sanitizeProfile, sanitizeCommand } from './pvp-rules.js';
+import { sanitizeProfile, sanitizeCommand, sanitizeBattleMon } from './pvp-rules.js';
 
 const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // bỏ I, O, 0, 1 cho khỏi đọc nhầm
 const ROOM_CODE_LENGTH = 6;
@@ -55,6 +55,35 @@ export function createServerUrl(path) {
   return `${protocol}//${location.host}${path}`;
 }
 
+// Lệnh của người cầm máy này khi đấu PvP (với bạn, hoặc xếp hạng kể cả với bot), cùng dạng với localControls trong battle-engine.js.
+// Đổi Pokémon và bỏ chạy cần người chơi chọn / xác nhận trên máy này trước (giao diện gắn onSwitchRequest / onForfeitRequest),
+// rồi mới thành lệnh switchTo / forfeit. Lệnh đi qua cùng bộ lọc với lệnh nhận từ máy kia.
+class LocalPvpInput {
+  constructor(partySize) {
+    this.partySize = partySize;
+    this.pendingSwitch = null;
+    this.pendingTaps = [];
+    this.onSwitchRequest = () => {};
+    this.onForfeitRequest = () => {};
+  }
+
+  // Người chơi chọn con để đổi / xác nhận đầu hàng: thành lệnh ở lần đọc kế tiếp
+  queueSwitch(index) { this.pendingSwitch = index; }
+  queueForfeit() { this.pendingTaps.push('forfeit'); }
+
+  read() {
+    const raw = PG.Battle.localControls.read();
+    if (raw.taps.includes('switch')) this.onSwitchRequest();
+    if (raw.taps.includes('run')) this.onForfeitRequest();
+    const command = sanitizeCommand({ ...raw, taps: [...raw.taps, ...this.pendingTaps], switchTo: this.pendingSwitch ?? raw.switchTo }, this.partySize);
+    this.pendingTaps = [];
+    this.pendingSwitch = null;
+    return command;
+  }
+
+  discard() { PG.Battle.localControls.discard(); }
+}
+
 // Lệnh từng bước của cả hai bên. Battle.update hỏi prepareStep trước mỗi bước: chưa có lệnh đối thủ thì trận đứng chờ.
 class LockstepMatch {
   constructor(connection, localSide, partySize) {
@@ -68,11 +97,7 @@ class LockstepMatch {
     this.current = { player: EMPTY_COMMAND, enemy: EMPTY_COMMAND };
     this.checksums = { local: new Map(), remote: new Map() };  // bước -> dấu vân tay
     this.waitingSince = 0;
-    this.pendingSwitch = null;
-    this.pendingTaps = [];
-    // giao diện gắn vào: mở bảng đổi Pokémon / hỏi đầu hàng khi người chơi bấm nút tương ứng
-    this.onSwitchRequest = () => {};
-    this.onForfeitRequest = () => {};
+    this.input = new LocalPvpInput(partySize);
     this.onDesync = () => {};
     // Battle đọc lệnh của từng bên qua đây (cùng dạng với localControls trong battle-engine.js)
     this.controls = {
@@ -80,10 +105,6 @@ class LockstepMatch {
       enemy: { read: () => this.current.enemy, discard: () => {} },
     };
   }
-
-  // Người chơi chọn con để đổi / xác nhận đầu hàng: gửi kèm lệnh của bước kế tiếp
-  queueSwitch(index) { this.pendingSwitch = index; }
-  queueForfeit() { this.pendingTaps.push('forfeit'); }
 
   isWaiting() {
     return this.waitingSince > 0 && performance.now() - this.waitingSince > WAITING_NOTICE_MS;
@@ -122,13 +143,7 @@ class LockstepMatch {
   }
 
   sendLocalCommand(step) {
-    const raw = PG.Battle.localControls.read();
-    // đổi Pokémon và bỏ chạy cần người chơi chọn / xác nhận trên máy này trước, rồi mới gửi lệnh
-    if (raw.taps.includes('switch')) this.onSwitchRequest();
-    if (raw.taps.includes('run')) this.onForfeitRequest();
-    const command = sanitizeCommand({ ...raw, taps: [...raw.taps, ...this.pendingTaps], switchTo: this.pendingSwitch ?? raw.switchTo }, this.partySize);
-    this.pendingTaps = [];
-    this.pendingSwitch = null;
+    const command = this.input.read();
     this.commands[this.localSide].set(step, command);
     this.connection.send({ t: 'cmd', s: step, c: command });
   }
@@ -262,8 +277,20 @@ PG.Pvp = {
     return Array.from(values, (value) => ROOM_CODE_ALPHABET[value % ROOM_CODE_ALPHABET.length]).join('');
   },
 
-  // profile: { name, trainer, team: [dữ liệu Pokemon.toJSON()] }; role: 'host' tạo phòng, 'guest' vào phòng
+  // profile: { name, trainer, team: [dữ liệu Pokemon.toJSON()] }; role: 'host' tạo phòng, 'guest' vào phòng.
+  // code: mã phòng với bạn, hoặc mã trận xếp hạng (ranked-session.js)
   connect({ code, role, profile }, handlers) {
     return new PvpConnection({ code, role, profile, handlers });
+  },
+
+  // Trận xếp hạng với bot: không có máy kia nhưng lệnh vẫn đi như đấu với người (xem LocalPvpInput)
+  createLocalInput(partySize) {
+    return new LocalPvpInput(partySize);
+  },
+
+  // Bản sao đầy máu của đội, qua cùng bộ lọc như đội gửi cho máy kia: trận với bot giống hệt trận với người, đội thật không đổi gì
+  createBattleTeam(team) {
+    const tables = createTables();
+    return team.map((mon) => sanitizeBattleMon(mon.toJSON(), tables)).filter(Boolean).map((data) => PG.Pokemon.fromJSON(data));
   },
 };

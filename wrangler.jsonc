@@ -10,8 +10,15 @@
   },
   // Mỗi mã phòng đấu là một Durable Object. Gói Free chỉ dùng được loại lưu bằng SQLite (new_sqlite_classes);
   // phòng không lưu gì, chỉ chuyển tin giữa hai máy.
+  // MATCHMAKER: một Durable Object chung cho đấu xếp hạng, lưu điểm rank của người chơi trong SQLite của nó.
   "durable_objects": {
-    "bindings": [{ "name": "PVP_ROOMS", "class_name": "PvpRoom" }]
+    "bindings": [
+      { "name": "PVP_ROOMS", "class_name": "PvpRoom" },
+      { "name": "MATCHMAKER", "class_name": "Matchmaker" }
+    ]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["PvpRoom"] }]
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["PvpRoom"] },
+    { "tag": "v2", "new_sqlite_classes": ["Matchmaker"] }
+  ]
 }

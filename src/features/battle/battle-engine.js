@@ -302,6 +302,7 @@
       this.stepDebt = STEP_SECONDS / 2;
       // Đấu với bạn (PvP): bên 'enemy' cũng do người điều khiển, lệnh hai bên đến qua opts.lockstep (pvp-session.js).
       // Hai máy mô phỏng cùng một trận; localSide là bên của người đang cầm máy này (giao diện, màu vòng, kết quả).
+      // Trận xếp hạng với bot cũng theo luật PvP nhưng không có enemyControls: bên kia do AI đánh.
       this.pvp = !!opts.pvp;
       this.localSide = opts.localSide || 'player';
       // Trạng thái riêng của người điều khiển mỗi bên: nguồn lệnh, Hợp nhất (điều khiển thẳng Pokémon),
@@ -1015,8 +1016,8 @@
           else this.promptSwitch(true);
         }
       }
-      // Bên do người điều khiển: người chơi, và cả bên kia khi đấu với bạn (bình thường bên kia là AI)
-      const commanded = this.pvp ? [this.player, this.enemy] : [this.player];
+      // Bên do người điều khiển: người chơi, và cả bên kia khi đấu với người (không có nguồn lệnh thì bên kia là AI)
+      const commanded = [this.player, this.enemy].filter(f => this.sides[f.side].controls);
       this.updateFx(dt);
       if (this.introT > 0) {
         this.introT -= dt;
@@ -1035,7 +1036,7 @@
         if (this.applyCommand(f, controls.read(), dt)) return;   // bỏ chạy / đầu hàng: trận đã xong
       }
 
-      if (!this.pvp && canAct(this.enemy)) this.updateAI(dt, this.enemy, this.player, this.ai, this.aiSkill, false);
+      if (!this.sides.enemy.controls && canAct(this.enemy)) this.updateAI(dt, this.enemy, this.player, this.ai, this.aiSkill, false);
       // chỉ khi Hợp nhất người chơi mới tự đi; bình thường Pokémon tự di chuyển và chờ lệnh
       for (const f of commanded) {
         if (!this.sides[f.side].bond && canAct(f)) this.updateAI(dt, f, this.opponentOf(f), this.sides[f.side].ai, PARTNER_AI_SKILL, true);

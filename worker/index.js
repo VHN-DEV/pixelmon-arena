@@ -1,9 +1,17 @@
-// Máy chủ của game trên Cloudflare: phục vụ bản build tĩnh (assets trong wrangler.jsonc) và phòng đấu với bạn.
+// Máy chủ của game trên Cloudflare: phục vụ bản build tĩnh (assets trong wrangler.jsonc), phòng đấu và đấu xếp hạng.
 // Mỗi mã phòng là một Durable Object chỉ chuyển tin giữa hai máy trong phòng. Trận đấu do chính hai máy mô phỏng
 // (src/features/pvp/pvp-session.js) nên máy chủ không cần biết luật chơi.
+// Đấu xếp hạng (ghép trận, điểm rank, trọng tài) ở worker/matchmaker.js; trận xếp hạng cũng diễn ra trong một phòng ở đây.
 import { DurableObject } from 'cloudflare:workers';
 
-const ROOM_PATH = /^\/pvp\/([A-Z0-9]{6})$/;
+export { Matchmaker } from './matchmaker.js';
+
+// Mã 6 ký tự: phòng đấu với bạn. Mã 16 ký tự: phòng của trận xếp hạng, do matchmaker.js tạo và chỉ báo cho hai người được ghép.
+const ROOM_PATH = /^\/pvp\/([A-Z0-9]{6}|[A-Z0-9]{16})$/;
+const FRIEND_ROOM_CODE_LENGTH = 6;
+const RANKED_PATH = '/ranked';
+// Cả game dùng chung một hàng chờ xếp hạng
+const MATCHMAKER_NAME = 'global';
 const HOST_ROLE = 'host';
 const GUEST_ROLE = 'guest';
 // lời chào kèm đội 6 con khoảng 2 KB, lệnh mỗi bước dưới 100 byte: tin dài hơn nhiều là bất thường
@@ -26,13 +34,16 @@ function sendSafely(socket, message) {
 
 export class PvpRoom extends DurableObject {
   async fetch(request) {
-    const role = new URL(request.url).searchParams.get('role') === GUEST_ROLE ? GUEST_ROLE : HOST_ROLE;
+    const url = new URL(request.url);
+    const role = url.searchParams.get('role') === GUEST_ROLE ? GUEST_ROLE : HOST_ROLE;
+    // Phòng xếp hạng: hai người được báo cùng lúc nên ai vào trước cũng được. Phòng với bạn: chủ phòng phải vào trước.
+    const isFriendRoom = url.pathname.length === '/pvp/'.length + FRIEND_ROOM_CODE_LENGTH;
     const sockets = this.ctx.getWebSockets();
     const hasHost = this.ctx.getWebSockets(HOST_ROLE).length > 0;
     let closeCode = 0;
-    if (role === HOST_ROLE && sockets.length) closeCode = CLOSE_CODE_TAKEN;
-    else if (role === GUEST_ROLE && !hasHost) closeCode = CLOSE_NO_ROOM;
-    else if (sockets.length >= 2) closeCode = CLOSE_ROOM_FULL;
+    if (sockets.length >= 2) closeCode = CLOSE_ROOM_FULL;
+    else if (this.ctx.getWebSockets(role).length || (isFriendRoom && role === HOST_ROLE && sockets.length)) closeCode = CLOSE_CODE_TAKEN;
+    else if (isFriendRoom && role === GUEST_ROLE && !hasHost) closeCode = CLOSE_NO_ROOM;
 
     const [client, server] = Object.values(new WebSocketPair());
     if (closeCode) {
@@ -49,8 +60,8 @@ export class PvpRoom extends DurableObject {
     if (typeof message !== 'string' || message.length > MAX_MESSAGE_LENGTH) return;
     const peer = this.findPeer(socket);
     if (message === JOIN_MESSAGE) {
-      // khách đã vào và chủ phòng còn đó: cả hai nhận cùng một seed để mô phỏng cùng một trận
-      if (!peer || !this.ctx.getTags(socket).includes(GUEST_ROLE)) return;
+      // người vào sau thấy người kia còn đó: cả hai nhận cùng một seed để mô phỏng cùng một trận
+      if (!peer) return;
       const paired = JSON.stringify({ t: 'paired', seed: crypto.getRandomValues(new Uint32Array(1))[0] });
       sendSafely(peer, paired);
       sendSafely(socket, paired);
@@ -84,9 +95,11 @@ export class PvpRoom extends DurableObject {
 
 export default {
   async fetch(request, env) {
-    const match = new URL(request.url).pathname.match(ROOM_PATH);
-    if (!match) return new Response('Not found', { status: 404 });
+    const pathname = new URL(request.url).pathname;
+    const match = pathname.match(ROOM_PATH);
+    if (!match && pathname !== RANKED_PATH) return new Response('Not found', { status: 404 });
     if (request.headers.get('Upgrade') !== 'websocket') return new Response('Expected a WebSocket connection', { status: 426 });
+    if (!match) return env.MATCHMAKER.get(env.MATCHMAKER.idFromName(MATCHMAKER_NAME)).fetch(request);
     return env.PVP_ROOMS.get(env.PVP_ROOMS.idFromName(match[1])).fetch(request);
   },
 };
