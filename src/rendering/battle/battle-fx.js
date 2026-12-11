@@ -844,6 +844,10 @@
   try { pixelOn = localStorage.getItem('pg-pixel') !== 'off'; } catch (e) { /* storage blocked: default on */ }
   PG.battlePixel = () => (pixelOn ? PIXEL : 0);
   PG.setBattlePixel = (on) => { pixelOn = on; try { localStorage.setItem('pg-pixel', on ? 'on' : 'off'); } catch (e) { /* not remembered */ } };
+  // Font pixel của pbranked cho số sát thương và lời trainer. Tải sẵn vì canvas không tự tải font khai báo bằng CSS
+  new FontFace('Press Start 2P', 'url(assets/fonts/press-start-2p.ttf)').load()
+    .then((font) => document.fonts.add(font))
+    .catch(() => { /* tải lỗi: chữ dùng font monospace dự phòng */ });
 
   PG.BattleFx = BattleFx;
   PG.ARENA = { W: ARENA_W, H: ARENA_H };
