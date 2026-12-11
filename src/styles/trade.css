@@ -1,24 +1,46 @@
 /* Màn trao đổi online (ui/trade-ui.js). Header, nút gạt Offers/Friends, nút đóng và tiêu đề mục dùng chung với thẻ trainer
    (.tcard-modal, .tcard-toggle, .tcard-close, h3.tcard-head trong main.css); file này chỉ thêm phần riêng của màn trao đổi,
    cùng phong cách: thẻ phẳng nền mờ, viền mảnh, bo vừa, nút chính đỏ. */
-.trade-modal .modal-head h2 { display: flex; align-items: center; gap: 12px; min-width: 0; }
 
-/* Khối chứa: một offer, hai bên của phòng, một món đồ */
-.trade-offer, .trade-side, .trade-modal .bag-item {
+/* Khung: header và footer đứng yên, chỉ phần thân cuộn */
+.modal.trade-modal { display: flex; flex-direction: column; overflow: hidden; padding: 0; }
+.trade-modal .modal-head { position: static; flex: none; margin: 0; }
+.trade-modal .modal-head h2 { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.trade-body {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 6px 20px 20px;
+  scrollbar-width: thin; scrollbar-color: #3a4466 transparent;
+}
+.trade-body > p:first-child { margin-top: 16px; }
+.trade-foot {
+  flex: none; display: flex; align-items: center; gap: 14px; padding: 12px 20px;
+  background: #161b2b; border-top: 2px solid rgba(255, 255, 255, 0.06);
+}
+.trade-foot > p { flex: 1; min-width: 0; margin: 0; }
+.trade-foot > .btn { flex: none; }
+
+/* Khối chứa: một offer, một bên của phòng / thẻ bạn bè, một món đồ */
+.trade-offer, .trade-panel, .trade-modal .bag-item {
   background: rgba(255, 255, 255, 0.05); border: 2px solid rgba(255, 255, 255, 0.06); border-radius: 14px;
 }
-.trade-offer { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 10px; padding: 10px 14px; }
-.trade-offer > .btn { margin-left: auto; }
+/* offer: ô đưa – mũi tên – ô muốn nhận – nút, hai ô rộng bằng nhau */
+.trade-offer {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto; align-items: center;
+  gap: 10px 12px; margin-bottom: 10px; padding: 12px 14px;
+}
+.trade-offer > .btn { min-width: 96px; }
+.trade-by { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: 14px; }
+.trade-by b { color: #e6eaf5; }
 .trade-arrow {
   display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 50%;
   color: #c9d1e6; background: #11141f; border: 2px solid #2b3148;
 }
 
-/* Ô Pokémon / vật phẩm: khung chân dung có Poké Ball mờ (cùng hình với thẻ trainer), vạch màu hệ dưới chân dung */
-.trade-grid { display: flex; flex-wrap: wrap; gap: 10px; }
+/* Ô Pokémon / vật phẩm: lưới cột đều, khung chân dung có Poké Ball mờ (cùng hình với thẻ trainer), vạch màu hệ dưới chân dung */
+.trade-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.trade-grid > p { grid-column: 1 / -1; margin: 0; }
 .trade-chip {
-  position: relative; display: flex; align-items: center; gap: 12px; min-width: 0;
-  padding: 6px 16px 6px 6px; font: inherit; color: var(--text); text-align: left;
+  position: relative; display: flex; align-items: center; gap: 10px; min-width: 0;
+  padding: 6px 12px 6px 6px; font: inherit; color: var(--text); text-align: left;
   background: #1b2033; border: 2px solid #2b3148; border-radius: 14px;
 }
 button.trade-chip { cursor: pointer; transition: border-color 0.12s, transform 0.12s; }
@@ -29,8 +51,12 @@ button.trade-chip:hover { border-color: #46507a; transform: translateY(-1px); }
   box-shadow: inset 0 -3px 0 var(--c, transparent);
 }
 .trade-chip > img.item-icon { padding: 8px; }
+/* tên dài bị cắt "…" để mọi ô cùng chiều cao; giới tính, shiny, đồ cầm nằm ở dòng cấp độ để tên đủ chỗ */
+.trade-info { flex: 1; min-width: 0; }
+.trade-info b, .trade-info small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .trade-chip b { font-size: 17px; }
-.trade-chip small { display: block; color: var(--muted); font-size: 14px; }
+.trade-chip small { color: var(--muted); font-size: 14px; }
+.trade-chip small .item-icon { width: 18px; height: 18px; margin-left: 3px; }
 .trade-chip.on { border-color: var(--tcard-red); background: rgba(232, 67, 75, 0.12); }
 .trade-chip.on::after {
   content: '✓'; position: absolute; top: -8px; right: -8px; width: 22px; height: 22px; border-radius: 50%;
@@ -53,13 +79,25 @@ button.trade-chip:hover { border-color: #46507a; transform: translateY(-1px); }
 .trade-modal .btn.primary:hover:not(:disabled) { background: linear-gradient(180deg, #ff6b72, #e0333e); }
 .trade-modal .name-input { background: #11141f; border: 2px solid #2b3148; border-radius: 12px; }
 .trade-modal .name-input:focus { border-color: var(--tcard-red); }
-.trade-modal [data-room-code] { flex: 0 1 220px; text-transform: uppercase; letter-spacing: 0.3em; }
+.trade-modal select.name-input { width: 100%; }
+
+/* Bạn bè: hai thẻ cao bằng nhau, nút nằm cùng một hàng ở đáy thẻ */
+.trade-friend { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.trade-friend .trade-panel { display: flex; flex-direction: column; }
+.trade-friend .trade-panel > p { margin: 0 0 12px; }
+.trade-friend .trade-panel > :last-child { margin-top: auto; }
+.trade-join { display: flex; gap: 8px; }
+.trade-modal [data-room-code] { text-transform: uppercase; letter-spacing: 0.3em; }
 
 /* Phòng với bạn bè: hai cột, vạch xanh cho phần nhận, vạch đỏ cho phần đưa */
 .trade-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.trade-side { padding: 0 14px 14px; }
-.trade-side.get { box-shadow: inset 0 3px 0 #3d7bff; }
-.trade-side.give { box-shadow: inset 0 3px 0 var(--tcard-red); }
+.trade-panel { padding: 0 10px 10px; }
+.trade-panel > h3.tcard-head { margin-left: 4px; margin-right: 4px; }
+/* hai bên của phòng hẹp hơn lưới chính: ô gọn hơn để tên đủ chỗ */
+.trade-panel .trade-chip { gap: 8px; padding-right: 8px; }
+.trade-panel .trade-chip > img { width: 44px; height: 44px; }
+.trade-panel.get { box-shadow: inset 0 3px 0 #3d7bff; }
+.trade-panel.give { box-shadow: inset 0 3px 0 var(--tcard-red); }
 .trade-ready { padding: 0 8px; border-radius: 6px; font-size: 13px; letter-spacing: 0.1em; color: #0c2a14; background: #5fd47a; }
 .trade-code {
   padding: 0 12px; font-size: 26px; letter-spacing: 0.2em; text-shadow: none;
@@ -70,10 +108,20 @@ button.trade-chip:hover { border-color: #46507a; transform: translateY(-1px); }
 .trade-modal .bag { margin-top: 12px; }
 .trade-modal .bag-item { padding: 8px 12px; }
 .trade-modal .bag-item .icon { background: rgba(255, 255, 255, 0.05); border-radius: 10px; }
-.trade-qty { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+.trade-qty { display: flex; align-items: center; gap: 6px; flex: none; }
 .trade-qty b { min-width: 22px; text-align: center; font-size: 17px; }
 
 @media (max-width: 560px) {
-  .trade-sides { grid-template-columns: 1fr; }
+  .trade-body { padding: 4px 16px 16px; }
+  .trade-foot { padding: 10px 16px; gap: 10px; }
+  .trade-sides, .trade-friend { grid-template-columns: 1fr; }
+  .trade-grid { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+  .trade-chip { gap: 8px; padding-right: 8px; }
+  .trade-chip > img { width: 44px; height: 44px; }
+  /* offer trên điện thoại: hai ô dựng đứng cạnh mũi tên, nút chiếm cả hàng dưới */
+  .trade-offer { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+  .trade-offer > .btn { grid-column: 1 / -1; }
+  .trade-offer .trade-chip { flex-direction: column; align-items: stretch; gap: 6px; padding: 8px; text-align: center; }
+  .trade-offer .trade-chip > img { align-self: center; }
   .trade-code { padding: 0 8px; font-size: 17px; letter-spacing: 0.12em; }
 }

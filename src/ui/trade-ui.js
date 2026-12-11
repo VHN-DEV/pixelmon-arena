@@ -23,20 +23,20 @@
     UI.toast(escapeHtml(error.message || 'Something went wrong. Please try again.'));
   }
 
-  function monChip(mon, { act = '', isOn = false, note = '' } = {}) {
+  function monChip(mon, { act = '', isOn = false } = {}) {
     const tag = act ? 'button' : 'div';
     const attributes = act ? `data-act="${act}" data-uid="${escapeHtml(mon.uid)}"` : '';
     return `<${tag} class="trade-chip ${isOn ? 'on' : ''}" style="--c:${TYPES[mon.types[0]].color}" ${attributes}>${portraitImg(mon.species, mon)}
-      <span><b>${escapeHtml(mon.name)}</b>${nameMarks(mon)}${mon.item ? itemIcon(mon.item) : ''}<small>Lv ${mon.level}${note ? ` · ${note}` : ''}</small></span></${tag}>`;
+      <span class="trade-info"><b>${escapeHtml(mon.name)}</b><small>Lv ${mon.level}${nameMarks(mon)}${mon.item ? itemIcon(mon.item) : ''}</small></span></${tag}>`;
   }
 
   // loài người đăng offer muốn nhận: viền đứt như tờ truy nã, vì chưa phải Pokémon cụ thể nào
   function speciesChip(speciesId, note) {
-    return `<div class="trade-chip wanted" style="--c:${TYPES[SPECIES[speciesId].types[0]].color}">${portraitImg(speciesId)}<span><b>${SPECIES[speciesId].name}</b><small>${note}</small></span></div>`;
+    return `<div class="trade-chip wanted" style="--c:${TYPES[SPECIES[speciesId].types[0]].color}">${portraitImg(speciesId)}<span class="trade-info"><b>${SPECIES[speciesId].name}</b><small>${note}</small></span></div>`;
   }
 
   function itemChip(id, count) {
-    return `<div class="trade-chip">${itemIcon(id, 'large')}<span><b>${ITEMS[id].name}</b><small>×${count}</small></span></div>`;
+    return `<div class="trade-chip">${itemIcon(id, 'large')}<span class="trade-info"><b>${ITEMS[id].name}</b><small>×${count}</small></span></div>`;
   }
 
   function describeReceived(mons, items) {
@@ -66,10 +66,15 @@
     return `<h3 class="tcard-head">${label}${count === '' ? '' : `<span>${count}</span>`}</h3>`;
   }
 
-  function tradeShell(tab, body) {
+  // header và footer đứng yên, chỉ phần thân cuộn; footer chứa trạng thái và nút hành động chính
+  function tradeView(head, body, foot = '') {
+    return `${head}<div class="trade-body">${body}</div>${foot ? `<div class="trade-foot">${foot}</div>` : ''}`;
+  }
+
+  function tradeShell(tab, body, foot = '') {
     const tabs = [['board', 'Offers'], ['friend', 'Friends']];
     const toggle = `<div class="tcard-toggle">${tabs.map(([key, label]) => `<button class="${key === tab ? 'on' : ''}" data-act="tab" data-tab="${key}">${label}</button>`).join('')}</div>`;
-    return `${tradeHead('Trade', { toggle })}${body}`;
+    return tradeView(tradeHead('Trade', { toggle }), body, foot);
   }
 
   Object.assign(UI, {
@@ -78,7 +83,7 @@
         const reason = PG.CloudSave.user
           ? 'Your save is not synced with the cloud yet. Open the main menu to finish syncing, then try again.'
           : 'Sign in with Google on the main menu to trade with other trainers.';
-        const box = this.modal(`${tradeHead('Trade')}<p>${reason}</p>`, { cls: 'tcard-modal trade-modal' });
+        const box = this.modal(tradeView(tradeHead('Trade'), `<p>${reason}</p>`), { cls: 'tcard-modal trade-modal' });
         box.onclick = (ev) => { if (ev.target.closest('[data-act="back"]')) back(); };
         return;
       }
@@ -127,19 +132,20 @@
       const others = boardOffers.map(readOfferMon).filter((entry) => entry.mon);
       const ownedSpecies = new Set(PG.Trade.ownedMons(game).map((mon) => mon.species));
       const canPost = mine.length < PG.Trade.MAX_OPEN_OFFERS;
-      const offerRow = ({ offer, mon }, note, action) => `<div class="trade-offer">
-        ${monChip(mon, { note })}<span class="trade-arrow">${uiIcon('trade')}</span>${speciesChip(offer.wantSpecies, 'wanted')}${action}</div>`;
+      const offerRow = ({ offer, mon }, action, by = '') => `<div class="trade-offer">${by ? `<p class="trade-by">${by}</p>` : ''}
+        ${monChip(mon)}<span class="trade-arrow">${uiIcon('trade')}</span>${speciesChip(offer.wantSpecies, 'wanted')}${action}</div>`;
       box.innerHTML = tradeShell('board', `
         ${sectionHead('Your offers', `${mine.length} / ${PG.Trade.MAX_OPEN_OFFERS}`)}
-        ${mine.map((entry) => offerRow(entry, 'yours', `<button class="btn sm" data-act="withdraw" data-id="${escapeHtml(entry.offer.id)}">Withdraw</button>`)).join('')
-          || '<p class="muted small">Post a Pokémon and the species you want for it. It leaves your team until someone trades or you withdraw it.</p>'}
-        <div class="row"><button class="btn primary" data-act="post" ${canPost ? '' : 'disabled'}>Post an offer</button></div>
+        ${mine.map((entry) => offerRow(entry, `<button class="btn sm" data-act="withdraw" data-id="${escapeHtml(entry.offer.id)}">Withdraw</button>`)).join('')
+          || '<p class="muted small">No open offers. A Pokémon you post leaves your team until someone trades or you withdraw it.</p>'}
         ${sectionHead('Offers from trainers', others.length)}
         ${others.map((entry) => {
           const canTrade = ownedSpecies.has(entry.offer.wantSpecies);
-          return offerRow(entry, `from ${escapeHtml(entry.offer.ownerName)}`,
-            `<button class="btn sm" data-act="accept" data-id="${escapeHtml(entry.offer.id)}" ${canTrade ? '' : 'disabled'}>Trade</button>`);
-        }).join('') || '<p class="muted small">No offers right now. Check back later.</p>'}`);
+          return offerRow(entry, `<button class="btn sm" data-act="accept" data-id="${escapeHtml(entry.offer.id)}" ${canTrade ? '' : 'disabled'}>Trade</button>`,
+            `From <b>${escapeHtml(entry.offer.ownerName)}</b>`);
+        }).join('') || '<p class="muted small">No offers right now. Check back later.</p>'}`,
+        `<p class="muted small">${canPost ? 'Offer a Pokémon for one you want.' : `You already have ${PG.Trade.MAX_OPEN_OFFERS} open offers.`}</p>
+        <button class="btn primary" data-act="post" ${canPost ? '' : 'disabled'}>Post an offer</button>`);
       let isBusy = false;
       box.onclick = async (ev) => {
         const button = ev.target.closest('[data-act]');
@@ -168,14 +174,13 @@
     showPostOffer(game, back) {
       const mons = PG.Trade.ownedMons(game);
       const speciesIds = Object.keys(SPECIES).filter((id) => !SPECIES[id].megaFrom).sort((a, b) => SPECIES[a].name.localeCompare(SPECIES[b].name));
-      const box = this.modal(`
-        ${tradeHead('Post an offer', { closeAct: 'cancel', closeLabel: 'Back' })}
-        ${sectionHead('Pokémon you give')}
-        <div class="trade-grid">${mons.map((mon) => monChip(mon, { act: 'pick' })).join('')}</div>
+      const box = this.modal(tradeView(tradeHead('Post an offer', { closeAct: 'cancel', closeLabel: 'Back' }), `
         ${sectionHead('Pokémon you want')}
         <select class="name-input" data-want><option value="">Choose a Pokémon…</option>
           ${speciesIds.map((id) => `<option value="${id}">${SPECIES[id].name}</option>`).join('')}</select>
-        <div class="row"><button class="btn primary" data-act="post">Post offer</button></div>`, { cls: TRADE_MODAL });
+        ${sectionHead('Pokémon you give')}
+        <div class="trade-grid">${mons.map((mon) => monChip(mon, { act: 'pick' })).join('')}</div>`,
+        '<p class="muted small">Choose the Pokémon you want and the one you give.</p><button class="btn primary" data-act="post">Post offer</button>'), { cls: TRADE_MODAL });
       let pickedMon = null, isBusy = false;
       box.onclick = async (ev) => {
         const button = ev.target.closest('[data-act]');
@@ -205,18 +210,23 @@
 
     showAcceptOffer(game, back, { offer, mon }) {
       const candidates = PG.Trade.ownedMons(game).filter((owned) => owned.species === offer.wantSpecies);
-      const box = this.modal(`
-        ${tradeHead(`Trade with ${escapeHtml(offer.ownerName)}`, { closeAct: 'cancel', closeLabel: 'Back' })}
+      const box = this.modal(tradeView(tradeHead(`Trade with ${escapeHtml(offer.ownerName)}`, { closeAct: 'cancel', closeLabel: 'Back' }), `
         ${sectionHead('You get')}<div class="trade-grid">${monChip(mon)}</div>
         ${sectionHead(`Choose the ${SPECIES[offer.wantSpecies].name} you give`)}
-        <div class="trade-grid">${candidates.map((owned) => monChip(owned, { act: 'give' })).join('')}</div>`, { cls: TRADE_MODAL });
-      let isBusy = false;
+        <div class="trade-grid">${candidates.map((owned) => monChip(owned, { act: 'give' })).join('')}</div>`,
+        '<p class="muted small">The trade happens as soon as you confirm.</p><button class="btn primary" data-act="confirm" disabled>Trade</button>'), { cls: TRADE_MODAL });
+      let given = null, isBusy = false;
       box.onclick = async (ev) => {
         const button = ev.target.closest('[data-act]');
-        if (!button) return;
+        if (!button || button.disabled) return;
         if (button.dataset.act === 'cancel') { this.showOfferBoard(game, back); return; }
-        const given = candidates.find((owned) => owned.uid === button.dataset.uid);
-        if (!given || isBusy) return;
+        if (button.dataset.act === 'give') {
+          given = candidates.find((owned) => owned.uid === button.dataset.uid) || null;
+          box.querySelectorAll('[data-act="give"]').forEach((chip) => chip.classList.toggle('on', chip === button));
+          box.querySelector('[data-act="confirm"]').disabled = !given;
+          return;
+        }
+        if (button.dataset.act !== 'confirm' || !given || isBusy) return;
         isBusy = true;
         try {
           const received = await PG.Trade.acceptOffer(game, offer.id, given);
@@ -233,10 +243,14 @@
     showFriendTrade(game, back) {
       this.tradeTab = 'friend';
       const box = this.modal(tradeShell('friend', `
-        <p class="muted">Trade Pokémon and items with a friend. One of you creates a room and shares its code, the other joins with it.</p>
-        <div class="row"><button class="btn primary" data-act="room-create">Create a trade room</button></div>
-        <div class="row"><input class="name-input" data-room-code maxlength="6" placeholder="Room code" autocomplete="off" spellcheck="false">
-          <button class="btn" data-act="room-join">Join</button></div>`), { cls: TRADE_MODAL });
+        <p class="muted">Trade Pokémon and items with a friend: one of you creates a room and shares its code, the other joins with it.</p>
+        <div class="trade-friend">
+          <section class="trade-panel">${sectionHead('Create a room')}<p class="muted small">Get a code to share with your friend.</p>
+            <button class="btn primary" data-act="room-create">Create room</button></section>
+          <section class="trade-panel">${sectionHead('Join a room')}<p class="muted small">Enter the code your friend shared.</p>
+            <div class="trade-join"><input class="name-input" data-room-code maxlength="6" placeholder="Code" autocomplete="off" spellcheck="false">
+              <button class="btn" data-act="room-join">Join</button></div></section>
+        </div>`), { cls: TRADE_MODAL });
       let isBusy = false;
       box.onclick = async (ev) => {
         const button = ev.target.closest('[data-act]');
@@ -256,7 +270,8 @@
 
     openTradeRoom(game, back, code) {
       stopRoomSession();
-      const box = this.modal('<p class="muted">Opening the trade room…</p>', { cls: TRADE_MODAL });
+      const box = this.modal(tradeView(tradeHead('Trade room', { closeAct: 'room-leave', closeLabel: 'Leave the trade room' }),
+        '<p class="muted">Opening the trade room…</p>'), { cls: TRADE_MODAL });
       roomSession = { code, box, room: null, lastJson: '', isBusy: false, isPolling: false };
       roomSession.timer = setInterval(() => this.refreshTradeRoom(game, back), ROOM_POLL_MS);
       box.onclick = (ev) => this.handleTradeRoomClick(ev, game, back);
@@ -315,30 +330,38 @@
       const offerList = (mons, items) => [...mons.map((mon) => monChip(mon)), ...Object.entries(items).map(([id, count]) => itemChip(id, count))].join('')
         || '<p class="muted small">Nothing yet.</p>';
       const readyPill = (isReady) => isReady ? '<span class="trade-ready">Ready</span>' : '';
+      const partner = `<b>${escapeHtml(room[`${other}Name`])}</b>`;
+      const status = !room.guestUid ? 'Share the code with your friend and wait for them to join.'
+        : isMyReady ? `Waiting for ${partner} to confirm…`
+          : isTheirReady ? `${partner} is ready. Confirm to trade.`
+            : `Trading with ${partner}.`;
       const itemRow = (id) => {
         const count = myItems[id] || 0, ownedCount = PG.Trade.bagCount(game, id);
-        return `<div class="bag-item"><span class="icon">${itemIcon(id)}</span><span><b>${ITEMS[id].name}</b><small>You have ${ownedCount}</small></span>
+        return `<div class="bag-item"><span class="icon">${itemIcon(id)}</span><span class="trade-info"><b>${ITEMS[id].name}</b><small>You have ${ownedCount}</small></span>
           <span class="trade-qty"><button class="btn xs" data-act="room-item" data-id="${id}" data-delta="-1" ${count ? '' : 'disabled'}>−</button><b>${count}</b>
           <button class="btn xs" data-act="room-item" data-id="${id}" data-delta="1" ${count < ownedCount ? '' : 'disabled'}>+</button></span></div>`;
       };
-      session.box.innerHTML = `
-        ${tradeHead(`Trade room <span class="trade-code">${session.code}</span>`, { closeAct: 'room-leave', closeLabel: 'Leave the trade room' })}
-        <p class="muted small">${room.guestUid ? `Trading with <b>${escapeHtml(room[`${other}Name`])}</b>.` : 'Share this code with your friend and wait for them to join.'}</p>
+      const oldBody = session.box.querySelector('.trade-body');
+      const scrollTop = oldBody ? oldBody.scrollTop : 0;
+      session.box.innerHTML = tradeView(
+        tradeHead(`Trade room <span class="trade-code">${session.code}</span>`, { closeAct: 'room-leave', closeLabel: 'Leave the trade room' }), `
         <div class="trade-sides">
-          <section class="trade-side get">${sectionHead('You get', readyPill(isTheirReady))}<div class="trade-grid">${offerList(theirMons, theirItems)}</div></section>
-          <section class="trade-side give">${sectionHead('You give', readyPill(isMyReady))}<div class="trade-grid">${offerList(owned.filter((mon) => myUids.includes(mon.uid)), myItems)}</div></section>
+          <section class="trade-panel get">${sectionHead('You get', readyPill(isTheirReady))}<div class="trade-grid">${offerList(theirMons, theirItems)}</div></section>
+          <section class="trade-panel give">${sectionHead('You give', readyPill(isMyReady))}<div class="trade-grid">${offerList(owned.filter((mon) => myUids.includes(mon.uid)), myItems)}</div></section>
         </div>
-        <div class="row"><button class="btn primary" data-act="room-confirm" ${canConfirm ? '' : 'disabled'}>${isMyReady ? 'Waiting for your friend to confirm…' : 'Confirm trade'}</button></div>
         ${sectionHead('Choose what to give')}
         <p class="muted small">Changing your offer asks your friend to confirm again.</p>
         <div class="trade-grid">${owned.map((mon) => monChip(mon, { act: 'room-mon', isOn: myUids.includes(mon.uid) })).join('')}</div>
-        <div class="bag">${PG.Trade.tradeableItemIds(game).map(itemRow).join('')}</div>`;
+        <div class="bag">${PG.Trade.tradeableItemIds(game).map(itemRow).join('')}</div>`,
+        `<p class="muted small">${status}</p>
+        <button class="btn primary" data-act="room-confirm" ${canConfirm ? '' : 'disabled'}>${isMyReady ? 'Confirmed' : 'Confirm trade'}</button>`);
+      session.box.querySelector('.trade-body').scrollTop = scrollTop;
     },
 
     async handleTradeRoomClick(ev, game, back) {
       const button = ev.target.closest('[data-act]');
       const session = roomSession;
-      if (!button || button.disabled || !session || !session.room) return;
+      if (!button || button.disabled || !session) return;
       if (button.dataset.act === 'room-leave') {
         stopRoomSession();
         try {
@@ -349,7 +372,7 @@
         this.showFriendTrade(game, back);
         return;
       }
-      if (session.isBusy) return;
+      if (!session.room || session.isBusy) return;
       const room = session.room, role = PG.Trade.roleIn(room), other = role === 'host' ? 'guest' : 'host';
       const owned = PG.Trade.ownedMons(game);
       const myOffer = room[`${role}Offer`];
