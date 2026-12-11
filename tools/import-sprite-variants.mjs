@@ -22,9 +22,9 @@ const OUT_DATA = path.join(ROOT, 'src/data/pokemon/sprite-variants.js');
 // biến thể -> đường dẫn con tính từ dạng (form) của loài trên SpriteCollab
 const VARIANTS = { female: ['0000', '0002'], shiny: ['0001'], 'female-shiny': ['0001', '0002'] };
 const ANIM_NAMES = [...new Set(Object.values({ ...ACTIONS, ...OPTIONAL_ACTIONS }).flat())];
-// Loài mà SpriteCollab không còn bản vẽ game dùng (Charizard của pbranked là bản vẽ cũ): bản shiny đổi màu từ sheet thường.
-// palette: màu thường -> màu shiny, chỉnh tay theo sprite shiny Gen 5 (thân xám, cánh và mắt đỏ); phải có đủ mọi màu của sheet.
-// Lửa đuôi giữ nguyên: điểm ảnh mang màu trong flameColours cách một điểm flameCore không quá FLAME_RADIUS thì không đổi.
+// Loài mà SpriteCollab không có bản vẽ game dùng (Charizard của pbranked là bản vẽ cũ, Wailord là bản phóng to riêng):
+// bản shiny đổi màu từ sheet thường. palette: màu thường -> màu shiny, chỉnh tay theo sprite shiny Gen 5; phải có đủ mọi màu của sheet.
+// Lửa giữ nguyên (nếu có): điểm ảnh mang màu trong flameColours cách một điểm flameCore không quá FLAME_RADIUS thì không đổi.
 const RECOLOURED_SHINY = {
   charizard: {
     palette: {
@@ -35,6 +35,13 @@ const RECOLOURED_SHINY = {
     },
     flameCore: 'c80100',
     flameColours: ['802005', 'd44a0c', 'ff811b', 'ffac45', 'fced91'],
+  },
+  wailord: {
+    palette: {
+      '7fcfff': 'cd9ce6', '1f9fe7': 'a473c5', '0067b7': '834293', '00509f': '6a2a80', '00407f': '5a2073', // thân xanh -> tím
+      d7dfdf: 'd7dfdf', afb7bf: 'afb7bf', ffffff: 'ffffff', '7f8f97': '7f8f97', '000000': '000000', // bụng và mắt giữ nguyên
+      f7afbf: 'f7afbf', d7778f: 'd7778f', ef8f9f: 'ef8f9f', c75f7f: 'c75f7f', '8f2f4f': '8f2f4f', '6f1f3f': '6f1f3f', // miệng giữ nguyên
+    },
   },
 };
 const FLAME_RADIUS = 2;
@@ -61,7 +68,7 @@ async function downloadSprite(node, keys) {
 }
 
 // Ghi AnimData.xml và mọi sheet của srcDir, đã đổi màu theo recolour, vào outDir; trả về outDir
-function recolourSheets(srcDir, outDir, { palette, flameCore, flameColours }) {
+function recolourSheets(srcDir, outDir, { palette, flameCore, flameColours = [] }) {
   fs.rmSync(outDir, { recursive: true, force: true });
   fs.mkdirSync(outDir, { recursive: true });
   for (const file of fs.readdirSync(srcDir)) {
