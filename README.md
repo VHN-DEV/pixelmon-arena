@@ -174,6 +174,18 @@ Cấu hình hiện tại được thiết lập để tạo một file JavaScrip
 
 Không chỉnh sửa trực tiếp các file được sinh ra trong `dist/`.
 
+### Build APK Android (chơi offline, không cần web)
+
+Cần Node 22+, JDK 21 và Android SDK (cài cùng Android Studio).
+
+```bash
+npm run apk
+```
+
+File cài đặt: `android/app/build/outputs/apk/debug/app-debug.apk`. Mọi file game nằm sẵn trong APK nên web có sập thì app vẫn chơi được. Bản Android chưa có đăng nhập Google, lưu cloud và Trade.
+
+APK được ký bằng khoá debug của máy build. Muốn cập nhật đè lên bản đã cài thì phải build trên cùng máy. Gỡ app ra sẽ mất bản lưu.
+
 ---
 
 ## 7. Cấu trúc thư mục dự án

@@ -1,6 +1,7 @@
 // Lưu tiến độ lên cloud: đăng nhập Google (Firebase Auth), mỗi tài khoản một bản lưu trong Firestore (saves/{uid}).
 // Chỉ nạp Firebase từ CDN khi bản build có cấu hình. Nhờ vậy game không thêm dependency và vẫn chạy như cũ khi chưa cấu hình.
 import { chooseSyncAction } from './sync-decision.js';
+import { isNativeApp } from '../native-app.js';
 
 (function () {
   const FIREBASE_CDN = 'https://www.gstatic.com/firebasejs/13.5.0';
@@ -27,7 +28,8 @@ import { chooseSyncAction } from './sync-decision.js';
   let hasReportedUploadError = false;
 
   const CloudSave = {
-    isConfigured: Object.values(firebaseConfig).every(Boolean),
+    // Bản Android tắt đăng nhập (kéo theo ẩn Trade): Google chặn đăng nhập trong WebView nhúng, cần plugin đăng nhập native mới bật được.
+    isConfigured: Object.values(firebaseConfig).every(Boolean) && !isNativeApp,
     isReady: false,           // SDK đã nạp và đã biết trạng thái đăng nhập: lúc này mới hiện nút đăng nhập
     user: null,               // { uid, name } khi đã đăng nhập
     isSynced: false,          // đã đối chiếu xong với cloud: từ đây mỗi lần lưu đều được đẩy lên

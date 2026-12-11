@@ -10,12 +10,18 @@
     "test": "node --test",
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "apk": "vite build && cap sync android && cd android && .\\gradlew assembleDebug"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "devDependencies": {
+    "@capacitor/cli": "^8.6.3",
     "vite": "^8.4.2"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.6.3",
+    "@capacitor/core": "^8.6.3"
   }
 }

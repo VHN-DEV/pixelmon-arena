@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Pixelmon</string>
+    <string name="title_activity_main">Pixelmon</string>
+    <string name="package_name">com.vhnam.pixelmon</string>
+    <string name="custom_url_scheme">com.vhnam.pixelmon</string>
+</resources>

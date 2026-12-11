@@ -1,6 +1,9 @@
 // Chơi offline: đăng ký service worker (public/sw.js) để game mở được khi mất mạng,
 // và báo cho người chơi khi mất mạng / có mạng lại (các tính năng online như trao đổi, lưu cloud tạm dừng).
 // Chỉ bật ở bản build: lúc dev, Vite phục vụ file kiểu khác và không nên bị lưu đệm.
+// Bản Android không cần: mọi file đã nằm sẵn trong APK.
+import { isNativeApp } from '../native-app.js';
+
 (function () {
   async function registerServiceWorker() {
     try {
@@ -14,7 +17,7 @@
     }
   }
 
-  if (import.meta.env.PROD && 'serviceWorker' in navigator) window.addEventListener('load', registerServiceWorker);
+  if (import.meta.env.PROD && 'serviceWorker' in navigator && !isNativeApp) window.addEventListener('load', registerServiceWorker);
 
   // màn tiêu đề vẽ lại để ẩn/hiện nút tài khoản Google; có mạng lại thì lần vẽ lại này cũng đồng bộ cloud
   function refreshTitleScreen() {
