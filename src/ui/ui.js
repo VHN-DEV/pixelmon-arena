@@ -127,9 +127,9 @@
   // tên kiểu chiêu đã dịch; KIND_LABEL giữ dạng "ký hiệu + tên" vì nút chiêu tách ký hiệu ra bằng split(' ')
   const KIND_NAMES = {
     melee: PG.t('Melee'), dash: PG.t('Dash'), projectile: PG.t('Ranged'), area: PG.t('Area'), strike: PG.t('Strike'),
-    buff: PG.t('Buff'), debuff: PG.t('Debuff'), heal: PG.t('Heal'), protect: PG.t('Protect'), none: PG.t('None'),
+    buff: PG.t('Buff'), debuff: PG.t('Debuff'), heal: PG.t('Heal'), protect: PG.t('Protect'), weather: PG.t('Weather'), none: PG.t('None'),
   };
-  const KIND_SYMBOLS = { melee: '✊', dash: '➶', projectile: '➹', area: '◎', strike: '⊙', buff: '▲', debuff: '▼', heal: '✚', protect: '⬡', none: '·' };
+  const KIND_SYMBOLS = { melee: '✊', dash: '➶', projectile: '➹', area: '◎', strike: '⊙', buff: '▲', debuff: '▼', heal: '✚', protect: '⬡', weather: '☁', none: '·' };
   const KIND_LABEL = Object.fromEntries(Object.keys(KIND_SYMBOLS).map(kind => [kind, `${KIND_SYMBOLS[kind]} ${KIND_NAMES[kind]}`]));
 
   // loại chiêu như bản gốc: chiêu không gây sát thương là Status
@@ -164,7 +164,7 @@
   }
   const STAT_NAMES = { hp: 'HP', atk: PG.t('Attack'), def: PG.t('Defense'), spAtk: PG.t('Sp. Atk'), spDef: PG.t('Sp. Def'), spd: PG.t('Speed') };
   // tầm của chiêu theo cách nó chạy trong battle-engine.js, ghi bằng chữ vì khoảng cách px không có nghĩa với người chơi
-  const MOVE_REACH = { melee: PG.t('Short'), dash: PG.t('Charge'), projectile: PG.t('Long'), strike: PG.t('Long'), area: PG.t('Around'), buff: PG.t('Self'), heal: PG.t('Self'), protect: PG.t('Self'), debuff: PG.t('Foe'), none: '—' };
+  const MOVE_REACH = { melee: PG.t('Short'), dash: PG.t('Charge'), projectile: PG.t('Long'), strike: PG.t('Long'), area: PG.t('Around'), buff: PG.t('Self'), heal: PG.t('Self'), protect: PG.t('Self'), weather: PG.t('Whole field'), debuff: PG.t('Foe'), none: '—' };
   const MULTIPLIER_LABEL = { 4: '×4', 2: '×2', 0.5: '×½', 0.25: '×¼', 0: '×0' };
 
   // Mô tả chiêu ghép từ chính dữ liệu chiêu (game-data.js), để chiêu mới tự có mô tả
@@ -180,6 +180,12 @@
         : PG.t("Lowers the user's {stat} by {stages}.", { stat: STAT_NAMES[stat], stages: -stages })).join(' '),
       debuff: Object.entries(m.boosts || {}).map(([stat, stages]) => PG.t("Lowers the target's {stat} by {stages}.", { stat: STAT_NAMES[stat], stages: -stages })).join(' '),
       heal: PG.t("Restores {percent}% of the user's max HP.", { percent: Math.round(m.amount * 100) }),
+      weather: m.weather && {
+        rain: PG.t('Makes it rain for 18s: Water-type moves hit 50% harder and Fire-type moves half as hard.'),
+        sun: PG.t('Makes the sun blaze for 18s: Fire-type moves hit 50% harder and Water-type moves half as hard.'),
+        sand: PG.t('Whips up a sandstorm for 18s: every 3s it hurts all but Rock, Ground and Steel types, and Rock types take less from special moves.'),
+        hail: PG.t('Makes it hail for 18s: every 3s it hurts all but Ice types.'),
+      }[m.weather],
       protect: PG.t('Blocks every attack for 1s. Then it needs 7s before it works again, 3s more after each further use; switching out resets this.'),
       none: PG.t('Does nothing at all.'),
     }[m.kind]];

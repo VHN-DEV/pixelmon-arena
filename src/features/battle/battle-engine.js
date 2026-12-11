@@ -98,6 +98,23 @@
   // Protect / Detect chặn hết đòn trong PROTECT_SECONDS (pbranked không ghi; gấp đôi Guard vì tốn lượt chiêu và chờ lâu hơn).
   // Dùng xong phải chờ PROTECT_WAIT giây, mỗi lần dùng tiếp trong cùng lượt ra sân chờ thêm PROTECT_WAIT_STEP (pbranked)
   const PROTECT_SECONDS = 1, PROTECT_WAIT = 7, PROTECT_WAIT_STEP = 3;
+  // Thời tiết (pbranked): chiêu gọi thời tiết phủ cả sân WEATHER_SECONDS giây, gọi lại thì tính lại từ đầu.
+  // Mưa / nắng: chiêu hệ Nước / Lửa mạnh gấp rưỡi, hệ ngược lại còn một nửa (như bản gốc). Bão cát / mưa đá: mỗi
+  // WEATHER_TICK_SECONDS giây, Pokémon không thuộc hệ chịu được (chipImmune) mất 1/16 máu; bão cát còn cho hệ Đá Sp. Def ×1.5.
+  const WEATHER_SECONDS = 18, WEATHER_TICK_SECONDS = 3, WEATHER_CHIP_RATIO = 1 / 16, SAND_ROCK_SPDEF = 1.5;
+  const WEATHER_RULES = {
+    rain: { label: PG.t('RAIN'), color: '#6cb4ff', power: { water: 1.5, fire: 0.5 } },
+    sun: { label: PG.t('SUN'), color: '#ffb83a', power: { fire: 1.5, water: 0.5 } },
+    sand: { label: PG.t('SANDSTORM'), color: '#e0b878', power: {}, chipImmune: ['rock', 'ground', 'steel'], icon: '≋' },
+    hail: { label: PG.t('HAIL'), color: '#c8ecff', power: {}, chipImmune: ['ice'], icon: '❄' },
+  };
+  // Hình thời tiết trên sân (chỉ để vẽ): màu phủ, và hạt mưa / cát / đá rơi theo vận tốc (đơn vị sân mỗi giây)
+  const WEATHER_LOOK = {
+    rain: { tint: 'rgba(40,70,130,0.16)', drops: 80, vx: -140, vy: 950, length: 20, width: 1.5, color: 'rgba(180,210,255,0.6)' },
+    sun: { tint: 'rgba(255,190,80,0.17)', drops: 0 },
+    sand: { tint: 'rgba(205,160,85,0.32)', drops: 70, vx: 760, vy: 70, length: 30, width: 2.5, color: 'rgba(245,215,155,0.85)' },
+    hail: { tint: 'rgba(200,230,255,0.10)', drops: 45, vx: -60, vy: 430, length: 3, width: 3, color: 'rgba(240,250,255,0.9)' },
+  };
   const BALL_RULES = {
     net_ball: (battle, mon) => (mon.types.includes('water') || mon.types.includes('bug') ? 3.5 : 1),
     nest_ball: (battle, mon) => Math.max(1, (41 - mon.level) / 10),
@@ -197,6 +214,13 @@
     if (pa >= pb * 1.5) return 'a';
     if (pb >= pa * 1.5) return 'b';
     return null;
+  }
+
+  // Chiêu gọi thời tiết có lợi cho e không: tăng sức chiêu của chính nó, hay nó chịu được bão cát / mưa đá mà đối thủ p thì không
+  function weatherHelps(kind, e, p) {
+    const rule = WEATHER_RULES[kind];
+    if (rule.chipImmune) return rule.chipImmune.some(type => e.mon.types.includes(type)) && !rule.chipImmune.some(type => p.mon.types.includes(type));
+    return e.mon.moves.some(id => (rule.power[MOVES[id].type] || 1) > 1);
   }
 
   function seededRand(seed) {
@@ -392,6 +416,7 @@
       this.projectiles = [];
       this.strikes = [];
       this.hazards = [];        // lingering poison pools / burning ground
+      this.weather = null;      // thời tiết đang có { kind, t: còn bao giây, tickT: tới lần mất máu kế tiếp } (setWeather)
       this.texts = [];
       this.pp = new Map();      // mon uid -> { moveId: uses left }
       this.healUses = new Map(); // mon uid -> số lần đã dùng chiêu hồi máu trong trận (moveLocked)
@@ -843,6 +868,9 @@
           this.floatText(f.x, f.y - 30, `+${amt}`, '#7fdc7f');
           break;
         }
+        case 'weather':
+          this.setWeather(mv.weather);
+          break;
         case 'protect': {
           f.protectT = PROTECT_SECONDS;
           f.protectReadyAt = this.time + PROTECT_WAIT + PROTECT_WAIT_STEP * f.protectUses++;
@@ -884,6 +912,10 @@
       if (crit) scale *= CRIT_MULT;
       const held = attacker.mon.item && PG.ITEMS[attacker.mon.item];
       if (held && held.boostType === mv.type) scale *= TYPE_ITEM_BOOST;
+      if (this.weather) {
+        scale *= WEATHER_RULES[this.weather.kind].power[mv.type] || 1;
+        if (this.weather.kind === 'sand' && mv.special && target.mon.types.includes('rock')) scale /= SAND_ROCK_SPDEF;
+      }
       const eff = PG.effectiveness(mv.type, target.mon.types);
       const stab = attacker.mon.types.includes(mv.type) ? 1.5 : 1;
       const L = attacker.mon.level;
@@ -1356,6 +1388,32 @@
       this.updateProjectiles(dt);
       this.updateStrikes(dt);
       this.updateHazards(dt);
+      this.updateWeather(dt);
+    }
+
+    setWeather(kind) {
+      this.weather = { kind, t: WEATHER_SECONDS, tickT: WEATHER_TICK_SECONDS };
+      const rule = WEATHER_RULES[kind];
+      this.floatText(ARENA_W / 2, ARENA_H / 2 - 40, rule.label, rule.color, 'big');
+    }
+
+    updateWeather(dt) {
+      const weather = this.weather;
+      if (!weather || this.state !== 'fight') return;
+      weather.t -= dt;
+      if (weather.t <= 0) { this.weather = null; return; }
+      const rule = WEATHER_RULES[weather.kind];
+      if (!rule.chipImmune) return;
+      weather.tickT -= dt;
+      if (weather.tickT > 0) return;
+      weather.tickT = WEATHER_TICK_SECONDS;
+      for (const f of [this.player, this.enemy]) {
+        if (f.mon.fainted || f.summon || rule.chipImmune.some(type => f.mon.types.includes(type))) continue;
+        const damage = Math.max(1, Math.floor(f.mon.maxHp * WEATHER_CHIP_RATIO));
+        f.mon.hp = Math.max(0, f.mon.hp - damage);
+        this.floatText(f.x + (Math.random() - 0.5) * 16, f.y - 30, `-${damage} ${rule.icon}`, rule.color);
+        if (f.mon.fainted) this.onFaint(f);
+      }
     }
 
     // Lệnh trong một bước của người điều khiển bên f: Hợp nhất thì đi theo cần điều khiển; chiêu bấm để dùng, giữ để gồng
@@ -1921,6 +1979,7 @@
         let score;
         if (m.kind === 'heal') score = e.mon.hp < e.mon.maxHp * 0.45 ? 120 : 0;
         else if (m.kind === 'protect') score = 0;   // chỉ dùng khi có đòn sắp trúng (updateAI)
+        else if (m.kind === 'weather') score = this.weather && this.weather.kind === m.weather ? 0 : weatherHelps(m.weather, e, p) ? 30 : 3;
         else if (m.kind === 'buff') score = Object.entries(m.boosts).some(([stat, n]) => n > 0 && e.stages[stat] < 2) && dist > 200 ? 35 : 5;
         else if (m.kind === 'debuff') score = Object.keys(m.boosts).some(stat => p.stages[stat] > -2) ? 25 : 3;
         else if (!m.power) score = statusWouldLand(m, p) ? 30 : 2;
@@ -1982,6 +2041,7 @@
       for (const s of this.strikes) fx.drawStrikeAir(ctx, s);
       fx.drawAnims(ctx);
       fx.drawParticles(ctx);
+      this.drawWeather(ctx);
 
       fx.drawFlash(ctx);
       ctx.restore();
@@ -2067,6 +2127,7 @@
       this.drawTexts(ctx);
       ctx.restore();
       this.drawTrainerCalls(ctx, L, vw);
+      this.drawWeatherBadge(ctx, L, vw);
 
       if (this.cinematic) this.drawCinematic(ctx, vw, vh);
     }
@@ -2327,6 +2388,46 @@
 
     // Lời trainer hô tên chiêu như pbranked: chữ pixel trắng viền tối cạnh vai trainer, phía hướng ra sân.
     // Vẽ theo pixel màn hình và không tràn ra ngoài khung hình.
+    // Thời tiết phủ lên sân. Vị trí hạt tính từ số thứ tự và thời gian trận nên không cần lưu hạt; hiện dần lúc đầu, mờ dần giây cuối.
+    drawWeather(ctx) {
+      const weather = this.weather;
+      if (!weather) return;
+      const look = WEATHER_LOOK[weather.kind];
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, weather.t, (WEATHER_SECONDS - weather.t) * 2);
+      ctx.fillStyle = look.tint;
+      ctx.fillRect(0, 0, ARENA_W, ARENA_H);
+      if (look.drops) {
+        const speed = Math.hypot(look.vx, look.vy), tailX = look.vx / speed * look.length, tailY = look.vy / speed * look.length;
+        const wrap = (value, size) => ((value % size) + size) % size;
+        ctx.strokeStyle = look.color; ctx.lineWidth = look.width; ctx.lineCap = 'round';
+        ctx.beginPath();
+        for (let i = 0; i < look.drops; i++) {
+          // hai số nguyên tố lớn rải điểm xuất phát của từng hạt khắp sân
+          const x = wrap(i * 7919 + this.time * look.vx, ARENA_W), y = wrap(i * 104729 + this.time * look.vy, ARENA_H);
+          ctx.moveTo(x, y); ctx.lineTo(x - tailX, y - tailY);
+        }
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // Tên thời tiết và số giây còn lại, giữa mép trên sân (ngay dưới đồng hồ trận)
+    drawWeatherBadge(ctx, L, vw) {
+      const weather = this.weather;
+      if (!weather) return;
+      const rule = WEATHER_RULES[weather.kind], fontSize = Math.round(Math.max(CALL_MIN_FONT, CALL_FONT * L.scale));
+      const text = `${rule.label} ${Math.ceil(weather.t)}`;
+      const top = Math.max(L.y, this.hudInsets ? this.hudInsets.top : 0);
+      ctx.save();
+      ctx.font = `${fontSize}px ${PIXEL_FONT}`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(3, fontSize * 0.32); ctx.strokeStyle = '#120c10';
+      ctx.strokeText(text, vw / 2, top + fontSize * 0.6);
+      ctx.fillStyle = rule.color; ctx.fillText(text, vw / 2, top + fontSize * 0.6);
+      ctx.restore();
+    }
+
     drawTrainerCalls(ctx, L, vw) {
       const fontSize = Math.round(Math.max(CALL_MIN_FONT, CALL_FONT * L.scale));
       for (const side of ['player', 'enemy']) {
