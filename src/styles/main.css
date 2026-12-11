@@ -361,6 +361,7 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
 /* ---------- Pokémon summary ---------- */
 .card-link { cursor: pointer; border-radius: 12px; border: 2px solid transparent; }
 .card-link:hover { border-color: #556; }
+.card-disabled { opacity: 0.45; border: 2px solid transparent; }
 .mon-sub.held { color: #7cd1ff; }
 .sum-top { display: flex; gap: 14px; align-items: center; background: #262c3c; border-radius: 14px; padding: 10px 14px; }
 .sum-top img { width: 120px; height: 120px; image-rendering: pixelated; flex-shrink: 0; }

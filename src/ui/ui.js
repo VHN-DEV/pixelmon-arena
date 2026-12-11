@@ -81,6 +81,15 @@
     return (ITEMS[id].ball ? state.balls[id] : state.items[id]) || 0;
   }
 
+  // Món dùng từ túi có dùng được cho Pokémon này không: thuốc khi còn thiếu máu, Revive khi đã gục, Rare Candy khi chưa cấp 100
+  function canUseItemOn(id, mon) {
+    const item = ITEMS[id];
+    if (item.healHp) return !mon.fainted && mon.hp < mon.maxHp;
+    if (item.reviveRatio) return mon.fainted;
+    if (id === 'rare_candy') return mon.level < 100;
+    return false;
+  }
+
   function hpColor(p) { return p > 0.5 ? '#4cd964' : p > 0.2 ? '#ffcc00' : '#ff3b30'; }
 
   function monCard(mon, extra = '') {
@@ -437,7 +446,7 @@
       // chỉ hiện món đang có, xếp theo ngăn túi
       const bag = Object.entries(PG.POCKETS).map(([pocket, title]) => {
         const rows = Object.entries(ITEMS).filter(([id, it]) => it.pocket === pocket && ownedCount(s, id)).map(([id, it]) =>
-          `<div class="bag-item"><span class="icon">${itemIcon(id)}</span><span><b>${it.name}</b><small>${it.desc}</small></span><span class="qty">${it.key ? 'Owned' : '×' + ownedCount(s, id)}</span></div>`).join('');
+          `<div class="bag-item"><span class="icon">${itemIcon(id)}</span><span><b>${it.name}</b><small>${it.desc}</small></span><span class="qty">${it.key ? 'Owned' : '×' + ownedCount(s, id)}</span>${it.use && s.party.some(m => canUseItemOn(id, m)) ? `<button class="btn sm" data-act="use-item" data-id="${id}">Use</button>` : ''}</div>`).join('');
         return rows ? `<h3>${title}</h3><div class="bag">${rows}</div>` : '';
       }).join('') || '<p class="muted">Your bag is empty. Buy items at the Poké Mart.</p>';
       const tab = this.menuTab || 'party';
@@ -494,12 +503,8 @@
           case 'lead': [s.party[0], s.party[i]] = [s.party[i], s.party[0]]; break;
           case 'give': this.giveItem(game, m, 'exp_share'); break;
           case 'take': this.takeItem(game, m); break;
-          case 'candy':
-            s.items.rare_candy--;
-            this.closeModal();
-            this.queueXp(m, m.xpToNext());
-            await this.processXp(game, `${m.name} ate a Rare Candy!`);
-            break;
+          case 'candy': await this.useItem(game, 'rare_candy', m); break;
+          case 'use-item': this.openItemTarget(game, b.dataset.id); return;
           case 'title': this.closeModal(); game.save(); game.showTitle(); return;
           case 'save': game.save(); this.toast('Game saved.'); return;
           case 'reset':
@@ -588,6 +593,49 @@
       s.items[id]--;
       mon.item = id;
       this.toast(`${mon.name} is now holding the ${ITEMS[id].name}.`);
+    },
+
+    // Chọn Pokémon trong đội để dùng một món trong túi; xong quay lại túi
+    openItemTarget(game, id) {
+      const s = game.state;
+      const backToBag = () => { this.menuTab = 'bag'; this.openMenu(game); };
+      const cards = s.party.map((m, i) => (canUseItemOn(id, m)
+        ? `<div class="card-link" data-act="target" data-i="${i}" title="Use on ${m.name}">${monCard(m)}</div>`
+        : `<div class="card-disabled">${monCard(m)}</div>`)).join('');
+      const box = this.modal(`
+        <div class="modal-head"><h2>${itemIcon(id)} ${ITEMS[id].name} ×${ownedCount(s, id)}</h2><button class="btn" data-act="close">✕</button></div>
+        <p class="muted small">Choose a Pokémon.</p>
+        <div class="list">${cards}</div>`, { cls: 'wide' });
+      box.onclick = async (ev) => {
+        const b = ev.target.closest('[data-act]');
+        if (!b) return;
+        if (b.dataset.act === 'close') { backToBag(); return; }
+        await this.useItem(game, id, s.party[+b.dataset.i]);
+        game.save();
+        this.updateWorldHud(game);
+        if (ownedCount(s, id) && s.party.some(m => canUseItemOn(id, m))) this.openItemTarget(game, id);
+        else backToBag();
+      };
+    },
+
+    async useItem(game, id, mon) {
+      const s = game.state, item = ITEMS[id];
+      if (!s.items[id] || !canUseItemOn(id, mon)) return;
+      s.items[id]--;
+      if (item.healHp) {
+        const hpBefore = mon.hp;
+        mon.hp = Math.min(mon.maxHp, mon.hp + item.healHp);
+        PG.Audio.sfx('heal');
+        this.toast(`${mon.name} recovered ${mon.hp - hpBefore} HP.`);
+      } else if (item.reviveRatio) {
+        mon.hp = Math.max(1, Math.floor(mon.maxHp * item.reviveRatio));
+        PG.Audio.sfx('heal');
+        this.toast(`${mon.name} was revived!`);
+      } else if (id === 'rare_candy') {
+        this.closeModal();
+        this.queueXp(mon, mon.xpToNext());
+        await this.processXp(game, `${mon.name} ate a Rare Candy!`);
+      }
     },
 
     takeItem(game, mon) {
@@ -699,7 +747,7 @@
               ${q > 1 ? `×${q} ` : ''}₽${(it.price * q).toLocaleString()}</button>`).join('')}</div>
           </div>`;
         }).join('')}</div>`).join('')}
-        <p class="muted small">Give an Exp. Share from the Menu or at a Poké Center. Rare Candy is used from the Menu.</p>`, { cls: 'wide' });
+        <p class="muted small">Give an Exp. Share from the Menu or at a Poké Center. Use medicine and Rare Candy from the Bag in the Menu.</p>`, { cls: 'wide' });
       box.onclick = (ev) => {
         const b = ev.target.closest('[data-act]');
         if (!b) return;

@@ -59,6 +59,12 @@ PG.ITEMS = {
   level_ball:  { name: 'Level Ball',  pocket: 'balls', price: 1000,  ball: 1,   color: '#c9a227', desc: 'Kurt\'s Apricorn ball. Works better the higher your Pokémon\'s level is above the wild one\'s.' },
   lure_ball:   { name: 'Lure Ball',   pocket: 'balls', price: 1000,  ball: 1,   color: '#1e88e5', desc: 'Kurt\'s Apricorn ball. Works especially well on Pokémon met out on the water.' },
   fast_ball:   { name: 'Fast Ball',   pocket: 'balls', price: 1000,  ball: 1,   color: '#f4b400', desc: 'Kurt\'s Apricorn ball. Works especially well on very fast Pokémon.' },
+  // Thuốc dùng từ túi ngoài trận (như trong phim: chữa sau trận, không chen vào giữa trận). healHp: máu hồi; reviveRatio: phần máu khi hồi sinh
+  potion:       { name: 'Potion',       pocket: 'medicine', price: 200,  use: true, healHp: 20,  desc: 'Restores 20 HP to one Pokémon.' },
+  super_potion: { name: 'Super Potion', pocket: 'medicine', price: 700,  use: true, healHp: 60,  desc: 'Restores 60 HP to one Pokémon.' },
+  hyper_potion: { name: 'Hyper Potion', pocket: 'medicine', price: 1500, use: true, healHp: 120, desc: 'Restores 120 HP to one Pokémon.' },
+  max_potion:   { name: 'Max Potion',   pocket: 'medicine', price: 2500, use: true, healHp: Infinity, desc: 'Fully restores the HP of one Pokémon.' },
+  revive:       { name: 'Revive',       pocket: 'medicine', price: 2000, use: true, reviveRatio: 0.5, desc: 'Revives a fainted Pokémon with half its HP.' },
   rare_candy: { name: 'Rare Candy', pocket: 'medicine', price: 1200, use: true, desc: 'Instantly raises a Pokémon by one level.' },
   exp_share:  { name: 'Exp. Share', pocket: 'items', price: 1500, hold: true,
     desc: 'Give it to a Pokémon. It earns full XP from every battle you win, even if it never fought.' },
