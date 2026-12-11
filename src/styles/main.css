@@ -224,6 +224,11 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
 .chip.status-poison { background: #a040c0; color: #fff; }
 .chip.status-burn { background: #e0562a; color: #fff; }
 .chip.status-freeze { background: #3aa8e0; color: #fff; }
+/* ký hiệu giới tính cạnh tên */
+.gender { font-weight: 700; margin-left: 3px; }
+.gender.male { color: #4aa3ff; }
+.gender.female { color: #ff6fa8; }
+.bh-name .gender { flex: none; margin: 0; font-size: 24px; font-weight: 900; text-shadow: var(--outline-thin); }
 @keyframes blink { 50% { opacity: 0.55; } }
 .bh-card .chip.warn { color: #5a4300; text-shadow: none; }
 .bh-card .chip.brawler { background: #c03028; color: #fff; }

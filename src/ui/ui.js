@@ -60,6 +60,11 @@
     return mon.status ? `<span class="chip status-${mon.status}">${STATUS_NAMES[mon.status]}</span>` : '';
   }
 
+  // Ký hiệu giới tính cạnh tên; loài không có giới tính thì không hiện gì
+  function genderMark(mon) {
+    return mon.gender ? `<span class="gender ${mon.gender}" title="${mon.gender === 'male' ? 'Male' : 'Female'}">${mon.gender === 'male' ? '♂' : '♀'}</span>` : '';
+  }
+
   // Stat stages and conditions on a fighter, as chips under its HP bar.
   function statusChips(f) {
     const out = [];
@@ -112,9 +117,9 @@
   function monCard(mon, extra = '') {
     const hp = mon.hp / mon.maxHp;
     return `<div class="mon-card ${mon.fainted ? 'fainted' : ''}">
-      <img src="${PG.spriteUrl(mon.species)}" alt="" onerror="this.style.visibility='hidden'">
+      <img src="${PG.spriteUrl(mon.species, mon)}" alt="" onerror="this.style.visibility='hidden'">
       <div class="mon-info">
-        <div class="mon-title"><b>${mon.name}</b> <span>Lv ${mon.level}</span> ${mon.types.map(typeBadge).join('')} ${statusPill(mon)}</div>
+        <div class="mon-title"><b>${mon.name}</b>${genderMark(mon)} <span>Lv ${mon.level}</span> ${mon.types.map(typeBadge).join('')} ${statusPill(mon)}</div>
         <div class="bar"><div style="width:${hp * 100}%;background:${hpColor(hp)}"></div></div>
         <div class="mon-sub">HP ${mon.hp}/${mon.maxHp} · ATK ${mon.atk} · DEF ${mon.def} · SPD ${mon.spd}</div>
         <div class="bar xp"><div style="width:${mon.xpProgress() * 100}%"></div></div>
@@ -245,7 +250,7 @@
         <div class="title-card-info">
           <b>${escapeHtml(s.playerName || 'Trainer')}</b>
           <small>₽ ${s.money.toLocaleString()} · ${s.badges.length} badges · ${s.caught.length} caught</small>
-          <div class="title-team">${s.party.map(m => `<img src="${PG.spriteUrl(m.species)}" alt="" title="${escapeHtml(m.name)} Lv ${m.level}">`).join('')}</div>
+          <div class="title-team">${s.party.map(m => `<img src="${PG.spriteUrl(m.species, m)}" alt="" title="${escapeHtml(m.name)} Lv ${m.level}">`).join('')}</div>
         </div>
       </div>`;
     },
@@ -417,7 +422,7 @@
             ${i === 0 ? '<span class="lead-tag">LEAD</span>' : ''}
             ${m.item ? `<span class="slot-item" title="${ITEMS[m.item].name}">${itemIcon(m.item)}</span>` : ''}
             <kbd>${i + 1}</kbd>
-            <img src="${PG.spriteUrl(m.species)}" alt="" onerror="this.style.visibility='hidden'">
+            <img src="${PG.spriteUrl(m.species, m)}" alt="" onerror="this.style.visibility='hidden'">
             <span class="slot-lv">Lv${m.level}</span>
             <span class="bar hp"><i></i></span>
             <span class="bar xp"><i></i></span>
@@ -549,9 +554,9 @@
       // mũi tên cho biết chỉ số nào được tính cách tăng/giảm
       const natureMark = (key) => key === nature.up ? ' <b class="nature-up">▲</b>' : key === nature.down ? ' <b class="nature-down">▼</b>' : '';
       const box = this.modal(`
-        <div class="modal-head"><h2>${mon.name}</h2><button class="btn" data-act="close">✕</button></div>
+        <div class="modal-head"><h2>${mon.name} ${genderMark(mon)}</h2><button class="btn" data-act="close">✕</button></div>
         <div class="sum-top">
-          <img src="${PG.spriteUrl(mon.species)}" alt="" onerror="this.style.visibility='hidden'">
+          <img src="${PG.spriteUrl(mon.species, mon)}" alt="" onerror="this.style.visibility='hidden'">
           <div class="mon-info">
             <div class="mon-title"><span>#${String(mon.data.dex).padStart(3, '0')}</span> <b>Lv ${mon.level}</b> ${mon.types.map(typeBadge).join('')} ${statusPill(mon)}</div>
             <div class="mon-sub">${partyIdx === 0 ? 'Lead of your party' : partyIdx > 0 ? `Party slot ${partyIdx + 1}` : 'In storage'}${mon.fainted ? ' · <b>Fainted</b>' : ''}</div>
@@ -696,7 +701,7 @@
         const m = s.party[i];
         slots.push(m
           ? `<button class="pc-slot filled" data-act="remove" data-uid="${m.uid}" title="Remove from party">
-               <img src="${PG.spriteUrl(m.species)}" alt="" onerror="this.style.visibility='hidden'"><small>Lv${m.level}</small>${i === 0 ? '<span class="lead-tag">LEAD</span>' : ''}</button>`
+               <img src="${PG.spriteUrl(m.species, m)}" alt="" onerror="this.style.visibility='hidden'"><small>Lv${m.level}</small>${i === 0 ? '<span class="lead-tag">LEAD</span>' : ''}</button>`
           : `<div class="pc-slot empty">+</div>`);
       }
       const card = (m) => {
@@ -705,8 +710,8 @@
         return `<div class="pc-card ${inParty >= 0 ? 'in' : ''}" data-act="toggle" data-uid="${m.uid}">
           ${inParty >= 0 ? `<span class="pc-badge">${inParty + 1}</span>` : ''}
           ${m.item ? `<span class="pc-item" title="${ITEMS[m.item].name}">${itemIcon(m.item)}</span>` : ''}
-          <img src="${PG.spriteUrl(m.species)}" alt="" onerror="this.style.visibility='hidden'">
-          <b>${m.name}</b>
+          <img src="${PG.spriteUrl(m.species, m)}" alt="" onerror="this.style.visibility='hidden'">
+          <b>${m.name}</b>${genderMark(m)}
           <small>Lv ${m.level} ${m.types.map(t => `<i class="tdot" style="background:${TYPES[t].color}" title="${t}"></i>`).join('')}</small>
           <span class="bar"><span style="width:${hp * 100}%;background:${hpColor(hp)}"></span></span>
           <span class="pc-actions">
@@ -1008,7 +1013,7 @@
           <img src="${PG.portraitUrl(m.species)}" alt="" onerror="this.onerror=null; this.src='${PG.spriteUrl(m.species)}'">
         </div>
         <div class="bh-body">
-          <div class="bh-name"><b>${m.name}</b><span class="bh-lv">Lv${m.level}</span></div>
+          <div class="bh-name"><b>${m.name}</b>${genderMark(m)}<span class="bh-lv">Lv${m.level}</span></div>
           <div class="bh-chips">${m.types.map(typeBadge).join('')}<span class="bh-status"></span></div>
           <div class="bar hp"><div class="hptrail"></div><div class="hpfill"></div><span class="hptext"></span></div>
           <div class="bar cd" title="Tired: the next move can be used when this bar is full"><div class="cdbar"></div></div>
@@ -1273,7 +1278,7 @@
           ${money ? `<p class="center"><span class="pill gold">+ ₽${money.toLocaleString()}</span></p>` : ''}
           <div class="list">${results.map((r, i) => `
             <div class="xp-row" data-i="${i}">
-              <img src="${PG.spriteUrl(r.mon.species)}" alt="" onerror="this.style.visibility='hidden'">
+              <img src="${PG.spriteUrl(r.mon.species, r.mon)}" alt="" onerror="this.style.visibility='hidden'">
               <div class="xp-info">
                 <div class="xp-head"><b>${r.mon.name}</b>${r.mon.item === 'exp_share' ? `<span class="share-tag">${itemIcon('exp_share')} Exp. Share</span>` : ''}<span class="lv">Lv ${Math.floor(r.from)}</span><span class="gain">+${r.amount.toLocaleString()} XP</span></div>
                 <div class="bar xp big"><div></div></div>
@@ -1333,7 +1338,7 @@
       return new Promise(res => {
         const box = this.modal(`
           <h2 class="center">What? ${mon.name} is evolving!</h2>
-          <div class="evo"><img src="${PG.spriteUrl(mon.species)}" alt=""><span>➜</span><img class="glow" src="${PG.spriteUrl(into)}" alt=""></div>
+          <div class="evo"><img src="${PG.spriteUrl(mon.species, mon)}" alt=""><span>➜</span><img class="glow" src="${PG.spriteUrl(into, mon)}" alt=""></div>
           <p class="center">${SPECIES[mon.species].name} → <b>${SPECIES[into].name}</b></p>
           <div class="row center"><button class="btn primary" data-v="1">Evolve</button><button class="btn" data-v="0">Not now</button></div>`);
         box.querySelectorAll('button').forEach(b => b.onclick = () => { this.closeModal(); res(b.dataset.v === '1'); });

@@ -6,7 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
-import { readPng, writePng } from './png.mjs';
+import { exportSheets } from './pmd-sprites.mjs';
 
 const ROOT = process.cwd();
 const SRC = path.join(ROOT, 'tools/pbranked-source');
@@ -19,35 +19,6 @@ for (const f of ['src/data/base/game-data.js', 'src/data/regions/johto.js', 'src
   await import('file:///' + path.join(ROOT, f).replace(/\\/g, '/'));
 }
 const { MOVES } = PG;
-
-// Bounding box of the opaque pixels in one frame, in frame coordinates; null if the frame is empty.
-function bbox(png, fx, fy, fw, fh) {
-  let x0 = fw, y0 = fh, x1 = -1, y1 = -1;
-  for (let y = 0; y < fh; y++) for (let x = 0; x < fw; x++) {
-    if (png.rgba[((fy + y) * png.w + fx + x) * 4 + 3]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-  }
-  return x1 < 0 ? null : { x0, y0, x1, y1 };
-}
-
-// ---------------------------------------------------------------- AnimData.xml
-// Returns get(name) -> { file, fw, fh, durations } or null; CopyOf entries resolve to the anim they copy.
-function readAnims(dir) {
-  const xml = fs.readFileSync(path.join(dir, 'AnimData.xml'), 'utf8');
-  const tag = (s, t) => (s.match(new RegExp(`<${t}>([^<]*)</${t}>`)) || [])[1];
-  const anims = {};
-  for (const [, body] of xml.matchAll(/<Anim>([\s\S]*?)<\/Anim>/g)) {
-    anims[tag(body, 'Name')] = { copyOf: tag(body, 'CopyOf'), fw: +tag(body, 'FrameWidth'), fh: +tag(body, 'FrameHeight'),
-      durations: [...body.matchAll(/<Duration>(\d+)<\/Duration>/g)].map(m => +m[1]) };
-  }
-  const get = (name) => {
-    const a = anims[name];
-    if (!a) return null;
-    if (a.copyOf) return get(a.copyOf);
-    const file = [`${name}-Anim.png`, `v2${name}-Anim.png`].map(f => path.join(dir, f)).find(f => fs.existsSync(f));
-    return file && { ...a, name, file };
-  };
-  return get;
-}
 
 // ---------------------------------------------------------------- species data
 const slug = (name) => name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
@@ -70,6 +41,26 @@ const HABITAT = {
   psychic: ['grass', 'forest'], bug: ['forest', 'grass'], rock: ['rock'], ghost: ['forest'], dragon: ['water', 'rock'],
   dark: ['forest', 'rock'], steel: ['rock'], fairy: ['grass', 'forest'],
 };
+
+// Tỉ lệ cái của từng loài, theo pokedex của Pokémon Showdown (gender/genderRatio); loài không có ở đây là nửa đực nửa cái.
+// Meowstic để nửa nửa: Showdown tách Meowstic cái thành một dạng riêng, game này dùng ngoại hình cái (import-sprite-variants.mjs).
+const FEMALE_RATIO = {
+  0: ['nidoking', 'tauros', 'hitmontop', 'gallade', 'braviary', 'grimmsnarl'],
+  0.125: ['bulbasaur', 'venusaur', 'charizard', 'squirtle', 'blastoise', 'jolteon', 'omastar', 'aerodactyl', 'snorlax', 'meganium',
+    'typhlosion', 'typhlosion_hisui', 'feraligatr', 'espeon', 'umbreon', 'sceptile', 'blaziken', 'swampert', 'cradily', 'armaldo',
+    'relicanth', 'torterra', 'infernape', 'empoleon', 'lucario', 'togekiss', 'serperior', 'samurott', 'samurott_hisui', 'simipour',
+    'carracosta', 'archeops', 'zoroark', 'chesnaught', 'delphox', 'greninja', 'tyrantrum', 'aurorus', 'sylveon', 'decidueye',
+    'decidueye_hisui', 'incineroar', 'rillaboom', 'cinderace', 'inteleon'],
+  0.25: ['arcanine', 'arcanine_hisui', 'alakazam', 'machoke', 'machamp', 'electabuzz', 'magmar', 'hariyama', 'electivire', 'conkeldurr'],
+  0.75: ['clefable', 'ninetales', 'ninetales_alola', 'delcatty', 'luvdisc', 'comfey'],
+  0.875: ['pyroar'],
+  1: ['nidoqueen', 'jynx', 'wormadam', 'froslass', 'floette_eternal', 'tinkaton', 'ogerpon'],
+};
+const GENDERLESS = new Set(['magneton', 'starmie', 'articuno', 'articuno_galar', 'zapdos', 'zapdos_galar', 'moltres', 'moltres_galar',
+  'porygon2', 'shedinja', 'solrock', 'claydol', 'metagross', 'bronzong', 'magnezone', 'klinklang', 'golurk', 'terrakion', 'virizion',
+  'volcanion', 'buzzwole', 'pheromosa', 'falinks', 'dracovish', 'great_tusk', 'scream_tail', 'brute_bonnet', 'flutter_mane',
+  'slither_wing', 'sandy_shocks', 'iron_bundle', 'iron_hands', 'iron_jugulis', 'iron_moth', 'iron_thorns', 'roaring_moon', 'iron_valiant']);
+const femaleRatioOf = (id) => GENDERLESS.has(id) ? null : +(Object.entries(FEMALE_RATIO).find(([, list]) => list.includes(id)) || [0.5])[0];
 
 const MOVE_BY_NAME = {};
 for (const [id, m] of Object.entries(MOVES)) if (id !== 'struggle') MOVE_BY_NAME[norm(m.name)] = id;
@@ -101,10 +92,6 @@ function wildLevel(bst, nfe) {
 }
 
 // ---------------------------------------------------------------- build
-// Sheets exported per species, with the pbranked animations to use, first available wins.
-const ACTIONS = { idle: ['Idle', 'Walk'], walk: ['Walk'], attack: ['Attack'], shoot: ['Shoot', 'Attack'], charge: ['Charge', 'Shoot', 'Attack'], hurt: ['Hurt'] };
-// Sheets only some species have; the game falls back when one is missing (no Faint: held Hurt frame and a tilt, as pbranked does).
-const OPTIONAL_ACTIONS = { faint: ['Faint'] };
 const roster = JSON.parse(fs.readFileSync(path.join(SRC, 'roster.json'), 'utf8'));
 const ids = roster.map(x => slug(x.name));
 assert.equal(new Set(ids).size, ids.length, 'duplicate species ids');
@@ -115,38 +102,8 @@ fs.rmSync(OUT_SPRITES, { recursive: true, force: true });
 const lines = [];
 roster.forEach((x, i) => {
   const id = ids[i], s = x.stats, bst = Object.values(s).reduce((a, b) => a + b, 0);
-  const get = readAnims(path.join(SRC, 'assets/sprites', x.dex));
 
-  const dir = path.join(OUT_SPRITES, id);
-  fs.mkdirSync(dir, { recursive: true });
-  const sprite = {};
-  for (const [key, names] of Object.entries({ ...ACTIONS, ...OPTIONAL_ACTIONS })) {
-    const a = names.map(get).find(Boolean);
-    if (!a && OPTIONAL_ACTIONS[key]) continue;
-    assert.ok(a, `${id}: no ${names.join('/')} sprite`);
-    const png = readPng(a.file);
-    assert.ok(png.w % a.fw === 0 && png.h % a.fh === 0, `${id} ${a.name}: sheet ${png.w}x${png.h} vs frame ${a.fw}x${a.fh}`);
-    assert.equal(png.w / a.fw, a.durations.length, `${id} ${a.name}: frame count`);
-    const rows = png.h / a.fh;
-    assert.ok(rows === 1 || rows === 8, `${id} ${a.name}: ${rows} rows`);
-    // Keep only the row the game draws: 7 (facing down-left; mirrored to face right) or the single one.
-    const row = rows === 8 ? 7 : 0;
-    writePng(path.join(dir, key + '.png'), png.w, a.fh, png.rgba.subarray(row * a.fh * png.w * 4, (row + 1) * a.fh * png.w * 4));
-    sprite[key] = [a.fw, a.fh, a.durations];
-    if (key !== 'idle') continue;
-    // The Pokémon's visible height and how far its middle sits from the frame centre
-    // (frames are centred on where it stands).
-    const side = bbox(png, 0, row * a.fh, a.fw, a.fh);
-    assert.ok(side, `${id}: empty idle frame`);
-    sprite.vis = side.y1 - side.y0 + 1;
-    sprite.cy = (side.y0 + side.y1 + 1) / 2 - a.fh / 2;
-    // UI icon: first idle frame facing the viewer, trimmed to the Pokémon and squared.
-    const b = bbox(png, 0, 0, a.fw, a.fh);
-    const n = Math.max(b.x1 - b.x0, b.y1 - b.y0) + 3, ox = Math.floor((n - (b.x1 - b.x0 + 1)) / 2), oy = Math.floor((n - (b.y1 - b.y0 + 1)) / 2);
-    const icon = Buffer.alloc(n * n * 4);
-    for (let y = b.y0; y <= b.y1; y++) png.rgba.copy(icon, ((y - b.y0 + oy) * n + ox) * 4, (y * png.w + b.x0) * 4, (y * png.w + b.x1 + 1) * 4);
-    writePng(path.join(dir, 'icon.png'), n, n, icon);
-  }
+  const sprite = exportSheets(path.join(SRC, 'assets/sprites', x.dex), path.join(OUT_SPRITES, id), id);
 
   const evo = EVOLVES[id];
   const from = prevo[id];
@@ -157,6 +114,7 @@ roster.forEach((x, i) => {
     exp: Math.round(bst * (LEGENDARY.has(x.num) ? 0.5 : evo ? 0.22 : 0.42)),
     learnset: learnset(x, from && typesOf[from].includes('water')),
     ...(evo && { evolves: typeof evo[1] === 'string' ? { item: evo[1], into: evo[0] } : { level: evo[1], into: evo[0] } }),
+    ...(femaleRatioOf(id) !== 0.5 && { female: femaleRatioOf(id) }),
     habitat: [...new Set(x.types.flatMap(t => HABITAT[t]))],
     minLv: LEGENDARY.has(x.num) ? 40 : wildLevel(bst, !!evo),
     ...(LEGENDARY.has(x.num) ? { legendary: true } : bst >= 570 && { rare: true }),
@@ -168,6 +126,7 @@ roster.forEach((x, i) => {
 fs.writeFileSync(OUT_DATA, `// Generated by tools/import-pbranked.mjs from tools/pbranked-source/roster.json: edit the tool, not this file.
 // sprite.<action>: [frameW, frameH, frame durations in 1/60 s] of a one-row strip facing down-left;
 // sprite.vis: visible height and sprite.cy: offset of its middle from the frame centre (sheet pixels, idle).
+// female: tỉ lệ cái (null: không có giới tính); không có trường này là nửa đực nửa cái.
 window.PG = window.PG || {};
 
 PG.SPECIES = {
@@ -178,6 +137,7 @@ ${lines.join('\n')}
 // ---------------------------------------------------------------- self-check
 const SPECIES = Object.fromEntries(ids.map(id => [id, true]));
 for (const [from, [into]] of Object.entries(EVOLVES)) assert.ok(SPECIES[from] && SPECIES[into], `evolution ${from} -> ${into}`);
+for (const id of [...Object.values(FEMALE_RATIO).flat(), ...GENDERLESS]) assert.ok(SPECIES[id], `gender table: unknown species ${id}`);
 for (const line of lines) for (const [, m] of line.matchAll(/\[\d+,"([a-z_]+)"\]/g)) assert.ok(MOVES[m], `unknown move ${m}`);
 // Every species named in hand-written data (teams, starters, rivals) must exist.
 const refFiles = ['src/data/base/game-data.js', 'src/data/regions/johto.js', 'src/data/gyms/johto-gyms.js', 'src/features/gyms/gym-system.js', 'src/features/world/interior.js'];

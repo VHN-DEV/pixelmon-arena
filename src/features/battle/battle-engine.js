@@ -285,7 +285,7 @@
       this.party = opts.party;
       this.enemies = opts.enemies;
       // tải trước sheet Faint để Pokémon nào gục cũng phát hoạt ảnh ngay từ khung đầu
-      for (const m of [...this.party, ...this.enemies]) if (m.data.sprite.faint) PG.getSprite(m.species, 'faint');
+      for (const m of [...this.party, ...this.enemies]) if (m.data.sprite.faint) PG.getSprite(m.species, 'faint', PG.spriteForAnim(m.species, 'faint', m).variant);
       this.enemyIndex = 0;
       this.aiSkill = opts.aiSkill || 0.45;
       this.projectiles = [];
@@ -736,7 +736,7 @@
       if (!tr || f.hidden || f.summon) return;
       f.hidden = true;
       const pose = f.mon.fainted ? faintPose(f.mon, FAINT_FALL_T + FAINT_LIE_T) : null;
-      this.recalls.push({ species: f.mon.species, x: f.x, y: f.y, flipK: f.flipK, tr, t: 0, pose, tilt: pose && pose.tilts ? f.fallDir * FAINT_TILT : 0 });
+      this.recalls.push({ species: f.mon.species, mon: f.mon, x: f.x, y: f.y, flipK: f.flipK, tr, t: 0, pose, tilt: pose && pose.tilts ? f.fallDir * FAINT_TILT : 0 });
       PG.Audio.sfx('sendOut');
     }
 
@@ -958,7 +958,7 @@
         this.eatBerry(f);
         if (f.roll && !f.mon.fainted) {
           f.x += f.roll.vx * dt; f.y += f.roll.vy * dt; f.roll.t -= dt;
-          this.fx.ghosts.push({ species: f.mon.species, x: f.x, y: f.y, flip: f.flipK < 0, t: 0.18, max: 0.18 });
+          this.fx.ghosts.push({ species: f.mon.species, mon: f.mon, x: f.x, y: f.y, flip: f.flipK < 0, t: 0.18, max: 0.18 });
           if (f.roll.t <= 0) { f.vx = f.roll.vx * 0.2; f.vy = f.roll.vy * 0.2; f.roll = null; }
           f.x = Math.max(RADIUS, Math.min(ARENA_W - RADIUS, f.x)); f.y = Math.max(RADIUS + 20, Math.min(ARENA_H - RADIUS, f.y));
           continue;
@@ -1718,7 +1718,7 @@
       const size = Math.min(vh * 0.5, 340);
       const slide = (1 - Math.min(1, k / 0.22)) * vw * 0.45 * (left ? -1 : 1);
       const cx = (left ? vw * 0.28 : vw * 0.72) + slide, cy = vh * 0.46;
-      PG.drawMon(ctx, c.by.mon.species, cx, cy, size * (1 + 0.06 * Math.sin(k * 30)), left);
+      PG.drawMon(ctx, c.by.mon.species, cx, cy, size * (1 + 0.06 * Math.sin(k * 30)), left, 'idle', undefined, c.by.mon);
       // slanted banner with the move name, sweeping in from the opposite side
       const title = c.name.toUpperCase(), ty = Math.max(vh * 0.3, Math.min(vh * 0.64, vh - 240));
       let fs = Math.min(66, vw / 12);
@@ -1771,7 +1771,7 @@
         ctx.moveTo(-40, sd.y + bandH); ctx.lineTo(vw + 40, sd.y + bandH - 30); ctx.lineTo(vw + 40, sd.y - 30); ctx.lineTo(-40, sd.y); ctx.closePath();
         ctx.fill();
         const sx = sd.dir < 0 ? vw * 0.22 : vw * 0.78;
-        PG.drawMon(ctx, sd.mon.species, sx, sd.y + bandH / 2 - 14, bandH * 1.05, sd.dir < 0);
+        PG.drawMon(ctx, sd.mon.species, sx, sd.y + bandH / 2 - 14, bandH * 1.05, sd.dir < 0, 'idle', undefined, sd.mon);
         ctx.textAlign = sd.dir < 0 ? 'left' : 'right';
         const tx = sd.dir < 0 ? sx + bandH * 0.6 : sx - bandH * 0.6;
         ctx.fillStyle = 'rgba(255,255,255,0.8)';
@@ -2200,10 +2200,10 @@
         ctx.shadowColor = hexA(PG.TYPES[f.mon.types[0]].color, 0.85);
         ctx.shadowBlur = 14;
       }
-      const act = f.act && f.act.t < PG.monAnimLength(f.mon.species, f.act.anim) ? f.act : null;
+      const act = f.act && f.act.t < PG.monAnimLength(f.mon.species, f.act.anim, f.mon) ? f.act : null;
       // bị băng giữ: đứng im ở khung đầu của tư thế nghỉ
       const anim = pose ? pose.anim : frozen ? 'idle' : act ? act.anim : moving ? 'walk' : 'idle';
-      PG.drawMon(ctx, f.mon.species, 0, -(baseY - (f.y - 8)), size, false, anim, pose ? pose.t : frozen ? 0 : act && act.t);
+      PG.drawMon(ctx, f.mon.species, 0, -(baseY - (f.y - 8)), size, false, anim, pose ? pose.t : frozen ? 0 : act && act.t, f.mon);
       ctx.restore();
       if (frozen) this.drawIceBlock(ctx, f, size, baseY + oy);
 
@@ -2297,7 +2297,7 @@
         tc.width = tc.height = 200;
         // Pokémon đã ngã thì giữ nguyên tư thế gục (nằm nghiêng: xoay quanh chân, thấp hơn tâm hình 32 px) khi bị kéo về
         if (r.tilt) { g.translate(100, 142); g.rotate(r.tilt); g.translate(-100, -142); }
-        PG.drawMon(g, r.species, 100, 110, 104, r.flipK < 0, r.pose ? r.pose.anim : 'idle', r.pose && r.pose.t);
+        PG.drawMon(g, r.species, 100, 110, 104, r.flipK < 0, r.pose ? r.pose.anim : 'idle', r.pose && r.pose.t, r.mon);
         g.setTransform(1, 0, 0, 1, 0, 0);
         g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(255,45,45,0.8)'; g.fillRect(0, 0, 200, 200);
         ctx.drawImage(tc, x - 100 * (1 - k), y - 110 * (1 - k), 200 * (1 - k), 200 * (1 - k));

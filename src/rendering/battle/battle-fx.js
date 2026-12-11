@@ -468,7 +468,7 @@
     drawGhosts(ctx) {
       for (const g of this.ghosts) {
         ctx.globalAlpha = 0.35 * (g.t / g.max);
-        PG.drawMon(ctx, g.species, g.x, g.y - 8, 96, g.flip);
+        PG.drawMon(ctx, g.species, g.x, g.y - 8, 96, g.flip, 'idle', undefined, g.mon);
       }
       ctx.globalAlpha = 1;
     }

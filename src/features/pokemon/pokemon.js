@@ -75,6 +75,16 @@
     return 1;
   }
 
+  const GENDERS = ['male', 'female', null];   // null: loài không có giới tính (Magneton, Starmie...)
+  const DEFAULT_FEMALE_RATIO = 0.5;
+
+  // Giới tính theo tỉ lệ của loài (roster.js: female là tỉ lệ cái, null là không có giới tính, không ghi là nửa nửa)
+  function rollGender(speciesId) {
+    const femaleRatio = SPECIES[speciesId].female;
+    if (femaleRatio === null) return null;
+    return Math.random() < (femaleRatio ?? DEFAULT_FEMALE_RATIO) ? 'female' : 'male';
+  }
+
   let uidCounter = Date.now();
 
   class Pokemon {
@@ -89,6 +99,7 @@
       // save cũ chưa có IV/tính cách: tung ngẫu nhiên một lần, lần lưu sau sẽ giữ lại
       this.ivs = createIvs(opts.ivs);
       this.nature = NATURES[opts.nature] ? opts.nature : pickRandomNature();
+      this.gender = GENDERS.includes(opts.gender) ? opts.gender : rollGender(speciesId);   // save cũ: tung một lần như IV
       this.status = STATUSES.includes(opts.status) ? opts.status : null;
       if (opts.moves) {
         this.moves = opts.moves.slice(0, CONFIG.MAX_MOVES);
@@ -221,7 +232,7 @@
     }
 
     toJSON() {
-      return { uid: this.uid, species: this.species, level: this.level, xp: this.xp, hp: this.hp, moves: this.moves, nickname: this.nickname, item: this.item, noEvolve: this.noEvolve, ivs: this.ivs, nature: this.nature, status: this.status };
+      return { uid: this.uid, species: this.species, level: this.level, xp: this.xp, hp: this.hp, moves: this.moves, nickname: this.nickname, item: this.item, noEvolve: this.noEvolve, ivs: this.ivs, nature: this.nature, gender: this.gender, status: this.status };
     }
 
     static fromJSON(o) {
@@ -234,9 +245,27 @@
   const LOCAL_SPRITE_BASE =
     `${import.meta.env.BASE_URL}assets/sprites/pokemon/`;
 
+  const VARIANT_SPRITE_BASE = `${import.meta.env.BASE_URL}assets/sprites/pokemon-variants/`;
+
+  // Biến thể ngoại hình (sprite-variants.js) của con mon khi mang hình loài speciesId: con cái của loài có ngoại hình cái riêng; null: sprite thường.
+  // Nhận cả loài khác loài của mon để màn tiến hoá vẽ đúng hình loài mới.
+  function spriteVariant(speciesId, mon) {
+    const variants = PG.SPRITE_VARIANTS[speciesId];
+    return mon && mon.gender === 'female' && variants && variants.female ? 'female' : null;
+  }
+
+  // Biến thể ngoại hình để vẽ hành động anim của con mon mang hình loài speciesId, kèm metadata sprite của nó;
+  // biến thể thiếu hành động đó (Raichu cái không có Faint) thì vẽ sprite thường
+  function spriteForAnim(speciesId, anim, mon) {
+    const variant = spriteVariant(speciesId, mon), sprite = variant && PG.SPRITE_VARIANTS[speciesId][variant];
+    return sprite && sprite[anim] ? { variant, sprite } : { variant: null, sprite: SPECIES[speciesId].sprite };
+  }
+
   // Still icon for the UI (first idle frame). The animated sheets are drawn on the canvas by PG.drawMon.
-  function spriteUrl(speciesId) {
-    return `${LOCAL_SPRITE_BASE}${speciesId}/icon.png`;
+  // mon (tuỳ chọn): con Pokémon cụ thể, để hiện đúng ngoại hình của nó
+  function spriteUrl(speciesId, mon) {
+    const variant = spriteVariant(speciesId, mon);
+    return variant ? `${VARIANT_SPRITE_BASE}${speciesId}/${variant}/icon.png` : `${LOCAL_SPRITE_BASE}${speciesId}/icon.png`;
   }
 
   // Ảnh chân dung cho thẻ trận đấu (sprite Gen 5 trong Pokédex Showdown, nét hơn icon), tạo bằng tools/import-pokemon-portraits.mjs.
@@ -245,10 +274,11 @@
   }
 
   // Sprite cache with local placeholder fallback. anim: one of the sheets in SPECIES[id].sprite (idle, walk, attack...).
+  // variant (tuỳ chọn): biến thể ngoại hình có sheet này (sprite-variants.js)
   const spriteCache = {};
 
-  function getSprite(speciesId, anim) {
-    const key = speciesId + ':' + anim;
+  function getSprite(speciesId, anim, variant) {
+    const key = speciesId + ':' + anim + ':' + (variant || '');
 
     if (!spriteCache[key]) {
       const img = new Image();
@@ -268,7 +298,7 @@
         entry.failed = true;
       };
 
-      img.src = `${LOCAL_SPRITE_BASE}${speciesId}/${anim}.png`;
+      img.src = variant ? `${VARIANT_SPRITE_BASE}${speciesId}/${variant}/${anim}.png` : `${LOCAL_SPRITE_BASE}${speciesId}/${anim}.png`;
 
       spriteCache[key] = entry;
     }
@@ -283,6 +313,8 @@
   PG.xpForLevel = xpForLevel;
   PG.moveInfo = moveInfo;
   PG.spriteUrl = spriteUrl;
+  PG.spriteVariant = spriteVariant;
+  PG.spriteForAnim = spriteForAnim;
   PG.portraitUrl = portraitUrl;
   PG.getSprite = getSprite;
 })();
