@@ -87,7 +87,7 @@
     return { key, image: backdropImages[key] };
   }
 
-  // stadium: gym / tournament battles get stands around the field (stadium.js) instead of the top band.
+  // stadium: gym / tournament battles: scuffed chalk and no spectator band along the top edge.
   function buildArena(themeKey, stadium) {
     const S = 2; // render at 2x so it stays crisp on high-DPI screens
     const cv = document.createElement('canvas');
@@ -319,14 +319,10 @@
 
   // ---------- the per-battle effects system ----------
   class BattleFx {
-    // opts.dark / opts.warm: time-of-day lighting for outdoor battles; opts.rng: bộ sinh số của trận để chọn ảnh sàn
+    // opts.stadium: trận gym / giải đấu; opts.rng: bộ sinh số của trận để chọn ảnh sàn
     constructor(theme, opts = {}) {
       this.theme = theme;
       this.arena = buildArena(theme, !!opts.stadium);
-      // gym / tournament battles: stands full of people around the field (opts.stadium may name the accent colour)
-      this.stadium = opts.stadium ? PG.Stadium.create(typeof opts.stadium === 'string' ? opts.stadium : this.arena.accent) : null;
-      this.dark = opts.dark || 0;
-      this.warm = opts.warm || 0;
       this.cheerT = 0;
       this.live = buildLive(theme, this.arena, !!opts.stadium);
       const backdrop = pbrankedBackdrop(theme, opts.rng || Math.random);
@@ -396,37 +392,10 @@
 
     // The crowd roars on big moments (super-effective hits, KOs, ultimates).
     cheer(amount = 0.6) {
-      if (!this.live.crowd && !this.stadium) return;
+      if (!this.live.crowd) return;
       this.cheerT = Math.min(2.5, this.cheerT + amount * 2);
       if (amount >= 0.6) this.confetti(18);
       PG.Audio.sfx('cheer', amount);
-    }
-
-    // Night / dusk lighting for outdoor battles: darken the ground but keep a spotlight on each fighter.
-    drawLighting(ctx, fighters) {
-      if (this.warm > 0.01) {
-        ctx.save(); ctx.globalCompositeOperation = 'soft-light';
-        ctx.fillStyle = `rgba(255,140,60,${this.warm * 1.4})`; ctx.fillRect(0, 0, ARENA_W, ARENA_H); ctx.restore();
-      }
-      if (this.dark < 0.03) return;
-      const lc = this.lightCv || (this.lightCv = document.createElement('canvas'));
-      lc.width = ARENA_W / 2; lc.height = ARENA_H / 2;
-      const g = lc.getContext('2d');
-      g.fillStyle = `rgba(10,18,48,${Math.min(0.6, this.dark * 1.15)})`; g.fillRect(0, 0, lc.width, lc.height);
-      g.globalCompositeOperation = 'destination-out';
-      for (const f of fighters) {
-        if (!f || f.mon.fainted) continue;
-        const gr = g.createRadialGradient(f.x / 2, (f.y + 10) / 2, 4, f.x / 2, (f.y + 10) / 2, 70);
-        gr.addColorStop(0, 'rgba(0,0,0,0.9)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
-        g.fillStyle = gr; g.beginPath(); g.arc(f.x / 2, (f.y + 10) / 2, 70, 0, TAU); g.fill();
-      }
-      ctx.drawImage(lc, 0, 0, ARENA_W, ARENA_H);
-      // moonlight from the top-right corner
-      ctx.save(); ctx.globalCompositeOperation = 'lighter';
-      const mg = ctx.createRadialGradient(ARENA_W - 60, -40, 10, ARENA_W - 60, -40, 520);
-      mg.addColorStop(0, `rgba(150,180,255,${0.22 * this.dark * 2})`); mg.addColorStop(1, 'rgba(150,180,255,0)');
-      ctx.fillStyle = mg; ctx.fillRect(0, 0, ARENA_W, ARENA_H);
-      ctx.restore();
     }
 
     drawAmbient(ctx) {
@@ -868,6 +837,13 @@
   }
 
   function roundRectPath(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+
+  // Pixel-art battle view: the world is drawn this many CSS px per art pixel (P toggles it; remembered).
+  const PIXEL = 2;
+  let pixelOn = true;
+  try { pixelOn = localStorage.getItem('pg-pixel') !== 'off'; } catch (e) { /* storage blocked: default on */ }
+  PG.battlePixel = () => (pixelOn ? PIXEL : 0);
+  PG.setBattlePixel = (on) => { pixelOn = on; try { localStorage.setItem('pg-pixel', on ? 'on' : 'off'); } catch (e) { /* not remembered */ } };
 
   PG.BattleFx = BattleFx;
   PG.ARENA = { W: ARENA_W, H: ARENA_H };

@@ -719,7 +719,6 @@ export default {
   '{name}, I\'m counting on you!': '{name}, trông cả vào cậu đấy!',
   'BOND!': 'HỢP NHẤT!',
   'AUTO': 'TỰ ĐÁNH',
-  '{name}, Mega Evolve!': '{name}, tiến hóa Mega!',
   'MEGA EVOLUTION!': 'TIẾN HÓA MEGA!',
   '{name} has Mega Evolved into {form}!': '{name} đã tiến hóa Mega thành {form}!',
   '{name} thawed out!': '{name} đã tan băng!',
@@ -762,17 +761,7 @@ export default {
   'Throw': 'Ném',
   'Walk away': 'Bỏ đi',
   '{name} was too strong, so you got away!': '{name} mạnh quá, bạn đã chạy thoát!',
-  '{name}\'S {type} ULTIMATE': 'TUYỆT CHIÊU HỆ {type} CỦA {name}',
-  'Leader {name}': 'Thủ lĩnh {name}',
-  '★ Legendary Pokémon ★': '★ Pokémon huyền thoại ★',
-  'Wild Pokémon': 'Pokémon hoang dã',
-  'Stage: {name}': 'Sàn đấu: {name}',
-  'MATCH WON!': 'THẮNG TRẬN!',
-  'VICTORY!': 'CHIẾN THẮNG!',
-  'GYM CLEARED!': 'VƯỢT QUA GYM!',
   'GOTCHA!': 'BẮT ĐƯỢC RỒI!',
-  'DEFEATED': 'THẤT BẠI',
-  'GOT AWAY!': 'ĐÃ CHẠY THOÁT!',
 
   // Nút trong trận đấu
   'Battle time': 'Thời gian trận đấu',
@@ -1141,7 +1130,6 @@ export default {
   // Trận đấu: giới hạn giờ, hoà, camera êm
   'TIME UP!': 'HẾT GIỜ!',
   'SUDDEN DEATH!': 'ĐẤU SINH TỬ!',
-  'DRAW!': 'HOÀ!',
   "It's a draw!": 'Hoà rồi!',
   'A draw with {rival}!': 'Hoà với {rival}!',
   'Battle screen': 'Màn chiến đấu',

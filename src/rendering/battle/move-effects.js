@@ -1006,7 +1006,7 @@
     confetti(n) {
       for (let i = 0; i < n; i++) {
         const rgb = [[255, 211, 77], [255, 107, 107], [107, 197, 255], [123, 224, 123], [255, 255, 255]][i % 5];
-        this.add({ x: random.range(0, ARENA_W / SPRITE_SCALE), y: this.stadium ? -2 : 14, vx: random.range(-0.6, 0.6), vy: random.range(0.6, 1.4), life: random.int(70, 110),
+        this.add({ x: random.range(0, ARENA_W / SPRITE_SCALE), y: 14, vx: random.range(-0.6, 0.6), vy: random.range(0.6, 1.4), life: random.int(70, 110),
           size: 2, stops: [[0, rgb, 1], [0.8, rgb, 1], [1, rgb, 0]], shape: 'shard', rot: random.range(0, TAU), vrot: random.range(-0.3, 0.3), add: false, turb: 0.3 });
       }
     },

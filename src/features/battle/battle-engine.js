@@ -111,10 +111,6 @@
   // Muốn điều khiển thẳng thì bật Hợp nhất (như Satoshi và Gekkouga).
   const PARTNER_AI_SKILL = 0.6;          // từ 0.5 trở lên AI mới biết lăn né
   const PARTNER_CLOSE_IN = 70;           // lệnh cận chiến / lao tới / đòn vùng: áp sát tới khoảng này để ra đòn
-  // Bong bóng lời huấn luyện viên (cỡ chữ theo pixel màn hình để điện thoại vẫn đọc được)
-  const BUBBLE_TIME = 1.4, BUBBLE_POP_TIME = 0.12, BUBBLE_FADE_TIME = 0.2;
-  const BUBBLE_FONT = 17, BUBBLE_MIN_FONT = 13;
-  const TRAINER_HEAD_LIFT = 90;          // đỉnh đầu trainer (hình 32 px × 3) cách chân chừng này
   // Camera áp sát khi hai Pokémon lại gần nhau (chỉ là cách vẽ trên máy này, không thuộc mô phỏng trận)
   const CAM_ZOOM = 1.35;                 // độ phóng to nhất, lúc hai bên đứng sát nhau
   const CAM_NEAR = 200, CAM_FAR = 420;   // khoảng cách trên sân: gần hơn NEAR là phóng hết cỡ, xa hơn FAR là nhìn toàn sân
@@ -363,14 +359,12 @@
       this.lastSwitchAt = { player: -Infinity, enemy: -Infinity };   // battle.time lần tự đổi Pokémon gần nhất mỗi bên
       for (const m of [...opts.party, ...opts.enemies]) m._meter = 0;
       this.cinematic = null;    // ultimate cut-in { t, max, name, by, color }
-      this.introT = INTRO_TIME; // 'VS' splash; nobody can act until it ends
-      this.overT = 0;           // time since the battle ended, for the result banner
+      this.introT = INTRO_TIME; // nobody can act until it ends
       this.participants = new Set();
       this.state = 'fight'; // fight | choose | over
       this.time = 0;
       this.timeLimit = this.kind === 'wild' ? 0 : (Math.max(this.party.length, this.enemies.length) + 1) * SECONDS_PER_TEAM_SLOT;   // giây, 0 = không giới hạn
       this.ai = { think: 0, moveDelay: 0.6, strafe: 1, strafeT: 0 };   // AI của đối thủ máy
-      this.bubbles = {};        // lời huấn luyện viên theo phía: { text, from, until }
       this.cam = { z: 1, x: ARENA_W / 2, y: ARENA_H / 2 };   // độ phóng và điểm nhìn của camera, xem updateCamera
       this.result = null;
 
@@ -384,10 +378,10 @@
       this.enemy.cd = this.enemy.cdMax = this.pvp ? this.player.cd : 1.0;
       this.stage = opts.stage || null; // tournament stage: { name, theme, terrain: ['rock'|'pool'|'grass'] }
       this.obstacles = this.stage ? makeObstacles(this.rng, this.stage.terrain || []) : [];
-      // gym and tournament battles are played in a stadium: stands, a match-up banner and a couple of boulders
+      // gym and tournament battles are played in a stadium: a couple of boulders
       this.stadium = this.kind === 'gym';
       this.fx = new PG.BattleFx(this.stage ? this.stage.theme : this.kind === 'gym' ? 'gym:' + opts.gym.type : (opts.arena || 'grass'),
-        Object.assign({}, opts.tod, { stadium: this.stadium && (opts.tournament ? '#c9a227' : true), rng: this.rng }));
+        { stadium: this.stadium, rng: this.rng });
       this.obstacles = withArenaProps(this.fx.arenaKey, this.obstacles);
       this.debris = [];   // vật cản đã vỡ còn để lại đá vụn trên sàn
       if (this.stadium && !this.fx.arena.water && !this.obstacles.some(isSolid)) this.obstacles.push(...makeObstacles(this.rng, ['rock'], 2, this.obstacles));
@@ -461,16 +455,14 @@
       this.fx.screenFlash(PG.TYPES[type].color, 0.45);
       this.fx.shake(10);
       PG.Audio.sfx('badge');
-      this.trainerSay(f.side, `${name}!`);
       return true;
     }
 
-    // Người chơi bấm nút chiêu. Hợp nhất: tung ngay như điều khiển tay. Tự đánh: huấn luyện viên hô lệnh,
-    // Pokémon nhớ lệnh (lệnh mới thay lệnh cũ) và tung chiêu khi đủ tầm, hết mệt (followCommand).
+    // Người chơi bấm nút chiêu. Hợp nhất: tung ngay như điều khiển tay. Tự đánh: Pokémon nhớ lệnh
+    // (lệnh mới thay lệnh cũ) và tung chiêu khi đủ tầm, hết mệt (followCommand).
     orderMove(f, i, charge) {
       if (this.sides[f.side].bond) { this.useMove(f, i, charge); return; }
       f.command = { i, charge };
-      this.trainerSay(f.side, `${MOVES[f.mon.moves[i]].name}!`);
     }
 
     followCommand(f) {
@@ -486,7 +478,6 @@
       const side = this.sides[p.side];
       side.bond = !side.bond;
       p.command = null;
-      this.trainerSay(p.side, side.bond ? PG.t("{name}, let's fight as one!", { name: p.mon.name }) : PG.t("{name}, I'm counting on you!", { name: p.mon.name }));
       this.floatText(p.x, p.y - 70, side.bond ? PG.t('BOND!') : PG.t('AUTO'), side.bond ? '#5ec8ff' : '#e0e0e0', 'big');
       if (side.bond) { this.fx.screenFlash('#5ec8ff', 0.3); PG.Audio.sfx('levelUp'); }
     }
@@ -504,27 +495,17 @@
       return this.state === 'fight' && this.introT <= 0 && !this.sides[f.side].megaUsed && !mon.fainted && !!mon.megaForm();
     }
 
-    // Tiến hoá Mega như trong phim: huấn luyện viên hô, Pokémon loé sáng rồi bung ra trong hình mới, giữ nguyên chỉ số tăng/giảm đang có
+    // Tiến hoá Mega như trong phim: Pokémon loé sáng rồi bung ra trong hình mới, giữ nguyên chỉ số tăng/giảm đang có
     megaEvolve(p) {
       const before = p.mon.name;
       if (!this.canMega(p) || !p.mon.megaEvolve()) return;
       this.sides[p.side].megaUsed = true;
       p.spawnT = 0.45;
-      this.trainerSay(p.side, PG.t('{name}, Mega Evolve!', { name: before }));
       this.floatText(p.x, p.y - 70, PG.t('MEGA EVOLUTION!'), '#ff7ae0', 'big');
       this.fx.screenFlash('#ffd6fb', 0.45);
       this.fx.statusFx(p.x, p.y, 'shiny');
       PG.Audio.sfx('levelUp');
       this.log(PG.t('{name} has Mega Evolved into {form}!', { name: before, form: p.mon.data.name }));
-    }
-
-    // Lời huấn luyện viên trong bong bóng trên đầu (Pokémon hoang dã không có trainer thì thôi).
-    // Hô lại đúng câu đang hiện thì chỉ kéo dài thêm, không bật lại bong bóng.
-    trainerSay(side, text) {
-      if (!this.trainers[side]) return;
-      const current = this.bubbles[side];
-      const isRepeat = current && current.text === text && this.time < current.until;
-      this.bubbles[side] = { text, from: isRepeat ? current.from : this.time, until: this.time + BUBBLE_TIME };
     }
 
     // Tournament opponents can start with stat stages already raised.
@@ -1135,7 +1116,7 @@
         this.pendingT -= dt;
         if (this.pendingT <= 0) { const p = this.pending; this.pending = null; p(); }
       }
-      if (this.state === 'over') { this.overT += dt; return; }
+      if (this.state === 'over') return;
       if (!this.pending && this.state === 'fight') {
         if (this.enemy.mon.fainted && this.enemy.faintT <= 0) {
           if (!this.enemies.some(m => !m.fainted)) this.finish(this.wipeOutResult());
@@ -1861,7 +1842,6 @@
       ctx.save();
       ctx.translate(L.x, L.y);
       ctx.scale(L.scale, L.scale);
-      if (fx.stadium) PG.Stadium.draw(ctx, fx.stadium, ARENA_W, ARENA_H, this.time, fx.cheerT);
 
       // ground layer: arena, marks, telegraphs
       fx.drawArena(ctx);
@@ -1873,7 +1853,6 @@
 
       this.drawTerrain(ctx, true);
       this.drawTrainers(ctx);
-      fx.drawLighting(ctx, [this.player, this.enemy]); // night / dusk for outdoor battles
       for (const f of [this.player, this.enemy].sort((a, b) => a.y - b.y)) this.drawFighter(ctx, f);
       this.drawSummons(ctx);
 
@@ -1911,28 +1890,27 @@
       }
     }
 
-    // Where the field sits on screen. Stadiums leave room for the stands (they may run off the edges).
-    // Camera phóng to (cam.z > 1) thì điểm nhìn trượt từ giữa sân về giữa hai Pokémon, khung nhìn giữ trong sân + khán đài
+    // Where the field sits on screen.
+    // Camera phóng to (cam.z > 1) thì điểm nhìn trượt từ giữa sân về giữa hai Pokémon, khung nhìn giữ trong sân
     // để không lộ khoảng trống ngoài sân. cam.z = 1 thì đúng bố cục toàn sân như cũ.
     layout(vw, vh) {
-      const st = this.fx.stadium, top = st ? PG.Stadium.TOP : 0, bot = st ? PG.Stadium.BOT : 0;
       const cam = this.cam, k = (cam.z - 1) / (CAM_ZOOM - 1);
-      const scale = Math.min(vw / ARENA_W, (vh - 10) / (ARENA_H + (st ? 110 : 0))) * cam.z;
-      const midY = (ARENA_H + bot - top) / 2;   // giữa sân + khán đài: tâm khung hình lúc nhìn toàn sân
+      const scale = Math.min(vw / ARENA_W, (vh - 10) / ARENA_H) * cam.z;
+      const midY = ARENA_H / 2;   // giữa sân: tâm khung hình lúc nhìn toàn sân
       // khung rộng hơn sân thì đặt giữa, hẹp hơn thì cho trượt nhưng không ra quá mép
       const keepInside = (c, half, lo, hi) => (hi - lo <= 2 * half ? (lo + hi) / 2 : Math.max(lo + half, Math.min(hi - half, c)));
       const cx = keepInside(ARENA_W / 2 + (cam.x - ARENA_W / 2) * k, vw / 2 / scale, 0, ARENA_W);
-      const cy = keepInside(midY + (cam.y - midY) * k, vh / 2 / scale, -top, ARENA_H + bot);
+      const cy = keepInside(midY + (cam.y - midY) * k, vh / 2 / scale, 0, ARENA_H);
       const [sx, sy] = calmCamera ? [0, 0] : this.fx.shakeOffset();
-      // HUD che phía trên và dưới (UI đo hudInsets). Cả sân + khán đài lọt khoảng trống giữa hai phần đó (cầm dọc) thì đặt
-      // giữa khoảng trống, không thì giữa màn hình như cũ (nằm ngang, máy tính: HUD đè lên khán đài)
-      const ins = this.hudInsets, fullH = (ARENA_H + top + bot) * scale / cam.z;
+      // HUD che phía trên và dưới (UI đo hudInsets). Cả sân lọt khoảng trống giữa hai phần đó (cầm dọc) thì đặt
+      // giữa khoảng trống, không thì giữa màn hình như cũ (nằm ngang, máy tính: HUD đè lên sân)
+      const ins = this.hudInsets, fullH = ARENA_H * scale / cam.z;
       const screenMidY = ins && fullH <= vh - ins.top - ins.bottom ? (ins.top + vh - ins.bottom) / 2 : vh / 2;
       return { scale, x: vw / 2 - (cx - sx) * scale, y: screenMidY - (cy - sy) * scale };
     }
 
-    // Battles are drawn in two passes: the world (arena, crowd, Pokémon, effects) at a low resolution and
-    // scaled up with hard pixel edges for a pixel-art look, then text (name tags, damage numbers, banner,
+    // Battles are drawn in two passes: the world (arena, Pokémon, effects) at a low resolution and
+    // scaled up with hard pixel edges for a pixel-art look, then text (HP bars, damage numbers,
     // cut-ins) sharp on top. P toggles the pixel look.
     draw(ctx, vw, vh) {
       const L = this.layout(vw, vh), P = PG.battlePixel();
@@ -1948,149 +1926,28 @@
       } else this.drawWorld(ctx, vw, vh, L);
       ctx.save();
       ctx.translate(L.x, L.y); ctx.scale(L.scale, L.scale);
-      if (this.fx.stadium) {
-        const title = this.opts.tournament ? PG.region().leagueName : this.opts.gym.name;
-        PG.Stadium.drawTitle(ctx, ARENA_W, `${title}  ·  ${this.player.mon.name} vs ${this.enemy.mon.name}`.toUpperCase());
-      }
-      for (const [f, hop, col] of this.tagQueue) this.drawTag(ctx, f, hop, col);
+      for (const [f, hop] of this.tagQueue) this.drawTag(ctx, f, hop);
       this.drawTexts(ctx);
       ctx.restore();
-      this.drawTrainerBubbles(ctx, L, vw);
 
       if (this.cinematic) this.drawCinematic(ctx, vw, vh);
-      if (this.introT > 0) this.drawIntro(ctx, vw, vh);
-      if (this.state === 'over') this.drawResult(ctx, vw, vh);
     }
 
-    // Màn cắt cảnh tuyệt chiêu: cận cảnh Pokémon và tên chiêu, tô theo màu hệ của chiêu.
+    // Màn cắt cảnh tuyệt chiêu: cận cảnh Pokémon trên nền theo màu hệ của chiêu.
     drawCinematic(ctx, vw, vh) {
       const c = this.cinematic, k = 1 - c.t / c.max;
       const ease = Math.min(1, k / 0.18), out = Math.min(1, c.t / 0.2);
-      const a = Math.min(ease, out), P = CUTIN_PAL[c.type] || CUTIN_PAL.normal, left = c.by.side === 'player';
+      const left = c.by.side === 'player';
       ctx.save();
       // Nền kiểu pbranked hiện ngay cùng chớp trắng và chỉ mờ đi lúc cắt cảnh khép lại; hiệu ứng tính theo tick 60/giây
       ctx.globalAlpha = out;
       this.fx.drawUltimateBackdrop(ctx, vw, vh, c.type, (c.max - c.t) * 60, left);
-      ctx.globalAlpha = a;
-      // letterbox bars with a type-coloured edge
-      const bar = vh * 0.13 * a;
-      ctx.fillStyle = '#000'; ctx.fillRect(0, 0, vw, bar); ctx.fillRect(0, vh - bar, vw, bar);
-      ctx.fillStyle = P[0]; ctx.fillRect(0, bar - 4, vw, 4); ctx.fillRect(0, vh - bar, vw, 4);
+      ctx.globalAlpha = Math.min(ease, out);
       // Pokémon trượt vào trên nửa nền phía mình
       const size = Math.min(vh * 0.5, 340);
       const slide = (1 - Math.min(1, k / 0.22)) * vw * 0.45 * (left ? -1 : 1);
       const cx = (left ? vw * 0.28 : vw * 0.72) + slide, cy = vh * 0.46;
       PG.drawBattleMon(ctx, c.by.mon.species, cx, cy, size * (1 + 0.06 * Math.sin(k * 30)), left, c.by.mon);
-      // slanted banner with the move name, sweeping in from the opposite side
-      const title = c.name.toUpperCase(), ty = Math.max(vh * 0.3, Math.min(vh * 0.64, vh - 240));
-      let fs = Math.min(66, vw / 12);
-      ctx.font = `900 italic ${Math.round(fs)}px system-ui, sans-serif`;
-      while (ctx.measureText(title).width > vw * 0.86 && fs > 18) { fs -= 2; ctx.font = `900 italic ${Math.round(fs)}px system-ui, sans-serif`; }
-      const tw = ctx.measureText(title).width, sweep = (1 - Math.min(1, Math.max(0, k - 0.08) / 0.2)) * vw * (left ? 1 : -1);
-      const tx = vw / 2 + sweep;
-      ctx.save(); ctx.translate(tx, ty - fs * 0.35); ctx.transform(1, 0, -0.25, 1, 0, 0);
-      ctx.fillStyle = hexA(P[2], 0.85); ctx.fillRect(-tw / 2 - 40, -fs * 0.75, tw + 80, fs * 1.3);
-      ctx.fillStyle = P[0]; ctx.fillRect(-tw / 2 - 40, -fs * 0.75, 10, fs * 1.3); ctx.fillRect(tw / 2 + 30, -fs * 0.75, 10, fs * 1.3);
-      ctx.restore();
-      const tg = ctx.createLinearGradient(0, ty - fs, 0, ty);
-      tg.addColorStop(0, P[1]); tg.addColorStop(1, P[0]);
-      ctx.textAlign = 'center'; ctx.lineWidth = 8; ctx.lineJoin = 'round'; ctx.strokeStyle = '#111';
-      ctx.strokeText(title, tx, ty); ctx.fillStyle = tg; ctx.fillText(title, tx, ty);
-      // shine sweeping across the letters
-      const u = Math.min(0.92, (k * 1.6) % 1.2);
-      const sh = ctx.createLinearGradient(tx - tw / 2, 0, tx + tw / 2, 0);
-      sh.addColorStop(0, 'rgba(255,255,255,0)'); sh.addColorStop(u, 'rgba(255,255,255,0)');
-      sh.addColorStop(u + 0.04, 'rgba(255,255,255,0.75)'); sh.addColorStop(u + 0.08, 'rgba(255,255,255,0)'); sh.addColorStop(1, 'rgba(255,255,255,0)');
-      ctx.fillStyle = sh; ctx.fillText(title, tx, ty);
-      ctx.font = `800 ${Math.round(Math.min(22, vw / 36))}px system-ui, sans-serif`;
-      const sub = PG.t("{name}'S {type} ULTIMATE", { name: c.by.mon.name.toUpperCase(), type: PG.TYPES[c.type].name.toUpperCase() });
-      ctx.lineWidth = 5; ctx.strokeText(sub, tx, ty - fs * 1.05); ctx.fillStyle = P[1]; ctx.fillText(sub, tx, ty - fs * 1.05);
-      ctx.restore();
-    }
-
-    // 'VS' splash: two team bands slide in from the sides.
-    drawIntro(ctx, vw, vh) {
-      const t = INTRO_TIME - this.introT;
-      const slide = Math.min(1, t / 0.35), ease = 1 - Math.pow(1 - slide, 3);
-      const fade = Math.min(1, this.introT / 0.3);
-      const bandH = Math.min(120, vh * 0.2);
-      ctx.save();
-      ctx.globalAlpha = fade;
-      ctx.fillStyle = 'rgba(0,0,0,0.35)';
-      ctx.fillRect(0, 0, vw, vh);
-      const sides = [
-        { y: vh / 2 - bandH - 6, dir: -1, col: '#2b7de0', mon: this.player.mon, title: this.opts.playerName || PG.t('You') },
-        { y: vh / 2 + 6, dir: 1, col: '#d93c3c', mon: this.enemy.mon, title: this.opts.tournament || this.opts.quickMatch || this.pvp ? this.opts.gym.leader : this.kind === 'gym' ? PG.t('Leader {name}', { name: this.opts.gym.leader }) : this.legendary ? PG.t('★ Legendary Pokémon ★') : PG.t('Wild Pokémon') },
-      ];
-      for (const sd of sides) {
-        const off = (1 - ease) * vw * sd.dir;
-        ctx.save();
-        ctx.translate(off, 0);
-        const g = ctx.createLinearGradient(0, 0, vw, 0);
-        g.addColorStop(sd.dir < 0 ? 0 : 1, sd.col); g.addColorStop(sd.dir < 0 ? 1 : 0, hexA(sd.col, 0.15));
-        ctx.fillStyle = g;
-        ctx.beginPath();
-        ctx.moveTo(-40, sd.y + bandH); ctx.lineTo(vw + 40, sd.y + bandH - 30); ctx.lineTo(vw + 40, sd.y - 30); ctx.lineTo(-40, sd.y); ctx.closePath();
-        ctx.fill();
-        const sx = sd.dir < 0 ? vw * 0.22 : vw * 0.78;
-        PG.drawBattleMon(ctx, sd.mon.species, sx, sd.y + bandH / 2 - 14, bandH * 1.05, sd.dir < 0, sd.mon);
-        ctx.textAlign = sd.dir < 0 ? 'left' : 'right';
-        const tx = sd.dir < 0 ? sx + bandH * 0.6 : sx - bandH * 0.6;
-        ctx.fillStyle = 'rgba(255,255,255,0.8)';
-        ctx.font = `600 ${Math.round(bandH * 0.14)}px system-ui, sans-serif`;
-        ctx.fillText(sd.title, tx, sd.y + bandH * 0.36);
-        ctx.fillStyle = '#fff';
-        ctx.font = `900 ${Math.round(bandH * 0.3)}px system-ui, sans-serif`;
-        ctx.fillText(`${sd.mon.name}  Lv${sd.mon.level}`, tx, sd.y + bandH * 0.7);
-        ctx.restore();
-      }
-      if (this.stage) {
-        ctx.save();
-        ctx.globalAlpha = fade * Math.min(1, t / 0.5);
-        ctx.font = `800 ${Math.round(bandH * 0.18)}px system-ui, sans-serif`;
-        ctx.textAlign = 'center'; ctx.lineWidth = 5; ctx.strokeStyle = '#111'; ctx.lineJoin = 'round';
-        const label = PG.t('Stage: {name}', { name: this.stage.name });
-        ctx.strokeText(label, vw / 2, vh / 2 + bandH * 1.45);
-        ctx.fillStyle = '#ffe680'; ctx.fillText(label, vw / 2, vh / 2 + bandH * 1.45);
-        ctx.restore();
-      }
-      const vsK = Math.max(0, Math.min(1, (t - 0.25) / 0.2));
-      const vsScale = vsK < 1 ? 2.5 - vsK * 1.5 : 1 + Math.sin(t * 10) * 0.03;
-      ctx.globalAlpha = fade * vsK;
-      ctx.translate(vw / 2, vh / 2); ctx.scale(vsScale, vsScale); ctx.rotate(-0.08);
-      ctx.font = `900 italic ${Math.round(bandH * 0.6)}px system-ui, sans-serif`;
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.lineWidth = 8; ctx.lineJoin = 'round'; ctx.strokeStyle = '#1a1a1a';
-      ctx.strokeText('VS', 0, 0);
-      ctx.fillStyle = '#ffcb05'; ctx.fillText('VS', 0, 0);
-      ctx.restore();
-    }
-
-    // Result banner shown in the moment between the battle ending and the results screen.
-    drawResult(ctx, vw, vh) {
-      const spec = {
-        win: [this.opts.tournament ? PG.t('MATCH WON!') : this.opts.gymTrainer || this.opts.quickMatch || this.pvp ? PG.t('VICTORY!') : this.kind === 'gym' ? PG.t('GYM CLEARED!') : PG.t('VICTORY!'), '#ffcb05'],
-        // thua Pokémon hoang dã thì người chơi bỏ chạy chứ không hiện thua trận
-        lose: this.kind === 'wild' ? [PG.t('GOT AWAY!'), '#9ec5ff'] : [PG.t('DEFEATED'), '#ff5a5a'],
-        run: [PG.t('GOT AWAY!'), '#9ec5ff'],
-        draw: [PG.t('DRAW!'), '#e6edf5'],
-      }[this.localResult];
-      if (!spec) return;
-      const k = Math.min(1, this.overT / 0.3);
-      const scale = k < 1 ? 0.6 + k * 0.5 : 1.1 - Math.min(0.1, (this.overT - 0.3) * 0.3);
-      const bandH = Math.min(110, vh * 0.18);
-      ctx.save();
-      ctx.globalAlpha = k;
-      ctx.fillStyle = 'rgba(0,0,0,0.45)';
-      ctx.fillRect(0, vh / 2 - bandH / 2, vw, bandH);
-      ctx.fillStyle = spec[1];
-      ctx.fillRect(0, vh / 2 - bandH / 2, vw, 3); ctx.fillRect(0, vh / 2 + bandH / 2 - 3, vw, 3);
-      ctx.translate(vw / 2, vh / 2); ctx.scale(scale, scale);
-      ctx.font = `900 italic ${Math.round(bandH * 0.55)}px system-ui, sans-serif`;
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.lineWidth = 8; ctx.lineJoin = 'round'; ctx.strokeStyle = '#111';
-      ctx.strokeText(spec[0], 0, 0);
-      ctx.fillStyle = spec[1]; ctx.fillText(spec[0], 0, 0);
       ctx.restore();
     }
 
@@ -2284,81 +2141,29 @@
       if (f.hidden || f.summon) return;
       ctx.save();
       const fk = f.mon.fainted ? Math.min(1, 1 - (f.faintT - FAINT_LIE_T) / FAINT_FALL_T) : 0;   // tiến độ ngã gục
-      const sideCol = f.side === this.localSide ? '#50aaff' : '#ff5a5a';   // xanh: Pokémon của mình, đỏ: của đối thủ
       const baseY = f.y + RADIUS * 0.8;
       const hop = f.hop > 0 ? Math.abs(Math.sin(f.hop * Math.PI * 3)) * 26 : 0;
 
-      // shadow, team ring, and a ring segment that fills as the move cooldown recovers
+      // shadow
       ctx.fillStyle = 'rgba(0,0,0,0.32)';
       ctx.beginPath(); ctx.ellipse(f.x, baseY, RADIUS * (1 - hop / 80), RADIUS * 0.35, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = hexA(sideCol, 0.35); ctx.lineWidth = 5;
-      ctx.beginPath(); ctx.ellipse(f.x, baseY, RADIUS + 6, RADIUS * 0.42, 0, 0, Math.PI * 2); ctx.stroke();
-      const ready = f.cd <= 0 && !f.mon.fainted;
-      const prog = ready || f.mon.fainted ? 1 : 1 - f.cd / f.cdMax;
-      ctx.strokeStyle = ready ? '#ffffff' : sideCol; ctx.lineWidth = ready ? 3.5 : 3;
-      if (ready) { ctx.shadowColor = sideCol; ctx.shadowBlur = 10; }
-      ctx.beginPath(); ctx.ellipse(f.x, baseY, RADIUS + 6, RADIUS * 0.42, 0, -Math.PI / 2, -Math.PI / 2 + prog * Math.PI * 2); ctx.stroke();
-      ctx.shadowBlur = 0;
-      ctx.lineWidth = 1;
 
       const size = 104;
-      if (f.mon.data.legendary && !f.mon.fainted) {
-        // pulsing golden aura behind legendaries
-        const pulse = 0.5 + 0.5 * Math.sin(this.time * 4);
-        const g = ctx.createRadialGradient(f.x, f.y - 8, 10, f.x, f.y - 8, 70 + pulse * 10);
-        g.addColorStop(0, `rgba(255,220,120,${0.35 + pulse * 0.2})`); g.addColorStop(1, 'rgba(255,220,120,0)');
-        ctx.fillStyle = g;
-        ctx.beginPath(); ctx.arc(f.x, f.y - 8, 80, 0, Math.PI * 2); ctx.fill();
-      }
-      // Hợp nhất: quầng nước xanh cuộn quanh Pokémon của người chơi
-      if (this.sides[f.side].bond && !f.mon.fainted) {
-        const pulse = 0.5 + 0.5 * Math.sin(this.time * 6);
-        const g = ctx.createRadialGradient(f.x, f.y - 8, 12, f.x, f.y - 8, 64 + pulse * 8);
-        g.addColorStop(0, `rgba(94,200,255,${0.3 + pulse * 0.2})`); g.addColorStop(1, 'rgba(94,200,255,0)');
-        ctx.fillStyle = g;
-        ctx.beginPath(); ctx.arc(f.x, f.y - 8, 72, 0, Math.PI * 2); ctx.fill();
-      }
-      // ultimate ready: a shimmering rainbow aura
-      if (f.meter >= 100 && !f.mon.fainted) {
-        const t = this.time;
-        ctx.save(); ctx.globalCompositeOperation = 'lighter';
-        for (let i = 0; i < 3; i++) {
-          ctx.strokeStyle = `hsla(${(t * 220 + i * 120) % 360},90%,65%,0.55)`; ctx.lineWidth = 3;
-          ctx.beginPath(); ctx.ellipse(f.x, f.y - 6, 46 + Math.sin(t * 5 + i) * 4, 52 + Math.cos(t * 4 + i) * 4, 0, 0, Math.PI * 2); ctx.stroke();
-        }
-        ctx.restore();
-      }
       this.drawBody(ctx, f, size, baseY, hop, fk);
-      // charging a move: a ring that fills, flashing white when fully charged
-      if (f.charge && !fk && MOVES[f.mon.moves[f.charge.i]]) {
+      // charging a move: motes of the move's type gather around the Pokémon
+      if (f.charge && !fk && MOVES[f.mon.moves[f.charge.i]] && Math.random() < 0.5) {
         const k = Math.min(1, Math.max(0, (f.charge.t - 0.15) / CHARGE_FULL));
-        const col = PG.TYPES[MOVES[f.mon.moves[f.charge.i]].type].color, full = k >= 1;
-        ctx.strokeStyle = full ? (Math.floor(this.time * 12) % 2 ? '#ffffff' : col) : hexA(col, 0.9); ctx.lineWidth = 5;
-        ctx.beginPath(); ctx.arc(f.x, f.y - 8, 50, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2); ctx.stroke();
-        if (Math.random() < 0.5) this.fx.chargeMote(f, MOVES[f.mon.moves[f.charge.i]].type, k);
-        ctx.lineWidth = 1;
+        this.fx.chargeMote(f, MOVES[f.mon.moves[f.charge.i]].type, k);
       }
       if (fk > 0) { ctx.restore(); return; }
 
-      // dizzy stars while staggered (bị băng giữ thì không)
-      if (f.stagger > 0 && f.mon.status !== 'freeze') {
-        for (let i = 0; i < 3; i++) {
-          const a = this.time * 7 + (i / 3) * Math.PI * 2;
-          const x = f.x + Math.cos(a) * 24, y = f.y - 48 + Math.sin(a) * 7;
-          ctx.fillStyle = '#ffe066';
-          ctx.beginPath();
-          for (let k = 0; k < 10; k++) { const r = k % 2 ? 2.5 : 6, ang = a + (k / 10) * Math.PI * 2; ctx.lineTo(x + Math.cos(ang) * r, y + Math.sin(ang) * r); }
-          ctx.fill();
-        }
-      }
-
-      this.tagQueue.push([f, hop, sideCol]);   // drawn sharp, after the pixel pass
+      this.tagQueue.push([f, hop]);   // drawn sharp, after the pixel pass
       ctx.restore();
     }
 
-    drawTag(ctx, f, hop, sideCol) {
+    drawTag(ctx, f, hop) {
       ctx.save();
-      // overhead HP bar with name tag
+      // overhead HP bar
       const bw = 84, bx = f.x - bw / 2, by = f.y - 66 - hop;
       ctx.fillStyle = 'rgba(10,12,18,0.72)';
       ctx.beginPath(); ctx.roundRect(bx - 3, by - 3, bw + 6, 12, 6); ctx.fill();
@@ -2367,39 +2172,19 @@
       if (hpPct > 0) { ctx.beginPath(); ctx.roundRect(bx, by, Math.max(6, bw * hpPct), 6, 3); ctx.fill(); }
       ctx.fillStyle = 'rgba(255,255,255,0.25)';
       if (hpPct > 0) ctx.fillRect(bx + 2, by + 1, Math.max(0, bw * hpPct - 4), 1.5);
-      // name plate: type dots, name, level badge
-      ctx.font = 'bold 11px system-ui, sans-serif';
-      const name = f.mon.name, lv = `${f.mon.level}`;
-      const nw = ctx.measureText(name).width;
-      ctx.font = 'bold 9px system-ui, sans-serif';
-      const lw = ctx.measureText(lv).width + 8;
-      const dots = f.mon.types.length * 8;
-      const pw = dots + nw + lw + 16, px = f.x - pw / 2, py = by - 19;
-      ctx.fillStyle = 'rgba(10,12,18,0.78)';
-      ctx.beginPath(); ctx.roundRect(px, py, pw, 14, 7); ctx.fill();
-      ctx.strokeStyle = hexA(sideCol, 0.8); ctx.lineWidth = 1.5; ctx.stroke();
-      f.mon.types.forEach((t, i) => {
-        ctx.fillStyle = PG.TYPES[t].color;
-        ctx.beginPath(); ctx.arc(px + 8 + i * 8, py + 7, 3, 0, Math.PI * 2); ctx.fill();
-      });
-      ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-      ctx.font = 'bold 11px system-ui, sans-serif'; ctx.fillStyle = '#fff';
-      ctx.fillText(name, px + 5 + dots, py + 7.5);
-      ctx.fillStyle = sideCol; ctx.beginPath(); ctx.roundRect(px + pw - lw - 3, py + 2.5, lw, 9, 4.5); ctx.fill();
-      ctx.font = 'bold 9px system-ui, sans-serif'; ctx.fillStyle = '#fff'; ctx.textAlign = 'center';
-      ctx.fillText(lv, px + pw - lw / 2 - 3, py + 7.5);
+      // nhãn trạng thái (độc, bỏng...) ngay bên phải thanh máu
       const status = STATUS_LOOK[f.mon.status];
       if (status) {
-        const sw = ctx.measureText(status.label).width + 8;
-        ctx.fillStyle = status.color; ctx.beginPath(); ctx.roundRect(px + pw + 3, py + 2, sw, 10, 5); ctx.fill();
-        ctx.fillStyle = '#fff'; ctx.fillText(status.label, px + pw + 3 + sw / 2, py + 7.5);
+        ctx.font = 'bold 9px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        const sw = ctx.measureText(status.label).width + 8, sx = bx + bw + 6;
+        ctx.fillStyle = status.color; ctx.beginPath(); ctx.roundRect(sx, by - 2, sw, 10, 5); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.fillText(status.label, sx + sw / 2, by + 3.5);
       }
-      ctx.textBaseline = 'alphabetic';
       ctx.restore();
     }
 
     // The Pokémon itself: pop-out entry, breathing, walk bounce and lean, smooth turning,
-    // attack lunge, hit recoil, a soft type-coloured glow, and the faint topple.
+    // attack lunge, hit recoil, and the faint topple.
     drawBody(ctx, f, size, baseY, hop, fk) {
       const t = this.time + f.phase;
       const speed = Math.hypot(f.vx, f.vy);
@@ -2452,65 +2237,9 @@
       else if (fk > 0) ctx.filter = `grayscale(${fk}) brightness(${1 - fk * 0.4})`;
       else if (frozen) ctx.filter = 'grayscale(0.5) brightness(1.3) sepia(0.4) hue-rotate(160deg)';
       else if (STATUS_TINT[f.mon.status] && f.statusT > STATUS_TICK_SECONDS - STATUS_TINT_SECONDS) ctx.filter = STATUS_TINT[f.mon.status];
-      if (!fk) {
-        // soft type-coloured rim light
-        ctx.shadowColor = hexA(PG.TYPES[f.mon.types[0]].color, 0.85);
-        ctx.shadowBlur = 14;
-      }
       // bị băng giữ hoặc đã gục: đứng im ở khung đầu
       PG.drawBattleMon(ctx, f.mon.species, 0, -(baseY - (f.y - 8)), size, false, f.mon, frozen || f.mon.fainted);
       ctx.restore();
-      if (frozen) this.drawIceBlock(ctx, f, size, baseY + oy);
-
-      // sweat drop when panting
-      if (low && !fk && f.mon.hp > 0) {
-        const k = (t * 1.2) % 1;
-        ctx.fillStyle = `rgba(150,200,255,${1 - k})`;
-        const dx = f.x + 26 * -f.flipK, dy = f.y - 40 + k * 14 - hop;
-        ctx.beginPath(); ctx.arc(dx, dy, 3.5, 0, Math.PI * 2); ctx.lineTo(dx, dy - 8); ctx.fill();
-      }
-    }
-
-    // Khối băng trong suốt bọc lấy Pokémon đang đóng băng, có vệt sáng chéo
-    drawIceBlock(ctx, f, size, baseY) {
-      const w = size * 0.7, h = size * 0.78, x = f.x - w / 2, y = baseY - h + 4;
-      ctx.save();
-      ctx.fillStyle = 'rgba(170,225,255,0.38)';
-      ctx.strokeStyle = 'rgba(235,250,255,0.9)'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.roundRect(x, y, w, h, 8); ctx.fill(); ctx.stroke();
-      ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.moveTo(x + w * 0.18, y + h * 0.3); ctx.lineTo(x + w * 0.38, y + h * 0.1); ctx.stroke();
-      ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(x + w * 0.2, y + h * 0.5); ctx.lineTo(x + w * 0.55, y + h * 0.15); ctx.stroke();
-      ctx.restore();
-    }
-
-    // Bong bóng lời huấn luyện viên, mũi chỉ xuống đầu trainer; vẽ theo pixel màn hình và không tràn ra ngoài khung hình.
-    drawTrainerBubbles(ctx, L, vw) {
-      const fontSize = Math.round(Math.max(BUBBLE_MIN_FONT, BUBBLE_FONT * L.scale));
-      for (const side of ['player', 'enemy']) {
-        const bubble = this.bubbles[side], tr = this.trainers[side];
-        if (!bubble || !tr || this.time >= bubble.until) continue;
-        ctx.save();
-        ctx.font = `900 italic ${fontSize}px system-ui, sans-serif`;
-        const width = ctx.measureText(bubble.text).width + fontSize * 1.4, height = fontSize * 1.8, tail = fontSize * 0.6;
-        const tipX = L.x + tr.x * L.scale, tipY = L.y + (tr.y - TRAINER_HEAD_LIFT) * L.scale;
-        const centerX = Math.max(width / 2 + 4, Math.min(vw - width / 2 - 4, tipX)), bottom = tipY - tail;
-        const tailX = Math.max(centerX - width / 2 + height / 2, Math.min(centerX + width / 2 - height / 2, tipX));
-        // bật ra từ mũi bong bóng, mờ dần lúc sắp tắt
-        const pop = 0.5 + 0.5 * Math.min(1, (this.time - bubble.from) / BUBBLE_POP_TIME);
-        ctx.globalAlpha = Math.min(1, (bubble.until - this.time) / BUBBLE_FADE_TIME);
-        ctx.translate(tipX, tipY); ctx.scale(pop, pop); ctx.translate(-tipX, -tipY);
-        ctx.beginPath();
-        ctx.roundRect(centerX - width / 2, bottom - height, width, height, height / 2);
-        ctx.moveTo(tailX - tail, bottom - 1); ctx.lineTo(tipX, tipY); ctx.lineTo(tailX + tail, bottom - 1);
-        // viền vẽ trước rồi tô trắng đè lên, để chỗ nối đuôi với thân bong bóng liền một khối
-        ctx.lineJoin = 'round'; ctx.lineWidth = 5; ctx.strokeStyle = '#1b1f2e'; ctx.stroke();
-        ctx.fillStyle = '#ffffff'; ctx.fill();
-        ctx.fillStyle = '#1b1f2e'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText(bubble.text, centerX, bottom - height / 2 + 1);
-        ctx.restore();
-      }
     }
 
     // Trainers at the ends of the field (overworld sheet, 3x), in their step frame just after a throw.
@@ -2529,7 +2258,7 @@
       }
     }
 
-    // Poké Balls arcing from a trainer's hand onto the field, and red recall beams back into it.
+    // Poké Balls arcing from a trainer's hand onto the field, and recalled Pokémon pulled back into it.
     drawSummons(ctx) {
       const hand = (tr) => [tr.x + (tr.side === 'player' ? 24 : -24), tr.y - 48];
       for (const f of [this.player, this.enemy]) {
@@ -2541,13 +2270,6 @@
       for (const r of this.recalls) {
         const k = r.t / RECALL_T, [hx, hy] = hand(r.tr), m = k * k;
         const x = r.x + (hx - r.x) * m, y = r.y - 8 + (hy - r.y + 8) * m;   // pulled into the ball, shrinking
-        ctx.save();
-        ctx.globalAlpha = Math.min(1, (1 - k) * 4);
-        ctx.lineCap = 'round'; ctx.shadowColor = '#ff2020'; ctx.shadowBlur = 16;
-        ctx.strokeStyle = 'rgba(235,20,30,0.75)'; ctx.lineWidth = 14;
-        ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(x, y); ctx.stroke();
-        ctx.strokeStyle = '#ff9a9a'; ctx.lineWidth = 4; ctx.stroke();
-        ctx.restore();
         // the Pokémon turns red: drawn on a scratch canvas and painted over
         const tc = this.tintCv || (this.tintCv = document.createElement('canvas')), g = tc.getContext('2d');
         tc.width = tc.height = 200;
@@ -2574,21 +2296,6 @@
       ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0, 0, 4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       ctx.restore();
     }
-  }
-
-  // [chính, sáng, tối] theo hệ: viền letterbox, quầng sáng và băng tên chiêu của màn cắt cảnh tuyệt chiêu
-  const CUTIN_PAL = {
-    normal: ['#c8c8a0', '#ffffff', '#6d6d4e'], fire: ['#ff6a00', '#ffe066', '#7a1400'], water: ['#3f8cff', '#bfe3ff', '#0b2a6b'],
-    grass: ['#5fcf4a', '#e6ffb0', '#1d5a14'], electric: ['#ffd400', '#fffbe0', '#5a4a00'], ice: ['#7fe0ff', '#ffffff', '#1d5f7a'],
-    fighting: ['#e0402c', '#ffd2a0', '#5a0e06'], poison: ['#b04cd0', '#f0b8ff', '#3a0f4a'], ground: ['#d8a84a', '#fff0c0', '#5a3a10'],
-    flying: ['#9db4ff', '#ffffff', '#2c3f8a'], psychic: ['#ff5c9a', '#ffd6e8', '#6a0f3a'], bug: ['#a8c020', '#f0ffa0', '#3a4a00'],
-    rock: ['#b8a038', '#f5e6b0', '#4a3f15'], ghost: ['#8a6cc8', '#e0d0ff', '#1e1238'], dragon: ['#7a4cff', '#d8c8ff', '#1c0a5a'],
-    dark: ['#6a5040', '#d0b8a8', '#0c0806'], steel: ['#b8c0d8', '#ffffff', '#3a4258'], fairy: ['#ff8fc8', '#ffe6f3', '#6a1a48'],
-  };
-
-  function hexA(hex, a) {
-    const r = parseInt(hex.slice(1, 3), 16), g = parseInt(hex.slice(3, 5), 16), b = parseInt(hex.slice(5, 7), 16);
-    return `rgba(${r},${g},${b},${Math.max(0, Math.min(1, a))})`;
   }
 
   PG.Battle = Battle;
