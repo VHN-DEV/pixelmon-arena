@@ -638,7 +638,7 @@
     // ---------- trainer card: mặt trước (hồ sơ), mặt sau (số liệu), khung avatar ----------
     openTrainerCard(game, back, side = 'front') {
       const s = game.state, TC = PG.TrainerCard, r = TC.record(s), frames = TC.frames(s), worn = TC.equipped(s);
-      const lead = s.party[0];
+      const lead = s.party[0], art = s.trainer && PG.trainerArt(s.trainer);
       const hours = Math.floor(r.playTime / 3600), minutes = Math.floor((r.playTime % 3600) / 60);
       const dexPercent = Math.floor((r.caught / r.total) * 100);
       const stat = (icon, label, value) => `<div class="tcard-stat"><span class="tcard-stat-ico">${icon}</span><span><small>${label}</small><b>${value}</b></span></div>`;
@@ -649,7 +649,7 @@
         <div class="tcard-front">
           <div class="tcard-left">
             <div class="tcard-hero">
-              ${s.trainer ? `<span class="tcard-trainer"><img src="${PG.trainerUrl(s.trainer)}" alt=""></span>` : ''}
+              ${art ? `<img class="tcard-art" src="${art}" alt="">` : s.trainer ? `<span class="tcard-trainer"><img src="${PG.trainerUrl(s.trainer)}" alt=""></span>` : ''}
               ${lead ? `<img class="tcard-partner" src="${PG.spriteUrl(lead.species, lead)}" alt="">` : ''}
             </div>
             ${lead ? `<div class="tcard-partner-name" title="Partner: ${escapeHtml(lead.name)}">${itemIcon('poke_ball')}<span>Partner ${escapeHtml(lead.name)}</span></div>` : ''}
