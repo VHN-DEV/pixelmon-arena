@@ -220,6 +220,8 @@
       this.kind = opts.kind;
       this.party = opts.party;
       this.enemies = opts.enemies;
+      // tải trước sheet Faint để Pokémon nào gục cũng phát hoạt ảnh ngay từ khung đầu
+      for (const m of [...this.party, ...this.enemies]) if (m.data.sprite.faint) PG.getSprite(m.species, 'faint');
       this.enemyIndex = 0;
       this.aiSkill = opts.aiSkill || 0.45;
       this.projectiles = [];
