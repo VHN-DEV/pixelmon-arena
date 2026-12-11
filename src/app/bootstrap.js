@@ -280,7 +280,8 @@
       const s = this.state, rival = battle.opts.gym.leader;
       const money = result === 'win' ? battle.enemies.reduce((sum, m) => sum + m.level, 0) * 35 : 0;
       s.money += money;
-      await UI.processXp(this, result === 'win' ? PG.t('{rival} defeated!', { rival }) : PG.t('{rival} won this time', { rival }), money);
+      const headline = result === 'win' ? PG.t('{rival} defeated!', { rival }) : result === 'draw' ? PG.t('A draw with {rival}!', { rival }) : PG.t('{rival} won this time', { rival });
+      await UI.processXp(this, headline, money);
       for (const m of s.party) m.heal();
       this.save();
       this.showTitle();
@@ -552,7 +553,8 @@
       UI.closeModal();
       if (battle.opts.ranked) { await this.endRankedBattle(battle); return; }
       const rival = battle.ownerName(battle.foe.side);
-      UI.toast(battle.localResult === 'win' ? PG.t('You beat {rival}!', { rival }) : PG.t('{rival} won this time.', { rival }));
+      const result = battle.localResult;
+      UI.toast(result === 'win' ? PG.t('You beat {rival}!', { rival }) : result === 'draw' ? PG.t('A draw with {rival}!', { rival }) : PG.t('{rival} won this time.', { rival }));
       this.showTitle();
     },
 
@@ -560,6 +562,7 @@
     async endRankedBattle(battle) {
       const { session, match, team } = this.rankedMatch;
       this.rankedMatch = null;
+      // hoà: hai máy cùng báo "không thắng" nên máy chủ không tính điểm (decideMatchOutcome); đấu bot thì hoà tính như thua
       const hasWon = battle.localResult === 'win';
       const rank = await session.reportResult(match, hasWon);
       session.close();
@@ -567,7 +570,8 @@
       const totalXp = battle.teamOf(battle.foe.side).filter(mon => mon.fainted).reduce((sum, mon) => sum + mon.xpYield(true), 0);
       if (totalXp > 0) for (const mon of team) UI.queueXp(mon, Math.max(1, Math.floor(totalXp / team.length)));
       const rival = battle.ownerName(battle.foe.side);
-      await UI.processXp(this, hasWon ? `You beat ${rival}!` : `${rival} won this time`, 0);
+      const headline = hasWon ? PG.t('You beat {rival}!', { rival }) : battle.localResult === 'draw' ? PG.t('A draw with {rival}!', { rival }) : PG.t('{rival} won this time', { rival });
+      await UI.processXp(this, headline, 0);
       if (rank) {
         await UI.showRankChange(rank);
         await this.giveRankRewards(rank.bestTier);
@@ -668,9 +672,12 @@
         PG.Audio.sfx('heal');
         UI.toast(PG.t('The gym restored your Pokémon to full health.'));
       }
-      if (result === 'lose') {
+      // hoà vì hai bên cùng hết Pokémon thì đội cũng ngất hết như thua; hoà vì hết giờ thì đội vẫn còn đứng
+      const whitedOut = result === 'lose' || (result === 'draw' && !s.party.some(m => !m.fainted));
+      if (result === 'draw') await UI.message(PG.t("It's a draw!"));
+      if (whitedOut) {
         // XP already earned from knocked-out opponents is kept, even though the battle was lost.
-        await UI.message(battle.kind === 'gym' ? PG.t('{leader} won this time. Train up and come back!', { leader: battle.opts.gym.leader }) : PG.t('You whited out...'));
+        if (result === 'lose') await UI.message(battle.kind === 'gym' ? PG.t('{leader} won this time. Train up and come back!', { leader: battle.opts.gym.leader }) : PG.t('You whited out...'));
         // Back to the starting town, healed.
         const c = this.world.center;
         this.world.player.x = (c.x + 0.5) * CONFIG.TILE;
@@ -688,10 +695,11 @@
         win: battle.kind === 'gym' ? PG.t('{rival} defeated!', { rival: battle.opts.gym.leader }) : PG.t('Defeated wild {name}!', { name: battle.enemy.mon.name }),
         caught: PG.t('Caught {name}!', { name: battle.enemy.mon.name }),
         lose: PG.t('Experience earned before the loss'),
+        draw: PG.t("It's a draw!"),
       }[result];
       await UI.processXp(this, headline, money);
       // Gym battles drop you back inside the gym (a loss still sends you home).
-      const gymRoom = result !== 'lose' && battle.opts.returnInterior;
+      const gymRoom = !whitedOut && battle.opts.returnInterior;
       if (gymRoom) {
         if (result === 'win' && !battle.opts.gymTrainer) this.pendingGymLines = PG.GYM_PLANS[battle.opts.gym.id].leaderLose;
         this.scene = 'interior';

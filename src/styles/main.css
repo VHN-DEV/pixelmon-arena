@@ -206,10 +206,12 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
   position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "portrait body" "face body" "face team";
   column-gap: 10px; row-gap: 6px; align-items: start; width: min(32vw, 400px); }
 .bh-card.enemy { --side-color: #fff; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "body portrait" "body face" "team face"; text-align: right; }
-/* đồng hồ trận ở giữa hai thẻ: thời gian đã đánh (trận không giới hạn giờ) */
+/* đồng hồ trận ở giữa hai thẻ: đếm ngược tới hết giờ (hoang dã: thời gian đã đánh); đỏ nhấp nháy lúc đấu sinh tử */
 .bh-timer { flex: none; align-self: flex-start; min-width: 64px; padding: 5px 10px 6px; border-radius: 10px;
   background: rgba(16,19,28,0.78); border: 1px solid rgba(255,255,255,0.14); box-shadow: 0 3px 0 rgba(0,0,0,0.3);
   color: #fff; font: 900 28px/1 var(--font-title); text-align: center; font-variant-numeric: tabular-nums; }
+.bh-timer.sudden { background: #c0262d; border-color: #ff8a80; animation: timer-pulse 0.8s ease-in-out infinite; }
+@keyframes timer-pulse { 50% { transform: scale(1.08); } }
 
 /* ảnh Pokémon vuông trên nền màu hệ chính; ảnh huấn luyện viên nằm thẳng bên dưới */
 .bh-portrait { grid-area: portrait; width: 72px; height: 72px; border-radius: 10px; overflow: hidden; display: grid; place-items: center;
@@ -329,7 +331,9 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
   box-shadow: 0 3px 0 color-mix(in srgb, var(--c) 40%, #000), 0 4px 10px rgba(0,0,0,0.3); transition: transform 0.06s, box-shadow 0.06s; }
 .move-btn::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(255,255,255,0.22), rgba(255,255,255,0) 45%); pointer-events: none; }
 .move-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 color-mix(in srgb, var(--c) 40%, #000), 0 2px 6px rgba(0,0,0,0.3); }
-.move-btn:not(.cooling)::after { animation: mv-ready 1.6s ease-in-out infinite; }
+/* chiêu vừa hết mệt vừa với tới đối thủ (moveInRange): viền sáng và nhấp nháy; hết mệt mà còn xa thì đứng yên */
+.move-btn.in-range:not(.cooling) { box-shadow: 0 0 0 2px #fff, 0 0 14px color-mix(in srgb, var(--c) 60%, #fff), 0 3px 0 color-mix(in srgb, var(--c) 40%, #000); }
+.move-btn.in-range:not(.cooling)::after { animation: mv-ready 1.6s ease-in-out infinite; }
 @keyframes mv-ready { 50% { opacity: 0.35; } }
 .mv-line { position: relative; display: flex; align-items: center; gap: 4px; min-width: 0; }
 .mv-kind { flex: none; font-size: 10px; font-weight: 700; line-height: 14px; padding: 0 4px; border-radius: 999px; background: rgba(0,0,0,0.3); }

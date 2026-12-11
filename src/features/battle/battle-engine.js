@@ -97,6 +97,16 @@
   const CAM_NEAR = 200, CAM_FAR = 420;   // khoảng cách trên sân: gần hơn NEAR là phóng hết cỡ, xa hơn FAR là nhìn toàn sân
   const CAM_EASE = 3;                    // tốc độ bám theo mỗi giây, để camera trôi mượt chứ không giật
   const CAM_LIFT = 30;                   // nhắm vào giữa thân Pokémon thay vì chân
+  // "Camera êm" (tab Options): không rung màn hình, không phóng to, cho người dễ chóng mặt. Riêng máy này, nhớ cho lần sau.
+  let calmCamera = false;
+  try { calmCamera = localStorage.getItem('pg-calm-camera') === 'on'; } catch (e) { /* storage blocked: default off */ }
+  PG.calmCamera = () => calmCamera;
+  PG.setCalmCamera = (on) => { calmCamera = on; try { localStorage.setItem('pg-calm-camera', on ? 'on' : 'off'); } catch (e) { /* not remembered */ } };
+  // Trận với trainer có giới hạn giờ (hoang dã thì không, để còn bắt): số Pokémon của đội đông hơn + 1 phút,
+  // 3 con 4 phút, 6 con 7 phút. Phần tư cuối là đấu sinh tử: mọi đòn mạnh dần, tới SUDDEN_DEATH_MAX lần lúc hết giờ.
+  const SECONDS_PER_TEAM_SLOT = 60;
+  const SUDDEN_DEATH_SHARE = 0.25;
+  const SUDDEN_DEATH_MAX = 4;
   // Pokémon kiệt sức ngã gục (FAINT_FALL_T giây), nằm yên một lúc rồi huấn luyện viên mới thu về bằng tia đỏ
   const FAINT_FALL_T = 0.8, FAINT_LIE_T = 0.4;
   const FAINT_TILT = 1.4;                  // góc nằm nghiêng (rad, gần 80°)
@@ -331,6 +341,7 @@
       this.participants = new Set();
       this.state = 'fight'; // fight | choose | catching | over
       this.time = 0;
+      this.timeLimit = this.kind === 'wild' ? 0 : (Math.max(this.party.length, this.enemies.length) + 1) * SECONDS_PER_TEAM_SLOT;   // giây, 0 = không giới hạn
       this.ai = { think: 0, moveDelay: 0.6, strafe: 1, strafeT: 0 };   // AI của đối thủ máy
       this.bubbles = {};        // lời huấn luyện viên theo phía: { text, from, until }
       this.cam = { z: 1, x: ARENA_W / 2, y: ARENA_H / 2 };   // độ phóng và điểm nhìn của camera, xem updateCamera
@@ -452,6 +463,12 @@
       this.trainerSay(p.side, side.bond ? PG.t("{name}, let's fight as one!", { name: p.mon.name }) : PG.t("{name}, I'm counting on you!", { name: p.mon.name }));
       this.floatText(p.x, p.y - 70, side.bond ? PG.t('BOND!') : PG.t('AUTO'), side.bond ? '#5ec8ff' : '#e0e0e0', 'big');
       if (side.bond) { this.fx.screenFlash('#5ec8ff', 0.3); PG.Audio.sfx('levelUp'); }
+    }
+
+    // Chiêu thứ i của f với tới đối thủ ngay lúc này không: nút chiêu sáng viền khi vừa hết mệt vừa trong tầm
+    moveInRange(f, i) {
+      const target = this.opponentOf(f);
+      return isMoveInRange(MOVES[f.mon.moves[i]], Math.hypot(target.x - f.x, target.y - f.y));
     }
 
     // Nút Mega bấm được: đang đánh, chưa dùng trong trận này và Pokémon trên sân cầm đúng đá Mega của nó
@@ -698,6 +715,7 @@
       attacker.comboT = 1.6;
       target.combo = 0; target.comboT = 0;
       scale *= 1 + Math.min(0.4, 0.06 * (attacker.combo - 1));
+      scale *= this.suddenDeath;   // phần tư cuối của trận có giới hạn giờ: đòn mạnh dần
       const eff = PG.effectiveness(mv.type, target.mon.types);
       const stab = attacker.mon.types.includes(mv.type) ? 1.5 : 1;
       const L = attacker.mon.level;
@@ -757,7 +775,7 @@
       this.log(PG.t('{name} fainted!', { name: f.mon.name }));
       if (this.pvp) {
         // đấu với bạn: không có XP; con khoẻ kế tiếp tự ra sân để không ai phải chờ người kia chọn
-        if (!this.teamOf(f.side).some(m => !m.fainted)) this.queuePending(() => this.finish(f.side === 'enemy' ? 'win' : 'lose'), 1.2, 0);
+        if (!this.teamOf(f.side).some(m => !m.fainted)) this.queuePending(() => this.finish(this.wipeOutResult()), 1.2, 0);
         else this.queuePending(() => this.sendNextInOrder(f.side), AFTER_FAINT_T, f.side === 'enemy' ? 1 : 2);
         return;
       }
@@ -765,10 +783,10 @@
         this.awardXp(f.mon);
         this.enemyIndex++;
         if (this.enemyIndex < this.enemies.length) this.queuePending(() => this.sendNextEnemy(), AFTER_FAINT_T, 1);
-        else this.queuePending(() => this.finish('win'), 1.2, 0);
+        else this.queuePending(() => this.finish(this.wipeOutResult()), 1.2, 0);
       } else {
         const left = this.party.filter(m => !m.fainted);
-        if (!left.length) this.queuePending(() => this.finish('lose'), 1.2, 0);
+        if (!left.length) this.queuePending(() => this.finish(this.wipeOutResult()), 1.2, 0);
         else this.queuePending(() => this.promptSwitch(true), AFTER_FAINT_T, 2);
       }
     }
@@ -947,6 +965,32 @@
       this.finish('run');
     }
 
+    // Một bên hết Pokémon. Hai con cuối cùng cùng gục (trúng đòn của nhau cùng lúc, hay vừa hạ đối thủ thì gục vì độc / bỏng
+    // trong lúc chờ chốt trận) thì cả hai đội cùng hết: hoà.
+    wipeOutResult() {
+      const playerLeft = this.party.some(m => !m.fainted), enemyLeft = this.enemies.some(m => !m.fainted);
+      return !playerLeft && !enemyLeft ? 'draw' : enemyLeft ? 'lose' : 'win';
+    }
+
+    // Hết giờ: đội còn nhiều phần trăm máu hơn (tính cả đội) thắng, bằng nhau thì hoà. Nhân chéo số nguyên thay cho phép chia
+    // để hai máy đấu với nhau chắc chắn ra cùng một kết quả.
+    timeUp() {
+      const hpOf = (team) => team.reduce(([hp, max], m) => [hp + m.hp, max + m.maxHp], [0, 0]);
+      const [playerHp, playerMax] = hpOf(this.party), [enemyHp, enemyMax] = hpOf(this.enemies);
+      const playerScore = playerHp * enemyMax, enemyScore = enemyHp * playerMax;
+      const result = playerScore > enemyScore ? 'win' : playerScore < enemyScore ? 'lose' : 'draw';
+      this.log(PG.t("Time's up! The team with more HP left wins."));
+      this.floatText(ARENA_W / 2, ARENA_H / 2, PG.t('TIME UP!'), '#ffcb05', 'big');
+      this.queuePending(() => this.finish(result), 1.2, 0);
+    }
+
+    // Vừa vào phần tư cuối: báo một lần để hai bên biết đòn đánh sẽ mạnh dần
+    announceSuddenDeath() {
+      this.suddenDeathShown = true;
+      this.floatText(ARENA_W / 2, ARENA_H / 2, PG.t('SUDDEN DEATH!'), '#ff5a5a', 'big');
+      this.log(PG.t('Sudden death! Every hit grows stronger until time runs out.'));
+    }
+
     finish(result) {
       if (this.state === 'over') return;
       this.state = 'over';
@@ -983,7 +1027,7 @@
     // phóng to dần vào giữa hai con; tách xa, ngất, ném bóng hay hết trận thì lùi về nhìn toàn sân.
     updateCamera(dt) {
       const p = this.player, e = this.enemy, cam = this.cam;
-      const fighting = this.state === 'fight' && this.introT <= 0 && !p.mon.fainted && !e.mon.fainted;
+      const fighting = !calmCamera && this.state === 'fight' && this.introT <= 0 && !p.mon.fainted && !e.mon.fainted;
       const near = fighting ? Math.min(1, Math.max(0, (CAM_FAR - Math.hypot(p.x - e.x, p.y - e.y)) / (CAM_FAR - CAM_NEAR))) : 0;
       const ease = 1 - Math.exp(-CAM_EASE * dt);
       cam.z += (1 + (CAM_ZOOM - 1) * near - cam.z) * ease;
@@ -1007,14 +1051,15 @@
       if (this.state === 'over') { this.overT += dt; return; }
       if (!this.pending && this.state === 'fight') {
         if (this.enemy.mon.fainted && this.enemy.faintT <= 0) {
-          if (!this.enemies.some(m => !m.fainted)) this.finish('win');
+          if (!this.enemies.some(m => !m.fainted)) this.finish(this.wipeOutResult());
           else if (this.pvp) this.sendNextInOrder('enemy');
           else { this.enemyIndex = this.enemies.findIndex(m => !m.fainted); this.sendNextEnemy(); }
         } else if (this.player.mon.fainted && this.player.faintT <= 0) {
-          if (!this.party.some(m => !m.fainted)) this.finish('lose');
+          if (!this.party.some(m => !m.fainted)) this.finish(this.wipeOutResult());
           else if (this.pvp) this.sendNextInOrder('player');
           else this.promptSwitch(true);
-        }
+        } else if (this.timeLimit && this.introT <= 0 && this.fightTime >= this.timeLimit) this.timeUp();
+        else if (this.suddenDeath > 1 && !this.suddenDeathShown) this.announceSuddenDeath();
       }
       // Bên do người điều khiển: người chơi, và cả bên kia khi đấu với người (không có nguồn lệnh thì bên kia là AI)
       const commanded = [this.player, this.enemy].filter(f => this.sides[f.side].controls);
@@ -1186,6 +1231,16 @@
     get localResult() {
       if (this.localSide === 'player') return this.result;
       return { win: 'lose', lose: 'win' }[this.result] || this.result;
+    }
+    // thời gian đã đánh, tính từ lúc hết màn mở đầu VS; đồng hồ HUD và luật hết giờ đọc từ đây
+    get fightTime() { return Math.max(0, this.time - INTRO_TIME); }
+    // số giây còn lại, null khi trận không giới hạn giờ (hoang dã)
+    get timeLeft() { return this.timeLimit ? Math.max(0, this.timeLimit - this.fightTime) : null; }
+    // hệ số sát thương của đấu sinh tử: 1 trước phần tư cuối, tăng đều tới SUDDEN_DEATH_MAX lúc hết giờ
+    get suddenDeath() {
+      if (!this.timeLimit) return 1;
+      const progress = (this.fightTime / this.timeLimit - (1 - SUDDEN_DEATH_SHARE)) / SUDDEN_DEATH_SHARE;
+      return 1 + (SUDDEN_DEATH_MAX - 1) * Math.min(1, Math.max(0, progress));
     }
 
     // ---------- vật cản rắn ----------
@@ -1830,7 +1885,7 @@
       const keepInside = (c, half, lo, hi) => (hi - lo <= 2 * half ? (lo + hi) / 2 : Math.max(lo + half, Math.min(hi - half, c)));
       const cx = keepInside(ARENA_W / 2 + (cam.x - ARENA_W / 2) * k, vw / 2 / scale, 0, ARENA_W);
       const cy = keepInside(midY + (cam.y - midY) * k, vh / 2 / scale, -top, ARENA_H + bot);
-      const [sx, sy] = this.fx.shakeOffset();
+      const [sx, sy] = calmCamera ? [0, 0] : this.fx.shakeOffset();
       return { scale, x: vw / 2 - (cx - sx) * scale, y: vh / 2 - (cy - sy) * scale };
     }
 
@@ -1976,6 +2031,7 @@
         caught: [PG.t('GOTCHA!'), '#7be07b'],
         lose: [PG.t('DEFEATED'), '#ff5a5a'],
         run: [PG.t('GOT AWAY!'), '#9ec5ff'],
+        draw: [PG.t('DRAW!'), '#e6edf5'],
       }[this.localResult];
       if (!spec) return;
       const k = Math.min(1, this.overT / 0.3);

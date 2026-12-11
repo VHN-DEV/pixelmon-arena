@@ -1029,4 +1029,17 @@ export default {
   'Semi-finals': 'Bán kết',
   'Quarter-finals': 'Tứ kết',
   'Round of {count}': 'Vòng {count} người',
+
+  // Trận đấu: giới hạn giờ, hoà, camera êm
+  "Time's up! The team with more HP left wins.": 'Hết giờ! Đội còn nhiều máu hơn thắng.',
+  'TIME UP!': 'HẾT GIỜ!',
+  'SUDDEN DEATH!': 'ĐẤU SINH TỬ!',
+  'Sudden death! Every hit grows stronger until time runs out.': 'Đấu sinh tử! Mỗi đòn mạnh dần cho tới khi hết giờ.',
+  'DRAW!': 'HOÀ!',
+  "It's a draw!": 'Hoà rồi!',
+  'A draw with {rival}!': 'Hoà với {rival}!',
+  'Battle screen': 'Màn chiến đấu',
+  'Calm camera: on': 'Camera êm: đang bật',
+  'Calm camera: off': 'Camera êm: đang tắt',
+  'Calm camera turns off screen shake and zoom in battles.': 'Camera êm tắt rung màn hình và phóng to khi đấu.',
 };

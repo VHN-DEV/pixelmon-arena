@@ -864,6 +864,11 @@
             <label>${PG.t('Effects')} <input type="range" min="0" max="1" step="0.05" data-vol="sfx" value="${PG.Audio.settings.sfx}"></label>
             <button class="btn sm" data-act="mute">${itemIcon('gb_sounds')} ${PG.Audio.settings.muted ? PG.t('Sound off: turn on') : PG.t('Sound on: mute')}</button>
           </div>
+          <div class="sound-panel">
+            <h4>${uiIcon('swords')} ${PG.t('Battle screen')}</h4>
+            <button class="btn sm" data-act="calm-camera">${PG.calmCamera() ? PG.t('Calm camera: on') : PG.t('Calm camera: off')}</button>
+            <p class="muted small">${PG.t('Calm camera turns off screen shake and zoom in battles.')}</p>
+          </div>
           ${this.offlinePanel()}
           <div class="help">${this.controlsHelp()}</div>
           <div class="row"><button class="btn" data-act="title">${uiIcon('home')} ${PG.t('Main menu')}</button><button class="btn" data-act="save">${itemIcon('journal')} ${PG.t('Save')}</button><button class="btn danger" data-act="reset">${PG.t('Reset game')}</button></div>
@@ -879,6 +884,7 @@
           case 'close': this.closeModal(); return;
           case 'tab': this.menuTab = b.dataset.tab; this.openMenu(game); return;
           case 'mute': PG.Audio.toggleMute(); this.openMenu(game); return;
+          case 'calm-camera': PG.setCalmCamera(!PG.calmCamera()); this.openMenu(game); return;
           case 'language':
             if (b.dataset.lang === PG.lang) return;
             game.save();
@@ -1579,10 +1585,11 @@
         card.querySelector('.cdbar').classList.toggle('ready', f.cd <= 0);
       }
       $('#battle-hud').classList.toggle('danger', !p.mon.fainted && p.mon.hp / p.mon.maxHp <= 0.25);
-      // đồng hồ trận: thời gian đã đánh theo giờ của trận (tạm dừng thì đứng yên), tính từ lúc hết màn mở đầu VS
-      if (r.fightStart == null && battle.introT <= 0) r.fightStart = battle.time;
-      const secs = r.fightStart == null ? 0 : Math.floor(battle.time - r.fightStart);
+      // đồng hồ trận theo giờ của trận (tạm dừng thì đứng yên): trận với trainer đếm ngược tới hết giờ, hoang dã đếm thời gian
+      // đã đánh; đỏ nhấp nháy lúc đấu sinh tử
+      const left = battle.timeLeft, secs = left === null ? Math.floor(battle.fightTime) : Math.ceil(left);
       if (r.clock !== secs) { r.clock = secs; $('#bh-timer').textContent = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`; }
+      $('#bh-timer').classList.toggle('sudden', battle.suddenDeath > 1);
       // đấu với bạn: trận đứng chờ khi lệnh của bạn chưa tới (mạng chậm, bạn chuyển sang app khác)
       $('#battle-hud').classList.toggle('pvp-waiting', !!battle.opts.lockstep && battle.opts.lockstep.isWaiting());
       for (const [f, id] of [[p, '#bh-player'], [e, '#bh-enemy']]) {
@@ -1599,6 +1606,7 @@
         b.classList.toggle('cooling', cdPct > 0);
         // chiêu đã ra lệnh, Pokémon đang áp sát hoặc chờ hết mệt để tung
         b.classList.toggle('queued', !!p.command && p.command.i === +b.dataset.i);
+        b.classList.toggle('in-range', battle.moveInRange(p, +b.dataset.i));
       });
       const megaBtn = document.querySelector('#battle-hud .mega-btn');
       if (megaBtn) {
