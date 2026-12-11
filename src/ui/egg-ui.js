@@ -2,7 +2,7 @@
 // Dùng chung khung của màn trao đổi (.trade-*, trade.css) và thẻ trainer (.tcard-*); phần riêng ở eggs.css.
 // Ảnh lồng ấp và trứng trong public/assets/eggs là ảnh của Pokémon GO (PokeMiners/pogo_assets, Images/Items):
 // lồng IAP / Unlimited / Super / Timed và trứng 2 / 5 / 10 km. Repo đó không có lồng Daily Adventure nên
-// incubator-daily.png tạm là phần đế của lồng Unlimited; có ảnh thật thì chỉ cần thay file.
+// incubator-daily.png lấy từ Dittobase (assets.dittobase.com/go/items/daily-adventure-incubator.png).
 import { INCUBATOR_TYPES, DAYCARE_CAPACITY, countPerfectIvs, findHatchTier } from '../features/eggs/egg-rules.js';
 
 (function () {

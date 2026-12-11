@@ -26,9 +26,10 @@
 .egg-incubator-art.basic { --egg-bottom: 10%; }
 .egg-incubator-art.super { --egg-bottom: 7%; }
 .egg-incubator-art.timed { --egg-bottom: 24%; }
-/* lồng Daily Adventure là cái đĩa: đĩa nằm ở đáy khung, trứng đặt lên trên */
-.egg-incubator-art.daily { --egg-bottom: 21%; }
-.egg-incubator-art.daily .incubator { position: absolute; left: 0; bottom: 0; height: 40%; }
+/* lồng Daily Adventure hình quả trứng, ảnh vuông nên đặt sát đáy khung cho thẳng hàng với các lồng khác; trứng nhỏ hơn để vừa trong vòm */
+.egg-incubator-art.daily { --egg-bottom: 19%; }
+.egg-incubator-art.daily .incubator { object-position: 50% 100%; }
+.egg-incubator-art.daily .inside { width: 44%; }
 .egg-incubator.ready .inside { animation: egg-wobble 1.6s ease-in-out infinite; transform-origin: 50% 85%; }
 
 /* Ô trứng, lồng mới và bố mẹ ở nhà trẻ có thêm nút bên phải nên cần cột rộng hơn ô trao đổi để tên không bị cắt */
