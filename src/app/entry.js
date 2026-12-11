@@ -8,6 +8,7 @@ import "../data/base/game-data.js";
 
 // 2. Platform
 import "../platform/audio/audio-manager.js";
+import "../platform/cloud/cloud-save.js";
 
 // 3. Additional Pokemon data
 import "../data/pokemon/roster.js";

@@ -1,0 +1,15 @@
+rules_version = '2';
+// Dán vào Firebase console > Firestore Database > Rules.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Mỗi tài khoản chỉ đọc và ghi bản lưu của chính mình.
+    match /saves/{userId} {
+      allow read, delete: if request.auth != null && request.auth.uid == userId;
+      allow create, update: if request.auth != null && request.auth.uid == userId
+        && request.resource.data.keys().hasOnly(['data', 'savedAt'])
+        && request.resource.data.data is string
+        && request.resource.data.data.size() < 1000000
+        && request.resource.data.savedAt is number;
+    }
+  }
+}
