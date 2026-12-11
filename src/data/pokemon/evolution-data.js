@@ -275,6 +275,9 @@ PG.EVOLUTION_STAGES = {
   kyogre: 0,
   groudon: 0,
   charmander: 1,
+  chikorita: 1,
+  cyndaquil: 1,
+  totodile: 1,
 };
 
 PG.EVOLUTION_RULES = {
@@ -298,4 +301,7 @@ PG.EVOLUTION_RULES = {
   bisharp: {"level":55},
   duraludon: {"item":"metal_alloy"},
   charmander: {"level":30},
+  chikorita: {"level":30},
+  cyndaquil: {"level":30},
+  totodile: {"level":30},
 };

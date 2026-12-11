@@ -273,4 +273,7 @@ PG.EGG_GROUPS = {
   kyogre: ["undiscovered"],
   groudon: ["undiscovered"],
   charmander: ["monster","dragon"],
+  chikorita: ["monster","grass"],
+  cyndaquil: ["field"],
+  totodile: ["monster","water-1"],
 };
