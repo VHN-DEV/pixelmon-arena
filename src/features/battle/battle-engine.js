@@ -112,6 +112,16 @@
   // Muốn điều khiển thẳng thì bật Hợp nhất (như Satoshi và Gekkouga).
   const PARTNER_AI_SKILL = 0.6;          // từ 0.5 trở lên AI mới biết lăn né
   const PARTNER_CLOSE_IN = 70;           // lệnh cận chiến / lao tới / đòn vùng: áp sát tới khoảng này để ra đòn
+  // Chữ kiểu pbranked (font pixel Press Start 2P). Cỡ chữ tính theo đơn vị sân: pbranked vẽ trên khung 1280 px, sân dài 900
+  const PIXEL_FONT = '"Press Start 2P", monospace';
+  // Lời trainer hô tên chiêu cạnh vai, phía hướng ra sân (cỡ chữ theo pixel màn hình để điện thoại vẫn đọc được)
+  const CALL_TIME = 1.2, CALL_FADE_IN = 0.1, CALL_FADE_OUT = 0.2, CALL_POP_TIME = 0.1, CALL_RISE_TIME = 0.17;
+  const CALL_FONT = 14, CALL_MIN_FONT = 10;
+  const CALL_LIFT = 70, CALL_GAP = 30;   // cao hơn chân trainer chừng này; cách thân trainer chừng này
+  // Số sát thương: đòn trọn vẹn hoặc chí mạng chữ to vàng nhạt, phần nhỏ của đòn nhiều lần chữ nhỏ trắng
+  const DAMAGE_TEXT_LIFE = 46 / 60, DAMAGE_TEXT_RISE = 42, DAMAGE_POP_TIME = 8 / 60;
+  // Thanh máu trên đầu chỉ hiện chừng này giây sau mỗi lần máu đổi; đoạn đỏ (máu vừa mất) rút 12% mỗi khung 60 hình/giây
+  const HP_BAR_SHOW_TIME = 2, HP_BAR_FADE_TIME = 20 / 60, HP_TRAIL_EASE = 0.12;
   // Camera áp sát khi hai Pokémon lại gần nhau (chỉ là cách vẽ trên máy này, không thuộc mô phỏng trận)
   const CAM_ZOOM = 1.35;                 // độ phóng to nhất, lúc hai bên đứng sát nhau
   const CAM_NEAR = 200, CAM_FAR = 420;   // khoảng cách trên sân: gần hơn NEAR là phóng hết cỡ, xa hơn FAR là nhìn toàn sân
@@ -375,6 +385,8 @@
       this.time = 0;
       this.timeLimit = this.kind === 'wild' ? 0 : (Math.max(this.party.length, this.enemies.length) + 1) * SECONDS_PER_TEAM_SLOT;   // giây, 0 = không giới hạn
       this.ai = { think: 0, moveDelay: 0.6, strafe: 1, strafeT: 0 };   // AI của đối thủ máy
+      this.calls = {};          // lời trainer hô theo phía: { text, t }
+      this.hpBars = new WeakMap();   // thanh máu trên đầu theo Pokémon: { hp, shown, until, at } (chỉ để vẽ)
       this.cam = { z: 1, x: ARENA_W / 2, y: ARENA_H / 2 };   // độ phóng và điểm nhìn của camera, xem updateCamera
       this.result = null;
 
@@ -465,6 +477,7 @@
       this.fx.screenFlash(PG.TYPES[type].color, 0.45);
       this.fx.shake(10);
       PG.Audio.sfx('badge');
+      this.trainerCall(f, name);
       return true;
     }
 
@@ -622,7 +635,16 @@
       this.floatText(f.x, f.y - 30, `+${healed}`, '#7fdc7f');
     }
 
-    floatText(x, y, text, color, style) { this.texts.push({ x, y, text, color, style, t: 1.1 }); }
+    // style 'dmg' / 'dmgBig': số sát thương kiểu pbranked, sống ngắn hơn và bay lên theo cách riêng (drawTexts)
+    floatText(x, y, text, color, style) {
+      const life = style === 'dmg' || style === 'dmgBig' ? DAMAGE_TEXT_LIFE : 1.1;
+      this.texts.push({ x, y, text, color, style, t: life, life });
+    }
+
+    // Trainer hô tên chiêu lúc Pokémon dùng nó, như pbranked (Pokémon hoang dã không có trainer thì thôi)
+    trainerCall(f, moveName) {
+      if (this.trainers[f.side]) this.calls[f.side] = { text: `${moveName}!`, t: this.time };
+    }
 
     // ---------- actions ----------
     // Remaining PP per move for a Pokémon, for this battle only (refilled every battle).
@@ -652,7 +674,7 @@
       f.flash = 0.2;
       f.cdMax = f.cd = moveCooldown(f.mon, mv);
       this.floatText(f.x, f.y - 60, PG.t('It hurt itself in confusion!'), STATUS_LOOK.confusion.color);
-      this.floatText(f.x, f.y - 35, '-' + dmg, '#ff9a9a', 'dmg');
+      this.floatText(f.x, f.y - 35, String(dmg), undefined, 'dmgBig');
       PG.Audio.sfx('hit', 1, true);
       if (f.mon.fainted) this.onFaint(f);
     }
@@ -679,6 +701,7 @@
       if (f.confusedT > 0 && MOVES[id].power > 0 && this.rng() < CONFUSE_SELF_HIT_CHANCE) { this.hurtItself(f, MOVES[id]); return true; }
       if (!struggling) pp[id]--;
       let mv = MOVES[id];
+      this.trainerCall(f, mv.name);
       const ang = Math.atan2(target.y - f.y, target.x - f.x);
       f.facing = ang;
       f.castT = 0.22; f.castAng = ang;
@@ -790,6 +813,7 @@
 
     hit(attacker, target, mv, scale = 1) {
       if (target.mon.fainted || target.summon) return;
+      const fullHit = scale >= 0.5;   // đòn trọn vẹn (không phải đạn bay xa đã yếu đi): số sát thương chữ to
       // dodge roll: invulnerable
       if (target.roll) { this.floatText(target.x, target.y - 60, PG.t('Dodged!'), '#bfe6ff'); return; }
       // chiêu chỉ gây trạng thái: không gây sát thương
@@ -836,18 +860,17 @@
       }
       this.fx.impact(target, mv, eff, contact, attacker);
       PG.Audio.sfx('hit', eff, contact);
-      let col = '#ffe14a';
-      if (eff > 1) { col = '#ff9d2e'; this.floatText(target.x, target.y - 70, PG.t('Super effective!'), col); }
-      else if (eff === 0) { this.floatText(target.x, target.y - 70, PG.t('No effect...'), '#aaa'); }
-      else if (eff < 1) { col = '#bbb'; this.floatText(target.x, target.y - 70, PG.t('Not very effective'), col); }
+      if (eff > 1) this.floatText(target.x, target.y - 70, PG.t('Super effective!'), '#ff9d2e');
+      else if (eff === 0) this.floatText(target.x, target.y - 70, PG.t('No effect...'), '#aaa');
+      else if (eff < 1) this.floatText(target.x, target.y - 70, PG.t('Not very effective'), '#bbb');
       if (crit && dmg > 0) this.floatText(target.x, target.y - 92, PG.t('Critical hit!'), '#ff5a5a');
       const heavy = eff > 1 || dmg >= target.mon.maxHp * 0.3;
       if (heavy || mv.ult) this.fx.cheer(mv.ult ? 1 : 0.5);
-      this.floatText(target.x + (Math.random() - 0.5) * 20, target.y - 35, '-' + dmg, col, heavy ? 'big' : 'dmg');
+      this.floatText(target.x + (Math.random() - 0.5) * 12, target.y - 35, String(dmg), undefined, fullHit || crit ? 'dmgBig' : 'dmg');
       if (mv.recoil && dmg > 0 && !attacker.mon.fainted) {
         const self = Math.max(1, Math.round(dmg * mv.recoil));
         attacker.mon.hp = Math.max(0, attacker.mon.hp - self);
-        this.floatText(attacker.x, attacker.y - 35, '-' + self, '#ff9a9a', 'dmg');
+        this.floatText(attacker.x, attacker.y - 35, String(self), undefined, 'dmg');
         if (attacker.mon.fainted) this.onFaint(attacker);
       }
       if (mv.drain && dmg > 0) {
@@ -1673,7 +1696,10 @@
     }
 
     updateFx(dt) {
-      for (const t of this.texts) { t.t -= dt; t.y -= 30 * dt; }
+      for (const t of this.texts) {
+        t.t -= dt;
+        if (t.style !== 'dmg' && t.style !== 'dmgBig') t.y -= 30 * dt;   // số sát thương bay lên theo cách riêng lúc vẽ
+      }
       this.texts = this.texts.filter(t => t.t > 0);
     }
 
@@ -1888,9 +1914,10 @@
       ctx.restore();
     }
 
-    // Floating labels and damage numbers (big, chunky and outlined, like an arcade fighter).
+    // Floating labels (big, chunky and outlined, like an arcade fighter) and damage numbers (pbranked's pixel digits).
     drawTexts(ctx) {
       for (const t of this.texts) {
+        if (t.style === 'dmg' || t.style === 'dmgBig') { this.drawDamageText(ctx, t); continue; }
         const age = 1.1 - t.t;
         const pop = t.style && age < 0.14 ? 1.9 - (age / 0.14) * 0.9 : 1;
         const px = t.style === 'big' ? 34 : t.style === 'dmg' ? 26 : 17;
@@ -1909,6 +1936,22 @@
         ctx.fillText(t.text, 0, 0);
         ctx.restore();
       }
+    }
+
+    // Số sát thương như pbranked: bật ra từ 0,6 lần cỡ (hơi vượt rồi về 1), bay lên chậm dần, mờ đi ở 1/4 cuối đời
+    drawDamageText(ctx, t) {
+      const big = t.style === 'dmgBig', age = t.life - t.t, k = age / t.life;
+      const popK = Math.min(1, age / DAMAGE_POP_TIME), pop = 1 - (1 - popK) ** 3 + (1 - popK) * 0.6;
+      ctx.save();
+      ctx.globalAlpha = k > 0.75 ? 1 - (k - 0.75) / 0.25 : 1;
+      ctx.translate(t.x, t.y - DAMAGE_TEXT_RISE * Math.sqrt(k)); ctx.scale(pop, pop);
+      ctx.font = `${big ? 32 : 24}px ${PIXEL_FONT}`;
+      ctx.textAlign = 'center';
+      ctx.lineJoin = 'round'; ctx.miterLimit = 2; ctx.lineWidth = 7; ctx.strokeStyle = '#120c10';
+      ctx.strokeText(t.text, 0, 0);
+      ctx.fillStyle = t.color || (big ? '#fff3b0' : '#ffffff');
+      ctx.fillText(t.text, 0, 0);
+      ctx.restore();
     }
 
     // Where the field sits on screen.
@@ -1950,6 +1993,7 @@
       for (const [f, hop] of this.tagQueue) this.drawTag(ctx, f, hop);
       this.drawTexts(ctx);
       ctx.restore();
+      this.drawTrainerCalls(ctx, L, vw);
 
       if (this.cinematic) this.drawCinematic(ctx, vw, vh);
     }
@@ -2182,26 +2226,56 @@
       ctx.restore();
     }
 
+    // Thanh máu trên đầu như pbranked: chỉ hiện HP_BAR_SHOW_TIME giây sau mỗi lần máu đổi rồi mờ đi.
+    // Đoạn đỏ là máu vừa mất, rút dần về mức máu thật. Trạng thái (độc, bỏng...) đã có trên thẻ HUD.
     drawTag(ctx, f, hop) {
+      const mon = f.mon;
+      let bar = this.hpBars.get(mon);
+      if (!bar) { this.hpBars.set(mon, { hp: mon.hp, shown: mon.hp, until: -1, at: this.time }); return; }
+      if (Math.abs(mon.hp - bar.hp) >= 0.5) { bar.until = this.time + HP_BAR_SHOW_TIME; bar.hp = mon.hp; }
+      const frames = (this.time - bar.at) * 60;
+      bar.at = this.time;
+      bar.shown += (mon.hp - bar.shown) * (1 - (1 - HP_TRAIL_EASE) ** frames);
+      if (Math.abs(mon.hp - bar.shown) < 0.5) bar.shown = mon.hp;
+      const left = bar.until - this.time;
+      if (left <= 0 || mon.hp <= 0 || this.state === 'over') return;
+      const hpPct = Math.max(0, mon.hp / mon.maxHp), trailPct = Math.max(hpPct, Math.min(1, bar.shown / mon.maxHp));
+      const bw = 84, bh = 10, bx = f.x - bw / 2, by = f.y - 70 - hop;
       ctx.save();
-      // overhead HP bar
-      const bw = 84, bx = f.x - bw / 2, by = f.y - 66 - hop;
-      ctx.fillStyle = 'rgba(10,12,18,0.72)';
-      ctx.beginPath(); ctx.roundRect(bx - 3, by - 3, bw + 6, 12, 6); ctx.fill();
-      const hpPct = Math.max(0, f.mon.hp / f.mon.maxHp);
-      ctx.fillStyle = hpPct > 0.5 ? '#4cd964' : hpPct > 0.2 ? '#ffcc00' : '#ff3b30';
-      if (hpPct > 0) { ctx.beginPath(); ctx.roundRect(bx, by, Math.max(6, bw * hpPct), 6, 3); ctx.fill(); }
-      ctx.fillStyle = 'rgba(255,255,255,0.25)';
-      if (hpPct > 0) ctx.fillRect(bx + 2, by + 1, Math.max(0, bw * hpPct - 4), 1.5);
-      // nhãn trạng thái (độc, bỏng...) ngay bên phải thanh máu
-      const status = STATUS_LOOK[f.mon.status];
-      if (status) {
-        ctx.font = 'bold 9px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        const sw = ctx.measureText(status.label).width + 8, sx = bx + bw + 6;
-        ctx.fillStyle = status.color; ctx.beginPath(); ctx.roundRect(sx, by - 2, sw, 10, 5); ctx.fill();
-        ctx.fillStyle = '#fff'; ctx.fillText(status.label, sx + sw / 2, by + 3.5);
-      }
+      ctx.globalAlpha = Math.min(1, left / HP_BAR_FADE_TIME);
+      ctx.fillStyle = 'rgba(11,13,22,0.85)';
+      ctx.beginPath(); ctx.roundRect(bx - 3, by - 3, bw + 6, bh + 6, 6); ctx.fill();
+      ctx.fillStyle = '#3a3f52'; ctx.fillRect(bx, by, bw, bh);
+      ctx.fillStyle = '#ff6a5a'; ctx.fillRect(bx, by, Math.round(bw * trailPct), bh);
+      ctx.fillStyle = hpPct > 0.5 ? '#4ade80' : hpPct > 0.2 ? '#facc15' : '#ef4444';
+      ctx.fillRect(bx, by, Math.round(bw * hpPct), bh);
       ctx.restore();
+    }
+
+    // Lời trainer hô tên chiêu như pbranked: chữ pixel trắng viền tối cạnh vai trainer, phía hướng ra sân.
+    // Vẽ theo pixel màn hình và không tràn ra ngoài khung hình.
+    drawTrainerCalls(ctx, L, vw) {
+      const fontSize = Math.round(Math.max(CALL_MIN_FONT, CALL_FONT * L.scale));
+      for (const side of ['player', 'enemy']) {
+        const call = this.calls[side], tr = this.trainers[side];
+        const age = call ? this.time - call.t : -1;
+        if (!tr || age < 0 || age >= CALL_TIME) continue;
+        ctx.save();
+        ctx.font = `${fontSize}px ${PIXEL_FONT}`;
+        ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        const width = ctx.measureText(call.text).width;
+        const towardField = tr.side === 'player' ? 1 : -1;
+        const trainerX = L.x + tr.x * L.scale, gap = CALL_GAP * L.scale;
+        const x = Math.max(8, Math.min(vw - 8 - width, towardField > 0 ? trainerX + gap : trainerX - gap - width));
+        const y = L.y + (tr.y - CALL_LIFT) * L.scale - Math.min(1, age / CALL_RISE_TIME) * fontSize * 0.3;
+        const pop = age < CALL_POP_TIME ? 0.8 + 0.2 * age / CALL_POP_TIME : 1;
+        ctx.globalAlpha = Math.min(1, age / CALL_FADE_IN, (CALL_TIME - age) / CALL_FADE_OUT);
+        ctx.translate(Math.round(x), Math.round(y)); ctx.scale(pop, pop);
+        ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(3, fontSize * 0.32); ctx.strokeStyle = '#120c10';
+        ctx.strokeText(call.text, 0, 0);
+        ctx.fillStyle = '#ffffff'; ctx.fillText(call.text, 0, 0);
+        ctx.restore();
+      }
     }
 
     // The Pokémon itself: pop-out entry, breathing, walk bounce and lean, smooth turning,
