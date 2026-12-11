@@ -10,6 +10,7 @@ import "../data/base/game-data.js";
 import "../platform/audio/audio-manager.js";
 import "../platform/cloud/cloud-save.js";
 import "../platform/offline/offline-support.js";
+import "../platform/offline/offline-download.js";
 
 // 3. Additional Pokemon data
 import "../data/pokemon/roster.js";
@@ -33,6 +34,7 @@ import "../features/world/world.js";
 import "../rendering/battle/battle-fx.js";
 import "../rendering/battle/stadium-renderer.js";
 import "../rendering/battle/move-effects.js";
+import "../rendering/battle/battle-sprites.js";
 
 // 8. Battle engine
 import "../features/battle/battle-engine.js";
@@ -53,6 +55,7 @@ import "../features/trade/trade-service.js";
 // 10. User interface
 import "../ui/ui.js";
 import "../ui/trade-ui.js";
+import "../ui/offline-ui.js";
 
 // 11. Start game - MUST BE LAST
 import "./bootstrap.js";

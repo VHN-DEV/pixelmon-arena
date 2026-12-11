@@ -80,14 +80,6 @@
   const FAINT_FALL_T = 0.8, FAINT_LIE_T = 0.4;
   const FAINT_TILT = 1.4;                  // góc nằm nghiêng (rad, gần 80°)
   const AFTER_FAINT_T = FAINT_FALL_T + FAINT_LIE_T + RECALL_T;   // thu về xong mới tung Pokémon kế tiếp
-  // Tư thế gục giống pbranked: loài có hoạt ảnh Faint thì phát nó rồi giữ khung cuối (đã nằm sẵn, mọi Faint đều ≤ FAINT_FALL_T);
-  // loài không có thì giữ khung Hurt thứ hai và ngã nghiêng (tilts). elapsed: số giây kể từ lúc gục.
-  function faintPose(mon, elapsed) {
-    const sprite = mon.data.sprite;
-    return sprite.faint ? { anim: 'faint', t: elapsed, tilts: false } : { anim: 'hurt', t: sprite.hurt[2][0] / 60, tilts: true };
-  }
-  // The Pokémon's own sprite animation for each move kind (buffs, heals... charge up).
-  const ACTION_ANIM = { melee: 'attack', dash: 'attack', projectile: 'shoot', area: 'shoot', strike: 'shoot' };
 
   function stageMult(s) { return s >= 0 ? (2 + s) / 2 : 2 / (2 - s); }
 
@@ -256,7 +248,6 @@
       this.spawnT = 0.45;                 // pop-out when sent into battle
       this.castT = 0; this.castAng = 0;   // lunge toward the target when using a move
       this.hitT = 0; this.hitAng = 0;     // recoil when hit
-      this.act = null;                    // sprite action playing once: { anim: 'attack' | 'shoot' | 'charge' | 'hurt', t }
       this.flipK = side === 'player' ? -1 : 1; // eased facing: -1 faces right, 1 faces left
       this.phase = Math.random() * 10;    // idle breathing offset
       // arena-fighter state
@@ -286,13 +277,9 @@
       this.kind = opts.kind;
       this.party = opts.party;
       this.enemies = opts.enemies;
-      // tải trước sheet Faint để Pokémon nào gục cũng phát hoạt ảnh ngay từ khung đầu
-      for (const m of [...this.party, ...this.enemies]) if (m.data.sprite.faint) PG.getSprite(m.species, 'faint', PG.spriteForAnim(m.species, 'faint', m).variant);
-      // tải trước sheet dạng Mega của con nào cầm đá, để lúc tiến hoá hiện hình mới ngay, không chớp hình tròn tạm
-      for (const m of this.party) {
-        const form = m.megaForm();
-        if (form) for (const anim of Object.keys(PG.SPECIES[form].sprite)) if (Array.isArray(PG.SPECIES[form].sprite[anim])) PG.getSprite(form, anim, PG.spriteForAnim(form, anim, m).variant);
-      }
+      // tải trước ảnh Gen 5 của cả hai đội và dạng Mega của con cầm đá, để lúc ra sân hay tiến hoá hiện đúng hình ngay
+      for (const m of [...this.party, ...this.enemies]) PG.loadBattleMon(m.species, m);
+      for (const m of this.party) if (m.megaForm()) PG.loadBattleMon(m.megaForm(), m);
       this.enemyIndex = 0;
       this.aiSkill = opts.aiSkill || 0.45;
       this.projectiles = [];
@@ -391,7 +378,7 @@
         hazard: type === 'fire' || type === 'poison' ? { kind: type, dur: 3, r: 110, pct: 0.02 } : undefined };
       f.meter = 0; f.mon._meter = 0; f.charge = null;
       f.cd = f.cdMax = 1.2;
-      f.act = { anim: 'shoot', t: 0 };
+      f.castT = 0.22; f.castAng = Math.atan2(target.y - f.y, target.x - f.x);   // ảnh Gen 5 không có động tác bắn: lao tới như dùng chiêu
       const s = { owner: f, move: mv, x: target.x, y: target.y, r: mv.radius, t: mv.delay, max: mv.delay };
       this.fx.strikeSpawned(s);
       this.strikes.push(s);
@@ -559,7 +546,6 @@
       const ang = Math.atan2(target.y - f.y, target.x - f.x);
       f.facing = ang;
       f.castT = 0.22; f.castAng = ang;
-      f.act = { anim: ACTION_ANIM[mv.kind] || 'charge', t: 0 };
       f.cdMax = f.cd = moveCooldown(f.mon, mv) * (1 + 0.35 * charge);
       if (charge > 0.15 && mv.power > 0) {
         // a charged move: up to +60% power, bigger hitboxes
@@ -682,7 +668,6 @@
       const dmg = eff === 0 ? 0 : Math.max(1, Math.round(base * stab * eff * scale * (0.85 + Math.random() * 0.15)));
       target.mon.hp = Math.max(0, target.mon.hp - dmg);
       target.flash = 0.2;
-      if (dmg > 0) target.act = { anim: 'hurt', t: 0 };
       // special meter: dealing and taking damage both charge it
       this.gainMeter(attacker, 2 + (dmg / target.mon.maxHp) * 55);
       this.gainMeter(target, (dmg / target.mon.maxHp) * 35);
@@ -773,8 +758,7 @@
       const tr = this.trainers[f.side];
       if (!tr || f.hidden || f.summon) return;
       f.hidden = true;
-      const pose = f.mon.fainted ? faintPose(f.mon, FAINT_FALL_T + FAINT_LIE_T) : null;
-      this.recalls.push({ species: f.mon.species, mon: f.mon, x: f.x, y: f.y, flipK: f.flipK, tr, t: 0, pose, tilt: pose && pose.tilts ? f.fallDir * FAINT_TILT : 0 });
+      this.recalls.push({ species: f.mon.species, mon: f.mon, x: f.x, y: f.y, flipK: f.flipK, tr, t: 0, fainted: f.mon.fainted, tilt: f.mon.fainted ? f.fallDir * FAINT_TILT : 0 });
       PG.Audio.sfx('sendOut');
     }
 
@@ -996,7 +980,6 @@
         f.hop = Math.max(0, f.hop - dt);
         f.spawnT = Math.max(0, f.spawnT - dt);
         f.castT = Math.max(0, f.castT - dt);
-        if (f.act) f.act.t += dt;
         f.hitT = Math.max(0, f.hitT - dt);
         f.rollCd = Math.max(0, f.rollCd - dt);
         f.comboT = Math.max(0, f.comboT - dt); if (f.comboT <= 0) f.combo = 0;
@@ -1764,7 +1747,7 @@
       const size = Math.min(vh * 0.5, 340);
       const slide = (1 - Math.min(1, k / 0.22)) * vw * 0.45 * (left ? -1 : 1);
       const cx = (left ? vw * 0.28 : vw * 0.72) + slide, cy = vh * 0.46;
-      PG.drawMon(ctx, c.by.mon.species, cx, cy, size * (1 + 0.06 * Math.sin(k * 30)), left, 'idle', undefined, c.by.mon);
+      PG.drawBattleMon(ctx, c.by.mon.species, cx, cy, size * (1 + 0.06 * Math.sin(k * 30)), left, c.by.mon);
       // slanted banner with the move name, sweeping in from the opposite side
       const title = c.name.toUpperCase(), ty = Math.max(vh * 0.3, Math.min(vh * 0.64, vh - 240));
       let fs = Math.min(66, vw / 12);
@@ -1817,7 +1800,7 @@
         ctx.moveTo(-40, sd.y + bandH); ctx.lineTo(vw + 40, sd.y + bandH - 30); ctx.lineTo(vw + 40, sd.y - 30); ctx.lineTo(-40, sd.y); ctx.closePath();
         ctx.fill();
         const sx = sd.dir < 0 ? vw * 0.22 : vw * 0.78;
-        PG.drawMon(ctx, sd.mon.species, sx, sd.y + bandH / 2 - 14, bandH * 1.05, sd.dir < 0, 'idle', undefined, sd.mon);
+        PG.drawBattleMon(ctx, sd.mon.species, sx, sd.y + bandH / 2 - 14, bandH * 1.05, sd.dir < 0, sd.mon);
         ctx.textAlign = sd.dir < 0 ? 'left' : 'right';
         const tx = sd.dir < 0 ? sx + bandH * 0.6 : sx - bandH * 0.6;
         ctx.fillStyle = 'rgba(255,255,255,0.8)';
@@ -2222,14 +2205,10 @@
         const k = 1 - f.spawnT / 0.45;
         pop = k < 0.7 ? (k / 0.7) * 1.15 : 1.15 - ((k - 0.7) / 0.3) * 0.15;
       }
-      const pose = f.mon.fainted ? faintPose(f.mon, FAINT_FALL_T + FAINT_LIE_T - f.faintT) : null;
-      if (pose) {
-        sx = 1; sy = 1; ox = 0; oy = 0; rot = 0;
-        if (pose.tilts) {
-          // không có hoạt ảnh Faint: đổ nghiêng quanh chân, nhanh dần như rơi tự do, chạm đất nảy nhẹ rồi nằm yên
-          const fall = fk < 0.75 ? (fk / 0.75) ** 2 : 1 - Math.sin(((fk - 0.75) / 0.25) * Math.PI) * 0.06;
-          sy = 1 - fall * 0.1; rot = f.fallDir * FAINT_TILT * fall;
-        }
+      if (f.mon.fainted) {
+        // ảnh Gen 5 không có hoạt ảnh gục: đổ nghiêng quanh chân, nhanh dần như rơi tự do, chạm đất nảy nhẹ rồi nằm yên
+        const fall = fk < 0.75 ? (fk / 0.75) ** 2 : 1 - Math.sin(((fk - 0.75) / 0.25) * Math.PI) * 0.06;
+        sx = 1; sy = 1 - fall * 0.1; ox = 0; oy = 0; rot = f.fallDir * FAINT_TILT * fall;
       }
 
       ctx.save();
@@ -2246,10 +2225,8 @@
         ctx.shadowColor = hexA(PG.TYPES[f.mon.types[0]].color, 0.85);
         ctx.shadowBlur = 14;
       }
-      const act = f.act && f.act.t < PG.monAnimLength(f.mon.species, f.act.anim, f.mon) ? f.act : null;
-      // bị băng giữ: đứng im ở khung đầu của tư thế nghỉ
-      const anim = pose ? pose.anim : frozen ? 'idle' : act ? act.anim : moving ? 'walk' : 'idle';
-      PG.drawMon(ctx, f.mon.species, 0, -(baseY - (f.y - 8)), size, false, anim, pose ? pose.t : frozen ? 0 : act && act.t, f.mon);
+      // bị băng giữ hoặc đã gục: đứng im ở khung đầu
+      PG.drawBattleMon(ctx, f.mon.species, 0, -(baseY - (f.y - 8)), size, false, f.mon, frozen || f.mon.fainted);
       ctx.restore();
       if (frozen) this.drawIceBlock(ctx, f, size, baseY + oy);
 
@@ -2343,7 +2320,7 @@
         tc.width = tc.height = 200;
         // Pokémon đã ngã thì giữ nguyên tư thế gục (nằm nghiêng: xoay quanh chân, thấp hơn tâm hình 32 px) khi bị kéo về
         if (r.tilt) { g.translate(100, 142); g.rotate(r.tilt); g.translate(-100, -142); }
-        PG.drawMon(g, r.species, 100, 110, 104, r.flipK < 0, r.pose ? r.pose.anim : 'idle', r.pose && r.pose.t, r.mon);
+        PG.drawBattleMon(g, r.species, 100, 110, 104, r.flipK < 0, r.mon, r.fainted);
         g.setTransform(1, 0, 0, 1, 0, 0);
         g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(255,45,45,0.8)'; g.fillRect(0, 0, 200, 200);
         ctx.drawImage(tc, x - 100 * (1 - k), y - 110 * (1 - k), 200 * (1 - k), 200 * (1 - k));
