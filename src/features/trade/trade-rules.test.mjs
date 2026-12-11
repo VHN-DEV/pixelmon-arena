@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { sanitizeTradedMon, sanitizeTradedItems } from './trade-rules.js';
+import { sanitizeTradedMon, sanitizeTradedItems, sanitizeTradedMoney } from './trade-rules.js';
 
 const tables = {
   species: { pikachu: { name: 'Pikachu' }, venusaur_mega: { name: 'Mega Venusaur', megaFrom: 'venusaur' } },
@@ -72,4 +72,9 @@ test('items: keeps real non-key items with whole positive counts', () => {
   assert.deepEqual(sanitizeTradedItems(null, tables.items), {});
   assert.deepEqual(sanitizeTradedItems(['potion'], tables.items), {});
   assert.deepEqual(sanitizeTradedItems({ potion: 1000 }, tables.items), {});
+});
+
+test('money: keeps whole positive amounts up to the limit', () => {
+  assert.equal(sanitizeTradedMoney(1500), 1500);
+  for (const raw of [undefined, null, 0, -5, 1.5, '1500', NaN, 10000000]) assert.equal(sanitizeTradedMoney(raw), 0);
 });

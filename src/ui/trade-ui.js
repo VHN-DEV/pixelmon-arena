@@ -39,8 +39,13 @@
     return `<div class="trade-chip">${itemIcon(id, 'large')}<span class="trade-info"><b>${ITEMS[id].name}</b><small>×${count}</small></span></div>`;
   }
 
-  function describeReceived(mons, items) {
-    const names = [...mons.map((mon) => escapeHtml(mon.name)), ...Object.entries(items).map(([id, count]) => `${count}× ${ITEMS[id].name}`)];
+  function moneyChip(amount) {
+    return `<div class="trade-chip"><span class="trade-coin">₽</span><span class="trade-info"><b>₽ ${amount.toLocaleString()}</b><small>Money</small></span></div>`;
+  }
+
+  function describeReceived(mons, items, money = 0) {
+    const names = [...mons.map((mon) => escapeHtml(mon.name)), ...Object.entries(items).map(([id, count]) => `${count}× ${ITEMS[id].name}`),
+      ...(money ? [`₽ ${money.toLocaleString()}`] : [])];
     return names.join(', ') || 'nothing';
   }
 
@@ -48,8 +53,10 @@
     const partner = escapeHtml(notice.partnerName);
     if (notice.kind === 'broken') return `${partner} took your offer, but the Pokémon they sent could not be read.`;
     if (notice.kind === 'traded') return `${partner} took your offer: ${escapeHtml(notice.mon.name)} joined you!`;
+    // không nhận gì mà phòng vẫn chốt được thì mình là người tặng
+    if (!notice.mons.length && !Object.keys(notice.items).length && !notice.money && !notice.brokenCount) return `Your gift to ${partner} was delivered.`;
     const broken = notice.brokenCount ? ` ${notice.brokenCount} Pokémon could not be read.` : '';
-    return `Trade with ${partner} complete: you got ${describeReceived(notice.mons, notice.items)}.${broken}`;
+    return `Trade with ${partner} complete: you got ${describeReceived(notice.mons, notice.items, notice.money)}.${broken}`;
   }
 
   // Offer kèm Pokémon đọc được từ nó; offer có dữ liệu hỏng thì bỏ qua
@@ -243,7 +250,7 @@
     showFriendTrade(game, back) {
       this.tradeTab = 'friend';
       const box = this.modal(tradeShell('friend', `
-        <p class="muted">Trade Pokémon and items with a friend: one of you creates a room and shares its code, the other joins with it.</p>
+        <p class="muted">Trade or gift Pokémon, items and money with a friend: one of you creates a room and shares its code, the other joins with it.</p>
         <div class="trade-friend">
           <section class="trade-panel">${sectionHead('Create a room')}<p class="muted small">Get a code to share with your friend.</p>
             <button class="btn primary" data-act="room-create">Create room</button></section>
@@ -324,11 +331,18 @@
       const owned = PG.Trade.ownedMons(game);
       const myUids = PG.Trade.offeredUids(myOffer);
       const myItems = PG.Trade.readItems(myOffer.items), theirItems = PG.Trade.readItems(theirOffer.items);
+      const myMoney = PG.Trade.readMoney(myOffer), theirMoney = PG.Trade.readMoney(theirOffer);
       const theirMons = theirOffer.mons.map((json) => PG.Trade.readMon(json)).filter(Boolean);
-      const isEmpty = !myOffer.mons.length && !theirOffer.mons.length && !Object.keys(myItems).length && !Object.keys(theirItems).length;
-      const canConfirm = !!room.guestUid && !isMyReady && !isEmpty;
-      const offerList = (mons, items) => [...mons.map((mon) => monChip(mon)), ...Object.entries(items).map(([id, count]) => itemChip(id, count))].join('')
-        || '<p class="muted small">Nothing yet.</p>';
+      const isMyEmpty = !myOffer.mons.length && !Object.keys(myItems).length && !myMoney;
+      const isTheirEmpty = !theirOffer.mons.length && !Object.keys(theirItems).length && !theirMoney;
+      const canConfirm = !!room.guestUid && !isMyReady && !(isMyEmpty && isTheirEmpty);
+      // một bên để trống là tặng quà: nút nói rõ mình đang tặng hay nhận
+      let confirmLabel = 'Confirm trade';
+      if (isMyReady) confirmLabel = 'Confirmed';
+      else if (isTheirEmpty && !isMyEmpty) confirmLabel = 'Send gift';
+      else if (isMyEmpty && !isTheirEmpty) confirmLabel = 'Accept gift';
+      const offerList = (mons, items, money) => [...mons.map((mon) => monChip(mon)), ...Object.entries(items).map(([id, count]) => itemChip(id, count)),
+        ...(money ? [moneyChip(money)] : [])].join('') || '<p class="muted small">Nothing yet.</p>';
       const readyPill = (isReady) => isReady ? '<span class="trade-ready">Ready</span>' : '';
       const partner = `<b>${escapeHtml(room[`${other}Name`])}</b>`;
       const status = !room.guestUid ? 'Share the code with your friend and wait for them to join.'
@@ -346,15 +360,19 @@
       session.box.innerHTML = tradeView(
         tradeHead(`Trade room <span class="trade-code">${session.code}</span>`, { closeAct: 'room-leave', closeLabel: 'Leave the trade room' }), `
         <div class="trade-sides">
-          <section class="trade-panel get">${sectionHead('You get', readyPill(isTheirReady))}<div class="trade-grid">${offerList(theirMons, theirItems)}</div></section>
-          <section class="trade-panel give">${sectionHead('You give', readyPill(isMyReady))}<div class="trade-grid">${offerList(owned.filter((mon) => myUids.includes(mon.uid)), myItems)}</div></section>
+          <section class="trade-panel get">${sectionHead('You get', readyPill(isTheirReady))}<div class="trade-grid">${offerList(theirMons, theirItems, theirMoney)}</div></section>
+          <section class="trade-panel give">${sectionHead('You give', readyPill(isMyReady))}<div class="trade-grid">${offerList(owned.filter((mon) => myUids.includes(mon.uid)), myItems, myMoney)}</div></section>
         </div>
         ${sectionHead('Choose what to give')}
-        <p class="muted small">Changing your offer asks your friend to confirm again.</p>
+        <p class="muted small">Add any Pokémon, items or money, or nothing to just receive a gift. Changing your offer asks your friend to confirm again.</p>
         <div class="trade-grid">${owned.map((mon) => monChip(mon, { act: 'room-mon', isOn: myUids.includes(mon.uid) })).join('')}</div>
-        <div class="bag">${PG.Trade.tradeableItemIds(game).map(itemRow).join('')}</div>`,
+        <div class="bag">
+          <div class="bag-item trade-money"><span class="icon trade-coin">₽</span><span class="trade-info"><b>Money</b><small>You have ₽ ${game.state.money.toLocaleString()}</small></span>
+            <input class="name-input" data-room-money type="number" min="0" max="${game.state.money}" step="1" inputmode="numeric" placeholder="0" value="${myMoney || ''}">
+            <button class="btn sm" data-act="room-money">Set</button></div>
+          ${PG.Trade.tradeableItemIds(game).map(itemRow).join('')}</div>`,
         `<p class="muted small">${status}</p>
-        <button class="btn primary" data-act="room-confirm" ${canConfirm ? '' : 'disabled'}>${isMyReady ? 'Confirmed' : 'Confirm trade'}</button>`);
+        <button class="btn primary" data-act="room-confirm" ${canConfirm ? '' : 'disabled'}>${confirmLabel}</button>`);
       session.box.querySelector('.trade-body').scrollTop = scrollTop;
     },
 
@@ -378,6 +396,7 @@
       const myOffer = room[`${role}Offer`];
       const myUids = PG.Trade.offeredUids(myOffer);
       const items = PG.Trade.readItems(myOffer.items);
+      const money = PG.Trade.readMoney(myOffer);
       session.isBusy = true;
       try {
         if (button.dataset.act === 'room-confirm') {
@@ -385,12 +404,15 @@
         } else if (button.dataset.act === 'room-mon') {
           const uid = button.dataset.uid;
           const nextUids = myUids.includes(uid) ? myUids.filter((offeredUid) => offeredUid !== uid) : [...myUids, uid];
-          await PG.Trade.setRoomOffer(game, session.code, role, owned.filter((mon) => nextUids.includes(mon.uid)), items);
+          await PG.Trade.setRoomOffer(game, session.code, role, owned.filter((mon) => nextUids.includes(mon.uid)), items, money);
         } else if (button.dataset.act === 'room-item') {
           const id = button.dataset.id, count = (items[id] || 0) + Number(button.dataset.delta);
           if (count > 0) items[id] = count;
           else delete items[id];
-          await PG.Trade.setRoomOffer(game, session.code, role, owned.filter((mon) => myUids.includes(mon.uid)), items);
+          await PG.Trade.setRoomOffer(game, session.code, role, owned.filter((mon) => myUids.includes(mon.uid)), items, money);
+        } else if (button.dataset.act === 'room-money') {
+          const amount = Math.floor(Number(session.box.querySelector('[data-room-money]').value || 0));
+          await PG.Trade.setRoomOffer(game, session.code, role, owned.filter((mon) => myUids.includes(mon.uid)), items, amount);
         }
       } catch (error) {
         reportError('the trade room could not be updated', error);

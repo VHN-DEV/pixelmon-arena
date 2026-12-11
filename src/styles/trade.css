@@ -51,6 +51,12 @@ button.trade-chip:hover { border-color: #46507a; transform: translateY(-1px); }
   box-shadow: inset 0 -3px 0 var(--c, transparent);
 }
 .trade-chip > img.item-icon { padding: 8px; }
+/* tiền: ô chữ "₽" vàng thay cho hình */
+.trade-modal .trade-coin { color: #ffd84a; font-family: var(--font-title); }
+.trade-chip > .trade-coin {
+  flex: none; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 10px; font-size: 28px;
+  background: rgba(255, 216, 74, 0.1); box-shadow: inset 0 -3px 0 #ffd84a;
+}
 /* tên dài bị cắt "…" để mọi ô cùng chiều cao; giới tính, shiny, đồ cầm nằm ở dòng cấp độ để tên đủ chỗ */
 .trade-info { flex: 1; min-width: 0; }
 .trade-info b, .trade-info small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -95,7 +101,7 @@ button.trade-chip:hover { border-color: #46507a; transform: translateY(-1px); }
 .trade-panel > h3.tcard-head { margin-left: 4px; margin-right: 4px; }
 /* hai bên của phòng hẹp hơn lưới chính: ô gọn hơn để tên đủ chỗ */
 .trade-panel .trade-chip { gap: 8px; padding-right: 8px; }
-.trade-panel .trade-chip > img { width: 44px; height: 44px; }
+.trade-panel .trade-chip > img, .trade-panel .trade-chip > .trade-coin { width: 44px; height: 44px; }
 .trade-panel.get { box-shadow: inset 0 3px 0 #3d7bff; }
 .trade-panel.give { box-shadow: inset 0 3px 0 var(--tcard-red); }
 .trade-ready { padding: 0 8px; border-radius: 6px; font-size: 13px; letter-spacing: 0.1em; color: #0c2a14; background: #5fd47a; }
@@ -110,6 +116,8 @@ button.trade-chip:hover { border-color: #46507a; transform: translateY(-1px); }
 .trade-modal .bag-item .icon { background: rgba(255, 255, 255, 0.05); border-radius: 10px; }
 .trade-qty { display: flex; align-items: center; gap: 6px; flex: none; }
 .trade-qty b { min-width: 22px; text-align: center; font-size: 17px; }
+.trade-money { grid-column: 1 / -1; }
+.trade-money .name-input { flex: 0 0 130px; padding: 6px 10px; font-size: 17px; }
 
 @media (max-width: 560px) {
   .trade-body { padding: 4px 16px 16px; }
@@ -117,7 +125,8 @@ button.trade-chip:hover { border-color: #46507a; transform: translateY(-1px); }
   .trade-sides, .trade-friend { grid-template-columns: 1fr; }
   .trade-grid { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
   .trade-chip { gap: 8px; padding-right: 8px; }
-  .trade-chip > img { width: 44px; height: 44px; }
+  .trade-chip > img, .trade-chip > .trade-coin { width: 44px; height: 44px; }
+  .trade-money .name-input { flex-basis: 96px; }
   /* offer trên điện thoại: hai ô dựng đứng cạnh mũi tên, nút chiếm cả hàng dưới */
   .trade-offer { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
   .trade-offer > .btn { grid-column: 1 / -1; }

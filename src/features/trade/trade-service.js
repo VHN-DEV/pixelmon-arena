@@ -1,11 +1,12 @@
 // Trao đổi giữa người chơi qua Firestore, cần đăng nhập Google (platform/cloud/cloud-save.js).
 // - Bảng offer chung (offers/{id}): đăng một Pokémon kèm loài muốn nhận; ai có loài đó thì nhận offer.
 //   Pokémon đăng lên rời khỏi save ngay, nằm trong offer cho tới khi có người nhận hoặc chủ rút lại.
-// - Phòng với bạn bè (rooms/{mã}): hai bên chọn Pokémon và vật phẩm, cả hai xác nhận thì đổi.
+// - Phòng với bạn bè (rooms/{mã}): mỗi bên chọn tuỳ ý Pokémon, vật phẩm và tiền để đưa (để trống cũng được, tức là nhận quà),
+//   cả hai xác nhận thì đổi.
 // Luôn ghi Firestore trong transaction trước, xong mới đổi save trên máy và lưu ngay. Nhờ vậy lỗi mạng giữa chừng
 // không làm ai mất Pokémon: hoặc chưa có gì thay đổi, hoặc phần còn lại được nhận ở lần mở màn trao đổi sau.
 // Luật quyền ghi nằm ở firestore.rules.
-import { sanitizeTradedMon, sanitizeTradedItems, isTradeableItem } from './trade-rules.js';
+import { sanitizeTradedMon, sanitizeTradedItems, sanitizeTradedMoney, isTradeableItem } from './trade-rules.js';
 
 (function () {
   const MAX_OPEN_OFFERS = 3;
@@ -84,7 +85,7 @@ import { sanitizeTradedMon, sanitizeTradedItems, isTradeableItem } from './trade
   }
 
   function isOfferEmpty(offer) {
-    return !offer.mons.length && !Object.keys(offer.items).length;
+    return !offer.mons.length && !Object.keys(offer.items).length && !sanitizeTradedMoney(offer.money);
   }
 
   function parseMonUid(json) {
@@ -118,6 +119,10 @@ import { sanitizeTradedMon, sanitizeTradedItems, isTradeableItem } from './trade
 
     readItems(raw) {
       return sanitizeTradedItems(raw, PG.ITEMS);
+    },
+
+    readMoney(offer) {
+      return sanitizeTradedMoney(offer.money);
     },
 
     // uid các Pokémon của mình đang nằm trong phần mình đưa ở phòng trao đổi
@@ -240,14 +245,17 @@ import { sanitizeTradedMon, sanitizeTradedItems, isTradeableItem } from './trade
     },
 
     // Đổi phần mình đưa. Bên kia phải xác nhận lại, nên cả hai cờ sẵn sàng đều tắt.
-    async setRoomOffer(game, code, role, mons, items) {
+    async setRoomOffer(game, code, role, mons, items, money = 0) {
       assertKeepsOnePokemon(game, mons.length);
       for (const [id, count] of Object.entries(items)) {
         if (!isTradeableItem(PG.ITEMS, id) || count < 1 || count > bagCount(game, id)) throw new Error('You do not have that many of this item.');
       }
+      if (!Number.isInteger(money) || money < 0 || money > game.state.money) throw new Error('Enter an amount of money you have.');
+      const offer = { mons: mons.map(serializeMon), items };
+      if (money) offer.money = money;   // không đưa tiền thì không ghi khoá money
       const { db, api } = firestore();
       await api.updateDoc(api.doc(db, 'rooms', code), {
-        [`${role}Offer`]: { mons: mons.map(serializeMon), items },
+        [`${role}Offer`]: offer,
         hostReady: false,
         guestReady: false,
       });
@@ -274,7 +282,7 @@ import { sanitizeTradedMon, sanitizeTradedItems, isTradeableItem } from './trade
     },
 
     // Phòng đã chốt: đánh dấu đã nhận (bên nhận sau cùng xoá phòng), rồi đổi đồ trong save.
-    // Trả về { mons, items, brokenCount, partnerName }: những gì nhận được và số Pokémon bị bỏ vì dữ liệu hỏng.
+    // Trả về { mons, items, money, brokenCount, partnerName }: những gì nhận được và số Pokémon bị bỏ vì dữ liệu hỏng.
     async completeRoom(game, code) {
       const { db, api } = firestore();
       const ref = api.doc(db, 'rooms', code);
@@ -295,6 +303,9 @@ import { sanitizeTradedMon, sanitizeTradedItems, isTradeableItem } from './trade
       for (const [id, count] of Object.entries(sanitizeTradedItems(myOffer.items, PG.ITEMS))) {
         changeBagCount(game, id, -Math.min(count, bagCount(game, id)));
       }
+      // shortcut: vật phẩm và tiền không bị giữ lại lúc xác nhận; ai chốt xong mà đóng game trước khi nhận rồi tiêu bớt
+      // thì chỉ bị trừ phần còn lại. Giữ cọc khi xác nhận (như Pokémon trên bảng offer) nếu có người lợi dụng.
+      game.state.money -= Math.min(sanitizeTradedMoney(myOffer.money), game.state.money);
       const tables = dataTables();
       const validMons = theirOffer.mons.map((json) => sanitizeTradedMon(json, tables)).filter(Boolean);
       const brokenCount = theirOffer.mons.length - validMons.length;
@@ -302,8 +313,10 @@ import { sanitizeTradedMon, sanitizeTradedItems, isTradeableItem } from './trade
       const mons = validMons.map((monData) => receiveMon(game, monData));
       const items = sanitizeTradedItems(theirOffer.items, PG.ITEMS);
       for (const [id, count] of Object.entries(items)) changeBagCount(game, id, count);
+      const money = sanitizeTradedMoney(theirOffer.money);
+      game.state.money += money;
       game.save();
-      return { mons, items, brokenCount, partnerName: room[`${otherRole(role)}Name`] || 'your friend' };
+      return { mons, items, money, brokenCount, partnerName: room[`${otherRole(role)}Name`] || 'your friend' };
     },
 
     // Rời phòng chưa chốt thì xoá phòng. Phòng đã chốt thì giữ lại để hai bên nhận đồ.

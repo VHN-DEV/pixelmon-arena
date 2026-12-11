@@ -59,9 +59,10 @@ service cloud.firestore {
         return request.resource.data.diff(resource.data).affectedKeys();
       }
       function isValidOffer(offer) {
-        return offer.keys().hasOnly(['mons', 'items'])
+        return offer.keys().hasOnly(['mons', 'items', 'money'])
           && offer.mons is list && offer.mons.size() <= 6
-          && offer.items is map && offer.items.size() <= 30;
+          && offer.items is map && offer.items.size() <= 30
+          && (!offer.keys().hasAny(['money']) || (offer.money is int && offer.money > 0 && offer.money <= 9999999));
       }
       function isJoining() {
         return resource.data.guestUid == null && !isHost()

@@ -3,6 +3,7 @@
 
 const MAX_LEVEL = 100;
 const MAX_ITEM_COUNT = 999;
+const MAX_TRADED_MONEY = 9999999;   // khớp với giới hạn tiền trong firestore.rules
 const GENDERS = ['male', 'female', null];
 
 function isPlainObject(value) {
@@ -61,4 +62,9 @@ export function sanitizeTradedItems(raw, items) {
     clean[id] = count;
   }
   return clean;
+}
+
+// Tiền trong phần đưa ở phòng trao đổi: số nguyên 1..MAX_TRADED_MONEY; thiếu, âm, lẻ hay sai kiểu thì coi như không đưa tiền.
+export function sanitizeTradedMoney(raw) {
+  return Number.isInteger(raw) && raw > 0 && raw <= MAX_TRADED_MONEY ? raw : 0;
 }
