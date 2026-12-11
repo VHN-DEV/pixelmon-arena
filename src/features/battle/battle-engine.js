@@ -22,7 +22,7 @@
   const STEP_SECONDS = 1 / 60;
   const MAX_STEP_DEBT_SECONDS = 0.25;
   const MOVE_SLOTS = [0, 1, 2, 3];
-  const TAP_ACTIONS = ['move0', 'move1', 'move2', 'move3', 'bond', 'mega', 'dodge', 'ult', 'ball', 'ballnext', 'switch', 'run'];
+  const TAP_ACTIONS = ['move0', 'move1', 'move2', 'move3', 'bond', 'mega', 'dodge', 'ult', 'switch', 'run'];
   // Lệnh người chơi trong một bước { x, y, held: [4 bool], taps: [hành động] } là JSON thuần, gửi qua mạng được.
   // Đây là nguồn lệnh từ bàn phím / cảm ứng của máy này; PvP sẽ thêm nguồn lệnh cùng dạng nhận từ đối thủ.
   let pendingSwitchTo = null;   // nút đổi nhanh trên HUD: số thứ tự con muốn đổi trong đội, đi kèm lệnh của bước kế tiếp
@@ -43,6 +43,7 @@
   const THROW_T = 0.6, RECALL_T = 0.5;   // Poké Ball flight when sending out; red-beam recall
   // Bóng đặc biệt như trong phim: hệ số bắt khi đúng hoàn cảnh lấy theo bản gốc, sai hoàn cảnh thì chỉ như Poké Ball.
   // Trận ở đây diễn ra liên tục nên "lượt đầu" và "số lượt" của bản gốc được đổi thành số giây.
+  // Bóng chỉ ném ở màn bắt sau khi hạ Pokémon hoang dã, nên thời gian là lúc trận vừa đánh xong.
   const QUICK_BALL_SECONDS = 5;          // Quick Ball: mấy giây đầu sau màn giới thiệu
   const TIMER_BALL_FULL_SECONDS = 30;    // Timer Ball tăng dần tới ×4 sau ngần này giây
   const FAST_BALL_MIN_SPEED = 100;       // Fast Ball: loài có chỉ số Tốc gốc từ mức này
@@ -102,7 +103,7 @@
   try { calmCamera = localStorage.getItem('pg-calm-camera') === 'on'; } catch (e) { /* storage blocked: default off */ }
   PG.calmCamera = () => calmCamera;
   PG.setCalmCamera = (on) => { calmCamera = on; try { localStorage.setItem('pg-calm-camera', on ? 'on' : 'off'); } catch (e) { /* not remembered */ } };
-  // Trận với trainer có giới hạn giờ (hoang dã thì không, để còn bắt): số Pokémon của đội đông hơn + 1 phút,
+  // Trận với trainer có giới hạn giờ (hoang dã thì không): số Pokémon của đội đông hơn + 1 phút,
   // 3 con 4 phút, 6 con 7 phút. Phần tư cuối là đấu sinh tử: mọi đòn mạnh dần, tới SUDDEN_DEATH_MAX lần lúc hết giờ.
   const SECONDS_PER_TEAM_SLOT = 60;
   const SUDDEN_DEATH_SHARE = 0.25;
@@ -336,10 +337,8 @@
       this.cinematic = null;    // ultimate cut-in { t, max, name, by, color }
       this.introT = INTRO_TIME; // 'VS' splash; nobody can act until it ends
       this.overT = 0;           // time since the battle ended, for the result banner
-      this.ballCd = 0;
-      this.ball = null;     // thrown pokeball in flight or shaking
       this.participants = new Set();
-      this.state = 'fight'; // fight | choose | catching | over
+      this.state = 'fight'; // fight | choose | over
       this.time = 0;
       this.timeLimit = this.kind === 'wild' ? 0 : (Math.max(this.party.length, this.enemies.length) + 1) * SECONDS_PER_TEAM_SLOT;   // giây, 0 = không giới hạn
       this.ai = { think: 0, moveDelay: 0.6, strafe: 1, strafeT: 0 };   // AI của đối thủ máy
@@ -371,7 +370,6 @@
       this.sendOut(this.player);
       this.sendOut(this.enemy);
       this.legendary = this.kind === 'wild' && !!this.enemy.mon.data.legendary;
-      this.ballType = PG.BALL_IDS.find(id => opts.getBalls && opts.getBalls(id) > 0) || 'poke_ball';
       const enemyName = this.enemy.mon.name;
       if (this.legendary) this.log(PG.t('A legendary {name} appeared!', { name: enemyName }));
       else if (this.kind !== 'wild') this.log(PG.t('{trainer} sent out {name}!', { trainer: opts.gym.leader, name: enemyName }));
@@ -706,8 +704,6 @@
 
     hit(attacker, target, mv, scale = 1) {
       if (target.mon.fainted || target.summon) return;
-      // A Pokémon inside a shaking Poké Ball can't be hit (otherwise a late attack could knock it out mid-catch).
-      if (this.ball && this.ball.phase === 'shake' && target === this.enemy) return;
       // dodge roll: invulnerable
       if (target.roll) { this.floatText(target.x, target.y - 60, PG.t('Dodged!'), '#bfe6ff'); return; }
       const contact = isContact(mv);
@@ -922,31 +918,7 @@
       this.finish(side === 'player' ? 'lose' : 'win');
     }
 
-    throwBall() {
-      if (this.kind !== 'wild') { this.log(PG.t("You can't catch a trainer's Pokémon!")); return; }
-      if (this.ballCd > 0 || this.ball || this.enemy.mon.fainted) return;
-      if (this.opts.getBalls(this.ballType) <= 0) this.cycleBall(true);
-      if (this.opts.getBalls(this.ballType) <= 0) { this.log(PG.t('Out of Poké Balls! Buy more at the Poké Mart.')); return; }
-      this.opts.useBall(this.ballType);
-      this.ballCd = CONFIG.BALL_COOLDOWN;
-      PG.Audio.sfx('throwBall');
-      const ang = Math.atan2(this.enemy.y - this.player.y, this.enemy.x - this.player.x);
-      this.ball = { phase: 'fly', type: this.ballType, x: this.player.x, y: this.player.y, vx: Math.cos(ang) * 620, vy: Math.sin(ang) * 620, life: 1.2, z: 0 };
-    }
-
-    // Select the next ball type the player owns. quiet: no toast (used when the current type runs out).
-    cycleBall(quiet) {
-      const ids = PG.BALL_IDS, start = ids.indexOf(this.ballType);
-      for (let k = 1; k <= ids.length; k++) {
-        const id = ids[(start + k) % ids.length];
-        if (this.opts.getBalls(id) > 0) {
-          if (id !== this.ballType && !quiet) this.log(PG.t('{ball} ready (×{count})', { ball: PG.ITEMS[id].name, count: this.opts.getBalls(id) }));
-          this.ballType = id;
-          return;
-        }
-      }
-    }
-
+    // Màn bắt (catch-ui.js) gọi sau khi trận hoang dã thắng: Pokémon đã gục (0 máu) nên được hệ số máu cao nhất.
     // Legendaries are much harder to catch; better balls multiply the odds and a Master Ball never fails.
     resolveCatch(ballType = 'poke_ball') {
       const m = this.enemy.mon;
@@ -1024,7 +996,7 @@
     }
 
     // Camera của riêng máy này (không thuộc mô phỏng nên đấu với bạn hai máy không cần khớp): hai Pokémon áp sát thì
-    // phóng to dần vào giữa hai con; tách xa, ngất, ném bóng hay hết trận thì lùi về nhìn toàn sân.
+    // phóng to dần vào giữa hai con; tách xa, ngất hay hết trận thì lùi về nhìn toàn sân.
     updateCamera(dt) {
       const p = this.player, e = this.enemy, cam = this.cam;
       const fighting = !calmCamera && this.state === 'fight' && this.introT <= 0 && !p.mon.fainted && !e.mon.fainted;
@@ -1071,7 +1043,7 @@
         if (this.introT <= 0) for (const f of [this.player, this.enemy]) if (!this.trainers[f.side]) this.shinyEntrance(f);
         return;
       }
-      if (this.state !== 'fight' && this.state !== 'catching') return;
+      if (this.state !== 'fight') return;
 
       const summoning = this.player.summon || this.enemy.summon;   // nobody acts while a Poké Ball is in the air
       const canAct = (f) => this.state === 'fight' && !f.mon.fainted && !this.pending && !summoning;
@@ -1178,8 +1150,6 @@
       this.updateProjectiles(dt);
       this.updateStrikes(dt);
       this.updateHazards(dt);
-      this.updateBall(dt);
-      this.ballCd = Math.max(0, this.ballCd - dt);
     }
 
     // Lệnh trong một bước của người điều khiển bên f: Hợp nhất thì đi theo cần điều khiển; chiêu bấm để dùng, giữ để gồng
@@ -1213,8 +1183,6 @@
       // dodge roll, ultimate
       if (taps.has('dodge')) this.startRoll(f, axis.x, axis.y);
       if (taps.has('ult')) { if (!this.useUltimate(f) && f.meter < 100) this.floatText(f.x, f.y - 60, PG.t('Meter {percent}%', { percent: Math.floor(f.meter) }), '#aaa'); }
-      if (taps.has('ball')) this.throwBall();
-      if (taps.has('ballnext')) this.cycleBall(false);
       if (taps.has('switch')) this.promptSwitch(false);
       // đấu với bạn: đổi Pokémon theo lệnh vì máy bên kia không mở được bảng chọn của máy này
       if (Number.isInteger(cmd.switchTo)) this.switchTo(f.side, cmd.switchTo);
@@ -1498,7 +1466,6 @@
         z.tick = 0.5;
         const victim = z.side === 'player' ? this.enemy : this.player;
         if (!victim || victim.mon.fainted || victim.dash) continue;
-        if (this.ball && this.ball.phase === 'shake' && victim === this.enemy) continue;
         if (victim.mon.types.includes(z.kind)) continue; // Poison / Fire types shrug it off
         if (z.kind === 'electric' && victim.mon.types.includes('ground')) continue;   // hệ Đất không bị điện giật
         if (z.pool ? !insidePool(z.pool, victim.x, victim.y) : Math.hypot(victim.x - z.x, victim.y - z.y) > z.r + RADIUS * 0.4) continue;
@@ -1587,53 +1554,6 @@
         }
       }
       this.strikes = this.strikes.filter(s => s.t > 0);
-    }
-
-    updateBall(dt) {
-      const b = this.ball;
-      if (!b) return;
-      const e = this.enemy;
-      if (b.phase === 'fly') {
-        b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
-        b.z = Math.sin((1.2 - b.life) / 1.2 * Math.PI) * 30;
-        if (Math.hypot(e.x - b.x, e.y - b.y) < RADIUS + 8) {
-          b.phase = 'shake'; b.t = 0; b.x = e.x; b.y = e.y + 10;
-          b.success = this.resolveCatch(b.type);
-          b.shakes = b.success ? 3 : 1 + Math.floor(this.rng() * 3);
-          this.state = 'catching';
-          this.enemy.vx = this.enemy.vy = 0;
-          this.enemy.dash = null;
-          // Clear every attack in flight, the player's too: a late hit used to knock the
-          // Pokémon out inside the ball, turning the catch into a plain win.
-          this.projectiles = [];
-          this.strikes = [];
-          this.hazards = [];
-          this.player.dash = null;
-        } else if (b.life <= 0) {
-          this.log(PG.t('The ball missed!'));
-          this.ball = null;
-        }
-      } else if (b.phase === 'shake') {
-        const prevShake = Math.floor(b.t / 0.6);
-        b.t += dt;
-        if (Math.floor(b.t / 0.6) !== prevShake && b.t < b.shakes * 0.6) PG.Audio.sfx('shake');
-        if (b.t >= b.shakes * 0.6 + 0.3) {
-          if (b.success) {
-            this.log(PG.t('Gotcha! {name} was caught!', { name: e.mon.name }));
-            PG.Audio.sfx('caught');
-            if (b.type === 'heal_ball') e.mon.heal();
-            this.awardXp(e.mon);
-            this.ball = null;
-            this.finish('caught');
-          } else {
-            this.log(PG.t('Oh no! {name} broke free!', { name: e.mon.name }));
-            PG.Audio.sfx('breakFree');
-            this.ball = null;
-            this.state = 'fight';
-            this.enemy.cd = Math.max(this.enemy.cd, 0.4);
-          }
-        }
-      }
     }
 
     updateFx(dt) {
@@ -1849,8 +1769,6 @@
       fx.drawParticles(ctx);
       fx.drawAmbient(ctx);
 
-      if (this.ball) this.drawBall(ctx, this.ball);
-
       fx.drawFlash(ctx);
       ctx.restore();
     }
@@ -2037,8 +1955,8 @@
     drawResult(ctx, vw, vh) {
       const spec = {
         win: [this.opts.tournament ? PG.t('MATCH WON!') : this.opts.gymTrainer || this.opts.quickMatch || this.pvp ? PG.t('VICTORY!') : this.kind === 'gym' ? PG.t('GYM CLEARED!') : PG.t('VICTORY!'), '#ffcb05'],
-        caught: [PG.t('GOTCHA!'), '#7be07b'],
-        lose: [PG.t('DEFEATED'), '#ff5a5a'],
+        // thua Pokémon hoang dã thì người chơi bỏ chạy chứ không hiện thua trận
+        lose: this.kind === 'wild' ? [PG.t('GOT AWAY!'), '#9ec5ff'] : [PG.t('DEFEATED'), '#ff5a5a'],
         run: [PG.t('GOT AWAY!'), '#9ec5ff'],
         draw: [PG.t('DRAW!'), '#e6edf5'],
       }[this.localResult];
@@ -2249,8 +2167,6 @@
 
     drawFighter(ctx, f) {
       if (f.hidden || f.summon) return;
-      const caught = this.ball && this.ball.phase === 'shake' && f === this.enemy;
-      if (caught) return;
       ctx.save();
       const fk = f.mon.fainted ? Math.min(1, 1 - (f.faintT - FAINT_LIE_T) / FAINT_FALL_T) : 0;   // tiến độ ngã gục
       const sideCol = f.side === this.localSide ? '#50aaff' : '#ff5a5a';   // xanh: Pokémon của mình, đỏ: của đối thủ
@@ -2530,18 +2446,12 @@
       }
     }
 
+    // Poké Ball trainer thả Pokémon ra sân
     drawBall(ctx, b) {
-      let x = b.x, y = b.y - (b.z || 0), rot = b.spin || 0;
-      if (b.phase === 'shake') {
-        const k = b.t % 0.6;
-        rot = k < 0.3 ? Math.sin(k / 0.3 * Math.PI * 2) * 0.5 : 0;
-      }
+      const x = b.x, y = b.y - (b.z || 0), rot = b.spin || 0;
       ctx.save();
       ctx.translate(x, y); ctx.rotate(rot);
-      ctx.fillStyle = PG.ITEMS[b.type || 'poke_ball'].color; ctx.beginPath(); ctx.arc(0, 0, 12, Math.PI, 0); ctx.fill();
-      if (b.type === 'great_ball') { ctx.fillStyle = '#e33'; ctx.fillRect(-8, -9, 4, 6); ctx.fillRect(4, -9, 4, 6); }
-      if (b.type === 'ultra_ball') { ctx.fillStyle = '#f5c518'; ctx.fillRect(-10, -6, 6, 5); ctx.fillRect(4, -6, 6, 5); }
-      if (b.type === 'master_ball') { ctx.fillStyle = '#ff7fc8'; ctx.beginPath(); ctx.arc(-6, -6, 2.5, 0, Math.PI * 2); ctx.arc(6, -6, 2.5, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = 'bold 7px system-ui'; ctx.textAlign = 'center'; ctx.fillText('M', 0, -3); }
+      ctx.fillStyle = PG.ITEMS.poke_ball.color; ctx.beginPath(); ctx.arc(0, 0, 12, Math.PI, 0); ctx.fill();
       ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0, 0, 12, 0, Math.PI); ctx.fill();
       ctx.strokeStyle = '#222'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(0, 0, 12, 0, Math.PI * 2); ctx.stroke();

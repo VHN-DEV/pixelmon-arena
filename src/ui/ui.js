@@ -4,7 +4,6 @@
   const regionBadges = (s) => PG.gyms().filter(g => s.badges.includes(g.id)).length;
   const $ = (sel) => document.querySelector(sel);
   const ITEM_ICON_BASE = `${import.meta.env.BASE_URL}assets/items/`;
-  const BALL_HOLD_MS = 450;   // giữ nút bóng lâu hơn chừng này là đổi loại bóng, ngắn hơn là ném
 
   // Icon vật phẩm (ảnh 30×30 từ tools/import-item-icons.mjs); size: 'inline' trong dòng chữ, 'large' ở cửa hàng
   // card trang chi tiết dùng bản động <id>.gif của cùng ảnh chân dung (tools/import-pokemon-portraits.mjs); lỗi thì về ảnh tĩnh
@@ -584,7 +583,7 @@
       const k = (...keys) => keys.map(x => `<kbd>${x}</kbd>`).join('');
       return `<div class="controls"><h4>${PG.t('Controls')}</h4>
         <div class="ctl-grid">
-          <span>${k('W', 'A', 'S', 'D')} ${PG.t('move')}</span><span>${k('1', '2', '3', '4')} ${PG.t('moves')}</span><span>${k('Q')} ${PG.t('throw ball')}</span><span>${k('B')} ${PG.t('ball type')}</span>
+          <span>${k('W', 'A', 'S', 'D')} ${PG.t('move')}</span><span>${k('1', '2', '3', '4')} ${PG.t('moves')}</span>
           <span>${k('E')} ${PG.t('switch')}</span><span>${k('R')} ${PG.t('run')}</span><span>${k('C')} ${PG.t('bicycle')}</span><span>${k('M')} ${PG.t('map')}</span><span>${k('V')} ${PG.t('2.5D view')}</span><span>${PG.t('hold {key} charge', { key: k('1') })}</span><span>${k('Tab')} ${PG.t('dodge')}</span><span>${k('U')} ${PG.t('ultimate')}</span><span>${k('X')} mega</span><span>${k('P')} ${PG.t('pixel look')}</span><span>${k('Esc')} ${PG.t('menu')}</span><span>${k('Enter')} ${PG.t('use / talk')}</span>
         </div>
         <p>${uiIcon('phone')} ${PG.t('On a phone: drag on the left half of the screen to move and tap the buttons. After every move a Pokémon is tired for a moment, longer the more HP it has lost.')}</p></div>`;
@@ -1430,7 +1429,6 @@
             <div class="bh-bench" id="bh-bench"></div>
             <div class="bh-utils">
               <button class="btn act mega-btn hidden" data-a="mega" aria-label="${PG.t('Mega Evolve')}" title="${PG.t('Mega Evolve (X): once per battle, when your Pokémon holds its Mega Stone')}"><span class="mega-ico"></span><span class="bh-label">Mega</span> <kbd>X</kbd></button>
-              ${battle.kind === 'wild' ? `<button class="btn act ball-btn" data-ball aria-label="${PG.t('Throw a ball, hold to change ball type')}" title="${PG.t('Throw a ball (Q). Hold to change ball type (B)')}"><img class="bicon" src="${ITEM_ICON_BASE}poke_ball.png" alt=""> <span class="bcount"></span> <kbd>Q</kbd><i class="cdfill"></i></button>` : ''}
               ${battle.pvp ? `<button class="btn act" data-a="run" aria-label="${PG.t('Give up')}" title="${PG.t('Give up (R)')}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><path d="M4 22v-7"/></svg> <span class="bh-label">${PG.t('Give up')}</span> <kbd>R</kbd></button>` : ''}
               <button class="btn act bond-btn" data-a="bond" aria-label="${PG.t('Bond')}" title="${PG.t('Bond (G): fight as one and steer your Pokémon yourself. Off: it moves on its own and waits for your orders')}">◈ <span class="bond-label bh-label">${PG.t('Bond')}</span> <kbd>G</kbd></button>
             </div>
@@ -1444,18 +1442,6 @@
       hud.querySelectorAll('[data-a]').forEach(b => {
         b.addEventListener('pointerdown', (ev) => { ev.preventDefault(); ev.stopPropagation(); PG.Input.trigger(b.dataset.a); });
       });
-      // Poké Ball: chạm để ném, nhấn giữ để đổi loại bóng (thay cho nút ⇅ riêng). Giữ con trỏ để nhả ngoài nút vẫn nhận pointerup.
-      const ballBtn = hud.querySelector('.ball-btn');
-      if (ballBtn) {
-        let holdTimer = null;
-        ballBtn.addEventListener('pointerdown', (ev) => {
-          ev.preventDefault(); ev.stopPropagation();
-          try { ballBtn.setPointerCapture(ev.pointerId); } catch (e) { /* ignore */ }
-          holdTimer = setTimeout(() => { holdTimer = null; PG.Input.trigger('ballnext'); }, BALL_HOLD_MS);
-        });
-        ballBtn.addEventListener('pointerup', () => { if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; PG.Input.trigger('ball'); } });
-        ballBtn.addEventListener('pointercancel', () => { clearTimeout(holdTimer); holdTimer = null; });
-      }
       // Đổi nhanh: chạm ảnh một con trong hàng là đổi luôn, trận không dừng chờ chọn như bảng đổi (phím E)
       $('#bh-bench').addEventListener('pointerdown', (ev) => {
         const b = ev.target.closest('[data-switch]');
@@ -1631,15 +1617,6 @@
       if (bondBtn && bondBtn.classList.contains('on') !== battle.bond) {
         bondBtn.classList.toggle('on', battle.bond);
         bondBtn.querySelector('.bond-label').textContent = battle.bond ? PG.t('Bond ON') : PG.t('Bond');
-      }
-      const ballBtn = document.querySelector('#battle-hud .ball-btn');
-      if (ballBtn) {
-        ballBtn.querySelector('.cdfill').style.height = (battle.ballCd / CONFIG.BALL_COOLDOWN) * 100 + '%';
-        const it = ITEMS[battle.ballType];
-        // icon đúng loại bóng đang chọn; chỉ đổi khi đổi bóng để khỏi gán lại ảnh mỗi khung hình
-        const ballIcon = ballBtn.querySelector('.bicon');
-        if (ballIcon.dataset.ball !== battle.ballType) { ballIcon.dataset.ball = battle.ballType; ballIcon.src = `${ITEM_ICON_BASE}${battle.ballType}.png`; ballBtn.title = PG.t('Throw a {ball} (Q). Hold to change ball type (B)', { ball: it.name }); }
-        ballBtn.querySelector('.bcount').textContent = `×${battle.opts.getBalls(battle.ballType)}`;
       }
       // PP left on each move button
       const pp = battle.ppOf(p.mon), struggling = battle.outOfPP(p.mon);

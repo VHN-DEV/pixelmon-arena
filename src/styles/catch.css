@@ -1,0 +1,22 @@
+/* Màn bắt Pokémon sau khi hạ nó (ui/catch-ui.js). Khung, ô chọn bóng và nút lấy từ màn trao đổi và bảng kết quả rank
+   (.trade-*, .rank-popup); file này chỉ thêm phần sân khấu giữa màn, cùng kiểu với màn lên rank. */
+
+/* Pokémon (hoặc quả bóng đang lắc) đứng trên quầng sáng màu hệ của nó */
+.catch-stage { position: relative; display: grid; justify-items: center; gap: 2px; margin-top: 14px; padding: 18px 16px 16px;
+  overflow: hidden; text-align: center; border-radius: 14px; border: 2px solid rgba(255, 255, 255, 0.06); background: rgba(255, 255, 255, 0.05); }
+.catch-stage::before { content: ''; position: absolute; top: 14px; left: 50%; width: 200px; height: 150px; transform: translateX(-50%);
+  border-radius: 50%; background: var(--c); opacity: 0.22; filter: blur(42px); }
+.catch-stage > * { position: relative; }
+.catch-stage b { font-family: var(--font-title); font-size: 32px; font-weight: 400; line-height: 1.05; text-shadow: 0 3px 0 rgba(0, 0, 0, 0.35); }
+.catch-stage small { color: var(--muted); font-size: 14px; letter-spacing: 0.1em; }
+.catch-note { margin: 8px 0 0; }
+
+.catch-target { display: grid; place-items: center; width: 128px; height: 128px; }
+.catch-target > img { width: 128px; height: 128px; object-fit: contain; image-rendering: pixelated; filter: drop-shadow(0 8px 8px rgba(0, 0, 0, 0.4)); }
+.catch-target > img.item-icon { width: 64px; height: 64px; }
+/* bóng lắc qua lại quanh đáy, mỗi lần lắc dài --shake-ms (catch-ui.js đặt) */
+.catch-target.shaking > img { transform-origin: 50% 90%; animation: catch-shake var(--shake-ms) ease-in-out infinite; }
+@keyframes catch-shake { 0%, 60%, 100% { transform: rotate(0); } 15% { transform: rotate(-20deg); } 35% { transform: rotate(16deg); } }
+/* bắt được: bóng nảy nhẹ và sáng viền vàng */
+.catch-target.caught > img { animation: catch-pop 0.4s cubic-bezier(0.2, 1.4, 0.4, 1) both; filter: drop-shadow(0 0 10px #ffd84a); }
+@keyframes catch-pop { from { transform: scale(0.7); } }

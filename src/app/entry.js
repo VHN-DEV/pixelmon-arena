@@ -60,6 +60,8 @@ import "../features/trade/trade-service.js";
 // 10. User interface
 import "../ui/ui.js";
 import "../ui/trade-ui.js";
+// Màn bắt Pokémon sau khi hạ nó, dùng khung của màn trao đổi nên nạp sau trade-ui.js
+import "../ui/catch-ui.js";
 import "../ui/pvp-ui.js";
 import "../ui/ranked-ui.js";
 import "../ui/offline-ui.js";

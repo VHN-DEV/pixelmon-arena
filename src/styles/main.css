@@ -363,11 +363,8 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
 .bh-main .btn { width: var(--unit); height: var(--unit); font-size: 20px; }
 .bh-utils .btn, .bench-btn { width: var(--mini); height: var(--mini); font-size: 16px; }
 .bh-label { display: none; }
-/* phím tắt (chỉ máy tính) nằm nhỏ ở đáy nút; nút bóng dùng chỗ đó cho số bóng còn lại */
+/* phím tắt (chỉ máy tính) nằm nhỏ ở đáy nút */
 .bh-main .btn kbd, .bh-utils .btn kbd { position: absolute; left: 50%; bottom: 2px; transform: translateX(-50%); margin: 0; padding: 0 3px; font-size: 8px; line-height: 10px; }
-.bh-utils .ball-btn kbd { display: none; }
-.ball-btn .bicon { width: 20px; height: 20px; }
-.ball-btn .bcount { font-size: 9px; font-weight: 800; line-height: 1; }
 .bh-utils .mega-btn .item-icon.inline { margin: 0; }
 /* ảnh đổi nhanh (renderBench): chạm là đổi, vạch dưới là máu còn lại */
 .bh-bench:empty { display: none; }
@@ -738,8 +735,7 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
 .dex-card.legend { box-shadow: inset 0 0 0 2px rgba(255,215,106,0.55); }
 @media (max-width: 640px) { .dex-stats { grid-template-columns: repeat(2, 1fr); } }
 
-/* ---------- battle: ball picker and PP ---------- */
-.ball-btn .bicon { image-rendering: pixelated; }
+/* ---------- battle: PP ---------- */
 .mv-pp { flex: none; font-size: 10px; font-weight: 700; opacity: 0.85; }
 .mv-pp.low { color: #ffb3a7; opacity: 1; }
 .move-btn.empty { filter: grayscale(1) brightness(0.6); }

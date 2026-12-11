@@ -388,6 +388,7 @@
     canSwim() { return !!this.swimmer(); },
 
     ballCount(id) { return this.state.balls[id] || 0; },
+    useBall(id) { this.state.balls[id] = this.ballCount(id) - 1; this.state.stats.ballsThrown++; },
     totalBalls() { return PG.BALL_IDS.reduce((a, id) => a + this.ballCount(id), 0); },
 
     markSeen(id) { if (!this.state.seen.includes(id)) this.state.seen.push(id); },
@@ -465,9 +466,7 @@
         ...opts,
         ui: UI,
         fullParty: this.state.party,
-        getBalls: (id) => this.ballCount(id),
         hasCaught: (species) => this.state.caught.includes(species),
-        useBall: (id) => { this.state.balls[id] = this.ballCount(id) - 1; this.state.stats.ballsThrown++; },
         onEnd: (result, battle) => this.endBattle(result, battle),
       });
       UI.showBattleHud(this.battle);
@@ -674,12 +673,14 @@
       const stats = this.state.stats;
       if (result !== 'run') stats.battles++;
       if (result === 'win') stats.wins++;
-      if (result === 'caught') stats.catches++;
       if (battle.opts.tournament) return this.endTournamentBattle(result, battle);
       if (battle.opts.quickMatch) return this.endQuickMatch(result, battle);
       const s = this.state;
       await new Promise(r => setTimeout(r, 900));
-      if (result === 'caught') {
+      // Không ném bóng trong trận: hạ được Pokémon hoang dã rồi mới mở màn bắt nó (người chơi có thể bỏ đi)
+      const isCaught = result === 'win' && battle.kind === 'wild' && await UI.openCatchScreen(this, battle);
+      if (isCaught) {
+        stats.catches++;
         const mon = battle.enemy.mon;
         const isInParty = this.receivePokemon(mon);
         UI.toast(isInParty ? PG.t('{name} joined your party!', { name: mon.name }) : PG.t('{name} was sent to the Box.', { name: mon.name }));
@@ -709,7 +710,9 @@
       if (result === 'draw') await UI.message(PG.t("It's a draw!"));
       if (whitedOut) {
         // XP already earned from knocked-out opponents is kept, even though the battle was lost.
-        if (result === 'lose') await UI.message(battle.kind === 'gym' ? PG.t('{leader} won this time. Train up and come back!', { leader: battle.opts.gym.leader }) : PG.t('You whited out...'));
+        // thua Pokémon hoang dã: người chơi bỏ chạy (không hiện thua trận) rồi vẫn về Trung tâm hồi máu như cũ
+        if (result === 'lose' && battle.kind === 'wild') await UI.message(PG.t('{name} was too strong, so you got away!', { name: battle.enemy.mon.name }), battle.enemy.mon.species);
+        else if (result === 'lose') await UI.message(PG.t('{leader} won this time. Train up and come back!', { leader: battle.opts.gym.leader }));
         // Back to the starting town, healed.
         const c = this.world.center;
         this.world.player.x = (c.x + 0.5) * CONFIG.TILE;
@@ -721,11 +724,11 @@
       if (result === 'win') {
         const levels = battle.enemies.reduce((a, m) => a + m.level, 0);
         money = battle.opts.gymTrainer ? levels * 35 : battle.kind === 'gym' ? levels * (battle.firstClear ? 60 : 20) : levels * 30;
-      } else if (result === 'caught') money = battle.enemy.mon.level * 10;
+      }
       s.money += money;
       const headline = {
-        win: battle.kind === 'gym' ? PG.t('{rival} defeated!', { rival: battle.opts.gym.leader }) : PG.t('Defeated wild {name}!', { name: battle.enemy.mon.name }),
-        caught: PG.t('Caught {name}!', { name: battle.enemy.mon.name }),
+        win: battle.kind === 'gym' ? PG.t('{rival} defeated!', { rival: battle.opts.gym.leader })
+          : isCaught ? PG.t('Caught {name}!', { name: battle.enemy.mon.name }) : PG.t('Defeated wild {name}!', { name: battle.enemy.mon.name }),
         lose: PG.t('Experience earned before the loss'),
         draw: PG.t("It's a draw!"),
       }[result];

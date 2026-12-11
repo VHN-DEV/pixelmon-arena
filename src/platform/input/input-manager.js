@@ -11,7 +11,7 @@
     '1': ['move0', 'slot0'], '2': ['move1', 'slot1'], '3': ['move2', 'slot2'], '4': ['move3', 'slot3'],
     '5': 'slot4', '6': 'slot5',
     'j': 'move0', 'k': 'move1', 'l': 'move2', ';': 'move3',
-    'q': 'ball', 'b': 'ballnext', 'c': 'bike', 'n': 'map', 'tab': 'dodge', 'u': 'ult', 'e': 'switch', 'r': 'run',
+    'c': 'bike', 'n': 'map', 'tab': 'dodge', 'u': 'ult', 'e': 'switch', 'r': 'run',
     'escape': 'menu', 'm': 'map', 'v': 'view', 'p': 'pixel', 'g': 'bond', 'x': 'mega',
     'enter': 'interact', ' ': 'interact',
   };

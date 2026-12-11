@@ -720,6 +720,12 @@ export default {
   'The ball missed!': 'Ném trượt rồi!',
   'Gotcha! {name} was caught!': 'Bắt được rồi! Đã bắt được {name}!',
   'Oh no! {name} broke free!': 'Ôi không! {name} đã thoát ra!',
+  // Màn bắt sau khi hạ Pokémon hoang dã, và bỏ chạy khi thua nó
+  'Catch {name}': 'Bắt {name}',
+  '{name} is worn out! Pick a ball and throw it.': '{name} đã kiệt sức! Chọn bóng rồi ném đi.',
+  'Throw': 'Ném',
+  'Walk away': 'Bỏ đi',
+  '{name} was too strong, so you got away!': '{name} mạnh quá, bạn đã chạy thoát!',
   '{name}\'S {type} ULTIMATE': 'TUYỆT CHIÊU HỆ {type} CỦA {name}',
   'Leader {name}': 'Thủ lĩnh {name}',
   '★ Legendary Pokémon ★': '★ Pokémon huyền thoại ★',
