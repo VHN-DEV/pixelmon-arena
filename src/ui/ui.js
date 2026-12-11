@@ -92,13 +92,6 @@
   function escapeHtml(text) {
     return String(text).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
   }
-  const PLAYER_NAME_MAX_LENGTH = 12;
-
-  // Thanh tiến trình của 3 bước tạo hồ sơ người chơi mới; current: 1 = tên, 2 = trainer, 3 = Pokémon
-  function profileSteps(current) {
-    return `<ol class="profile-steps">${[PG.t('Name'), PG.t('Trainer'), PG.t('Partner')].map((label, i) =>
-      `<li class="${i + 1 < current ? 'done' : i + 1 === current ? 'on' : ''}"><span>${i + 1 < current ? '✓' : i + 1}</span>${label}</li>`).join('')}</ol>`;
-  }
 
   function typeBadge(t) {
     return `<span class="type" style="background:${TYPES[t].color}">${typeIcon(t)}${TYPES[t].name}</span>`;
@@ -376,21 +369,6 @@
       PG.Input.clear();
     },
 
-    // ---------- trainer ----------
-    chooseTrainer(onPick) {
-      const box = this.modal(`
-        ${profileSteps(2)}
-        <h2>${PG.t('Choose your trainer')}</h2>
-        <p class="muted">${PG.t('Your look in the world and on the battlefield.')}</p>
-        <div class="trainer-grid">${PG.TRAINERS.map(t => `
-          <button class="trainer-pick" data-key="${t.key}">
-            <img src="${PG.trainerUrl(t.key, true)}" alt="">
-            <b>${t.name}</b>
-          </button>`).join('')}
-        </div>`, { cls: 'wide' });
-      box.querySelectorAll('.trainer-pick').forEach(b => b.onclick = () => { this.closeModal(); onPick(b.dataset.key); });
-    },
-
     // ---------- starter ----------
     // region: which region's starters to offer (2 = Johto, when first arriving there)
     chooseStarter(onPick, region = 1) {
@@ -510,41 +488,6 @@
           <div class="title-team">${s.party.map(m => portraitImg(m.species, m, `title="${escapeHtml(m.name)} Lv ${m.level}"`)).join('')}</div>
         </div>
       </div>`;
-    },
-
-    // ---------- new player ----------
-    askPlayerName(onDone) {
-      const box = this.modal(`
-        ${profileSteps(1)}
-        <h2>${PG.t("What's your name?")}</h2>
-        <p class="muted">${PG.t('Other trainers will know you by this name.')}</p>
-        <form class="name-form">
-          <input class="name-input" maxlength="${PLAYER_NAME_MAX_LENGTH}" placeholder="${PG.t('Your name')}" autocomplete="off" spellcheck="false">
-          <button class="btn primary" type="submit" disabled>${PG.t('Continue')}</button>
-        </form>`);
-      const input = box.querySelector('input'), submit = box.querySelector('button');
-      input.oninput = () => { submit.disabled = !input.value.trim(); };
-      input.focus();
-      box.querySelector('form').onsubmit = (ev) => {
-        ev.preventDefault();
-        const name = input.value.trim().slice(0, PLAYER_NAME_MAX_LENGTH);
-        if (!name) return;
-        this.closeModal();
-        onDone(name);
-      };
-    },
-
-    // Chọn đúng PG.STARTER_TEAM_SIZE con trong PG.STARTER_TEAM_POOL
-    chooseStarterTeam(onDone) {
-      const needed = PG.STARTER_TEAM_SIZE;
-      this.pickTeam({
-        head: `${profileSteps(3)}
-          <h2>${needed === 1 ? PG.t('Choose your partner') : PG.t('Choose {count} partners', { count: needed })}</h2>
-          <p class="muted">${needed === 1 ? PG.t('It starts at level {level}. Catch more Pokémon in Adventure.', { level: PG.STARTER_LEVEL }) : PG.t('They start at level {level}. Catch more Pokémon in Adventure.', { level: PG.STARTER_LEVEL })}</p>`,
-        list: PG.STARTER_TEAM_POOL.map(id => ({ id, name: SPECIES[id].name, level: PG.STARTER_LEVEL })),
-        min: needed, max: needed, confirm: PG.t('Start journey'),
-        onDone: (chosen) => onDone(chosen.map(it => it.id)),
-      });
     },
 
     // Trước trận nhanh: người chơi chọn mang những con nào trong đội (ít nhất 1), đối thủ mang cùng số con
@@ -2000,7 +1943,7 @@
   document.addEventListener('pointerdown', (e) => { if (e.target.closest && e.target.closest('button')) PG.Audio.sfx('click'); }, true);
 
   // hàm dựng HTML dùng chung cho các màn nằm ở file riêng (ui/trade-ui.js)
-  UI.markup = { escapeHtml, portraitImg, itemIcon, nameMarks, typeBadge, uiIcon };
+  UI.markup = { escapeHtml, portraitImg, animatedPortraitImg, itemIcon, nameMarks, typeBadge, uiIcon };
 
   PG.UI = UI;
 })();

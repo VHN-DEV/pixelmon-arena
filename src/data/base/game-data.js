@@ -278,7 +278,6 @@ PG.STARTERS = ['bulbasaur', 'magmar', 'squirtle', 'pikachu'];
 // Người chơi mới chọn 1 con trong nhóm này (Lv 5). Đủ 15 hệ để đội nào cũng có thể khắc chế lẫn nhau.
 PG.STARTER_TEAM_POOL = ['bulbasaur', 'magmar', 'squirtle', 'pikachu', 'pidgeot', 'machoke',
   'gengar', 'onix', 'scyther', 'espeon', 'dragonair', 'clefable'];
-PG.STARTER_TEAM_SIZE = 1;
 PG.STARTER_LEVEL = 5;
 
 // Gyms are placed in the world by world.js along carved paths, farther out = later; order = difficulty.

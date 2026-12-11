@@ -239,27 +239,27 @@
       this.syncCloudSave();
     },
 
-    // Hồ sơ người chơi: đặt tên, chọn trainer, chọn Pokémon khởi đầu. Bước nào đã có thì bỏ qua.
+    // Hồ sơ người chơi: màn mở đầu (intro-ui.js) hỏi trainer, tên và Pokémon khởi đầu. Bước nào đã có thì bỏ qua.
+    // Ẩn menu tiêu đề để màn mở đầu nằm ngay trên cảnh động của màn tiêu đề.
     setupProfile(done) {
       const s = this.state;
-      if (!s.playerName) {
-        UI.askPlayerName((name) => { s.playerName = name; this.setupProfile(done); });
-        return;
-      }
-      if (!s.trainer) {
-        UI.chooseTrainer((key) => { s.trainer = key; this.setupProfile(done); });
-        return;
-      }
-      if (!s.party.length) {
-        UI.chooseStarterTeam((ids) => {
-          s.party = ids.map(id => new PG.Pokemon(id, PG.STARTER_LEVEL));
-          ids.forEach(id => this.markCaught(id));
-          this.setupProfile(done);
-        });
-        return;
-      }
-      this.save();
-      done();
+      UI.hideTitleMenu();
+      UI.playIntro(s).then(({ trainer, playerName, starterId }) => {
+        s.trainer = trainer;
+        s.playerName = playerName;
+        if (starterId) {
+          s.party = [new PG.Pokemon(starterId, PG.STARTER_LEVEL)];
+          this.markCaught(starterId);
+        }
+        this.save();
+        done();
+      }).catch((error) => {
+        // Màn mở đầu lỗi thì đưa người chơi về màn tiêu đề để bấm New Game lại, không kẹt ở màn trống
+        console.error('The new game intro failed.', error);
+        UI.closeModal();
+        UI.toast(PG.t('Something went wrong. Please try again.'));
+        this.showTitle();
+      });
     },
 
     // Phiêu lưu: thế giới mở, nơi duy nhất bắt thêm được Pokémon

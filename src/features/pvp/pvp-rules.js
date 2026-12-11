@@ -7,7 +7,7 @@ import { sanitizeTradedMon } from '../trade/trade-rules.js';
 // bỏ chạy thành đầu hàng (forfeit) sau khi người chơi xác nhận.
 export const PVP_TAP_ACTIONS = ['move0', 'move1', 'move2', 'move3', 'bond', 'mega', 'dodge', 'ult', 'forfeit'];
 const MOVE_SLOT_COUNT = 4;
-const PLAYER_NAME_MAX_LENGTH = 12;   // khớp với ô nhập tên trong ui.js
+const PLAYER_NAME_MAX_LENGTH = 12;   // khớp với ô nhập tên trong intro-ui.js
 // tên hiện trong thông báo dựng bằng HTML: bỏ ký tự đặc biệt của HTML và ký tự điều khiển
 const UNSAFE_NAME_CHARACTERS = /[<>&"'`\u0000-\u001f\u007f]/g;
 const DEFAULT_PLAYER_NAME = 'Trainer';

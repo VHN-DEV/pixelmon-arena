@@ -64,6 +64,8 @@ import "../ui/ui.js";
 import "../ui/trade-ui.js";
 // Màn bắt Pokémon sau khi hạ nó, dùng khung của màn trao đổi nên nạp sau trade-ui.js
 import "../ui/catch-ui.js";
+// Màn mở đầu người chơi mới, dùng khung thẻ của màn trao đổi nên nạp sau trade-ui.js
+import "../ui/intro-ui.js";
 import "../ui/egg-ui.js";
 import "../ui/pvp-ui.js";
 import "../ui/ranked-ui.js";

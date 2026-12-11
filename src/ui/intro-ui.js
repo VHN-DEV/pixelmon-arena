@@ -1,0 +1,263 @@
+// Màn mở đầu cho người chơi mới, dựng như một đoạn phim ngắn trên cảnh động của màn tiêu đề:
+// Giáo sư Oak chào hỏi, người chơi chọn trainer, đặt tên, rồi mở các Poké Ball trên bệ để chọn Pokémon đầu tiên.
+// Màn này chỉ hiển thị và trả lựa chọn về; bootstrap.js mới ghi vào hồ sơ và tạo Pokémon.
+// Hộp thoại dùng chữ của hộp thoại gym (.dlg-who, .dlg-text); thẻ Pokémon nhận được dùng khung màn bắt Pokémon (.catch-stage); phần riêng ở intro.css.
+(function () {
+  const UI = PG.UI;
+  const { SPECIES, TYPES } = PG;
+  const { escapeHtml, typeBadge, animatedPortraitImg, tradeHead, tradeView } = UI.markup;
+
+  const PLAYER_NAME_MAX_LENGTH = 12;   // khớp với pvp-rules.js, nơi server cắt tên người chơi
+  const PROFESSOR_KEY = 'oak';
+  // nhịp gõ chữ như hộp thoại gym: mỗi nhịp hiện thêm 2 ký tự, cứ 4 ký tự kêu một tiếng
+  const TYPING_INTERVAL_MS = 22;
+  const CHARACTERS_PER_TICK = 2;
+  const CHARACTERS_PER_TALK_SOUND = 4;
+  const BALL_DROP_STAGGER_MS = 70;     // các quả bóng rơi xuống bệ lần lượt chứ không cùng lúc
+  const RECALL_ANIMATION_MS = 1100;    // khớp với intro-recall + intro-ball-pop trong intro.css
+  const CARD_MODAL = 'tcard-modal trade-modal rank-popup catch-modal';
+
+  const artUrl = (trainerKey) => PG.trainerArt(trainerKey) || PG.trainerUrl(trainerKey, true);
+  // Dấu * đánh dấu từ khoá tô vàng trong lời thoại nên phải bỏ khỏi tên người chơi tự nhập
+  const plainName = (name) => name.replace(/\*/g, '');
+
+  // Hộp thoại gõ từng chữ; đoạn nằm giữa hai dấu * là từ khoá tô vàng.
+  // Bấm khi đang gõ thì hiện hết dòng; bấm lần nữa thì sang dòng kế (chỉ với dòng cần bấm để đi tiếp).
+  function createDialog(dialog) {
+    const textElement = dialog.querySelector('.dlg-text');
+    let typingTimer = null;
+    let finishTyping = null;
+    let advance = null;
+
+    function stopTyping() {
+      clearInterval(typingTimer);
+      typingTimer = null;
+    }
+
+    function setAdvanceable(isAdvanceable) {
+      dialog.classList.toggle('can-advance', isAdvanceable);
+    }
+
+    // waitForTap: true thì promise xong khi người chơi bấm qua dòng; false thì xong khi gõ hết (dòng hỏi, chờ bảng chọn bên trên)
+    function show(line, { waitForTap = true } = {}) {
+      stopTyping();
+      cancel();
+      const segments = line.split('*').map((part, index) => {
+        const node = document.createElement(index % 2 ? 'em' : 'span');
+        return { node, part };
+      });
+      textElement.replaceChildren(...segments.map(segment => segment.node));
+      const totalLength = segments.reduce((sum, segment) => sum + segment.part.length, 0);
+      let shownLength = 0;
+      const render = () => {
+        let remaining = shownLength;
+        for (const segment of segments) {
+          segment.node.textContent = segment.part.slice(0, Math.max(0, remaining));
+          remaining -= segment.part.length;
+        }
+      };
+      // Enter / Space chỉ bấm hộp thoại khi dòng này cần bấm để đi tiếp, để không giành phím của nút Confirm
+      dialog.toggleAttribute('data-enter', waitForTap);
+      setAdvanceable(false);
+      return new Promise((resolve) => {
+        const finish = () => {
+          advance = null;
+          setAdvanceable(false);
+          dialog.removeAttribute('data-enter');
+          resolve();
+        };
+        finishTyping = () => {
+          stopTyping();
+          shownLength = totalLength;
+          render();
+          if (!waitForTap) { finish(); return; }
+          setAdvanceable(true);
+          advance = finish;
+        };
+        // Nút Skip gọi cancel để kết thúc ngay dòng đang hiện
+        advance = finish;
+        typingTimer = setInterval(() => {
+          shownLength = Math.min(totalLength, shownLength + CHARACTERS_PER_TICK);
+          render();
+          if (shownLength % CHARACTERS_PER_TALK_SOUND === 0) PG.Audio.sfx('talk');
+          if (shownLength >= totalLength) finishTyping();
+        }, TYPING_INTERVAL_MS);
+      });
+    }
+
+    function cancel() {
+      stopTyping();
+      if (advance) advance();
+    }
+
+    dialog.onclick = () => {
+      if (typingTimer) finishTyping();
+      else if (dialog.classList.contains('can-advance')) advance();
+    };
+    return { show, cancel };
+  }
+
+  function waitForClick(element, selector) {
+    return new Promise((resolve) => {
+      element.onclick = (event) => {
+        const target = event.target.closest(selector);
+        if (!target || target.disabled) return;
+        element.onclick = null;
+        resolve(target);
+      };
+    });
+  }
+
+  async function pickTrainer(dialog, panel) {
+    dialog.show(PG.t('Now tell me... which *trainer* looks most like you?'), { waitForTap: false });
+    panel.innerHTML = `
+      <div class="intro-trainers">${PG.TRAINERS.map(trainer => `
+        <button class="intro-trainer" type="button" data-key="${trainer.key}">
+          <img src="${artUrl(trainer.key)}" alt="">
+          <small>${escapeHtml(trainer.name)}</small>
+        </button>`).join('')}
+      </div>
+      <button class="intro-confirm" type="button" data-enter disabled>${PG.t('Confirm')}</button>`;
+    const confirmButton = panel.querySelector('.intro-confirm');
+    let pickedKey = null;
+    panel.querySelector('.intro-trainers').onclick = (event) => {
+      const card = event.target.closest('.intro-trainer');
+      if (!card) return;
+      pickedKey = card.dataset.key;
+      panel.querySelectorAll('.intro-trainer').forEach(other => other.classList.toggle('picked', other === card));
+      confirmButton.disabled = false;
+    };
+    await waitForClick(panel, '.intro-confirm');
+    return pickedKey;
+  }
+
+  function askName(dialog, panel, trainerKey) {
+    dialog.show(PG.t('And what is your *name*?'), { waitForTap: false });
+    panel.innerHTML = `
+      <form class="intro-name">
+        <img src="${artUrl(trainerKey)}" alt="">
+        <input class="name-input" maxlength="${PLAYER_NAME_MAX_LENGTH}" placeholder="${PG.t('Your name')}" autocomplete="off" spellcheck="false">
+        <button class="intro-confirm" type="submit" disabled>${PG.t('Confirm')}</button>
+      </form>`;
+    const input = panel.querySelector('input');
+    const confirmButton = panel.querySelector('.intro-confirm');
+    input.oninput = () => { confirmButton.disabled = !input.value.trim(); };
+    input.focus();
+    return new Promise((resolve) => {
+      panel.querySelector('form').onsubmit = (event) => {
+        event.preventDefault();
+        const name = input.value.trim().slice(0, PLAYER_NAME_MAX_LENGTH);
+        if (name) resolve(name);
+      };
+    });
+  }
+
+  // Các bệ đỡ có Poké Ball: bấm một quả để mở xem Pokémon bên trong, bấm Choose để nhận nó.
+  async function pickStarter(stage, dialog, panel) {
+    stage.classList.add('is-starter');
+    stage.querySelector('.intro-heading').textContent = PG.t('Professor Oak is offering you a Pokémon!');
+    dialog.show(PG.t('Tap a *Poké Ball* to see who is inside!'), { waitForTap: false });
+    panel.innerHTML = `
+      <div class="intro-pedestals">${PG.STARTER_TEAM_POOL.map((id, index) => `
+        <button class="intro-pedestal" type="button" data-id="${id}" style="--drop-delay:${index * BALL_DROP_STAGGER_MS}ms" aria-label="Poké Ball">
+          <i class="pb"></i>${animatedPortraitImg(id)}
+        </button>`).join('')}
+      </div>
+      <button class="intro-confirm" type="button" data-enter hidden disabled></button>`;
+    const pedestals = panel.querySelector('.intro-pedestals');
+    const chooseButton = panel.querySelector('.intro-confirm');
+    let pickedId = null;
+    pedestals.onclick = (event) => {
+      const pedestal = event.target.closest('.intro-pedestal');
+      if (!pedestal || pedestal.dataset.id === pickedId) return;
+      if (!pedestal.classList.contains('revealed')) PG.Audio.sfx('sendOut');
+      pedestal.classList.add('revealed');
+      pedestals.querySelectorAll('.intro-pedestal').forEach(other => other.classList.toggle('picked', other === pedestal));
+      pickedId = pedestal.dataset.id;
+      const species = SPECIES[pickedId];
+      dialog.show(`*${species.name}* · ${species.types.map(type => TYPES[type].name).join(' / ')} · Lv ${PG.STARTER_LEVEL}`, { waitForTap: false });
+      chooseButton.textContent = PG.t('Choose {name}', { name: species.name });
+      chooseButton.hidden = false;
+      chooseButton.disabled = false;
+    };
+    await waitForClick(panel, '.intro-confirm');
+    // Đã chọn: các bệ khác biến mất, Pokémon được chọn loé trắng rồi thu vào bóng
+    pedestals.onclick = null;
+    chooseButton.hidden = true;
+    chooseButton.disabled = true;
+    pedestals.classList.add('is-chosen');
+    PG.Audio.sfx('caught');
+    await new Promise(resolve => setTimeout(resolve, RECALL_ANIMATION_MS));
+    await dialog.show(PG.t('You chose *{name}*!', { name: SPECIES[pickedId].name }));
+    return pickedId;
+  }
+
+  // Thẻ Pokémon vừa nhận, cùng khung với thẻ sau khi bắt được Pokémon hoang dã
+  function showPartnerCard(speciesId) {
+    const species = SPECIES[speciesId];
+    const box = UI.modal(tradeView(
+      tradeHead(`${species.name}<span class="intro-new">${PG.t('New')}</span>`, { closeAct: 'done', closeLabel: PG.t('Continue') }), `
+      <section class="catch-stage" style="--c:${TYPES[species.types[0]].color}">
+        <div class="catch-target">${animatedPortraitImg(speciesId)}</div>
+        <b>${species.name}</b>
+        <small>No. ${String(species.dex).padStart(3, '0')} · Lv ${PG.STARTER_LEVEL}</small>
+        <div>${species.types.map(typeBadge).join('')}</div>
+        <p class="catch-note">${PG.t('{name} is your first partner! Catch more Pokémon in Adventure.', { name: species.name })}</p>
+      </section>`,
+      `<button class="btn primary" data-act="done" data-enter>${PG.t('Awesome!')}</button>`), { cls: CARD_MODAL });
+    return waitForClick(box, '[data-act="done"]');
+  }
+
+  Object.assign(UI, {
+    // Trả về promise { trainer, playerName, starterId }; bước nào hồ sơ đã có (trainer, tên, đội) thì bỏ qua.
+    // starterId là null khi người chơi đã có Pokémon.
+    async playIntro(state) {
+      const professor = PG.TRAINERS.find(trainer => trainer.key === PROFESSOR_KEY);
+      const box = this.modal(`
+        <div class="intro-stage">
+          <h2 class="intro-heading"></h2>
+          <img class="intro-professor" src="${artUrl(PROFESSOR_KEY)}" alt="">
+          <div class="intro-panel"></div>
+          <button class="intro-dialog" type="button"><span class="dlg-who">${professor.name}</span><span class="dlg-text"></span></button>
+          <button class="intro-skip" type="button">${PG.t('Skip')} ⏭</button>
+        </div>`, { cls: 'intro-modal' });
+      const stage = box.querySelector('.intro-stage');
+      const panel = box.querySelector('.intro-panel');
+      const skipButton = box.querySelector('.intro-skip');
+      const dialog = createDialog(box.querySelector('.intro-dialog'));
+
+      // Lời chào có thể bỏ qua bằng nút Skip; các bước chọn thì không
+      let isSkipped = false;
+      skipButton.onclick = () => { isSkipped = true; dialog.cancel(); };
+      const greeting = [
+        PG.t('Hello there! Welcome to the world of *Pokémon*! I am *Professor Oak*.'),
+        PG.t('Pokémon live all over this world. Trainers catch them, raise them and battle side by side with them.'),
+        PG.t('Before your journey begins, I would like to know a little about you.'),
+      ];
+      for (const line of greeting) {
+        if (isSkipped) break;
+        await dialog.show(line);
+      }
+      skipButton.remove();
+
+      const trainer = state.trainer || await pickTrainer(dialog, panel);
+      let playerName = state.playerName;
+      if (!playerName) {
+        playerName = await askName(dialog, panel, trainer);
+        panel.replaceChildren();
+        await dialog.show(PG.t('Right! So your name is *{name}*!', { name: plainName(playerName) }));
+      }
+      panel.replaceChildren();
+      let starterId = null;
+      if (!state.party.length) {
+        await dialog.show(PG.t('Your very own *Pokémon* adventure is about to begin! But first, you need a partner.'));
+        starterId = await pickStarter(stage, dialog, panel);
+        await showPartnerCard(starterId);
+      }
+      // dòng hỏi cuối có thể vẫn đang gõ nếu người chơi bấm nhanh: dừng bộ gõ trước khi đóng màn
+      dialog.cancel();
+      this.closeModal();
+      return { trainer, playerName, starterId };
+    },
+  });
+})();
