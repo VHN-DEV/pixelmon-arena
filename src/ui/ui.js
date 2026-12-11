@@ -58,9 +58,14 @@
     return `<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${UI_ICONS[name]}</svg>`;
   }
   // Nút chọn ngôn ngữ dùng ở tab Options và góc màn tiêu đề; mỗi nút mang data-act="language"
+  // Cờ thay cho tên ngôn ngữ ở màn tiêu đề trên điện thoại (CSS chọn hiện cờ hay tên). Vẽ SVG vì Windows không hiện emoji cờ
+  const LANGUAGE_FLAGS = {
+    en: '<svg viewBox="0 0 60 30" preserveAspectRatio="none" aria-hidden="true"><rect width="60" height="30" fill="#012169"/><path d="M0,0 60,30M60,0 0,30" stroke="#fff" stroke-width="6"/><path d="M0,0 60,30M60,0 0,30" stroke="#c8102e" stroke-width="2"/><path d="M30,0v30M0,15h60" stroke="#fff" stroke-width="10"/><path d="M30,0v30M0,15h60" stroke="#c8102e" stroke-width="6"/></svg>',
+    vi: '<svg viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#da251d"/><polygon fill="#ff0" points="15,4 16.35,8.15 20.71,8.15 17.18,10.71 18.53,14.85 15,12.29 11.47,14.85 12.82,10.71 9.29,8.15 13.65,8.15"/></svg>',
+  };
   function languageToggle() {
     const buttons = Object.entries(PG.LANGUAGES).map(([lang, label]) =>
-      `<button class="${lang === PG.lang ? 'on' : ''}" data-act="language" data-lang="${lang}" lang="${lang}">${label}</button>`).join('');
+      `<button class="${lang === PG.lang ? 'on' : ''}" data-act="language" data-lang="${lang}" lang="${lang}" aria-label="${label}" title="${label}"><span class="lang-flag">${LANGUAGE_FLAGS[lang]}</span><span class="lang-name">${label}</span></button>`).join('');
     return `<div class="tcard-toggle" role="group" aria-label="${PG.t('Language')}">${buttons}</div>`;
   }
   // Chữ G 4 màu theo hướng dẫn thương hiệu của Google cho nút đăng nhập, giữ nguyên màu và tỉ lệ
