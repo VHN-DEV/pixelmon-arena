@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import assert from 'node:assert/strict';
-import { ACTIONS, OPTIONAL_ACTIONS, exportSheets, speciesSpriteDir } from './pmd-sprites.mjs';
+import { ACTIONS, OPTIONAL_ACTIONS, exportSheets, speciesSpriteDir, SHOWDOWN_SPECIES } from './pmd-sprites.mjs';
 import { readPng, writePng } from './png.mjs';
 
 const ROOT = process.cwd();
@@ -152,7 +152,9 @@ function recolourSheets(srcDir, outDir, { palette, hueShift, flameCore, flameCol
   return outDir;
 }
 
-const roster = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/pbranked-source/roster.json'), 'utf8'));
+// loài của pbranked, cộng loài lấy từ Showdown (import-pbranked.mjs): chỉ cần tên và thư mục dex
+const roster = [...JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/pbranked-source/roster.json'), 'utf8')),
+  ...Object.entries(SHOWDOWN_SPECIES).map(([name, num]) => ({ name, dex: String(num).padStart(4, '0') }))];
 const slug = (name) => name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
 const tracker = JSON.parse(fs.readFileSync(await download('tracker.json'), 'utf8'));
 const child = (node, keys) => keys.reduce((n, k) => n && n.subgroups && n.subgroups[k], node);

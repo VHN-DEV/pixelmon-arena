@@ -270,4 +270,6 @@ PG.EGG_GROUPS = {
   ogerpon: ["undiscovered"],
   archaludon: ["mineral","dragon"],
   hydrapple: ["grass","dragon"],
+  kyogre: ["undiscovered"],
+  groudon: ["undiscovered"],
 };

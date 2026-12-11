@@ -272,6 +272,8 @@ PG.EVOLUTION_STAGES = {
   ogerpon: 0,
   archaludon: 2,
   hydrapple: 3,
+  kyogre: 0,
+  groudon: 0,
 };
 
 PG.EVOLUTION_RULES = {
