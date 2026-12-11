@@ -521,20 +521,21 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
    Lưới 3 cột: card | chiêu | chỉ số hoặc chi tiết chiêu; hàng hai là dòng tiến hoá | tương khắc hệ; cuối là bảng chiêu theo cấp.
    Màn hẹp dồn thành 2 rồi 1 cột. */
 .modal.detail { width: min(100%, 1080px); }
-.pd { display: grid; grid-template-columns: 290px minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "card moves side" "evo evo rel" "learn learn learn";
-  gap: 14px; align-items: start; }
+/* mỗi thẻ (Thông tin / Chỉ số / Chiêu thức) là một lưới hai cột; thẻ Thông tin để card rộng cố định bên trái */
+.pd-pane { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.pd-pane[data-pane="info"] { grid-template-columns: 290px minmax(0, 1fr); }
+.pd-pane[hidden] { display: none; }
+.pd-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.pd-move-slot:empty { display: none; }
+.detail .tcard-toggle button { white-space: nowrap; }
 .pd h3 { margin: 0 0 10px; }
+.pd-panel h3:not(:first-child) { margin-top: 20px; }
 .pd-panel { background: linear-gradient(180deg, rgba(48,58,96,0.55), rgba(26,31,52,0.7)); border: 1px solid rgba(255,255,255,0.08);
   border-radius: 18px; padding: 14px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.05); }
-.pd-moves { grid-area: moves; }
-.pd-side { grid-area: side; }
-.pd-rel { grid-area: rel; }
-.pd-evo { grid-area: evo; }
-.pd-learn { grid-area: learn; }
 
 /* card: nền theo hai màu hệ, hoa văn lục giác mờ dần xuống dưới, quầng sáng góc trên và một vệt sáng chéo */
-.pd-card { --c1: #888; --c2: var(--c1); grid-area: card; position: relative; isolation: isolate; overflow: hidden;
-  display: flex; flex-direction: column; align-items: center; gap: 8px; min-height: 460px; padding: 20px 16px 14px; border-radius: 24px;
+.pd-card { --c1: #888; --c2: var(--c1); position: relative; isolation: isolate; overflow: hidden;
+  display: flex; flex-direction: column; align-items: center; gap: 10px; min-height: 460px; padding: 20px 16px 14px; border-radius: 24px;
   color: #fff; text-align: center; text-shadow: 0 2px 0 rgba(0,0,0,0.3);
   background: linear-gradient(160deg, color-mix(in srgb, var(--c1) 70%, #fff) 0%, var(--c1) 36%, color-mix(in srgb, var(--c2) 55%, #160f2e) 100%);
   border: 2px solid color-mix(in srgb, var(--c1) 55%, #fff);
@@ -575,6 +576,7 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
 .pd-tag { margin: 0; font-size: 13px; font-weight: 800; letter-spacing: 0.02em; }
 .pd-bars { width: 100%; display: flex; flex-direction: column; gap: 3px; text-align: left; font-size: 11px; }
 .pd-bars .bar { margin: 2px 0 0; background: rgba(0,0,0,0.35); }
+.pd-bars small + .bar { margin-top: 6px; }
 .pd-foot { width: 100%; display: flex; justify-content: space-between; margin-top: 4px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.25);
   font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; }
 .pd-foot b { font-size: 14px; margin-left: 4px; }
@@ -594,6 +596,8 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
 .pd-move small { color: var(--muted); font-size: 11px; }
 .pd-move em { flex: none; font-style: normal; font-size: 12px; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: rgba(0,0,0,0.3); }
 .pd-wide { width: 100%; }
+.pd-wide .dot-new { background: #1a1a1a; color: var(--accent); margin-left: 6px; }
+.pd-hold > .row { margin-top: 14px; }
 .pd-item { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: rgba(0,0,0,0.18); border-radius: 12px; padding: 8px 10px; }
 .pd-item .shop-info p { margin: 0; }
 
@@ -645,14 +649,14 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
 .pd-rel-chip .type { margin: 0; }
 
 /* Rare Candy trên card: mỗi viên lên một cấp, như cho ăn kẹo trong Pokémon GO */
-.pd-candy { width: 100%; display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 12px; background: rgba(0,0,0,0.25); text-align: left; font-size: 12px; }
+.pd-candy { width: 100%; display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 12px; background: rgba(0,0,0,0.25); text-align: left; font-size: 12px; }
 .pd-candy span { flex: 1; display: flex; flex-direction: column; }
 .pd-candy small { color: rgba(255,255,255,0.7); font-size: 10px; }
 /* các loại kẹo đang có: bấm một viên để cho ăn */
 .pd-candy-list { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; }
 .pd-candy-list .btn { display: inline-flex; align-items: center; gap: 2px; }
 /* chăm sóc: độ thân thiết 0–100, xoa đầu / chơi cùng / cho ăn quả; tim bay lên trên ảnh khi được chăm */
-.pd-care { width: 100%; display: flex; flex-direction: column; gap: 5px; padding: 8px; border-radius: 12px; background: rgba(0,0,0,0.25); text-align: left; font-size: 12px; }
+.pd-care { width: 100%; display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: 12px; background: rgba(0,0,0,0.25); text-align: left; font-size: 12px; }
 .pd-care-head { display: flex; justify-content: space-between; align-items: baseline; }
 .pd-care-head span { color: #ff8fb3; font-weight: 800; }
 .pd-care small { color: rgba(255,255,255,0.7); font-size: 10px; }
@@ -682,13 +686,18 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
 .pd-learn-row.locked { opacity: 0.5; }
 
 @media (max-width: 900px) {
-  .pd { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "card moves" "side side" "evo evo" "rel rel" "learn learn"; }
+  .pd-pane[data-pane="info"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .pd-card { min-height: 0; }
   .pd-art { min-height: 150px; }
   .pd-art img { width: 136px; height: 136px; }
 }
 @media (max-width: 600px) {
-  .pd { grid-template-columns: minmax(0, 1fr); grid-template-areas: "card" "moves" "side" "evo" "rel" "learn"; }
+  .pd-pane, .pd-pane[data-pane="info"] { grid-template-columns: minmax(0, 1fr); }
+  .detail .tcard-toggle button { font-size: 13px; letter-spacing: 0.04em; padding: 6px 4px; }
+}
+/* máy 320px: tiêu đề nhỏ lại để nút đóng vẫn cùng hàng */
+@media (max-width: 380px) {
+  .detail.tcard-modal .modal-head h2 { font-size: 22px; }
   .pd-rel-grid { grid-template-columns: minmax(0, 1fr); }
 }
 

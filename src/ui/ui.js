@@ -915,7 +915,8 @@
 
     // ---------- Pokémon details: card, moves, stats / move info, type matchups ----------
     // moveId: chiêu đang xem ở cột phải (không có thì cột phải là chỉ số)
-    openSummary(game, mon, back, moveId) {
+    // ba thẻ (Thông tin / Chỉ số / Chiêu thức) để trang không dài phải cuộn mãi; mở lại thì giữ thẻ đang xem
+    openSummary(game, mon, back, moveId, tab = 'info') {
       if (!mon) return;
       const s = game.state;
       const partyIdx = s.party.indexOf(mon);
@@ -978,7 +979,7 @@
 
       const statsPanel = () => {
         const stats = Object.keys(STAT_NAMES).map(key => [key, statValue(mon, key)]);
-        return `<section class="pd-panel pd-side">
+        return `<section class="pd-panel">
           <h3>${PG.t('Stats')}</h3>
           ${statHexagon(mon, TYPES[mainType].color)}
           <div class="pd-stats">${stats.map(([key, value]) => `
@@ -995,17 +996,21 @@
         const m = MOVES[id];
         const [kindIcon] = (KIND_LABEL[m.kind] || m.kind).split(' ');
         const tiles = [[PG.t('Power'), m.power || '—'], ['PP', PG.movePP(m)], [PG.t('Cooldown'), PG.moveCooldown(mon, m).toFixed(1) + 's'], [PG.t('Reach'), MOVE_REACH[m.kind]]];
-        return `<section class="pd-panel pd-side pd-move-info" style="--c:${TYPES[m.type].color}">
-          <div class="pd-move-head"><h3>${m.name}</h3>${typeBadge(m.type)}${categoryIcon(m)}<button class="pd-close" data-act="stats" title="${PG.t('Back to stats')}" aria-label="${PG.t('Back to stats')}">${uiIcon('close')}</button></div>
+        return `<section class="pd-panel pd-move-info" style="--c:${TYPES[m.type].color}">
+          <div class="pd-move-head"><h3>${m.name}</h3>${typeBadge(m.type)}${categoryIcon(m)}<button class="pd-close" data-act="hide-move" title="${PG.t('Close')}" aria-label="${PG.t('Close')}">${uiIcon('close')}</button></div>
           <div class="pd-move-art"><span>${kindIcon}</span><small>${KIND_LABEL[m.kind] || m.kind}</small></div>
           <div class="pd-tiles">${tiles.map(([label, value]) => `<div><small>${label}</small><b>${value}</b></div>`).join('')}</div>
           <ul class="pd-move-desc">${moveDetails(m).map(line => `<li>${line}</li>`).join('')}</ul>
         </section>`;
       };
 
+      const tabs = [['info', PG.t('Info')], ['stats', PG.t('Stats')], ['moves', `${PG.t('Moves')}${learnable ? ` <span class="dot-new">${learnable}</span>` : ''}`]];
       const box = this.modal(`
-        <div class="modal-head"><h2>${PG.t('Pokémon details')}</h2><button class="btn" data-act="close" aria-label="${PG.t('Close')}">${uiIcon('close')}</button></div>
+        <div class="modal-head"><h2>${PG.t('Pokémon details')}</h2>
+          <div class="tcard-toggle">${tabs.map(([k, l]) => `<button class="${k === tab ? 'on' : ''}" data-act="tab" data-tab="${k}">${l}</button>`).join('')}</div>
+          <button class="tcard-close" data-act="close" aria-label="${PG.t('Close')}">${uiIcon('close')}</button></div>
         <div class="pd">
+         <div class="pd-pane" data-pane="info" ${tab === 'info' ? '' : 'hidden'}>
           <section class="pd-card" style="--c1:${TYPES[mainType].color}; --c2:${TYPES[secondType].color}">
             ${mon.shiny ? `<span class="pd-shiny" title="Shiny">${SHINY_STAR}</span>` : ''}
             <h2 class="pd-name">${mon.name}${nameMarks(mon)}</h2>
@@ -1031,17 +1036,8 @@
             ${megaBlock}
             <div class="pd-foot"><span>Pokédex <b>#${String(mon.data.dex).padStart(3, '0')}</b></span><span>${PG.t('Level')} <b>${mon.level}</b></span></div>
           </section>
-          <section class="pd-panel pd-moves">
-            <h3>${PG.t('Moves ({count}/{max})', { count: mon.moves.length, max: CONFIG.MAX_MOVES })}</h3>
-            <div class="pd-move-list">${mon.moves.map(id => {
-              const m = MOVES[id];
-              return `<button class="pd-move ${id === moveId ? 'on' : ''}" data-act="move" data-id="${id}" style="--c:${TYPES[m.type].color}">
-                <i>${typeIcon(m.type)}</i>
-                <span><b>${m.name}</b><small>${categoryIcon(m)} ${KIND_LABEL[m.kind] || m.kind}${m.power ? ` · ${PG.t('{power} power', { power: m.power })}` : ''}</small></span>
-                <em title="${PG.t('Cooldown at the current HP')}">${PG.moveCooldown(mon, m).toFixed(1)}s</em>
-              </button>`;
-            }).join('')}</div>
-            <button class="btn primary pd-wide" data-act="moves">${PG.t('Change moves')}${learnable ? ` <span class="dot-new">${learnable}</span>` : ''}</button>
+          <div class="pd-col">
+          <section class="pd-panel pd-hold">
             <h3>${PG.t('Held item')}</h3>
             <div class="pd-item">${item
               ? `<span class="shop-icon">${itemIcon(mon.item, 'large')}</span><div class="shop-info"><b>${item.name}</b><p>${item.desc}</p></div>
@@ -1055,10 +1051,30 @@
               ${partyIdx >= 0 || s.box.includes(mon) ? `<button class="btn sm danger" data-act="release">${itemIcon(mon.ball)} ${PG.t('Release')}</button>` : ''}
             </div>
           </section>
-          ${moveId ? movePanel(moveId) : statsPanel()}
-          <section class="pd-panel pd-evo"><h3>${PG.t('Evolution')}</h3><div class="pd-evo-line">${evolutionHtml}</div></section>
-          <section class="pd-panel pd-rel"><h3>${PG.t('Type matchups')}</h3><div class="pd-rel-grid">${typeRelations(mon.types)}</div></section>
-          <section class="pd-panel pd-learn">
+          <section class="pd-panel"><h3>${PG.t('Evolution')}</h3><div class="pd-evo-line">${evolutionHtml}</div></section>
+          </div>
+         </div>
+         <div class="pd-pane" data-pane="stats" ${tab === 'stats' ? '' : 'hidden'}>
+          ${statsPanel()}
+          <section class="pd-panel"><h3>${PG.t('Type matchups')}</h3><div class="pd-rel-grid">${typeRelations(mon.types)}</div></section>
+         </div>
+         <div class="pd-pane" data-pane="moves" ${tab === 'moves' ? '' : 'hidden'}>
+          <div class="pd-col">
+          <section class="pd-panel">
+            <h3>${PG.t('Moves ({count}/{max})', { count: mon.moves.length, max: CONFIG.MAX_MOVES })}</h3>
+            <div class="pd-move-list">${mon.moves.map(id => {
+              const m = MOVES[id];
+              return `<button class="pd-move ${id === moveId ? 'on' : ''}" data-act="move" data-id="${id}" style="--c:${TYPES[m.type].color}">
+                <i>${typeIcon(m.type)}</i>
+                <span><b>${m.name}</b><small>${categoryIcon(m)} ${KIND_LABEL[m.kind] || m.kind}${m.power ? ` · ${PG.t('{power} power', { power: m.power })}` : ''}</small></span>
+                <em title="${PG.t('Cooldown at the current HP')}">${PG.moveCooldown(mon, m).toFixed(1)}s</em>
+              </button>`;
+            }).join('')}</div>
+            <button class="btn primary pd-wide" data-act="moves">${PG.t('Change moves')}${learnable ? ` <span class="dot-new">${learnable}</span>` : ''}</button>
+          </section>
+          <div class="pd-move-slot">${moveId ? movePanel(moveId) : ''}</div>
+          </div>
+          <section class="pd-panel">
             <h3>${PG.t('Learnset')} <small>${PG.t('{count}/{total} learned', { count: learnedCount, total: learnset.length })}</small></h3>
             <div class="pd-learn-list">${learnset.map(([level, id]) => {
               const m = MOVES[id];
@@ -1068,8 +1084,9 @@
               </button>`;
             }).join('')}</div>
           </section>
-        </div>`, { cls: 'detail' });
-      const reopen = () => this.openSummary(game, mon, back, moveId);
+         </div>
+        </div>`, { cls: 'detail tcard-modal' });
+      const reopen = () => this.openSummary(game, mon, back, moveId, tab);
       box.onclick = (ev) => {
         const b = ev.target.closest('[data-act]');
         if (!b) return;
@@ -1078,17 +1095,24 @@
           case 'moves': this.openMoves(game, mon, reopen); return;
           case 'nav': {
             const i = siblings.indexOf(mon), n = siblings.length;
-            this.openSummary(game, siblings[(i + Number(b.dataset.step) + n) % n], back);
+            this.openSummary(game, siblings[(i + Number(b.dataset.step) + n) % n], back, null, tab);
             return;
           }
-          // chọn chiêu chỉ thay cột phải tại chỗ, không dựng lại cả hộp (tránh hộp nảy lên mỗi lần bấm)
+          // đổi thẻ tại chỗ, không dựng lại cả hộp
+          case 'tab':
+            tab = b.dataset.tab;
+            box.querySelectorAll('[data-act="tab"]').forEach(el => el.classList.toggle('on', el === b));
+            box.querySelectorAll('.pd-pane').forEach(el => { el.hidden = el.dataset.pane !== tab; });
+            box.scrollTop = 0;
+            return;
+          // chọn chiêu chỉ thay ô chi tiết chiêu tại chỗ, không dựng lại cả hộp (tránh hộp nảy lên mỗi lần bấm)
           case 'move':
-          case 'stats': {
+          case 'hide-move': {
             moveId = b.dataset.act === 'move' && b.dataset.id !== moveId ? b.dataset.id : null;
-            box.querySelector('.pd-side').outerHTML = moveId ? movePanel(moveId) : statsPanel();
+            box.querySelector('.pd-move-slot').innerHTML = moveId ? movePanel(moveId) : '';
             box.querySelectorAll('.pd-move').forEach(el => el.classList.toggle('on', el.dataset.id === moveId));
-            // bảng chiêu nằm dưới cùng: cuộn cho thấy cột chi tiết chiêu vừa mở
-            if (moveId && b.classList.contains('pd-learn-row')) box.querySelector('.pd-side').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+            // bảng chiêu nằm dưới: cuộn cho thấy ô chi tiết chiêu vừa mở
+            if (moveId && b.classList.contains('pd-learn-row')) box.querySelector('.pd-move-info').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
             return;
           }
           // kẹo: dùng đúng luồng lên cấp sẵn có (có thể học chiêu, tiến hoá), xong mở lại trang này

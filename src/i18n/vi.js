@@ -230,7 +230,6 @@ export default {
   'Power': 'Sức mạnh',
   'Cooldown': 'Hồi chiêu',
   'Reach': 'Tầm đánh',
-  'Back to stats': 'Quay lại chỉ số',
   'Pokémon details': 'Chi tiết Pokémon',
   '{item}: it can Mega Evolve now or once in each battle.': '{item}: có thể tiến hóa Mega ngay bây giờ, hoặc một lần trong mỗi trận.',
   'Full friendship: it can Mega Evolve without a Mega Stone.': 'Thân thiết tối đa: tiến hóa Mega được mà không cần đá Mega.',
