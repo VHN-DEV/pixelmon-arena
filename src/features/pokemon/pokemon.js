@@ -1,6 +1,18 @@
 // Pokemon instances: stats, experience, levelling, move learning, evolution.
 (function () {
-  const { CONFIG, SPECIES, MOVES } = PG;
+  const { CONFIG, SPECIES, MOVES, ITEMS } = PG;
+  // Giá đá Mega ở Poké Mart: đắt như món hiếm, vì tiến hoá Mega tăng mạnh chỉ số suốt phần còn lại của trận
+  const MEGA_STONE_PRICE = 10000;
+
+  // Dạng Mega (mega-forms.js) thành loài trong SPECIES để mọi chỗ tra theo id (chỉ số, hệ, sprite, chân dung) dùng như loài thường,
+  // nhưng không liệt kê được (enumerable: false) để không lọt vào Pokédex, Pokémon hoang dã hay giải đấu. Đá Mega là món cầm, bán ở Poké Mart.
+  for (const [id, form] of Object.entries(PG.MEGA_FORMS)) {
+    const from = SPECIES[form.megaFrom];
+    Object.defineProperty(SPECIES, id, { value: { ...from, ...form, evolves: undefined }, enumerable: false });
+    if (form.shinySprite) PG.SPRITE_VARIANTS[id] = { shiny: form.shinySprite };
+    ITEMS[form.stone] = { name: form.stoneName, pocket: 'mega', price: MEGA_STONE_PRICE, hold: true, mega: id,
+      desc: `Give it to ${from.name}: once per battle it can Mega Evolve into ${form.name}.` };
+  }
 
   // species -> the species it evolved from (for inheriting learnsets)
   const PREVO = {};
@@ -21,13 +33,89 @@
     return Math.floor(0.8 * level * level * level);
   }
 
-  function calcStat(base, level) {
-    return Math.floor((2 * base * level) / 100) + 5;
+  // Công thức của game gốc (chưa có điểm rèn luyện EV): IV cộng vào gấp đôi chỉ số gốc của loài
+  function calcStat(base, level, iv) {
+    return Math.floor(((2 * base + iv) * level) / 100) + 5;
   }
 
-  function calcHp(base, level) {
-    return Math.floor((2 * base * level) / 100) + level + 10;
+  function calcHp(base, level, iv) {
+    return Math.floor(((2 * base + iv) * level) / 100) + level + 10;
   }
+
+  // IV: mỗi cá thể nhận ngẫu nhiên 0–31 cho từng chỉ số lúc sinh ra và giữ suốt đời (kể cả khi tiến hoá)
+  const MAX_IV = 31;
+  // đủ 6 chỉ số như bản gốc; khoá spd là Tốc độ, Sp. Atk/Sp. Def là spAtk/spDef
+  const STAT_KEYS = ['hp', 'atk', 'def', 'spAtk', 'spDef', 'spd'];
+
+  function createIvs(savedIvs = {}) {
+    const ivs = {};
+    for (const stat of STAT_KEYS) {
+      const saved = savedIvs[stat];
+      const isValid = Number.isInteger(saved) && saved >= 0 && saved <= MAX_IV;
+      ivs[stat] = isValid ? saved : Math.floor(Math.random() * (MAX_IV + 1));
+    }
+    return ivs;
+  }
+
+  // Tính cách: đủ 25 tính cách của bản gốc, tăng 10% một chỉ số và giảm 10% một chỉ số khác, HP không đổi;
+  // năm tính cách trung tính (Hardy, Docile, Serious, Bashful, Quirky) không đổi gì.
+  const NATURES = {
+    hardy: { name: 'Hardy' },
+    lonely: { name: 'Lonely', up: 'atk', down: 'def' },
+    brave: { name: 'Brave', up: 'atk', down: 'spd' },
+    adamant: { name: 'Adamant', up: 'atk', down: 'spAtk' },
+    naughty: { name: 'Naughty', up: 'atk', down: 'spDef' },
+    bold: { name: 'Bold', up: 'def', down: 'atk' },
+    docile: { name: 'Docile' },
+    relaxed: { name: 'Relaxed', up: 'def', down: 'spd' },
+    impish: { name: 'Impish', up: 'def', down: 'spAtk' },
+    lax: { name: 'Lax', up: 'def', down: 'spDef' },
+    timid: { name: 'Timid', up: 'spd', down: 'atk' },
+    hasty: { name: 'Hasty', up: 'spd', down: 'def' },
+    serious: { name: 'Serious' },
+    jolly: { name: 'Jolly', up: 'spd', down: 'spAtk' },
+    naive: { name: 'Naive', up: 'spd', down: 'spDef' },
+    modest: { name: 'Modest', up: 'spAtk', down: 'atk' },
+    mild: { name: 'Mild', up: 'spAtk', down: 'def' },
+    quiet: { name: 'Quiet', up: 'spAtk', down: 'spd' },
+    bashful: { name: 'Bashful' },
+    rash: { name: 'Rash', up: 'spAtk', down: 'spDef' },
+    calm: { name: 'Calm', up: 'spDef', down: 'atk' },
+    gentle: { name: 'Gentle', up: 'spDef', down: 'def' },
+    sassy: { name: 'Sassy', up: 'spDef', down: 'spd' },
+    careful: { name: 'Careful', up: 'spDef', down: 'spAtk' },
+    quirky: { name: 'Quirky' },
+  };
+  // Trạng thái như trong phim: trúng độc và bỏng ở lại sau trận tới khi được chữa, đóng băng tan khi hết trận (battle-engine.js)
+  const STATUSES = ['poison', 'burn', 'freeze'];
+
+  const NATURE_BOOST = 1.1;
+  const NATURE_DROP = 0.9;
+
+  function pickRandomNature() {
+    const keys = Object.keys(NATURES);
+    return keys[Math.floor(Math.random() * keys.length)];
+  }
+
+  function getNatureMultiplier(natureKey, stat) {
+    const nature = NATURES[natureKey];
+    if (stat === nature.up) return NATURE_BOOST;
+    if (stat === nature.down) return NATURE_DROP;
+    return 1;
+  }
+
+  const GENDERS = ['male', 'female', null];   // null: loài không có giới tính (Magneton, Starmie...)
+  const DEFAULT_FEMALE_RATIO = 0.5;
+
+  // Giới tính theo tỉ lệ của loài (roster.js: female là tỉ lệ cái, null là không có giới tính, không ghi là nửa nửa)
+  function rollGender(speciesId) {
+    const femaleRatio = SPECIES[speciesId].female;
+    if (femaleRatio === null) return null;
+    return Math.random() < (femaleRatio ?? DEFAULT_FEMALE_RATIO) ? 'female' : 'male';
+  }
+
+  // Shiny: màu hiếm, chỉ khác ngoại hình, không mạnh hơn (như trong phim: Gyarados đỏ, Noctowl của Ash)
+  const SHINY_CHANCE = 1 / 512;
 
   let uidCounter = Date.now();
 
@@ -40,6 +128,12 @@
       this.nickname = opts.nickname || null;
       this.item = opts.item || null;
       this.noEvolve = !!opts.noEvolve; // evolution switched off by the player (like holding an Everstone)
+      // save cũ chưa có IV/tính cách: tung ngẫu nhiên một lần, lần lưu sau sẽ giữ lại
+      this.ivs = createIvs(opts.ivs);
+      this.nature = NATURES[opts.nature] ? opts.nature : pickRandomNature();
+      this.gender = GENDERS.includes(opts.gender) ? opts.gender : rollGender(speciesId);   // save cũ: tung một lần như IV
+      this.shiny = typeof opts.shiny === 'boolean' ? opts.shiny : Math.random() < SHINY_CHANCE;
+      this.status = STATUSES.includes(opts.status) ? opts.status : null;
       if (opts.moves) {
         this.moves = opts.moves.slice(0, CONFIG.MAX_MOVES);
       } else {
@@ -61,13 +155,15 @@
     recalc() {
       const b = this.data.base;
       const mult = this.data.legendary ? CONFIG.LEGENDARY_STAT_MULT : 1;
-      this.maxHp = Math.floor(calcHp(b.hp, this.level) * mult);
-      this.atk = Math.floor(calcStat(b.atk, this.level) * mult);
-      this.def = Math.floor(calcStat(b.def, this.level) * mult);
-      this.spd = Math.floor(calcStat(b.spd, this.level) * mult);
+      this.maxHp = Math.floor(calcHp(b.hp, this.level, this.ivs.hp) * mult);
+      for (const stat of STAT_KEYS.slice(1)) {
+        const withNature = Math.floor(calcStat(b[stat], this.level, this.ivs[stat]) * getNatureMultiplier(this.nature, stat));
+        this[stat] = Math.floor(withNature * mult);
+      }
     }
 
-    heal() { this.hp = this.maxHp; }
+    // hồi đầy máu ở Trung tâm/gym cũng chữa luôn trạng thái
+    heal() { this.hp = this.maxHp; this.status = null; }
 
     xpToNext() { return xpForLevel(this.level + 1) - this.xp; }
     xpProgress() {
@@ -168,12 +264,39 @@
       return true;
     }
 
+    // Dạng Mega con này hoá thành khi đang cầm đúng đá Mega của loài nó; null nếu không
+    megaForm() {
+      const form = this.item && ITEMS[this.item].mega;
+      return form && SPECIES[form].megaFrom === this.species ? form : null;
+    }
+
+    // Tiến hoá Mega trong trận: đổi hệ, chỉ số và hình sang dạng Mega, máu giữ nguyên (dạng Mega có cùng HP gốc). Hết trận gọi revertMega.
+    megaEvolve() {
+      const form = this.megaForm();
+      if (!form) return false;
+      this.megaFrom = this.species;
+      this.species = form;
+      this.recalc();
+      this.hp = Math.min(this.hp, this.maxHp);
+      return true;
+    }
+
+    revertMega() {
+      if (!this.megaFrom) return;
+      this.species = this.megaFrom;
+      this.megaFrom = null;
+      this.recalc();
+      this.hp = Math.min(this.hp, this.maxHp);
+    }
+
     toJSON() {
-      return { uid: this.uid, species: this.species, level: this.level, xp: this.xp, hp: this.hp, moves: this.moves, nickname: this.nickname, item: this.item, noEvolve: this.noEvolve };
+      // lưu giữa trận vẫn ghi loài gốc: dạng Mega chỉ tồn tại trong trận
+      return { uid: this.uid, species: this.megaFrom || this.species, level: this.level, xp: this.xp, hp: this.hp, moves: this.moves, nickname: this.nickname, item: this.item, noEvolve: this.noEvolve, ivs: this.ivs, nature: this.nature, gender: this.gender, shiny: this.shiny, status: this.status };
     }
 
     static fromJSON(o) {
-      return new Pokemon(o.species, o.level, o);
+      // save cũ chưa có shiny thì giữ màu thường, không tung lại
+      return new Pokemon(o.species, o.level, { shiny: false, ...o });
     }
   }
 
@@ -182,16 +305,51 @@
   const LOCAL_SPRITE_BASE =
     `${import.meta.env.BASE_URL}assets/sprites/pokemon/`;
 
+  const VARIANT_SPRITE_BASE = `${import.meta.env.BASE_URL}assets/sprites/pokemon-variants/`;
+
+  const MEGA_SPRITE_BASE = `${import.meta.env.BASE_URL}assets/sprites/pokemon-mega/`;
+
+  // Thư mục sheet của loài (hoặc biến thể của nó): dạng Mega nằm thư mục riêng (tools/import-mega-forms.mjs), bản shiny là thư mục con
+  function spriteDir(speciesId, variant) {
+    if (SPECIES[speciesId].megaFrom) return `${MEGA_SPRITE_BASE}${speciesId}/${variant ? variant + '/' : ''}`;
+    return variant ? `${VARIANT_SPRITE_BASE}${speciesId}/${variant}/` : `${LOCAL_SPRITE_BASE}${speciesId}/`;
+  }
+
+  // Biến thể ngoại hình (sprite-variants.js) của con mon khi mang hình loài speciesId; null: sprite thường.
+  // Ưu tiên cái-shiny, rồi dáng cái, rồi màu shiny. Nhận cả loài khác loài của mon để màn tiến hoá vẽ đúng hình loài mới.
+  function spriteVariant(speciesId, mon) {
+    const variants = PG.SPRITE_VARIANTS[speciesId];
+    if (!mon || !variants) return null;
+    const female = mon.gender === 'female';
+    return [female && mon.shiny && 'female-shiny', female && 'female', mon.shiny && 'shiny'].find(variant => variant && variants[variant]) || null;
+  }
+
+  // Biến thể ngoại hình để vẽ hành động anim của con mon mang hình loài speciesId, kèm metadata sprite của nó;
+  // biến thể thiếu hành động đó (Raichu cái không có Faint) thì vẽ sprite thường
+  function spriteForAnim(speciesId, anim, mon) {
+    const variant = spriteVariant(speciesId, mon), sprite = variant && PG.SPRITE_VARIANTS[speciesId][variant];
+    return sprite && sprite[anim] ? { variant, sprite } : { variant: null, sprite: SPECIES[speciesId].sprite };
+  }
+
   // Still icon for the UI (first idle frame). The animated sheets are drawn on the canvas by PG.drawMon.
-  function spriteUrl(speciesId) {
-    return `${LOCAL_SPRITE_BASE}${speciesId}/icon.png`;
+  // mon (tuỳ chọn): con Pokémon cụ thể, để hiện đúng ngoại hình của nó
+  function spriteUrl(speciesId, mon) {
+    return spriteDir(speciesId, spriteVariant(speciesId, mon)) + 'icon.png';
+  }
+
+  // Ảnh chân dung cho thẻ trận đấu, đội hình và Pokédex (sprite Gen 5 trong Pokédex Showdown, nét hơn icon),
+  // tạo bằng tools/import-pokemon-portraits.mjs. mon (tuỳ chọn): con cụ thể, để hiện đúng ngoại hình như spriteUrl.
+  function portraitUrl(speciesId, mon) {
+    const variant = spriteVariant(speciesId, mon);
+    return `${import.meta.env.BASE_URL}assets/portraits/${speciesId}${variant ? '-' + variant : ''}.png`;
   }
 
   // Sprite cache with local placeholder fallback. anim: one of the sheets in SPECIES[id].sprite (idle, walk, attack...).
+  // variant (tuỳ chọn): biến thể ngoại hình có sheet này (sprite-variants.js)
   const spriteCache = {};
 
-  function getSprite(speciesId, anim) {
-    const key = speciesId + ':' + anim;
+  function getSprite(speciesId, anim, variant) {
+    const key = speciesId + ':' + anim + ':' + (variant || '');
 
     if (!spriteCache[key]) {
       const img = new Image();
@@ -211,7 +369,7 @@
         entry.failed = true;
       };
 
-      img.src = `${LOCAL_SPRITE_BASE}${speciesId}/${anim}.png`;
+      img.src = spriteDir(speciesId, variant) + anim + '.png';
 
       spriteCache[key] = entry;
     }
@@ -220,9 +378,16 @@
   }
 
   PG.Pokemon = Pokemon;
+  PG.NATURES = NATURES;
+  PG.MAX_IV = MAX_IV;
+  PG.calcStat = calcStat;
+  PG.calcHp = calcHp;
   PG.fullLearnset = fullLearnset;
   PG.xpForLevel = xpForLevel;
   PG.moveInfo = moveInfo;
   PG.spriteUrl = spriteUrl;
+  PG.spriteVariant = spriteVariant;
+  PG.spriteForAnim = spriteForAnim;
+  PG.portraitUrl = portraitUrl;
   PG.getSprite = getSprite;
 })();

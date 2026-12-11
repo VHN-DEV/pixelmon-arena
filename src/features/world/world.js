@@ -1219,7 +1219,7 @@
           ctx.fillRect(sx - 1, sy - 4, 2, 8); ctx.fillRect(sx - 4, sy - 1, 8, 2);
         }
       }
-      PG.drawMon(ctx, r.mon.species, r.x, r.y - 6 + hop, 56, r.vx > 0, moving ? 'walk' : 'idle');
+      PG.drawMon(ctx, r.mon.species, r.x, r.y - 6 + hop, 56, r.vx > 0, moving ? 'walk' : 'idle', undefined, r.mon);
       const tx = Math.floor(r.x / T), ty = Math.floor((r.y + 8) / T);
       if (this.tile(tx, ty) === TILE.TALL) this.drawTallGrass(ctx, tx * T, ty * T, tx, ty, time, true);
       // level pill
@@ -1317,15 +1317,17 @@
   }
 
   // Seconds one play of an animation lasts (durations are in 1/60 s).
-  PG.monAnimLength = (speciesId, anim) => SPECIES[speciesId].sprite[anim][2].reduce((a, b) => a + b, 0) / 60;
+  PG.monAnimLength = (speciesId, anim, mon) => PG.spriteForAnim(speciesId, anim, mon).sprite[anim][2].reduce((a, b) => a + b, 0) / 60;
 
   // Draws an animated Pokemon centred at (x, y), facing left (flip: right), or a typed blob until its sheet loads.
-  // anim: 'idle' | 'walk' loop; with t (seconds since it started) 'attack' | 'shoot' | 'charge' | 'hurt' play once.
-  PG.drawMon = function (ctx, speciesId, x, y, size, flip, anim = 'idle', t) {
-    const s = PG.getSprite(speciesId, anim);
-    if (!s.ok && anim !== 'idle') return PG.drawMon(ctx, speciesId, x, y, size, flip); // still loading: stand
+  // anim: 'idle' | 'walk' loop; with t (seconds since it started) 'attack' | 'shoot' | 'charge' | 'hurt' | 'faint' play once (faint: only species whose sprite has it).
+  // mon (tuỳ chọn): con Pokémon cụ thể, để vẽ đúng ngoại hình của nó (con cái khác con đực)
+  PG.drawMon = function (ctx, speciesId, x, y, size, flip, anim = 'idle', t, mon) {
+    const { variant, sprite: spr } = PG.spriteForAnim(speciesId, anim, mon);
+    const s = PG.getSprite(speciesId, anim, variant);
+    if (!s.ok && anim !== 'idle') return PG.drawMon(ctx, speciesId, x, y, size, flip, 'idle', undefined, mon); // still loading: stand
     if (s.ok) {
-      const spr = SPECIES[speciesId].sprite, [fw, fh, durs] = spr[anim];
+      const [fw, fh, durs] = spr[anim];
       const total = durs.reduce((a, b) => a + b, 0);
       let tick = t == null ? Math.floor(performance.now() * 0.06) % total : Math.min(total - 1, Math.floor(t * 60)), f = 0;
       while (tick >= durs[f]) tick -= durs[f++];

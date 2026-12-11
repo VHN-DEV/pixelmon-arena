@@ -8,12 +8,16 @@ import "../data/base/game-data.js";
 
 // 2. Platform
 import "../platform/audio/audio-manager.js";
+import "../platform/cloud/cloud-save.js";
 
 // 3. Additional Pokemon data
 import "../data/pokemon/roster.js";
+import "../data/pokemon/sprite-variants.js";
+import "../data/pokemon/mega-forms.js";
 import "../data/regions/johto.js";
 import "../data/pokemon/learnsets.js";
 import "../data/trainers.js";
+import "../data/arenas/pbranked-arena-props.js";
 
 // 4. Pokemon system
 import "../features/pokemon/pokemon.js";

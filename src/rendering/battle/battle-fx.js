@@ -69,7 +69,7 @@
     water: ['route103', 'sootorim'],
     town: ['lumiose', 'towerroof53', 'celadon55'],
     // silverconf có sẵn tảng đá trong ảnh: không dùng cho League vì dễ lẫn với đá vật cản thật của trận đấu
-    league: ['lumiconf', 'unovaleague', 'wyndon', 'indigo', 'lilyvalley'],
+    league: ['lumiconf', 'unovaleague', 'wyndon', 'indigo', 'lilyvalley', 'silverconf'],
     'gym:normal': ['battletower'], 'gym:fire': ['ceriseisland'], 'gym:grass': ['celadon55'], 'gym:electric': ['flarelabs'],
     'gym:ice': ['snowpyramid'], 'gym:fighting': ['pyramidhall'], 'gym:poison': ['silph51'], 'gym:ground': ['viridiangym'],
     'gym:flying': ['towerroof53'], 'gym:psychic': ['aether'], 'gym:bug': ['ilexshrine'], 'gym:rock': ['stadium'],
@@ -77,12 +77,13 @@
     'gym:steel': ['championroom'], 'gym:fairy': ['aetherdeck'],
   };
   const backdropImages = {};   // giữ ảnh đã tải để trận sau vẽ được ngay khung đầu
+  // Chọn ngẫu nhiên một sàn pbranked cho chủ đề: { key, image } (key để trận đấu nạp vật thể của sàn), hoặc null.
   function pbrankedBackdrop(themeKey) {
     const keys = PBRANKED_ARENAS[themeKey];
     if (!keys) return null;
     const key = pick(keys);
     if (!backdropImages[key]) { backdropImages[key] = new Image(); backdropImages[key].src = `assets/arenas/${key}.webp`; }
-    return backdropImages[key];
+    return { key, image: backdropImages[key] };
   }
 
   // stadium: gym / tournament battles get stands around the field (stadium.js) instead of the top band.
@@ -327,7 +328,9 @@
       this.warm = opts.warm || 0;
       this.cheerT = 0;
       this.live = buildLive(theme, this.arena, !!opts.stadium);
-      this.backdrop = pbrankedBackdrop(theme);
+      const backdrop = pbrankedBackdrop(theme);
+      this.arenaKey = backdrop && backdrop.key;
+      this.backdrop = backdrop && backdrop.image;
       // Ảnh pbranked đã có cảnh vật riêng: bỏ cỏ, bụi cây, đá... vẽ thêm của sàn cũ, chỉ giữ pháo hoa của League
       if (this.backdrop) this.live.items = this.live.items.filter(it => it.k === 'pyro');
       this.ghosts = [];   // dash afterimages
@@ -465,7 +468,7 @@
     drawGhosts(ctx) {
       for (const g of this.ghosts) {
         ctx.globalAlpha = 0.35 * (g.t / g.max);
-        PG.drawMon(ctx, g.species, g.x, g.y - 8, 96, g.flip);
+        PG.drawMon(ctx, g.species, g.x, g.y - 8, 96, g.flip, 'idle', undefined, g.mon);
       }
       ctx.globalAlpha = 1;
     }

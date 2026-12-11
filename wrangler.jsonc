@@ -1,0 +1,10 @@
+// Cloudflare Worker phục vụ bản build tĩnh của game.
+// Cloudflare tự build từ GitHub: "npm run build" rồi "npx wrangler deploy".
+// "name" phải trùng tên project đặt trên Cloudflare.
+{
+  "name": "pixelmon",
+  "compatibility_date": "2025-12-01",
+  "assets": {
+    "directory": "./dist"
+  }
+}

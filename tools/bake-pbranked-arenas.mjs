@@ -1,8 +1,10 @@
 // Chụp các sàn đấu 2D của pbranked thành ảnh nền cho trận đấu của game.
-// Sàn của pbranked không có file ảnh: engine của họ (docs/pbranked/engine.bundle.js) vẽ từng sàn bằng code.
+// Sàn của pbranked không có file ảnh: engine của họ (tools/pbranked-source/engine.bundle.js) vẽ từng sàn bằng code.
 // Công cụ này chạy chính engine đó trong Edge/Chrome không giao diện, dựng một trận giả cho mỗi sàn,
 // ẩn trainer và Pokémon của họ, đặt camera cho sân của họ vừa khung sân 900x560 của game rồi lưu
 // public/assets/arenas/<key>.webp (1800x1120, gấp đôi để nét trên màn hình mật độ cao).
+// Đá và thùng gỗ nằm trong vùng đấu được tách khỏi ảnh nền thành hình riêng (public/assets/arenas/props/) để game
+// tự vẽ, cho chúng chặn đòn và vỡ được; vị trí của chúng (và của vũng nước) ghi vào src/data/arenas/pbranked-arena-props.js.
 //
 // Chạy từ thư mục gốc dự án: node tools/bake-pbranked-arenas.mjs [key ...]
 // Biến môi trường BROWSER_PATH: đường dẫn tới msedge/chrome nếu không nằm ở chỗ mặc định.
@@ -13,13 +15,19 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 
 const ROOT = process.cwd();
-const SOURCE_DIR = path.join(ROOT, 'docs/pbranked');
+// Chỉ chứa những file engine tải khi chụp (dùng chung với tools/import-pbranked.mjs), không phải cả bản tải pbranked
+const SOURCE_DIR = path.join(ROOT, 'tools/pbranked-source');
 const OUTPUT_DIR = path.join(ROOT, 'public/assets/arenas');
+const PROPS_DIR = path.join(OUTPUT_DIR, 'props');
+const PROPS_URL = 'assets/arenas/props';
+const PROPS_DATA_FILE = path.join(ROOT, 'src/data/arenas/pbranked-arena-props.js');
+const PROPS_DATA_PREFIX = 'PG.PBRANKED_ARENA_PROPS = ';
 const SERVER_PORT = 5198;
 const DEBUG_PORT = 9338;
 // Kích thước ảnh = sân của game (900x560) nhân 2
 const OUTPUT_WIDTH = 1800;
 const OUTPUT_HEIGHT = 1120;
+const IMAGE_PX_PER_GAME_UNIT = 2;   // ảnh 1800x1120 phủ sân 900x560 của game
 // Lề quanh sân của pbranked được giữ lại trong khung (đơn vị: pixel thế giới của pbranked),
 // để thấy viền đường đá / hàng rào bao quanh sân
 const SIDE_MARGIN = 15;
@@ -125,6 +133,61 @@ const PAGE_SETUP = `(async () => {
   return engine.ARENAS.map((arena) => arena.key);
 })()`;
 
+// Chạy trong trang (chèn vào bằng toString, nên chỉ được dùng tham số của nó): tách các vật thể nằm trong vùng đấu
+// khỏi cảnh pbranked. Trả về danh sách vật thể theo toạ độ sân của game, hình cắt sát và mã hoá PNG base64.
+function extractPropsInPage(battle, arenaKey, scale, gameWidth, gameHeight) {
+  const toGame = (x, y) => ({ x: gameWidth / 2 + (x - battle.W / 2) * scale, y: gameHeight / 2 + (y - battle.H / 2) * scale });
+  // Vẽ vật thể bằng chính hàm vẽ của pbranked lên canvas riêng rồi cắt sát phần có hình; điểm neo là chân vật thể
+  const capture = (draw, x, y) => {
+    const size = 200, anchorX = 100, anchorY = 150;
+    const canvas = document.createElement('canvas');
+    canvas.width = size; canvas.height = size;
+    const g = canvas.getContext('2d');
+    g.translate(anchorX - x, anchorY - y);
+    draw(g);
+    const pixels = g.getImageData(0, 0, size, size).data;
+    let minX = size, minY = size, maxX = -1, maxY = -1;
+    for (let py = 0; py < size; py++) {
+      for (let px = 0; px < size; px++) {
+        if (!pixels[(py * size + px) * 4 + 3]) continue;
+        minX = Math.min(minX, px); maxX = Math.max(maxX, px); minY = Math.min(minY, py); maxY = Math.max(maxY, py);
+      }
+    }
+    if (maxX < 0) throw new Error('vật thể không vẽ ra pixel nào');
+    const width = maxX - minX + 1, height = maxY - minY + 1;
+    const crop = document.createElement('canvas');
+    crop.width = width; crop.height = height;
+    crop.getContext('2d').drawImage(canvas, minX, minY, width, height, 0, 0, width, height);
+    return { png: crop.toDataURL('image/png').split(',')[1], ox: (anchorX - minX) * scale, oy: (anchorY - minY) * scale, w: width * scale, h: height * scale };
+  };
+  const props = [];
+  if (arenaKey === 'silverconf') {
+    const arena = battle.silverconf, realFx = arena.test;
+    arena.rocks.forEach((rock, index) => {
+      const sprite = capture((g) => arena.drawRock(g, 0, index), rock.x, rock.y);
+      arena.test = { heat: 0, broken: new Set([index]) };   // hình đá đã vỡ của pbranked
+      const rubble = capture((g) => arena.drawRock(g, 0, index), rock.x, rock.y);
+      arena.test = realFx;
+      props.push(Object.assign({ kind: 'rock', r: rock.r * scale, sprite, rubble }, toGame(rock.x, rock.y)));
+    });
+    arena.rocks = [];
+  }
+  if (arenaKey === 'stadium') {
+    for (const crate of battle.props.crates) {
+      const sprite = capture((g) => battle.props.draw(g, [crate]), crate.x, crate.y);
+      props.push(Object.assign({ kind: 'crate', r: sprite.w * 0.45, sprite }, toGame(crate.x, crate.y)));
+    }
+    battle.props.crates = [];
+  }
+  if (arenaKey === 'stevencave') {
+    // vũng nước giữ nguyên trong ảnh: game chỉ cần vị trí để đóng băng / làm nhiễm điện
+    for (const puddle of battle.cave.puddles) {
+      props.push(Object.assign({ kind: 'pool', painted: true, r: puddle.rx * scale, ry: puddle.ry * scale }, toGame(puddle.x, puddle.y)));
+    }
+  }
+  return props;
+}
+
 function bakeArenaScript(arenaKey) {
   return `(async () => {
     const engine = window.bakeEngine, species = window.bakeSpecies;
@@ -144,9 +207,49 @@ function bakeArenaScript(arenaKey) {
     // Mỗi sàn pbranked có kích thước sân riêng (440x200 tới 800x400): thu phóng sao cho cả sân lọt khung
     const zoom = Math.min(${OUTPUT_WIDTH} / (battle.W + ${SIDE_MARGIN * 2}), ${OUTPUT_HEIGHT} / (battle.H + ${SIDE_MARGIN * 2}));
     Object.assign(battle.cam, { x: battle.W / 2, y: battle.H / 2, zoom, z: zoom, ox: 0, oy: 0, trauma: 0, punch: 0 });
+    const props = (${extractPropsInPage.toString()})(battle, ${JSON.stringify(arenaKey)}, zoom / ${IMAGE_PX_PER_GAME_UNIT}, ${OUTPUT_WIDTH / IMAGE_PX_PER_GAME_UNIT}, ${OUTPUT_HEIGHT / IMAGE_PX_PER_GAME_UNIT});
     drawView();
-    return { field: [battle.W, battle.H], webp: canvas.toDataURL('image/webp', ${WEBP_QUALITY}).split(',')[1] };
+    return { field: [battle.W, battle.H], webp: canvas.toDataURL('image/webp', ${WEBP_QUALITY}).split(',')[1], props };
   })()`;
+}
+
+// Dữ liệu vật thể đã ghi từ lần chụp trước: chụp lại vài sàn thì giữ nguyên phần của các sàn khác
+function readArenaProps() {
+  if (!fs.existsSync(PROPS_DATA_FILE)) return {};
+  const source = fs.readFileSync(PROPS_DATA_FILE, 'utf8');
+  const start = source.indexOf(PROPS_DATA_PREFIX);
+  if (start < 0) throw new Error(`${PROPS_DATA_FILE} không có dòng ${PROPS_DATA_PREFIX}`);
+  return JSON.parse(source.slice(start + PROPS_DATA_PREFIX.length, source.lastIndexOf(';')));
+}
+
+function writeArenaProps(arenaProps) {
+  const roundNumbers = (key, value) => (typeof value === 'number' ? Math.round(value * 10) / 10 : value);
+  const sortedProps = Object.fromEntries(Object.keys(arenaProps).sort().map((key) => [key, arenaProps[key]]));
+  fs.mkdirSync(path.dirname(PROPS_DATA_FILE), { recursive: true });
+  fs.writeFileSync(PROPS_DATA_FILE, [
+    '// Sinh tự động bởi tools/bake-pbranked-arenas.mjs: đừng sửa tay, chạy lại công cụ.',
+    '// Vật thể trong vùng đấu của các sàn pbranked, theo toạ độ sân 900x560 của game: đá và thùng gỗ (game tự vẽ bằng',
+    '// sprite, chặn đòn, vỡ được) và vũng nước đã có trong ảnh nền (painted: game chỉ phủ lớp băng / điện lên).',
+    '// sprite / rubble: ảnh cắt sát, vẽ tại (x - ox, y - oy) với kích thước w x h.',
+    `${PROPS_DATA_PREFIX}${JSON.stringify(sortedProps, roundNumbers, 2)};`,
+    '',
+  ].join('\n'));
+}
+
+// Lưu hình của từng vật thể thành file PNG và thay dữ liệu ảnh bằng đường dẫn
+function saveProps(arenaKey, props) {
+  fs.mkdirSync(PROPS_DIR, { recursive: true });
+  return props.map((prop, index) => {
+    const saved = Object.assign({}, prop);
+    for (const part of ['sprite', 'rubble']) {
+      if (!prop[part]) continue;
+      const { png, ...placement } = prop[part];
+      const fileName = `${arenaKey}-${prop.kind}-${index}${part === 'rubble' ? '-rubble' : ''}.png`;
+      fs.writeFileSync(path.join(PROPS_DIR, fileName), Buffer.from(png, 'base64'));
+      saved[part] = Object.assign({ src: `${PROPS_URL}/${fileName}` }, placement);
+    }
+    return saved;
+  });
 }
 
 async function main() {
@@ -161,6 +264,7 @@ async function main() {
   ]);
   const devtools = await connectToBrowser(browserProcess);
   const failures = [];
+  const arenaProps = readArenaProps();
   try {
     await devtools.send('Page.navigate', { url: `http://localhost:${SERVER_PORT}/bake.html` });
     await new Promise((resolve) => setTimeout(resolve, 800));
@@ -168,10 +272,13 @@ async function main() {
     const arenaKeys = requestedKeys.length ? requestedKeys : allKeys;
     for (const arenaKey of arenaKeys) {
       try {
-        const { field, webp } = await devtools.evaluate(bakeArenaScript(arenaKey));
+        const { field, webp, props } = await devtools.evaluate(bakeArenaScript(arenaKey));
         const outputPath = path.join(OUTPUT_DIR, `${arenaKey}.webp`);
         fs.writeFileSync(outputPath, Buffer.from(webp, 'base64'));
-        console.log(`${arenaKey}: sân ${field.join('x')} -> ${path.relative(ROOT, outputPath)} (${Math.round(fs.statSync(outputPath).size / 1024)} KB)`);
+        if (props.length) arenaProps[arenaKey] = saveProps(arenaKey, props);
+        else delete arenaProps[arenaKey];
+        const propNote = props.length ? `, ${props.length} vật thể` : '';
+        console.log(`${arenaKey}: sân ${field.join('x')} -> ${path.relative(ROOT, outputPath)} (${Math.round(fs.statSync(outputPath).size / 1024)} KB${propNote})`);
       } catch (error) {
         failures.push(arenaKey);
         console.error(`${arenaKey}: lỗi khi chụp - ${error.message.split('\n')[0]}`);
@@ -182,6 +289,7 @@ async function main() {
     browserProcess.kill();
     server.close();
   }
+  writeArenaProps(arenaProps);
   if (failures.length) {
     console.error(`Không chụp được ${failures.length} sàn: ${failures.join(', ')}`);
     process.exitCode = 1;

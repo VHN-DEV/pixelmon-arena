@@ -53,7 +53,17 @@
         pos: { x: p.x, y: p.y },
         mapW: this.world.W, mapH: this.world.H,
       };
-      try { localStorage.setItem(SAVE_KEY, JSON.stringify(data)); } catch (e) { /* storage unavailable */ }
+      // Không có gì đổi thì khỏi ghi lại. Nhờ vậy lần tự lưu mỗi 15 giây không đẩy lên cloud liên tục khi người chơi đứng yên.
+      const body = JSON.stringify(data);
+      if (body === this.lastSavedBody) return;
+      this.lastSavedBody = body;
+      const json = JSON.stringify({ ...data, savedAt: Date.now() });
+      try { localStorage.setItem(SAVE_KEY, json); } catch (e) { /* storage unavailable */ }
+      PG.CloudSave.queueUpload(json);
+    },
+
+    readLocalSave() {
+      try { return localStorage.getItem(SAVE_KEY); } catch (e) { return null; }
     },
 
     load() {
@@ -111,7 +121,11 @@
       }
     },
 
-    reset() {
+    async reset() {
+      // Xoá luôn bản trên cloud, nếu không thì lần mở sau game sẽ tải lại đúng bản vừa xoá.
+      if (PG.CloudSave.user) {
+        try { await PG.CloudSave.deleteSave(); } catch (e) { UI.toast(`Could not delete the cloud save: ${e.message}`); return; }
+      }
       try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* ignore */ }
       location.reload();
     },
@@ -122,6 +136,64 @@
       this.showTitle();
       // Bản lưu cũ chưa có tên hoặc trainer: hỏi bổ sung, đội Pokémon đã có thì giữ nguyên
       if (this.state.party.length && (!this.state.playerName || !this.state.trainer)) this.setupProfile(() => this.showTitle());
+      this.startCloudSave();
+    },
+
+    // Đăng nhập Google để lưu tiến độ lên cloud. Bỏ qua khi bản build chưa có cấu hình Firebase.
+    startCloudSave() {
+      PG.CloudSave.start({
+        // Đăng nhập hoặc đăng xuất: nếu đang ở màn tiêu đề thì vẽ lại nút tài khoản và đồng bộ luôn
+        onUserChanged: () => { if (this.scene === 'title' && !UI.modalOpen) this.showTitle(); },
+        onUploadError: (error) => {
+          console.warn('Cloud save upload failed.', error);
+          UI.toast(error instanceof PG.CloudSave.SyncConflictError
+            ? 'Your cloud save was changed on another device. Go to the main menu to choose which one to keep.'
+            : 'Could not save to the cloud. Your progress is still saved on this device.');
+        },
+      }).catch((error) => console.warn('Cloud save unavailable: Firebase could not load.', error));
+    },
+
+    // Đối chiếu với cloud. Chỉ chạy ở màn tiêu đề khi không mở hộp thoại, để không cắt ngang trận đấu hay bước tạo hồ sơ.
+    async syncCloudSave() {
+      const cloud = PG.CloudSave;
+      if (!cloud.user || cloud.isSynced || this.isCloudSyncing || UI.modalOpen) return;
+      this.isCloudSyncing = true;
+      try {
+        // Bản lưu từ trước khi có cloud chưa có savedAt: lưu lại một lần để có dấu thời gian.
+        // Nếu không, bản cũ trên hai máy khác nhau sẽ bị coi là giống nhau và một bên âm thầm ghi đè bên kia.
+        if (!JSON.parse(this.readLocalSave() || '{}').savedAt) this.save();
+        const localJson = this.readLocalSave();
+        const { action, cloudJson } = await cloud.reconcile(localJson);
+        // Lúc chờ mạng người chơi có thể đã rời màn tiêu đề: để lần sau quay lại màn này rồi xử lý.
+        if (this.scene !== 'title' || UI.modalOpen) return;
+        if (action === 'download') this.applyCloudSave(cloudJson);
+        else if (action === 'ask') UI.askWhichSave(JSON.parse(localJson), JSON.parse(cloudJson), (choice) => this.resolveSaveConflict(choice, localJson, cloudJson));
+      } catch (error) {
+        console.warn('Cloud sync failed.', error);
+        UI.toast(`Cloud sync failed: ${error.message}`);
+      } finally {
+        this.isCloudSyncing = false;
+      }
+    },
+
+    // Dùng bản trên cloud: ghi đè bản trên máy rồi tải lại trang để game nạp mọi thứ từ đầu.
+    applyCloudSave(json) {
+      // Dữ liệu từ bên ngoài: kiểm tra đúng là bản lưu rồi mới ghi đè.
+      const data = JSON.parse(json);
+      if (!data || !Array.isArray(data.party)) throw new Error('the cloud save is damaged');
+      localStorage.setItem(SAVE_KEY, json);
+      location.reload();
+    },
+
+    async resolveSaveConflict(choice, localJson, cloudJson) {
+      try {
+        if (choice === 'cloud') { this.applyCloudSave(cloudJson); return; }
+        await PG.CloudSave.overwriteCloud(localJson);
+        UI.toast('Cloud save replaced with the progress on this device.');
+      } catch (error) {
+        console.warn('Could not resolve the save conflict.', error);
+        UI.toast(`Cloud sync failed: ${error.message}`);
+      }
     },
 
     // Menu chính trên cảnh động của màn tiêu đề
@@ -131,6 +203,7 @@
       this.interior = null;
       PG.Input.clear();
       UI.showTitleMenu(this);
+      this.syncCloudSave();
     },
 
     // Hồ sơ người chơi: đặt tên, chọn trainer, chọn 3 Pokémon khởi đầu. Bước nào đã có thì bỏ qua.
@@ -352,6 +425,7 @@
         ui: UI,
         fullParty: this.state.party,
         getBalls: (id) => this.ballCount(id),
+        hasCaught: (species) => this.state.caught.includes(species),
         useBall: (id) => { this.state.balls[id] = this.ballCount(id) - 1; },
         onEnd: (result, battle) => this.endBattle(result, battle),
       });

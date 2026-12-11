@@ -51,6 +51,7 @@
     white: ramp([[0, '#ffffff', 1], [1, '#ffffff', 0]]),
     aura: ramp([[0, '#ffffff', 0.9], [0.5, '#cfe6ff', 0.6], [1, '#6aa8ff', 0]]),
     rock: ramp([[0, '#8a7656', 1], [0.8, '#6d5b41', 1], [1, '#4d3f2c', 0]]),
+    wood: ramp([[0, '#d9a86a', 1], [0.8, '#9a6a3a', 1], [1, '#5a3a1e', 0]]),
     elec: ramp([[0, '#ffffff', 1], [0.3, '#fff7a0', 1], [0.7, '#ffd81f', 0.9], [1, '#e89a00', 0]]),
     psy: ramp([[0, '#ffffff', 1], [0.3, '#ffc8f0', 1], [0.7, '#f070c8', 0.85], [1, '#a03090', 0]]),
     ghost: ramp([[0, '#e8d8ff', 1], [0.3, '#9a70e0', 1], [0.7, '#4a2a8a', 0.9], [1, '#1a0a30', 0]]),
@@ -704,11 +705,65 @@
     };
   }
 
+  // ---------------------------------------------------------------- lá chắn của huấn luyện viên
+  // Vòm lưới lục giác xanh băng: ô gần điểm va sáng nhất, một gợn sáng lan ra từ đó rồi cả vòm mờ dần.
+  const SHIELD_RGB = [150, 225, 255];
+  const SHIELD_LIFE_TICKS = 30;         // vòm còn hiện nửa giây sau cú va cuối
+  const SHIELD_FADE_IN_TICKS = 3;
+  const SHIELD_CELL_SIZE = 4;           // bán kính một ô lục giác (pixel sprite)
+  const SHIELD_RIPPLE_SPEED = 1.6;      // gợn sáng lan bao nhiêu pixel sprite mỗi tick
+
+  // Lục giác đỉnh nhọn hướng lên, tâm (x, y)
+  function traceHexagon(ctx, x, y, size) {
+    ctx.beginPath();
+    for (let corner = 0; corner < 6; corner++) {
+      const angle = Math.PI / 6 + corner * Math.PI / 3;
+      ctx.lineTo(x + Math.cos(angle) * size, y + Math.sin(angle) * size);
+    }
+    ctx.closePath();
+  }
+
+  // x, y, radius, impact: pixel sprite; age: số tick kể từ cú va gần nhất
+  function drawHexShield(ctx, x, y, radius, impact, age) {
+    const alpha = Math.min(1, (age + 1) / SHIELD_FADE_IN_TICKS) * (1 - age / SHIELD_LIFE_TICKS);
+    if (alpha <= 0) return;
+    const dome = ctx.createRadialGradient(x, y, radius * 0.3, x, y, radius);
+    dome.addColorStop(0, `rgba(${SHIELD_RGB},0)`);
+    dome.addColorStop(1, `rgba(${SHIELD_RGB},${0.4 * alpha})`);
+    ctx.fillStyle = dome;
+    ctx.beginPath(); ctx.arc(x, y, radius, 0, TAU); ctx.fill();
+
+    const columnStep = SHIELD_CELL_SIZE * Math.sqrt(3), rowStep = SHIELD_CELL_SIZE * 1.5;
+    const rows = Math.ceil(radius / rowStep), columns = Math.ceil(radius / columnStep) + 1;
+    const rippleRadius = age * SHIELD_RIPPLE_SPEED;
+    ctx.lineWidth = 0.8;
+    for (let row = -rows; row <= rows; row++) {
+      const cellY = y + row * rowStep;
+      const rowOffset = row % 2 === 0 ? 0 : columnStep / 2;   // hàng lẻ lệch nửa ô để các ô khít nhau
+      for (let column = -columns; column <= columns; column++) {
+        const cellX = x + column * columnStep + rowOffset;
+        if (Math.hypot(cellX - x, cellY - y) > radius - SHIELD_CELL_SIZE * 0.6) continue;
+        const distanceToImpact = Math.hypot(cellX - impact.x, cellY - impact.y);
+        const nearImpact = Math.max(0, 1 - distanceToImpact / (radius * 1.6));
+        const onRipple = Math.max(0, 1 - Math.abs(distanceToImpact - rippleRadius) / (SHIELD_CELL_SIZE * 1.5));
+        traceHexagon(ctx, cellX, cellY, SHIELD_CELL_SIZE * 0.92);
+        if (onRipple > 0) { ctx.fillStyle = `rgba(${SHIELD_RGB},${0.35 * onRipple * alpha})`; ctx.fill(); }
+        ctx.strokeStyle = `rgba(225,248,255,${Math.min(1, alpha * (0.45 + 0.4 * nearImpact + 0.6 * onRipple))})`;
+        ctx.stroke();
+      }
+    }
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = `rgba(230,250,255,${0.85 * alpha})`;
+    ctx.beginPath(); ctx.arc(x, y, radius, 0, TAU); ctx.stroke();
+    drawGlow(ctx, impact.x, impact.y, SHIELD_CELL_SIZE * 3, SHIELD_RGB, alpha);
+  }
+
   // ---------------------------------------------------------------- các hook, gắn thêm vào BattleFx
   Object.assign(PG.BattleFx.prototype, {
     initMoveFx() {
       this.particleSystem = new ParticleSystem();
       this.lights = [];
+      this.trainerShields = {};   // lá chắn đang hiện của từng trainer, theo phía 'player' | 'enemy'
       this.visuals = [];       // mảnh vẽ ngắn (sét, hàm răng, roi): { layer, life, age, draw(ctx, age) }
       this.jobs = [];      // bộ phát theo tick (vòng lặp chiêu của pbranked): { n, i, fn(i) }
       this.tickAccumulator = 0; this.tick = 0;
@@ -719,7 +774,11 @@
 
     add(o) { return this.particleSystem.add(o); },
     light(x, y, r, rgb, a, life = 1) { this.lights.push({ x, y, r, rgb, a, life, t: 0 }); },
-    visual(layer, life, draw) { this.visuals.push({ layer, life, age: 0, draw }); },
+    visual(layer, life, draw) {
+      const visual = { layer, life, age: 0, draw };
+      this.visuals.push(visual);
+      return visual;
+    },
     run(n, fn) { this.jobs.push({ n, i: 0, fn }); },
     bolt(pts, life = 8, w = 1.5, rgb = [255, 236, 120]) {
       this.visual('top', life, (ctx, age) => drawBolt(ctx, pts, w, rgb, (1 - age / life) * (age % 2 === 0 ? 1 : 0.7)));
@@ -803,8 +862,8 @@
       } else if (kind === 'leaf') {
         for (let i = 0; i < 12 * s; i++) { const a = dir(1.5), v = random.range(1, 3.2); this.add({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, drag: 0.06, life: random.int(20, 34), size: random.range(2, 3), stops: PALETTES.leaf, shape: 'shard', rot: a, vrot: random.range(-0.4, 0.4), add: false }); }
         this.light(x, y, 24 * s, [160, 255, 100], 0.45, 8);
-      } else if (kind === 'rock') {
-        for (let i = 0; i < 16 * s; i++) { const a = dir(1.5), v = random.range(1.2, 3.6) * s; this.add({ x, y, z: 4, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.7, vz: random.range(1.5, 4), grav: 0.22, bounce: 0.3, life: random.int(26, 44), size: random.range(1.5, 3), stops: PALETTES.rock, shape: 'px', add: false }); }
+      } else if (kind === 'rock' || kind === 'wood') {   // wood: dằm gỗ của thùng gỗ
+        for (let i = 0; i < 16 * s; i++) { const a = dir(1.5), v = random.range(1.2, 3.6) * s; this.add({ x, y, z: 4, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.7, vz: random.range(1.5, 4), grav: 0.22, bounce: 0.3, life: random.int(26, 44), size: random.range(1.5, 3), stops: PALETTES[kind], shape: 'px', add: false }); }
         for (let i = 0; i < 5; i++) this.add({ x: x + random.range(-5, 5), y: y + random.range(-5, 5), vx: random.range(-0.5, 0.5), vy: -random.range(0.1, 0.5), life: random.int(24, 36), size: 3, size1: 8, stops: PALETTES.dust, shape: 'pxball', add: false });
         this.add({ x, y, life: 8, size: 6 * s, size1: 1, stops: PALETTES.white, shape: 'star', rot: random.range(0, 1) });
         this.light(x, y, 26 * s, [255, 230, 190], 0.6, 6);
@@ -860,18 +919,18 @@
     leaves(x, y) {
       for (let i = 0; i < 2; i++) this.add({ x: x / SPRITE_SCALE + random.range(-3, 3), y: y / SPRITE_SCALE, z: 2, vx: random.range(-0.6, 0.6), vz: random.range(0.6, 1.4), grav: 0.08, life: random.int(18, 30), size: random.range(1.5, 2.5), stops: PALETTES.leaf, shape: 'shard', rot: random.range(0, TAU), vrot: random.range(-0.3, 0.3), add: false });
     },
-    // đòn trúng vật cản rắn: đá vụn văng ra tại điểm chạm
-    obstacleHit(o, x, y) { this.hitAt('rock', x / SPRITE_SCALE, y / SPRITE_SCALE, 0.7); },
-    // vật cản vỡ tung: mảnh vụn, bụi, rung màn hình, để lại hố và đá vụn trên nền (giữ đến hết trận)
+    // đòn trúng vật cản rắn: đá vụn (hoặc dằm gỗ) văng ra tại điểm chạm
+    obstacleHit(o, x, y) { this.hitAt(o.kind === 'crate' ? 'wood' : 'rock', x / SPRITE_SCALE, y / SPRITE_SCALE, 0.7); },
+    // vật cản vỡ tung: mảnh vụn, bụi, rung màn hình, để lại hố (đá) và mảnh vụn trên nền (giữ đến hết trận)
     obstacleBreak(o) {
-      const x = o.x / SPRITE_SCALE, y = o.y / SPRITE_SCALE, r = o.r / SPRITE_SCALE;
-      this.hitAt('rock', x, y - r * 0.4, 1.8);
+      const x = o.x / SPRITE_SCALE, y = o.y / SPRITE_SCALE, r = o.r / SPRITE_SCALE, wood = o.kind === 'crate';
+      this.hitAt(wood ? 'wood' : 'rock', x, y - r * 0.4, 1.8);
       for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; this.dustAt(x + Math.cos(a) * r, y + Math.sin(a) * r * 0.5, 3, 1.4); }
       if (this.marks) {
-        this.marks.crater(x, y, r * 0.8);
-        for (let i = 0; i < 10; i++) this.marks.blob(x + random.range(-r, r), y + random.range(-r, r) * 0.5, random.int(1, 3), [128, 116, 98], 0.95, 0.7);
+        if (!wood) this.marks.crater(x, y, r * 0.8);
+        for (let i = 0; i < 10; i++) this.marks.blob(x + random.range(-r, r), y + random.range(-r, r) * 0.5, random.int(1, 3), wood ? [150, 104, 60] : [128, 116, 98], 0.95, 0.7);
       }
-      this.shake(7);
+      this.shake(wood ? 4 : 7);
     },
     // ---------- vật lý môi trường (nhận đơn vị màn hình) ----------
     // điểm ngẫu nhiên bên trong vùng tròn của địa hình, đổi sang đơn vị pbranked
@@ -912,6 +971,11 @@
     statusFx(x, y, kind) {
       x /= SPRITE_SCALE; y /= SPRITE_SCALE;
       if (kind === 'electric') this.hitAt('elec', x, y - 8, 0.4);
+      else if (kind === 'freeze') this.hitAt('ice', x, y - 12, 0.7);   // đóng băng hoặc tan băng: mảnh băng bắn ra
+      else if (kind === 'shiny') {   // shiny ra sân: sao lấp lánh quanh người trong khoảng một giây, kèm quầng sáng vàng
+        for (let i = 0; i < 14; i++) this.add({ x: x + random.range(-18, 18), y: y - 14 + random.range(-18, 12), vy: -random.range(0.05, 0.3), life: random.int(40, 70), size: random.range(2.5, 4.5), size1: 0, stops: PALETTES.star, shape: 'star', rot: random.range(0, 3), vrot: random.range(-0.05, 0.05), glow: 1.5 });
+        this.light(x, y - 14, 34, [255, 230, 120], 0.6, 20);
+      }
       else if (kind === 'poison') for (let i = 0; i < 3; i++) this.add({ x: x + random.range(-6, 6), y: y + random.range(-4, 4), vy: -random.range(0.3, 0.7), life: random.int(20, 30), size: 1.5, size1: 4, stops: PALETTES.poison, shape: 'pxpuff', add: false });
       else {
         for (let i = 0; i < 3; i++) this.add({ x: x + random.range(-6, 6), y, vx: random.range(-0.3, 0.3), vy: -random.range(0.6, 1.2), life: random.int(14, 22), size: 1, stops: PALETTES.ember, shape: 'px', glow: 3 });
@@ -1419,6 +1483,25 @@
         this.add({ x, y, life: 12, size: 2, size1: 18, stops: typeRamp(getTypeRgb(win.type)), shape: 'ring', width: 2, squash: 1 });
         this.shake(5);
       }
+    },
+
+    // Chiêu va vào lá chắn của trainer. side: phía của trainer; shield { x, y, r } và hitX, hitY: đơn vị sân đấu.
+    // Trúng liên tiếp thì làm mới vòm đang hiện thay vì chồng thêm lớp mới.
+    trainerShield(side, shield, hitX, hitY, type) {
+      const x = shield.x / SPRITE_SCALE, y = shield.y / SPRITE_SCALE, radius = shield.r / SPRITE_SCALE;
+      const angle = Math.atan2(hitY / SPRITE_SCALE - y, hitX / SPRITE_SCALE - x);
+      const impact = { x: x + Math.cos(angle) * radius, y: y + Math.sin(angle) * radius };
+      this.hitAt(HIT_KIND[type] || 'spark', impact.x, impact.y, 0.7, angle);
+      this.light(impact.x, impact.y, radius, SHIELD_RGB, 0.7, 10);
+      const current = this.trainerShields[side];
+      if (current && this.visuals.includes(current)) {
+        current.age = 0;
+        current.impact = impact;
+        return;
+      }
+      const visual = this.visual('top', SHIELD_LIFE_TICKS, (ctx, age) => drawHexShield(ctx, x, y, radius, visual.impact, age));
+      visual.impact = impact;
+      this.trainerShields[side] = visual;
     },
 
     // Sát thương đã trúng. contact = đòn cận chiến/lao tới.

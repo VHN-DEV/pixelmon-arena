@@ -118,6 +118,8 @@
     burn() { if (throttle('tick', 120)) return; noise(0.12, { filter: 'bandpass', freq: 1500, vol: 0.15 }); },
     faint() { tone(500, 0.7, { type: 'square', vol: 0.12, slide: 70 }); tone(250, 0.7, { type: 'triangle', vol: 0.12, slide: 40 }); },
     sendOut() { noise(0.2, { filter: 'highpass', freq: 3000, vol: 0.18 }); arp([67, 74], 0.07, { type: 'square', vol: 0.09 }); },
+    // Pokémon shiny ra sân: tiếng lấp lánh
+    shiny() { arp([91, 96, 100, 103], 0.06, { type: 'triangle', vol: 0.1 }); tone(midi(103), 0.4, { type: 'sine', vol: 0.08, at: 0.24 }); },
     throwBall() { noise(0.3, { filter: 'bandpass', freq: 600, sweep: 2000, vol: 0.2, q: 2 }); },
     shake() { tone(1200, 0.04, { type: 'square', vol: 0.12 }); tone(900, 0.05, { type: 'square', vol: 0.1, at: 0.06 }); },
     caught() { arp([72, 76, 79, 84], 0.09, { type: 'square', vol: 0.14 }); tone(midi(84), 0.6, { type: 'triangle', vol: 0.15, at: 0.36 }); },

@@ -49,6 +49,17 @@ canvas#game { position: fixed; inset: 0; display: block; }
 .pill.gold { background: #8a6d00; color: #fff3b0; }
 .type { display: inline-block; font-size: 10px; text-transform: uppercase; font-weight: 700; color: #fff;
   padding: 1px 6px; border-radius: 6px; margin-left: 3px; text-shadow: 0 1px 1px rgba(0,0,0,0.4); vertical-align: middle; }
+
+/* icon kiểu Pokémon (tools/import-ui-icons.mjs, tools/import-item-icons.mjs) và icon hệ thống Lucide */
+.type .type-ico { width: 12px; height: 12px; margin: 0 3px 0 -2px; vertical-align: -2px; }
+.type-dot { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; box-shadow: inset 0 -2px 0 rgba(0,0,0,0.25); }
+.type-dot .type-ico { width: 16px; height: 16px; }
+.cat-ico { width: 32px; height: 14px; image-rendering: pixelated; vertical-align: -3px; }
+.ribbon-ico { height: 1.5em; width: auto; vertical-align: -0.4em; image-rendering: pixelated; }
+.badge-ico { width: 22px; height: 22px; object-fit: contain; vertical-align: middle; }
+/* trong dòng chữ (tab, HUD) huy hiệu không được làm dòng cao lên, như icon vật phẩm inline */
+.tabs .badge-ico, .hud-status .badge-ico { margin: -4px 0; }
+.ui-ico { width: 1.15em; height: 1.15em; vertical-align: -0.2em; }
 kbd { font: 600 10px ui-monospace, monospace; background: rgba(0,0,0,0.35); border-radius: 4px; padding: 1px 4px; margin-left: 4px; }
 .bar { height: 8px; background: rgba(255,255,255,0.15); border-radius: 4px; overflow: hidden; margin: 4px 0; }
 .bar > div { height: 100%; background: #4cd964; transition: width 0.15s; }
@@ -86,7 +97,8 @@ kbd { font: 600 10px ui-monospace, monospace; background: rgba(0,0,0,0.35); bord
 .slot:hover { transform: translateY(-3px); border-color: rgba(255,255,255,0.3); }
 .slot.lead { border-color: var(--accent); background: rgba(255,203,5,0.12); }
 .slot.fainted img { filter: grayscale(1) brightness(0.6); }
-.slot img { width: 60px; height: 60px; image-rendering: pixelated; margin: -8px 0 -10px; }
+/* ảnh chân dung đã cắt sát hình nên không cần margin âm bù viền trống như icon cũ */
+.slot img { width: 44px; height: 44px; }
 .slot kbd { position: absolute; top: 3px; left: 3px; margin: 0; }
 .slot-lv { font-size: 11px; font-weight: 700; }
 .slot .bar { display: block; width: 100%; margin: 0; }
@@ -141,7 +153,7 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
 .list { display: flex; flex-direction: column; gap: 8px; }
 .mon-card { display: flex; gap: 10px; align-items: flex-start; background: #262c3c; border-radius: 12px; padding: 8px; flex: 1; text-align: left; }
 .mon-card.fainted { opacity: 0.5; }
-.mon-card img { width: 72px; height: 72px; image-rendering: pixelated; flex-shrink: 0; }
+.mon-card img { width: 72px; height: 72px; flex-shrink: 0; }
 .mon-info { flex: 1; min-width: 0; }
 .mon-title { font-size: 15px; }
 .mon-title span { color: var(--muted); font-size: 13px; }
@@ -170,106 +182,158 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
 
 /* ---------- battle HUD ---------- */
 #battle-hud { position: fixed; inset: 0; z-index: 5; pointer-events: none; }
-.bh-top { position: absolute; top: max(8px, env(safe-area-inset-top)); left: 8px; right: 8px; display: flex; justify-content: space-between; gap: 8px; }
-.bh-card { background: linear-gradient(160deg, rgba(34,40,56,0.92), rgba(16,19,28,0.92)); border-radius: 14px; padding: 8px 12px;
-  width: min(46vw, 300px); border: 1px solid rgba(255,255,255,0.08); border-left: 4px solid #4aa3ff;
-  box-shadow: 0 6px 18px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.06); }
-.bh-card.enemy { border-left: 1px solid rgba(255,255,255,0.08); border-right: 4px solid #ff5a5a; text-align: right; }
-.bh-card.enemy .bh-name, .bh-card.enemy .bh-label { justify-content: flex-end; }
-.bh-card .bar { height: 10px; border-radius: 5px; background: rgba(0,0,0,0.45); box-shadow: inset 0 1px 2px rgba(0,0,0,0.5); }
-.bh-card .hpfill { border-radius: 5px; background-image: linear-gradient(180deg, rgba(255,255,255,0.35), rgba(255,255,255,0) 60%) !important; background-blend-mode: overlay; }
-.bh-card .bar.cd, .bh-card .bar.xp { height: 4px; }
-.bh-name { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.bh-sub { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); }
-.bh-label { font-size: 11px; color: var(--muted); margin-top: 2px; display: flex; align-items: center; gap: 4px; }
-.bar.cd { height: 4px; }
-.cdbar { background: #9ec5ff !important; }
-.cdbar.ready { background: #fff !important; }
-.dot { display: inline-block; width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid #222;
-  background: linear-gradient(180deg, #ff5a5a 0 45%, #222 45% 55%, #fff 55%); box-shadow: 0 0 0 1px rgba(255,255,255,0.2); }
-.dot.out { filter: grayscale(1) brightness(0.5); }
+/* Hai thẻ ở hai góc trên, chừa khoảng giữa cho băng rôn sân vận động */
+.bh-top { position: absolute; top: max(8px, env(safe-area-inset-top)); left: max(8px, env(safe-area-inset-left)); right: max(8px, env(safe-area-inset-right));
+  display: flex; justify-content: space-between; gap: 8px; }
+/* Thẻ nổi thẳng trên sân như HUD game đối kháng, không khung nền: chữ và khối đều có viền mực đậm
+   để đọc được trên mọi màu sân. Lưới: ảnh Pokémon | thân thẻ, bên dưới là ảnh huấn luyện viên | hàng đội.
+   Thân thẻ cao hơn ảnh nên trải qua hàng giữa, nhờ vậy ảnh huấn luyện viên nằm sát dưới ảnh Pokémon.
+   Bên đối thủ lật gương để ảnh luôn nằm ở góc ngoài màn hình. */
+.bh-card { --side-color: #8ef07a; --ink: #10131c;
+  --outline: -2px -2px 0 var(--ink), 0 -2px 0 var(--ink), 2px -2px 0 var(--ink), 2px 0 0 var(--ink),
+    2px 2px 0 var(--ink), 0 2px 0 var(--ink), -2px 2px 0 var(--ink), -2px 0 0 var(--ink);
+  --outline-thin: -1px -1px 0 var(--ink), 1px -1px 0 var(--ink), 1px 1px 0 var(--ink), -1px 1px 0 var(--ink),
+    0 -1px 0 var(--ink), 1px 0 0 var(--ink), 0 1px 0 var(--ink), -1px 0 0 var(--ink);
+  position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "portrait body" "face body" "face team";
+  column-gap: 10px; row-gap: 6px; align-items: start; width: min(32vw, 400px); }
+.bh-card.enemy { --side-color: #fff; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "body portrait" "body face" "team face"; text-align: right; }
 
-/* card layout: portrait + body */
-.bh-card { display: flex; gap: 8px; align-items: center; position: relative; overflow: hidden; }
-.bh-card.enemy { flex-direction: row-reverse; }
-.bh-card::before { content: ''; position: absolute; inset: 0; pointer-events: none;
-  background: radial-gradient(80% 120% at 0% 0%, rgba(74,163,255,0.18), transparent 60%); }
-.bh-card.enemy::before { background: radial-gradient(80% 120% at 100% 0%, rgba(255,90,90,0.18), transparent 60%); }
-.bh-portrait { width: 56px; height: 56px; image-rendering: pixelated; flex: none; margin: -6px -4px;
-  filter: drop-shadow(0 2px 3px rgba(0,0,0,0.5)); }
-.bh-card.enemy .bh-portrait { transform: scaleX(-1); }
-.bh-body { flex: 1; min-width: 0; position: relative; }
-.bh-lv { color: var(--muted); font-size: 12px; }
+/* ảnh Pokémon vuông trên nền màu hệ chính; ảnh huấn luyện viên nằm thẳng bên dưới */
+.bh-portrait { grid-area: portrait; width: 72px; height: 72px; border-radius: 10px; overflow: hidden; display: grid; place-items: center;
+  background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--type-color) 70%, #fff), var(--type-color) 55%, color-mix(in srgb, var(--type-color) 55%, #000));
+  border: 3px solid var(--ink); box-shadow: inset 0 0 0 2px rgba(255,255,255,0.35), 0 4px 0 rgba(0,0,0,0.35); }
+.bh-portrait img { width: 72px; height: 72px; object-fit: contain; filter: drop-shadow(0 2px 1px rgba(0,0,0,0.5)); }
+/* sprite Gen 5 quay mặt sang trái: lật ảnh bên người chơi để hai bên cùng nhìn vào giữa màn hình */
+.bh-card:not(.enemy) .bh-portrait img { transform: scaleX(-1); }
+.bh-trainer-face { grid-area: face; justify-self: center; align-self: start; width: 46px; height: 46px; image-rendering: pixelated; border-radius: 8px;
+  background: linear-gradient(180deg, #d4efff, #7cc4f0); border: 3px solid var(--ink); box-shadow: 0 3px 0 rgba(0,0,0,0.35); }
 
-/* HP bar with a delayed damage trail */
-.bar.hp { position: relative; }
-.bar.hp > .hptrail, .bar.hp > .hpfill { position: absolute; left: 0; top: 0; bottom: 0; }
-.bar.hp > .hptrail { background: #ffdf6b; transition: width 0.5s ease-out 0.35s; border-radius: 5px; }
-.bar.hp > .hpfill { transition: width 0.12s, background-color 0.3s; }
+.bh-body { grid-area: body; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.bh-name { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; }
+.bh-card.enemy .bh-name { flex-direction: row-reverse; }
+/* chừa đệm quanh chữ để overflow:hidden (cắt tên dài) không cắt mất viền và bóng đổ */
+.bh-name b { min-width: 0; overflow: hidden; text-overflow: ellipsis; padding: 2px 3px 5px; margin: -2px -3px -5px;
+  font: 900 30px/1 "Arial Black", "Segoe UI Black", system-ui, sans-serif; letter-spacing: 0.02em; text-transform: uppercase;
+  text-shadow: var(--outline), 0 5px 0 rgba(0,0,0,0.35); }
+.bh-lv { flex: none; color: #ffd84a; font-size: 14px; font-weight: 900; text-shadow: var(--outline-thin); }
 
-/* status chips */
-.bh-chips { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 3px; min-height: 0; }
+/* hệ và chip trạng thái chung một hàng, dạng viên thuốc viền mực */
+.bh-chips { display: flex; flex-wrap: wrap; gap: 4px; min-height: 0; }
 .bh-card.enemy .bh-chips { justify-content: flex-end; }
+.bh-status { display: contents; }
+.bh-card .type, .bh-card .chip { margin: 0; padding: 1px 9px; border: 2px solid var(--ink); border-radius: 999px;
+  font-size: 11px; font-weight: 900; line-height: 14px; letter-spacing: 0.03em; text-transform: uppercase; text-shadow: var(--outline-thin); }
+.bh-card .chip { background: #4a5068; color: #fff; }
+/* tăng chỉ số màu cam, giảm màu xanh như ảnh mẫu */
+.bh-card .chip.up { background: #ff7a3d; color: #fff; }
+.bh-card .chip.down { background: #3d7bff; color: #fff; }
 .chip { font-size: 9.5px; font-weight: 700; padding: 1px 5px; border-radius: 999px; background: rgba(255,255,255,0.12); letter-spacing: 0.02em; }
 .chip.up { background: rgba(76,217,100,0.25); color: #9ff0ad; }
 .chip.down { background: rgba(255,59,48,0.25); color: #ffaba5; }
 .chip.warn { background: #ffe066; color: #5a4300; animation: blink 0.4s steps(2) infinite; }
 .chip.brawler { background: rgba(192,48,40,0.35); color: #ffc9c4; }
+/* trạng thái: cùng màu với nhãn PSN/BRN/FRZ trên sân */
+.chip.status-poison { background: #a040c0; color: #fff; }
+.chip.status-burn { background: #e0562a; color: #fff; }
+.chip.status-freeze { background: #3aa8e0; color: #fff; }
+/* ký hiệu giới tính cạnh tên */
+.gender { font-weight: 700; margin-left: 3px; }
+.gender.male { color: #4aa3ff; }
+.gender.female { color: #ff6fa8; }
+.bh-name .gender { flex: none; margin: 0; font-size: 24px; font-weight: 900; text-shadow: var(--outline-thin); }
+.shiny-mark { margin-left: 3px; color: #ffd84a; filter: drop-shadow(0 0 3px rgba(255, 216, 74, 0.9)); }
+/* SVG không nhận text-shadow nên quầng sáng dùng filter drop-shadow */
+.star4 { display: inline-block; vertical-align: -0.125em; }
+.bh-name .shiny-mark { flex: none; margin: 0; font-size: 22px; filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 4px rgba(255, 216, 74, 0.9)); }
 @keyframes blink { 50% { opacity: 0.55; } }
+.bh-card .chip.warn { color: #5a4300; text-shadow: none; }
+.bh-card .chip.brawler { background: #c03028; color: #fff; }
 
-/* hit shake and low-HP pulse */
+/* thanh máu dày viền mực, số máu nằm trong thanh; các thanh phụ (mệt, nộ, kinh nghiệm) mảnh bên dưới */
+.bh-card .bar { margin: 0; border-radius: 4px; background: rgba(0,0,0,0.55); border: 1.5px solid var(--ink); }
+.bh-card .bar.hp { height: 26px; border-radius: 7px; background: #2a2f3d; border: 3px solid var(--ink); box-shadow: 0 4px 0 rgba(0,0,0,0.35); }
+.bh-card .hpfill { background-image: linear-gradient(180deg, rgba(255,255,255,0.35), rgba(255,255,255,0) 60%) !important; background-blend-mode: overlay; }
+.bh-card .bar.cd, .bh-card .bar.meter, .bh-card .bar.xp { height: 7px; }
+.cdbar { background: #9ec5ff !important; }
+.cdbar.ready { background: #fff !important; }
+
+/* hàng Poké Ball của đội và tên người cầm quân, ngang hàng ảnh huấn luyện viên */
+.bh-team { grid-area: team; align-self: center; display: flex; align-items: center; gap: 10px; min-width: 0; }
+.bh-card.enemy .bh-team { flex-direction: row-reverse; }
+.bh-balls { display: flex; gap: 4px; }
+.bh-card.enemy .bh-balls { flex-direction: row-reverse; }
+.team-ball { position: relative; flex: none; width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--ink, #1a1a1a);
+  background: linear-gradient(180deg, #ff4d4d 0 44%, #1a1a1a 44% 56%, #fff 56%); box-shadow: 0 2px 0 rgba(0,0,0,0.35); }
+.team-ball::after { content: ''; position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -3px 0 0 -3px;
+  border-radius: 50%; background: #fff; border: 1px solid #1a1a1a; }
+.team-ball.active { box-shadow: 0 0 0 2px #ffd84a, 0 0 8px rgba(255,216,74,0.8); }
+.team-ball.fainted { filter: grayscale(1) brightness(0.45); }
+.bh-owner { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 2px 4px 4px; margin: -2px -4px -4px;
+  font: italic 900 20px/1 "Arial Black", "Segoe UI Black", system-ui, sans-serif; letter-spacing: 0.04em; text-transform: uppercase;
+  color: var(--side-color); text-shadow: var(--outline), 0 4px 0 rgba(0,0,0,0.35); }
+
+/* HP bar with a delayed damage trail (trắng như ảnh mẫu); bên đối thủ thanh máu cạn dần về phía phải (đối xứng với người chơi) */
+.bar.hp { position: relative; }
+.bar.hp > .hptrail, .bar.hp > .hpfill { position: absolute; left: 0; top: 0; bottom: 0; }
+.bh-card.enemy .bar.hp > .hptrail, .bh-card.enemy .bar.hp > .hpfill { left: auto; right: 0; }
+.bar.hp > .hptrail { background: #fff; transition: width 0.5s ease-out 0.35s; border-radius: 4px; }
+.bar.hp > .hpfill { transition: width 0.12s, background-color 0.3s; border-radius: 4px; }
+.hptext { position: absolute; inset: 0; z-index: 1; display: flex; align-items: center; padding: 0 8px; font-size: 15px; font-weight: 900; line-height: 1;
+  color: #fff; font-variant-numeric: tabular-nums; text-shadow: var(--outline-thin); }
+.bh-card.enemy .hptext { justify-content: flex-end; }
+
+/* hit shake; máu thấp thì viền thanh máu nhấp nháy đỏ */
 .bh-card.hit { animation: card-hit 0.32s ease-out; }
 @keyframes card-hit {
-  0% { transform: translateX(0); box-shadow: 0 0 0 2px rgba(255,255,255,0.8), 0 6px 18px rgba(0,0,0,0.35); }
   20% { transform: translateX(-5px); } 40% { transform: translateX(5px); } 60% { transform: translateX(-3px); } 80% { transform: translateX(2px); }
-  100% { transform: translateX(0); }
 }
-.bh-card.low { animation: low-pulse 0.9s ease-in-out infinite; }
-.bh-card.low.hit { animation: card-hit 0.32s ease-out, low-pulse 0.9s ease-in-out infinite; }
-@keyframes low-pulse { 50% { border-color: rgba(255,59,48,0.9); } }
+.bh-card.low .bar.hp { animation: low-pulse 0.9s ease-in-out infinite; }
+@keyframes low-pulse { 50% { border-color: #ff3b30; } }
 #battle-hud.danger::before { content: ''; position: fixed; inset: 0; pointer-events: none;
   box-shadow: inset 0 0 120px rgba(255,30,30,0.45); animation: danger 0.9s ease-in-out infinite; will-change: opacity; }
 @keyframes danger { 50% { opacity: 0.45; } }
 
 /* effectiveness badge on move buttons */
-.mv-eff { position: absolute; right: 6px; bottom: 6px; font-size: 11px; font-weight: 800; padding: 1px 6px; border-radius: 999px; text-shadow: none; }
+.mv-eff { flex: none; font-size: 9px; font-weight: 800; line-height: 14px; padding: 0 5px; border-radius: 999px; text-shadow: none; }
 .mv-eff.good { background: #ffd84a; color: #4a3500; box-shadow: 0 0 8px rgba(255,216,74,0.7); }
 .mv-eff.bad { background: rgba(0,0,0,0.45); color: #ccc; }
 .mv-eff.none { background: #3a3a3a; color: #ff8a80; }
 
 .bh-controls { position: absolute; right: max(10px, env(safe-area-inset-right)); bottom: max(10px, env(safe-area-inset-bottom));
-  display: flex; gap: 8px; align-items: flex-end; pointer-events: auto; }
-.bh-moves { display: grid; grid-template-columns: repeat(2, minmax(120px, 160px)); gap: 6px; }
+  display: flex; gap: 6px; align-items: flex-end; pointer-events: auto; }
+/* Nút chiêu dạng thẻ hai dòng: tên + hiệu quả hệ + phím; loại chiêu + sức mạnh/hệ + PP */
+.bh-moves { display: grid; grid-template-columns: repeat(2, 150px); gap: 5px; }
 .move-btn { position: relative; overflow: hidden; font: inherit; color: #fff; text-align: left; cursor: pointer;
   background: radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--c) 85%, #fff) 0%, var(--c) 35%, color-mix(in srgb, var(--c) 45%, #000) 100%);
-  border: 2px solid color-mix(in srgb, var(--c) 50%, #fff); border-radius: 14px; padding: 10px 12px; display: flex; flex-direction: column;
-  min-height: 62px; touch-action: none; text-shadow: 0 1px 2px rgba(0,0,0,0.6);
-  box-shadow: 0 4px 0 color-mix(in srgb, var(--c) 40%, #000), 0 8px 16px rgba(0,0,0,0.35); transition: transform 0.06s, box-shadow 0.06s; }
+  border: 1.5px solid color-mix(in srgb, var(--c) 50%, #fff); border-radius: 10px; padding: 6px 8px 7px; display: flex; flex-direction: column; gap: 3px;
+  touch-action: none; text-shadow: 0 1px 2px rgba(0,0,0,0.6);
+  box-shadow: 0 3px 0 color-mix(in srgb, var(--c) 40%, #000), 0 4px 10px rgba(0,0,0,0.3); transition: transform 0.06s, box-shadow 0.06s; }
 .move-btn::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(255,255,255,0.22), rgba(255,255,255,0) 45%); pointer-events: none; }
-.move-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 color-mix(in srgb, var(--c) 40%, #000), 0 4px 8px rgba(0,0,0,0.35); }
+.move-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 color-mix(in srgb, var(--c) 40%, #000), 0 2px 6px rgba(0,0,0,0.3); }
 .move-btn:not(.cooling)::after { animation: mv-ready 1.6s ease-in-out infinite; }
 @keyframes mv-ready { 50% { opacity: 0.35; } }
-.mv-kind { position: relative; align-self: flex-start; margin-top: 3px; font-size: 10px; font-weight: 700; letter-spacing: 0.02em;
-  padding: 1px 6px; border-radius: 999px; background: rgba(0,0,0,0.3); }
+.mv-line { position: relative; display: flex; align-items: center; gap: 4px; min-width: 0; }
+.mv-kind { flex: none; font-size: 10px; font-weight: 700; line-height: 14px; padding: 0 4px; border-radius: 999px; background: rgba(0,0,0,0.3); }
 .mv-kind.contact { background: rgba(255,255,255,0.9); color: #b0261f; text-shadow: none; }
-.move-btn b { font-size: 14px; position: relative; }
-.move-btn small { font-size: 11px; opacity: 0.9; position: relative; }
-.move-btn kbd { position: absolute; top: 6px; right: 6px; }
+.move-btn b { flex: 1; min-width: 0; font-size: 13px; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.move-btn small { flex: 1; min-width: 0; font-size: 10px; opacity: 0.9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.move-btn kbd { flex: none; margin: 0; font-size: 9px; padding: 0 4px; }
 .move-btn.cooling { filter: saturate(0.35) brightness(0.85); }
 .cdfill { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: rgba(0,0,0,0.55); pointer-events: none; }
-.bh-actions { display: flex; flex-direction: column; gap: 6px; }
-.bh-actions .btn { position: relative; overflow: hidden; min-width: 96px; padding: 10px 12px; touch-action: none; }
+.bh-actions { display: flex; flex-direction: column; gap: 5px; }
+.bh-actions .btn { position: relative; overflow: hidden; padding: 6px 10px; font-size: 12px; border-radius: 10px; touch-action: none; }
+/* màn cảm ứng không có bàn phím: bỏ gợi ý phím cho gọn */
+@media (pointer: coarse) { #battle-hud kbd { display: none; } }
+@media (max-width: 640px), (max-height: 450px) {
+  .bh-moves { grid-template-columns: repeat(2, 128px); }
+  .move-btn b { font-size: 12px; }
+  .mv-type { display: none; }
+}
 
 @media (max-width: 640px) {
-  .bh-moves { grid-template-columns: repeat(2, minmax(96px, 1fr)); }
-  .move-btn { min-height: 52px; padding: 8px 10px; }
-  .move-btn b { font-size: 13px; }
-  .bh-actions .btn { min-width: 72px; padding: 8px; font-size: 13px; }
   .bh-actions kbd, .move-btn kbd { display: none; }
-  .bh-card { padding: 6px 8px; }
-  .bh-portrait { width: 40px; height: 40px; }
   .slot { width: 50px; }
-  .slot img { width: 48px; height: 48px; margin: -6px 0 -8px; }
+  .slot img { width: 36px; height: 36px; }
   .slot kbd { display: none; }
   .party-bar { gap: 4px; padding: 4px; left: auto; right: max(8px, env(safe-area-inset-right)); transform: none; }
   .moves { grid-template-columns: 1fr; }
@@ -288,7 +352,7 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
   font: inherit; color: var(--text); }
 .pc-slot.filled { background: #2a3146; border: 2px solid #4a5574; cursor: pointer; }
 .pc-slot.filled:hover { border-color: var(--danger); }
-.pc-slot.filled img { width: 80%; height: 80%; image-rendering: pixelated; margin-bottom: -6px; }
+.pc-slot.filled img { width: 80%; height: 80%; margin-bottom: -6px; }
 .pc-slot.filled small { font-weight: 700; font-size: 11px; }
 .pc-slot.empty { border: 2px dashed #3a4258; color: #4a5574; font-size: 22px; }
 .pc-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
@@ -300,7 +364,7 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
   display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer; text-align: center; transition: transform 0.1s, border-color 0.1s; }
 .pc-card:hover { transform: translateY(-2px); border-color: #556; }
 .pc-card.in { border-color: var(--accent); background: linear-gradient(180deg, rgba(255,203,5,0.14), #262c3c 60%); }
-.pc-card img { width: 76px; height: 76px; image-rendering: pixelated; margin: -4px 0 -8px; }
+.pc-card img { width: 76px; height: 76px; margin: -4px 0 -8px; }
 .pc-card b { font-size: 13px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pc-card small { color: var(--muted); font-size: 11px; }
 .pc-card .bar { display: block; width: 100%; height: 4px; margin: 2px 0; }
@@ -319,15 +383,28 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
 .shop-buy { display: flex; flex-direction: column; gap: 4px; }
 
 .dex-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; }
-.dex-card { position: relative; background: #262c3c; border-radius: 12px; padding: 6px; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.dex-card { position: relative; background: #262c3c; border-radius: 12px; padding: 6px; display: flex; flex-direction: column; align-items: center; text-align: center; isolation: isolate; }
+/* nền Poké Ball mờ sau hình như thẻ Pokédex trong game; z-index -1 trong thẻ (isolation) để nằm dưới ảnh */
+.dex-card::before { content: ''; position: absolute; top: 9px; left: 50%; width: 72px; height: 72px; margin-left: -36px; z-index: -1; opacity: 0.1; pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' fill='none' stroke='%23fff' stroke-width='6'%3E%3Ccircle cx='50' cy='50' r='46'/%3E%3Cpath d='M4 50H35M65 50H96'/%3E%3Ccircle cx='50' cy='50' r='15'/%3E%3C/svg%3E") center / contain no-repeat; }
 .dex-card small { color: var(--muted); font-size: 10px; align-self: flex-start; }
-.dex-card img { width: 64px; height: 64px; image-rendering: pixelated; margin: -6px 0 -6px; }
-.dex-card b { font-size: 12px; }
+.dex-card img { width: 64px; height: 64px; margin: -6px 0 -6px; }
+/* Tên dài (dạng vùng miền) giữ 1 dòng, cắt bằng "…" để các thẻ cao đều nhau */
+.dex-card b { font-size: 12px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* góc phải thẻ: đá Mega (có con đang cầm đúng đá của loài này) rồi sao shiny */
+/* cùng dòng với số thứ tự: top bằng padding thẻ, cao bằng dòng chữ số 10px, icon căn giữa dòng đó */
+.dex-corner { position: absolute; top: 6px; right: 5px; height: 14px; display: flex; align-items: center; gap: 1px; }
+.dex-corner > * { display: flex; }
+.dex-corner .item-icon.inline { width: 26px; height: 26px; margin: -4px -2px; }
+.dex-shiny { font-size: 14px; line-height: 1; color: #ffd84a; filter: drop-shadow(0 0 3px rgba(255,216,74,0.9)); }
+/* hệ: ký hiệu hệ trong vòng tròn màu hệ, như Pokédex trong game */
+.dex-types { display: flex; gap: 3px; margin-top: 3px; }
+.dex-types .type-dot { width: 18px; height: 18px; }
+.dex-types .type-ico { width: 12px; height: 12px; }
 .dex-card.seen img { filter: saturate(0.3) opacity(0.75); }
 .dex-card.unknown img { filter: brightness(0) opacity(0.2); }
 .dex-card.unknown b { color: var(--muted); }
 .dex-card.caught { background: linear-gradient(180deg, rgba(255,203,5,0.12), #262c3c 70%); }
-.dex-ball { position: absolute; top: 4px; right: 6px; color: #e2524a; font-size: 12px; }
 
 @media (max-width: 640px) {
   .pc-party { grid-template-columns: repeat(3, 1fr); }
@@ -361,24 +438,190 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
 /* ---------- Pokémon summary ---------- */
 .card-link { cursor: pointer; border-radius: 12px; border: 2px solid transparent; }
 .card-link:hover { border-color: #556; }
+.card-disabled { opacity: 0.45; border: 2px solid transparent; }
 .mon-sub.held { color: #7cd1ff; }
-.sum-top { display: flex; gap: 14px; align-items: center; background: #262c3c; border-radius: 14px; padding: 10px 14px; }
-.sum-top img { width: 120px; height: 120px; image-rendering: pixelated; flex-shrink: 0; }
-.sum-stats { display: grid; grid-template-columns: auto auto 1fr; gap: 6px 12px; align-items: center; background: #262c3c; border-radius: 12px; padding: 10px 14px; font-size: 14px; }
-.sum-stats > span:nth-child(3n+1) { color: var(--muted); }
-.sum-stats b { text-align: right; }
-.sum-stats .bar { margin: 0; }
-.sum-item { display: flex; align-items: center; gap: 12px; background: #262c3c; border-radius: 14px; padding: 10px 14px; }
-@media (max-width: 480px) {
-  .sum-top img { width: 88px; height: 88px; }
+/* ---------- trang chi tiết Pokémon ----------
+   Lưới 3 cột: card | chiêu | chỉ số hoặc chi tiết chiêu; hàng hai là dòng tiến hoá | tương khắc hệ; cuối là bảng chiêu theo cấp.
+   Màn hẹp dồn thành 2 rồi 1 cột. */
+.modal.detail { width: min(100%, 1080px); }
+.pd { display: grid; grid-template-columns: 290px minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "card moves side" "evo evo rel" "learn learn learn";
+  gap: 14px; align-items: start; }
+.pd h3 { margin: 0 0 10px; }
+.pd-panel { background: linear-gradient(180deg, rgba(48,58,96,0.55), rgba(26,31,52,0.7)); border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 18px; padding: 14px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.05); }
+.pd-moves { grid-area: moves; }
+.pd-side { grid-area: side; }
+.pd-rel { grid-area: rel; }
+.pd-evo { grid-area: evo; }
+.pd-learn { grid-area: learn; }
+
+/* card: nền theo hai màu hệ, hoa văn lục giác mờ dần xuống dưới, quầng sáng góc trên và một vệt sáng chéo */
+.pd-card { --c1: #888; --c2: var(--c1); grid-area: card; position: relative; isolation: isolate; overflow: hidden;
+  display: flex; flex-direction: column; align-items: center; gap: 8px; min-height: 460px; padding: 20px 16px 14px; border-radius: 24px;
+  color: #fff; text-align: center; text-shadow: 0 2px 0 rgba(0,0,0,0.3);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--c1) 70%, #fff) 0%, var(--c1) 36%, color-mix(in srgb, var(--c2) 55%, #160f2e) 100%);
+  border: 2px solid color-mix(in srgb, var(--c1) 55%, #fff);
+  box-shadow: 0 0 0 1px rgba(0,0,0,0.35), 0 0 30px color-mix(in srgb, var(--c1) 45%, transparent), inset 0 1px 0 rgba(255,255,255,0.4); }
+.pd-card::before { content: ''; position: absolute; inset: 0; z-index: -1; opacity: 0.9;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='27.71' height='48'%3E%3Cpath d='M13.86 0L27.71 8V24L13.86 32L0 24V8ZM13.86 32V48' fill='none' stroke='%23fff' stroke-opacity='.18'/%3E%3C/svg%3E") 0 0 / 27.71px 48px;
+  -webkit-mask-image: linear-gradient(180deg, #000 10%, transparent 80%); mask-image: linear-gradient(180deg, #000 10%, transparent 80%); }
+.pd-card::after { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(60% 40% at 88% 6%, rgba(255,255,255,0.4), transparent 70%),
+    linear-gradient(115deg, transparent 42%, rgba(255,255,255,0.14) 50%, transparent 58%); }
+/* shiny: ngôi sao 4 cánh nhỏ ở góc card thay cho ngôi sao cạnh tên */
+.pd-shiny { position: absolute; top: 12px; right: 14px; font-size: 20px; line-height: 1; color: #ffd84a;
+  filter: drop-shadow(0 0 4px rgba(255,216,74,0.9)) drop-shadow(0 1px 0 rgba(0,0,0,0.35)); }
+.pd-name .shiny-mark { display: none; }
+/* đá Mega ở góc trái card: Pokémon cầm đúng đá của nó, tiến hoá Mega được trong trận */
+.pd-mega { position: absolute; top: 4px; left: 6px; line-height: 0; filter: drop-shadow(0 0 4px rgba(255,255,255,0.75)); }
+.pd-mega .item-icon.inline { width: 44px; height: 44px; margin: 0; }
+.pd-name { margin: 0; font: 900 28px/1.1 "Arial Black", "Segoe UI Black", system-ui, sans-serif; letter-spacing: 0.01em;
+  text-shadow: 0 3px 0 rgba(0,0,0,0.3), 0 0 18px rgba(0,0,0,0.25); }
+.pd-name .gender { font-size: 22px; margin-left: 6px; text-shadow: 0 2px 0 rgba(0,0,0,0.35); }
+.pd-name .gender.male { color: #d6ecff; }
+.pd-name .gender.female { color: #ffd6e8; }
+.pd-types { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; }
+.pd-card .type { margin: 0; padding: 2px 10px; font-size: 11px; font-weight: 900; border: 2px solid rgba(255,255,255,0.75); box-shadow: 0 2px 0 rgba(0,0,0,0.25); }
+.pd-art { position: relative; flex: 1; width: 100%; display: flex; align-items: center; justify-content: center; min-height: 190px; }
+/* bóng elip dưới chân cho ảnh có chỗ đứng */
+.pd-art::after { content: ''; position: absolute; left: 50%; bottom: 14px; width: 120px; height: 18px; margin-left: -60px; z-index: -1;
+  border-radius: 50%; background: radial-gradient(closest-side, rgba(0,0,0,0.35), transparent); }
+.pd-art img { width: 176px; height: 176px; filter: drop-shadow(0 6px 4px rgba(0,0,0,0.3)); }
+/* GIF động là sprite pixel nhỏ (30–128 px): phóng vừa khung, giữ nguyên điểm ảnh sắc nét */
+.pd-art img.animated { object-fit: contain; image-rendering: pixelated; }
+.pd-nav { position: absolute; left: 0; top: 50%; width: 32px; height: 32px; margin-top: -16px; border-radius: 50%; border: 1.5px solid rgba(255,255,255,0.6);
+  background: rgba(0,0,0,0.25); display: grid; place-items: center; padding: 0; cursor: pointer; }
+/* mũi tên vẽ bằng hai cạnh viền xoay 45°, vì ký tự ‹ › nằm lệch tâm tuỳ phông. Hai cạnh chỉ chiếm nửa hình vuông đã xoay
+   nên khung của mũi tên lệch 2.8px về phía mũi nhọn: dịch ngược lại đúng chừng đó để nằm giữa vòng tròn */
+.pd-nav::before { content: ''; width: 8px; height: 8px; border: solid #fff; border-width: 0 0 2.5px 2.5px; transform: translateX(2.8px) rotate(45deg); }
+.pd-nav.next::before { transform: translateX(-2.8px) rotate(-135deg); }
+.pd-nav.next { left: auto; right: 0; }
+.pd-nav:hover { background: rgba(0,0,0,0.45); }
+.pd-tag { margin: 0; font-size: 13px; font-weight: 800; letter-spacing: 0.02em; }
+.pd-bars { width: 100%; display: flex; flex-direction: column; gap: 3px; text-align: left; font-size: 11px; }
+.pd-bars .bar { margin: 2px 0 0; background: rgba(0,0,0,0.35); }
+.pd-foot { width: 100%; display: flex; justify-content: space-between; margin-top: 4px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.25);
+  font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; }
+.pd-foot b { font-size: 14px; margin-left: 4px; }
+
+/* danh sách chiêu: chấm tròn màu hệ, tên + loại chiêu, thời gian hồi bên phải */
+.pd-move-list { display: flex; flex-direction: column; gap: 7px; margin-bottom: 10px; }
+.pd-move { --c: #888; display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border-radius: 12px; cursor: pointer;
+  border: 1px solid rgba(255,255,255,0.07); background: linear-gradient(90deg, color-mix(in srgb, var(--c) 24%, transparent), rgba(255,255,255,0.03) 70%);
+  color: var(--text); font: inherit; text-align: left; transition: border-color 0.12s, box-shadow 0.12s; }
+.pd-move:hover { border-color: color-mix(in srgb, var(--c) 60%, transparent); }
+.pd-move.on { border-color: var(--c); box-shadow: 0 0 0 1px var(--c), 0 0 16px color-mix(in srgb, var(--c) 45%, transparent); }
+.pd-move i { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--c);
+  box-shadow: inset 0 -2px 0 rgba(0,0,0,0.25), 0 0 0 2px rgba(255,255,255,0.15); }
+.pd-move i .type-ico { width: 18px; height: 18px; }
+.pd-move span { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.pd-move b { font-size: 14px; }
+.pd-move small { color: var(--muted); font-size: 11px; }
+.pd-move em { flex: none; font-style: normal; font-size: 12px; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: rgba(0,0,0,0.3); }
+.pd-wide { width: 100%; }
+.pd-item { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: rgba(0,0,0,0.18); border-radius: 12px; padding: 8px 10px; }
+.pd-item .shop-info p { margin: 0; }
+
+/* chỉ số: lục giác + bảng 6 chỉ số của con này (tên, thanh, chỉ số, IV) */
+.pd-hex { display: block; width: 100%; max-width: 210px; margin: -6px auto 6px; overflow: visible; }
+.pd-hex .ring { fill: none; stroke: rgba(255,255,255,0.14); }
+.pd-hex line { stroke: rgba(255,255,255,0.12); }
+.pd-hex .shape { fill: color-mix(in srgb, var(--c) 30%, transparent); stroke: var(--c); stroke-width: 1.5; stroke-linejoin: round; }
+.pd-hex text { fill: #fff; font-size: 11px; font-weight: 800; }
+.pd-hex .k { font-size: 9px; font-weight: 800; letter-spacing: 0.04em; }
+.pd-stats { display: grid; grid-template-columns: auto 1fr auto auto; gap: 6px 10px; align-items: center; font-size: 13px; }
+.pd-stats > span:nth-child(4n+1) { color: var(--muted); }
+.pd-stats .bar { margin: 0; }
+.pd-stats b { text-align: right; }
+.pd-stats small { color: var(--muted); font-size: 11px; }
+.pd-stats .pd-total { padding-top: 6px; border-top: 1px solid rgba(255,255,255,0.1); font-weight: 800; color: var(--text) !important; }
+.pd-stats .nature-up { color: #ff7a6b; }
+.pd-stats .nature-down { color: #6ba8ff; }
+.pd-note { margin: 10px 0 0; font-size: 12px; color: var(--muted); }
+
+/* chi tiết một chiêu: khung màu hệ có biểu tượng loại chiêu, 4 ô số liệu, mô tả */
+.pd-move-info { --c: #888; border-color: color-mix(in srgb, var(--c) 55%, transparent); box-shadow: 0 0 22px color-mix(in srgb, var(--c) 25%, transparent); }
+.pd-move-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.pd-move-head h3 { margin: 0; flex: 1; color: #fff; font-size: 17px; text-transform: none; letter-spacing: 0; }
+/* loại chiêu như bản gốc: Vật lý cam đỏ, Đặc biệt xanh, Status xám */
+.pd-move-head .cat-ico { width: 48px; height: 21px; }
+.pd-close { width: 28px; height: 28px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.2); background: rgba(0,0,0,0.25); color: #fff; cursor: pointer; }
+.pd-move-art { position: relative; height: 110px; border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='27.71' height='48'%3E%3Cpath d='M13.86 0L27.71 8V24L13.86 32L0 24V8ZM13.86 32V48' fill='none' stroke='%23fff' stroke-opacity='.14'/%3E%3C/svg%3E") 0 0 / 27.71px 48px,
+    radial-gradient(80% 90% at 50% 40%, color-mix(in srgb, var(--c) 80%, #fff), color-mix(in srgb, var(--c) 55%, #120c26)); }
+.pd-move-art span { font-size: 40px; line-height: 1; filter: drop-shadow(0 3px 2px rgba(0,0,0,0.35)); }
+.pd-move-art small { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; text-shadow: 0 1px 2px rgba(0,0,0,0.5); }
+.pd-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 10px 0; }
+.pd-tiles div { display: flex; flex-direction: column; align-items: center; padding: 6px 4px; border-radius: 10px; background: rgba(0,0,0,0.25); }
+.pd-tiles small { color: var(--muted); font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; }
+.pd-tiles b { font-size: 16px; }
+.pd-move-desc { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.45; color: #d6dcec; }
+
+/* tương khắc hệ: yếu (đỏ) / kháng (xanh lá) / miễn nhiễm (xanh dương) / đánh mạnh vào (cam) */
+.pd-rel-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.pd-rel-col h4 { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: #c9d1e6; }
+.pd-rel-col h4 i { width: 10px; height: 10px; border-radius: 50%; }
+.pd-rel-col.weak h4 i { background: #ff5a6e; box-shadow: 0 0 8px #ff5a6e; }
+.pd-rel-col.resist h4 i { background: #4fdc8c; box-shadow: 0 0 8px #4fdc8c; }
+.pd-rel-col.immune h4 i { background: #6fa8ff; box-shadow: 0 0 8px #6fa8ff; }
+.pd-rel-col.strong h4 i { background: #ffb547; box-shadow: 0 0 8px #ffb547; }
+.pd-rel-list { display: flex; flex-wrap: wrap; gap: 5px; }
+.pd-rel-chip { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; }
+.pd-rel-chip .type { margin: 0; }
+
+/* Rare Candy trên card: mỗi viên lên một cấp, như cho ăn kẹo trong Pokémon GO */
+.pd-candy { width: 100%; display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 12px; background: rgba(0,0,0,0.25); text-align: left; font-size: 12px; }
+.pd-candy span { flex: 1; display: flex; flex-direction: column; }
+.pd-candy small { color: rgba(255,255,255,0.7); font-size: 10px; }
+
+/* dòng tiến hoá: dạng đang xem sáng viền, dạng chưa gặp là bóng đen; giữa hai dạng là cấp hoặc vật phẩm */
+.pd-evo-line { display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap; }
+.pd-evo-stage { display: flex; flex-direction: column; align-items: center; gap: 2px; width: 104px; padding: 8px 4px; border-radius: 14px; background: rgba(0,0,0,0.2); border: 1px solid transparent; }
+.pd-evo-stage.on { border-color: rgba(255,255,255,0.45); background: rgba(255,255,255,0.08); }
+.pd-evo-stage img { width: 72px; height: 72px; object-fit: contain; }
+.pd-evo-stage.unknown img { filter: brightness(0); opacity: 0.75; }
+.pd-evo-stage b { font-size: 13px; }
+.pd-evo-stage small, .pd-evo-step small { color: var(--muted); font-size: 10px; }
+.pd-evo-step { display: flex; flex-direction: column; align-items: center; min-width: 52px; text-align: center; }
+.pd-evo-step span { font-size: 22px; color: #ffcb05; }
+.pd-evo-step .item-icon.large { width: 40px; height: 40px; }
+
+/* bảng chiêu theo cấp: dùng lại kiểu .pd-move, chiêu chưa tới cấp thì mờ */
+.pd-learn h3 small { margin-left: 6px; color: var(--muted); font-size: 11px; text-transform: none; letter-spacing: 0; }
+.pd-learn-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 7px; }
+.pd-learn-row.locked { opacity: 0.5; }
+
+@media (max-width: 900px) {
+  .pd { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "card moves" "side side" "evo evo" "rel rel" "learn learn"; }
+  .pd-card { min-height: 0; }
+  .pd-art { min-height: 150px; }
+  .pd-art img { width: 136px; height: 136px; }
+}
+@media (max-width: 600px) {
+  .pd { grid-template-columns: minmax(0, 1fr); grid-template-areas: "card" "moves" "side" "evo" "rel" "learn"; }
+  .pd-rel-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
-/* short landscape phones: keep the battle cards compact */
-@media (max-height: 450px) {
-  .bh-portrait { width: 40px; height: 40px; }
-  .bh-card { padding: 5px 8px; }
-  .bh-label { display: none; }
-  .bh-card.enemy .bh-label { display: flex; }
+
+/* Màn hẹp hoặc điện thoại xoay ngang: thu gọn thẻ trận đấu để không che sân */
+@media (max-width: 640px), (max-height: 450px) {
+  /* chữ nhỏ thì viền 2px quá dày, dùng viền 1px */
+  .bh-card { --outline: var(--outline-thin); width: min(44vw, 300px); column-gap: 6px; row-gap: 4px; }
+  .bh-portrait { width: 44px; height: 44px; border-width: 2px; border-radius: 8px; }
+  .bh-portrait img { width: 44px; height: 44px; }
+  .bh-trainer-face { width: 30px; height: 30px; border-width: 2px; border-radius: 6px; }
+  .bh-body { gap: 3px; }
+  .bh-name b { font-size: 17px; }
+  .bh-lv { font-size: 10px; }
+  .bh-card .type, .bh-card .chip { font-size: 8.5px; line-height: 12px; padding: 0 5px; border-width: 1.5px; }
+  .bh-card .bar.hp { height: 17px; border-width: 2px; border-radius: 5px; }
+  .bh-card .bar.cd, .bh-card .bar.meter, .bh-card .bar.xp { height: 5px; border-width: 1px; }
+  .hptext { font-size: 11px; padding: 0 5px; }
+  .bh-team { gap: 6px; }
+  .bh-balls { gap: 3px; }
+  .team-ball { width: 12px; height: 12px; border-width: 1.5px; }
+  .team-ball::after { display: none; }
+  .bh-owner { font-size: 12px; }
 }
 
 /* ---------- building interiors ---------- */
@@ -408,9 +651,9 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
 /* ---------- battle: ball picker and PP ---------- */
 .ball-row { display: flex; gap: 4px; }
 .ball-row .ball-btn { flex: 1; white-space: nowrap; }
-.ball-row .bicon { font-size: 16px; text-shadow: 0 0 2px #fff; }
-.ball-row .ball-next { min-width: 0 !important; padding: 8px 10px !important; }
-.mv-pp { position: relative; font-size: 10px; font-weight: 700; opacity: 0.85; margin-top: 2px; }
+.ball-row .bicon { width: 24px; height: 24px; image-rendering: pixelated; vertical-align: middle; }
+.ball-row .ball-next { min-width: 0 !important; padding: 6px 8px !important; }
+.mv-pp { flex: none; font-size: 10px; font-weight: 700; opacity: 0.85; }
 .mv-pp.low { color: #ffb3a7; opacity: 1; }
 .move-btn.empty { filter: grayscale(1) brightness(0.6); }
 
@@ -537,6 +780,8 @@ img[src*="/sprites/pokemon/"] { image-rendering: pixelated; }
   border-radius: 16px; padding: 6px 14px 6px 8px; backdrop-filter: var(--glass); box-shadow: 0 6px 18px rgba(0,0,0,0.25); }
 .area-pill > span:last-child { display: flex; flex-direction: column; line-height: 1.15; }
 .area-ico { width: 34px; height: 34px; display: grid; place-items: center; font-size: 19px; border-radius: 12px; background: rgba(255,255,255,0.08); }
+.area-ico .ui-ico { width: 20px; height: 20px; }
+.area-ico .ribbon-ico { height: 28px; }
 .hud-status { display: flex; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
   backdrop-filter: var(--glass); box-shadow: 0 6px 18px rgba(0,0,0,0.25); overflow: hidden; }
 .hud-status span { padding: 8px 12px; font-size: 13px; font-weight: 700; white-space: nowrap; }
@@ -584,7 +829,10 @@ img[src*="/sprites/pokemon/"] { image-rendering: pixelated; }
 .bag-item small { color: var(--muted); font-size: 11px; line-height: 1.3; }
 .bag-item .icon { font-size: 24px; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 12px; background: rgba(255,255,255,0.06); flex: none; }
 .bag-item .qty { font-weight: 800; color: #ffe27a; }
-.bag-item.none { opacity: 0.5; }
+/* icon vật phẩm: ảnh 30×30, chỉ phóng theo bội số nguyên để giữ nét pixel */
+.item-icon { image-rendering: pixelated; vertical-align: middle; }
+.item-icon.inline { width: 30px; height: 30px; margin: -8px -4px; }
+.item-icon.large { width: 60px; height: 60px; }
 .badge-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
 .badge-card { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 3px; padding: 12px 8px; border-radius: 16px;
   background: var(--card); border: 1px dashed rgba(255,255,255,0.15); opacity: 0.65; }
@@ -592,6 +840,9 @@ img[src*="/sprites/pokemon/"] { image-rendering: pixelated; }
   background: radial-gradient(100% 80% at 50% 0%, color-mix(in srgb, var(--c) 30%, transparent), var(--card) 75%); }
 .badge-gem { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; font-weight: 900; font-size: 18px;
   background: rgba(255,255,255,0.08); color: var(--muted); }
+.badge-gem .badge-ico { width: 34px; height: 34px; }
+/* huy hiệu chưa có: xám và mờ như ô trống trong hộp huy hiệu */
+.badge-card:not(.got) .badge-gem > * { filter: grayscale(1) brightness(0.7); opacity: 0.55; }
 .badge-card.got .badge-gem { background: radial-gradient(circle at 35% 30%, #fff8, var(--c) 55%, color-mix(in srgb, var(--c) 60%, #000)); color: #fff;
   box-shadow: 0 0 16px color-mix(in srgb, var(--c) 60%, transparent); text-shadow: 0 1px 2px rgba(0,0,0,0.5); }
 .badge-card b { font-size: 13px; }
@@ -665,16 +916,23 @@ img[src*="/sprites/pokemon/"] { image-rendering: pixelated; }
 .region-tag { position: absolute; top: 6px; right: 8px; z-index: 1; font-size: 10px; font-weight: 800; padding: 1px 7px; border-radius: 999px; background: #3d7be0; color: #fff; }
 
 /* ---------- arena-fighter controls ---------- */
-.bh-fight { display: flex; flex-direction: column; gap: 6px; }
-.bh-fight .btn { position: relative; overflow: hidden; min-width: 112px; padding: 9px 12px; touch-action: none; text-align: left; }
+.bh-fight { display: flex; flex-direction: column; gap: 5px; }
+.bh-fight .btn { position: relative; overflow: hidden; padding: 6px 10px; font-size: 12px; border-radius: 10px; touch-action: none; text-align: left; }
 .bh-fight .btn > * { position: relative; }
 .ult-btn .ultfill { position: absolute !important; left: 0; top: 0; bottom: 0; width: 0; background: linear-gradient(90deg, rgba(255,203,5,0.25), rgba(255,203,5,0.55)); transition: width 0.2s; }
 .ult-btn.ready { background: linear-gradient(90deg, #ff5f6d, #ffc371, #7cf, #b28cff); background-size: 300% 100%; animation: ult-shine 1.6s linear infinite; color: #1a1a1a; text-shadow: none; box-shadow: 0 0 18px rgba(255,203,5,0.8); }
 @keyframes ult-shine { to { background-position: 300% 0; } }
-.bh-card .bar.meter { height: 5px; background: rgba(0,0,0,0.45); }
+/* Hợp nhất đang bật: nút sáng xanh nước; nút chiêu đã ra lệnh mà Pokémon chưa tung thì viền trắng nhấp nháy */
+/* nút Mega chỉ hiện khi bấm được: sáng nhiều màu như năng lượng tiến hoá Mega, kèm icon viên đá đang cầm */
+.mega-btn { background: linear-gradient(90deg, #ff7ae0, #8a7dff, #5ee0ff); color: #fff; box-shadow: 0 0 14px rgba(255,122,224,0.7); }
+.mega-btn .item-icon.inline { width: 22px; height: 22px; margin: -6px 2px -6px -4px; }
+.bond-btn.on { background: linear-gradient(180deg, #5ec8ff, #2a7fd4); color: #fff; box-shadow: 0 0 16px rgba(94,200,255,0.8); }
+.move-btn.queued { outline: 3px solid #fff; outline-offset: 2px; animation: queued-blink 0.5s steps(2) infinite; }
+@keyframes queued-blink { 50% { outline-color: rgba(255,255,255,0.35); } }
+.bh-card .bar.meter { background: rgba(0,0,0,0.45); }
 .bh-card .meterfill { height: 100%; width: 0; border-radius: 5px; background: linear-gradient(90deg, #ffcb05, #ff8a3d); transition: width 0.2s; }
 .bh-card .meterfill.full { background: linear-gradient(90deg, #ff5f6d, #ffc371, #7cf, #b28cff); background-size: 300% 100%; animation: ult-shine 1.6s linear infinite; box-shadow: 0 0 8px rgba(255,203,5,0.8); }
-@media (max-width: 640px) { .bh-fight .btn { min-width: 84px; padding: 7px 8px; font-size: 12px; } .bh-fight kbd { display: none; } }
+@media (max-width: 640px) { .bh-fight kbd { display: none; } }
 
 /* ---------- title screen (menu chính trên cảnh động) ---------- */
 /* Trên joystick (z 2-3) và HUD (z 5), dưới thông báo (z 20) và hộp thoại (z 30) */
@@ -701,7 +959,8 @@ img[src*="/sprites/pokemon/"] { image-rendering: pixelated; }
 .title-btn small { display: block; font-size: 13px; color: var(--muted); }
 .title-btn .pb { width: 34px; height: 34px; margin: 0; }
 .title-btn .pb::after { width: 10px; height: 10px; }
-.title-icon { width: 34px; text-align: center; font-size: 28px; flex: none; }
+.title-icon { width: 40px; text-align: center; flex: none; }
+.title-icon .item-icon.large { width: 40px; height: 40px; }
 .title-card { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 16px; width: min(100%, 380px);
   background: rgba(12,16,30,0.72); border: 1px solid rgba(255,255,255,0.1); backdrop-filter: blur(6px); }
 .title-face { width: 52px; height: 52px; image-rendering: pixelated; border-radius: 10px; background: rgba(255,255,255,0.08); flex: none; }
@@ -711,6 +970,7 @@ img[src*="/sprites/pokemon/"] { image-rendering: pixelated; }
 .title-team { display: flex; gap: 2px; margin-top: 4px; }
 .title-team img { width: 34px; height: 34px; image-rendering: pixelated; }
 .title-foot { font-size: 12px; color: rgba(220,228,255,0.6); letter-spacing: 0.04em; }
+.title-account { display: flex; align-items: center; gap: 10px; font-size: 13px; color: rgba(220,228,255,0.8); }
 @keyframes title-drop { from { transform: translateY(-24px); opacity: 0; } }
 @keyframes title-rise { from { transform: translateY(18px); opacity: 0; } }
 @media (max-height: 500px) {

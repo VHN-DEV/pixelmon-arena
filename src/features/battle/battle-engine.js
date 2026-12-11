@@ -25,12 +25,82 @@
     electric: { icon: '⚡', color: '#ffe14a', sfx: 'hit' },
   };
   const THROW_T = 0.6, RECALL_T = 0.5;   // Poké Ball flight when sending out; red-beam recall
+  // Bóng đặc biệt như trong phim: hệ số bắt khi đúng hoàn cảnh lấy theo bản gốc, sai hoàn cảnh thì chỉ như Poké Ball.
+  // Trận ở đây diễn ra liên tục nên "lượt đầu" và "số lượt" của bản gốc được đổi thành số giây.
+  const QUICK_BALL_SECONDS = 5;          // Quick Ball: mấy giây đầu sau màn giới thiệu
+  const TIMER_BALL_FULL_SECONDS = 30;    // Timer Ball tăng dần tới ×4 sau ngần này giây
+  const FAST_BALL_MIN_SPEED = 100;       // Fast Ball: loài có chỉ số Tốc gốc từ mức này
+  const BERRY_EAT_HP_RATIO = 0.5;        // quả mọng được ăn khi máu còn từ một nửa trở xuống
+  // Trạng thái như trong phim: chiêu có status { kind, chance } gây ra khi trúng (tỉ lệ của bản gốc), vùng độc/lửa trên sàn cũng có thể gây.
+  // Trận diễn ra liên tục nên "mỗi lượt" của bản gốc đổi thành mỗi STATUS_TICK_SECONDS giây; độc mất máu gấp đôi bỏng như bản gốc.
+  const STATUS_TICK_SECONDS = 2;
+  const STATUS_LOOK = {
+    poison: { label: 'PSN', verb: 'was poisoned', color: '#a040c0', tickRatio: 1 / 16, icon: '☠', fx: 'poison', sfx: 'poison' },
+    burn: { label: 'BRN', verb: 'was burned', color: '#e0562a', tickRatio: 1 / 32, icon: '🔥', fx: 'fire', sfx: 'burn' },
+    freeze: { label: 'FRZ', verb: 'was frozen solid', color: '#3aa8e0', fx: 'freeze' },
+  };
+  const STATUS_IMMUNE_TYPES = { poison: ['poison', 'steel'], burn: ['fire'], freeze: ['ice'] };
+  // ánh tím (độc) / đỏ (bỏng) trên người Pokémon trong chốc lát sau mỗi lần mất máu
+  const STATUS_TINT = { poison: 'sepia(1) hue-rotate(240deg) saturate(2.5)', burn: 'sepia(1) hue-rotate(-30deg) saturate(3)' };
+  const STATUS_TINT_SECONDS = 0.4;
+  const HAZARD_STATUS = { poison: 'poison', fire: 'burn' };   // vùng độc làm trúng độc, nền lửa làm bỏng
+  const HAZARD_STATUS_CHANCE = 0.1;      // cơ hội mỗi lần vùng nguy hiểm gây sát thương
+  const BURN_CONTACT_POWER = 0.5;        // bỏng: đòn cận chiến chỉ còn một nửa sức (bản gốc: đòn vật lý)
+  const FREEZE_MIN_SECONDS = 2, FREEZE_MAX_SECONDS = 4;   // băng tự tan sau khoảng này; trúng chiêu hệ Lửa thì tan ngay
+  const FREEZE_IMMUNE_SECONDS = 4;       // vừa tan băng thì chưa bị đóng băng lại, để không bị khoá cứng liên tục
+  const randomFreezeTime = () => FREEZE_MIN_SECONDS + Math.random() * (FREEZE_MAX_SECONDS - FREEZE_MIN_SECONDS);
+  const BALL_RULES = {
+    net_ball: (battle, mon) => (mon.types.includes('water') || mon.types.includes('bug') ? 3.5 : 1),
+    nest_ball: (battle, mon) => Math.max(1, (41 - mon.level) / 10),
+    dusk_ball: (battle) => (battle.opts.tod && battle.opts.tod.label === 'Night' ? 3 : 1),
+    quick_ball: (battle) => (battle.time <= INTRO_TIME + QUICK_BALL_SECONDS ? 5 : 1),
+    timer_ball: (battle) => 1 + 3 * Math.min(1, Math.max(0, battle.time - INTRO_TIME) / TIMER_BALL_FULL_SECONDS),
+    repeat_ball: (battle, mon) => (battle.opts.hasCaught && battle.opts.hasCaught(mon.species) ? 3.5 : 1),
+    level_ball: (battle, mon) => {
+      const levelRatio = battle.player.mon.level / mon.level;
+      if (levelRatio >= 4) return 8;
+      if (levelRatio >= 2) return 4;
+      return levelRatio > 1 ? 2 : 1;
+    },
+    lure_ball: (battle) => (battle.opts.arena === 'ocean' ? 3 : 1),
+    fast_ball: (battle, mon) => (mon.data.base.spd >= FAST_BALL_MIN_SPEED ? 4 : 1),
+  };
+  // Lá chắn của huấn luyện viên: chiêu đánh tới chỗ trainer đứng thì bị chặn lại (trainer không có máu, chỉ là hình ảnh).
+  const TRAINER_SHIELD_RADIUS = 52;      // đủ bao trọn hình trainer cao 96 px
+  const TRAINER_SHIELD_LIFT = 42;        // tâm lá chắn ở giữa thân, cao hơn chân trainer
+  // Chế độ tự đánh (mặc định): Pokémon của người chơi tự di chuyển và né như AI, chỉ tung chiêu khi được ra lệnh.
+  // Muốn điều khiển thẳng thì bật Hợp nhất (như Satoshi và Gekkouga).
+  const PARTNER_AI_SKILL = 0.6;          // từ 0.5 trở lên AI mới biết lăn né
+  const PARTNER_CLOSE_IN = 70;           // lệnh cận chiến / lao tới / đòn vùng: áp sát tới khoảng này để ra đòn
+  // Bong bóng lời huấn luyện viên (cỡ chữ theo pixel màn hình để điện thoại vẫn đọc được)
+  const BUBBLE_TIME = 1.4, BUBBLE_POP_TIME = 0.12, BUBBLE_FADE_TIME = 0.2;
+  const BUBBLE_FONT = 17, BUBBLE_MIN_FONT = 13;
+  const TRAINER_HEAD_LIFT = 90;          // đỉnh đầu trainer (hình 32 px × 3) cách chân chừng này
+  // Pokémon kiệt sức ngã gục (FAINT_FALL_T giây), nằm yên một lúc rồi huấn luyện viên mới thu về bằng tia đỏ
+  const FAINT_FALL_T = 0.8, FAINT_LIE_T = 0.4;
+  const FAINT_TILT = 1.4;                  // góc nằm nghiêng (rad, gần 80°)
+  const AFTER_FAINT_T = FAINT_FALL_T + FAINT_LIE_T + RECALL_T;   // thu về xong mới tung Pokémon kế tiếp
+  // Tư thế gục giống pbranked: loài có hoạt ảnh Faint thì phát nó rồi giữ khung cuối (đã nằm sẵn, mọi Faint đều ≤ FAINT_FALL_T);
+  // loài không có thì giữ khung Hurt thứ hai và ngã nghiêng (tilts). elapsed: số giây kể từ lúc gục.
+  function faintPose(mon, elapsed) {
+    const sprite = mon.data.sprite;
+    return sprite.faint ? { anim: 'faint', t: elapsed, tilts: false } : { anim: 'hurt', t: sprite.hurt[2][0] / 60, tilts: true };
+  }
   // The Pokémon's own sprite animation for each move kind (buffs, heals... charge up).
   const ACTION_ANIM = { melee: 'attack', dash: 'attack', projectile: 'shoot', area: 'shoot', strike: 'shoot' };
 
   function stageMult(s) { return s >= 0 ? (2 + s) / 2 : 2 / (2 - s); }
 
   function isContact(mv) { return mv.kind === 'melee' || mv.kind === 'dash'; }
+
+  // Đối thủ cách dist có nằm trong tầm chiêu không; chiêu tăng/giảm chỉ số, hồi máu thì dùng ở đâu cũng được.
+  function isMoveInRange(mv, dist) {
+    if (mv.kind === 'melee') return dist < (mv.range || 80) + RADIUS * 2 + CONFIG.MELEE_LUNGE;
+    if (mv.kind === 'area') return dist < mv.radius + RADIUS;
+    if (mv.kind === 'dash') return dist < 320;
+    if (mv.kind === 'projectile' || mv.kind === 'strike') return dist < 520;
+    return true;
+  }
 
   // Contact-focused Pokemon (most damaging moves are melee/dash) get a speed bonus to close the gap.
   function isBrawler(mon) {
@@ -63,13 +133,16 @@
     return () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   }
 
-  // Vật cản rắn (đá tảng) chặn đường đi, đạn, đòn cận chiến và đòn vùng; nhận đủ sát thương thì vỡ.
-  const SOLID_KINDS = ['rock'];
-  const isSolid = (o) => SOLID_KINDS.includes(o.kind);
-  const ROCK_HP_PER_RADIUS = 4;            // máu đá = bán kính × 4 (đá 26-42 px có khoảng 100-170 máu)
-  const ROCK_MIN_POWER = 60;               // chiêu yếu hơn chỉ làm bụi bay, không sứt mẻ đá
-  const ROCK_BREAKER_TYPES = ['fighting', 'ground'];
-  const ROCK_BREAKER_MULT = 2;             // hệ Giác đấu / Đất phá đá nhanh gấp đôi, kể cả chiêu yếu
+  // Vật cản rắn (đá tảng, thùng gỗ) chặn đường đi, đạn, đòn cận chiến và đòn vùng; nhận đủ sát thương thì vỡ.
+  // hpPerRadius: máu = bán kính × hệ số (đá 26-42 px có khoảng 100-170 máu, thùng gỗ ~15 px khoảng 75 máu);
+  // minPower: chiêu yếu hơn chỉ làm bụi bay, không sứt mẻ; weakTo: hệ phá nhanh gấp WEAKNESS_MULT lần, kể cả chiêu yếu.
+  const OBSTACLE_RULES = {
+    rock: { hpPerRadius: 4, minPower: 60, weakTo: ['fighting', 'ground'] },
+    crate: { hpPerRadius: 5, minPower: 0, weakTo: ['fire', 'fighting'] },
+  };
+  const isSolid = (o) => !!OBSTACLE_RULES[o.kind];
+  const WEAKNESS_MULT = 2;
+  const HEAVY_POWER = 60;                  // chiêu từ mức này trở lên đủ mạnh để đập vỡ mặt băng
   const SOLID_BLOCK_SHRINK = 0.85;         // đòn sượt qua mép đá vẫn lọt qua
   const OBSTACLE_SHAKE_TIME = 0.25;        // đá rung lên khi trúng đòn
   const OBSTACLE_CRACK_LINES = 5;          // số vết nứt khi đá sắp vỡ
@@ -110,6 +183,31 @@
     ctx.closePath();
   }
 
+  // Vật thể vẽ sẵn của sàn pbranked (src/data/arenas/pbranked-arena-props.js) thành vật cản thật. Sàn có đá / thùng gỗ
+  // riêng thì bỏ đá ngẫu nhiên của chặng đấu; vật cản ngẫu nhiên đè lên vật thể của sàn cũng bị bỏ.
+  function withArenaProps(arenaKey, obstacles) {
+    const props = (PG.PBRANKED_ARENA_PROPS[arenaKey] || []).map((p) => {
+      const hp = isSolid(p) ? p.r * OBSTACLE_RULES[p.kind].hpPerRadius : 0;
+      return Object.assign({}, p, { seed: Math.random() * 10, hp, maxHp: hp, hitT: 0, wobble: null });
+    });
+    if (!props.length) return obstacles;
+    const arenaHasSolids = props.some(isSolid);
+    const kept = obstacles.filter((o) => !(arenaHasSolids && isSolid(o)) && !props.some((p) => Math.hypot(p.x - o.x, p.y - o.y) < p.r + o.r));
+    return [...kept, ...props];
+  }
+
+  // Ảnh vật thể sàn pbranked, tải một lần; vẽ chân vật thể tại (o.x, o.y), giữ nét pixel khi phóng to.
+  const propImages = {};
+  function drawPropSprite(ctx, sprite, o) {
+    if (!propImages[sprite.src]) { propImages[sprite.src] = new Image(); propImages[sprite.src].src = sprite.src; }
+    const img = propImages[sprite.src];
+    if (!img.complete || !img.naturalWidth) return;   // chưa tải xong thì khung sau mới vẽ
+    const smoothing = ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(img, o.x - sprite.ox, o.y - sprite.oy, sprite.w, sprite.h);
+    ctx.imageSmoothingEnabled = smoothing;
+  }
+
   // Place terrain features for a tournament stage, keeping both start spots and the middle lane clear.
   function makeObstacles(kinds, count, existing = []) {
     const out = [];
@@ -123,7 +221,7 @@
         const x = 90 + Math.random() * (ARENA_W - 180), y = 80 + Math.random() * (ARENA_H - 150);
         if (clear.some(([cx, cy]) => Math.hypot(cx - x, cy - y) < r + 90)) continue;
         if ([...existing, ...out].some(o => Math.hypot(o.x - x, o.y - y) < o.r + r + (kind === 'rock' || o.kind === 'rock' ? 50 : 10))) continue;
-        const hp = kind === 'rock' ? r * ROCK_HP_PER_RADIUS : 0;
+        const hp = isSolid({ kind }) ? r * OBSTACLE_RULES[kind].hpPerRadius : 0;
         out.push({ kind, x, y, r, seed: Math.random() * 10, hp, maxHp: hp, hitT: 0, wobble: kind === 'pool' ? makePoolWobble() : null });
         placed++;
       }
@@ -147,7 +245,7 @@
       this.grip = 1;        // độ bám mặt đất (< 1 khi đứng trên băng)
       this.facing = side === 'player' ? 0 : Math.PI;
       this.cd = 0; this.cdMax = 1;
-      this.stages = { atk: 0, def: 0, spd: 0 };
+      this.stages = { atk: 0, def: 0, spAtk: 0, spDef: 0, spd: 0 };
       this.dash = null;     // { vx, vy, t, move, hit, reach, lunge }
       this.flash = 0;       // hit flash
       this.stagger = 0;     // can't move or attack while > 0 (after taking a contact hit)
@@ -164,8 +262,12 @@
       // arena-fighter state
       this.roll = null; this.rollCd = 0;          // dodge roll { t, vx, vy }
       this.charge = null;                         // holding a move to charge it { i, t }
+      this.command = null;                        // chế độ tự đánh: chiêu đang chờ đủ tầm và hết mệt { i, charge }
       this.combo = 0; this.comboT = 0;            // consecutive hits landed
       this.meter = mon._meter || 0;               // special meter (0-100), kept when switching out
+      this.statusT = STATUS_TICK_SECONDS;         // tới lần mất máu kế tiếp vì độc/bỏng
+      this.frozenT = mon.status === 'freeze' ? randomFreezeTime() : 0;   // còn bao lâu nữa thì tan băng
+      this.freezeImmuneT = 0;
     }
     get speed() {
       return (150 + this.mon.spd * 1.1) * stageMult(this.stages.spd) * (this.brawler ? CONFIG.BRAWLER_SPEED : 1) * (this.terrain || 1)
@@ -173,6 +275,8 @@
     }
     get atk() { return this.mon.atk * stageMult(this.stages.atk); }
     get def() { return this.mon.def * stageMult(this.stages.def); }
+    get spAtk() { return this.mon.spAtk * stageMult(this.stages.spAtk); }
+    get spDef() { return this.mon.spDef * stageMult(this.stages.spDef); }
   }
 
   class Battle {
@@ -182,6 +286,13 @@
       this.kind = opts.kind;
       this.party = opts.party;
       this.enemies = opts.enemies;
+      // tải trước sheet Faint để Pokémon nào gục cũng phát hoạt ảnh ngay từ khung đầu
+      for (const m of [...this.party, ...this.enemies]) if (m.data.sprite.faint) PG.getSprite(m.species, 'faint', PG.spriteForAnim(m.species, 'faint', m).variant);
+      // tải trước sheet dạng Mega của con nào cầm đá, để lúc tiến hoá hiện hình mới ngay, không chớp hình tròn tạm
+      for (const m of this.party) {
+        const form = m.megaForm();
+        if (form) for (const anim of Object.keys(PG.SPECIES[form].sprite)) if (Array.isArray(PG.SPECIES[form].sprite[anim])) PG.getSprite(form, anim, PG.spriteForAnim(form, anim, m).variant);
+      }
       this.enemyIndex = 0;
       this.aiSkill = opts.aiSkill || 0.45;
       this.projectiles = [];
@@ -199,6 +310,10 @@
       this.state = 'fight'; // fight | choose | catching | over
       this.time = 0;
       this.ai = { think: 0, moveDelay: 0.6, strafe: 1, strafeT: 0 };
+      this.partnerAi = { think: 0, moveDelay: 0.6, strafe: 1, strafeT: 0 };   // AI di chuyển cho Pokémon người chơi khi tự đánh
+      this.bond = false;        // Hợp nhất: người chơi điều khiển thẳng Pokémon
+      this.megaUsed = false;    // mỗi trận chỉ tiến hoá Mega được một lần, như game gốc
+      this.bubbles = {};        // lời huấn luyện viên theo phía: { text, from, until }
       this.result = null;
 
       const lead = this.party.find(m => !m.fainted);
@@ -214,7 +329,9 @@
       this.stadium = this.kind === 'gym';
       this.fx = new PG.BattleFx(this.stage ? this.stage.theme : this.kind === 'gym' ? 'gym:' + opts.gym.type : (opts.arena || 'grass'),
         Object.assign({}, opts.tod, { stadium: this.stadium && (opts.tournament ? '#c9a227' : true) }));
-      if (this.stadium && !this.fx.arena.water && !this.obstacles.some(o => o.kind === 'rock')) this.obstacles.push(...makeObstacles(['rock'], 2, this.obstacles));
+      this.obstacles = withArenaProps(this.fx.arenaKey, this.obstacles);
+      this.debris = [];   // vật cản đã vỡ còn để lại đá vụn trên sàn
+      if (this.stadium && !this.fx.arena.water && !this.obstacles.some(isSolid)) this.obstacles.push(...makeObstacles(['rock'], 2, this.obstacles));
       // Trainers stand at the ends of the field (a wild Pokémon has none) and send their Pokémon out in Poké Balls.
       const trainerAt = (key, side) => key && { key, side, x: side === 'player' ? 44 : ARENA_W - 44, y: ARENA_H / 2 + RADIUS * 0.8, throwAt: -9 };
       this.trainers = { player: trainerAt(opts.trainer, 'player'), enemy: this.kind === 'gym' ? trainerAt(opts.enemyTrainer || PG.trainerFor(opts.gym.leader, opts.trainer), 'enemy') : null };
@@ -223,7 +340,7 @@
       this.sendOut(this.enemy);
       this.legendary = this.kind === 'wild' && !!this.enemy.mon.data.legendary;
       this.ballType = PG.BALL_IDS.find(id => opts.getBalls && opts.getBalls(id) > 0) || 'poke_ball';
-      this.log(this.legendary ? `A legendary ${this.enemy.mon.name} appeared!` : this.kind === 'wild' ? `A wild ${this.enemy.mon.name} appeared!` : `${opts.gym.leader} sent out ${this.enemy.mon.name}!`);
+      this.log(this.legendary ? `A legendary ${this.enemy.mon.name} appeared!` : this.kind === 'wild' ? `A wild ${this.enemy.mon.shiny ? 'shiny ' : ''}${this.enemy.mon.name} appeared!` : `${opts.gym.leader} sent out ${this.enemy.mon.name}!`);
     }
 
     gainMeter(f, amount) {
@@ -269,7 +386,8 @@
       const target = f === this.player ? this.enemy : this.player;
       if (f.meter < 100 || f.roll || f.dash || f.stagger > 0 || f.mon.fainted || target.mon.fainted) return false;
       const type = f.mon.types[0], [name, look] = ULTS[type] || ULTS.normal;
-      const mv = { id: look, name, type, power: 150, kind: 'strike', radius: 155, delay: 0.6, ult: true,
+      // chiêu tối thượng không có chiêu gốc để lấy loại, nên dùng chỉ số tấn công cao hơn của con này
+      const mv = { id: look, name, type, power: 150, kind: 'strike', radius: 155, delay: 0.6, ult: true, special: f.mon.spAtk > f.mon.atk,
         hazard: type === 'fire' || type === 'poison' ? { kind: type, dur: 3, r: 110, pct: 0.02 } : undefined };
       f.meter = 0; f.mon._meter = 0; f.charge = null;
       f.cd = f.cdMax = 1.2;
@@ -281,7 +399,63 @@
       this.fx.screenFlash(PG.TYPES[type].color, 0.45);
       this.fx.shake(10);
       PG.Audio.sfx('badge');
+      this.trainerSay(f.side, `${name}!`);
       return true;
+    }
+
+    // Người chơi bấm nút chiêu. Hợp nhất: tung ngay như điều khiển tay. Tự đánh: huấn luyện viên hô lệnh,
+    // Pokémon nhớ lệnh (lệnh mới thay lệnh cũ) và tung chiêu khi đủ tầm, hết mệt (followCommand).
+    orderMove(f, i, charge) {
+      if (this.bond) { this.useMove(f, i, charge); return; }
+      f.command = { i, charge };
+      this.trainerSay(f.side, `${MOVES[f.mon.moves[i]].name}!`);
+    }
+
+    followCommand(f) {
+      const command = f.command, target = this.enemy;
+      if (!command || f.cd > 0 || f.charge || f.dash || f.roll || f.stagger > 0 || target.mon.fainted) return;
+      if (!isMoveInRange(MOVES[f.mon.moves[command.i]], Math.hypot(target.x - f.x, target.y - f.y))) return;
+      f.command = null;
+      this.useMove(f, command.i, command.charge);
+    }
+
+    // Hợp nhất như Satoshi và Gekkouga: người chơi điều khiển thẳng Pokémon. Tắt thì Pokémon lại tự đánh, chờ lệnh.
+    toggleBond() {
+      const p = this.player;
+      this.bond = !this.bond;
+      p.command = null;
+      this.trainerSay('player', this.bond ? `${p.mon.name}, let's fight as one!` : `${p.mon.name}, I'm counting on you!`);
+      this.floatText(p.x, p.y - 70, this.bond ? 'BOND!' : 'AUTO', this.bond ? '#5ec8ff' : '#e0e0e0', 'big');
+      if (this.bond) { this.fx.screenFlash('#5ec8ff', 0.3); PG.Audio.sfx('levelUp'); }
+    }
+
+    // Nút Mega bấm được: đang đánh, chưa dùng trong trận này và Pokémon trên sân cầm đúng đá Mega của nó
+    canMega() {
+      const mon = this.player.mon;
+      return this.state === 'fight' && this.introT <= 0 && !this.megaUsed && !mon.fainted && !!mon.megaForm();
+    }
+
+    // Tiến hoá Mega như trong phim: huấn luyện viên hô, Pokémon loé sáng rồi bung ra trong hình mới, giữ nguyên chỉ số tăng/giảm đang có
+    megaEvolve() {
+      const p = this.player, before = p.mon.name;
+      if (!this.canMega() || !p.mon.megaEvolve()) return;
+      this.megaUsed = true;
+      p.spawnT = 0.45;
+      this.trainerSay('player', `${before}, Mega Evolve!`);
+      this.floatText(p.x, p.y - 70, 'MEGA EVOLUTION!', '#ff7ae0', 'big');
+      this.fx.screenFlash('#ffd6fb', 0.45);
+      this.fx.statusFx(p.x, p.y, 'shiny');
+      PG.Audio.sfx('levelUp');
+      this.log(`${before} has Mega Evolved into ${p.mon.data.name}!`);
+    }
+
+    // Lời huấn luyện viên trong bong bóng trên đầu (Pokémon hoang dã không có trainer thì thôi).
+    // Hô lại đúng câu đang hiện thì chỉ kéo dài thêm, không bật lại bong bóng.
+    trainerSay(side, text) {
+      if (!this.trainers[side]) return;
+      const current = this.bubbles[side];
+      const isRepeat = current && current.text === text && this.time < current.until;
+      this.bubbles[side] = { text, from: isRepeat ? current.from : this.time, until: this.time + BUBBLE_TIME };
     }
 
     // Tournament opponents can start with stat stages already raised.
@@ -292,6 +466,72 @@
     log(msg) { this.opts.ui.toast(msg); }
 
     // style: undefined (labels), 'dmg' (damage numbers) or 'big' (heavy / super-effective hits)
+    // Gây trạng thái nếu Pokémon chưa có trạng thái nào và không miễn nhiễm
+    // (hệ Độc/Thép không trúng độc, hệ Lửa không bỏng, hệ Băng không đóng băng, như bản gốc)
+    inflictStatus(f, kind) {
+      const mon = f.mon;
+      if (mon.fainted || mon.status || f.summon) return;
+      if (STATUS_IMMUNE_TYPES[kind].some(type => mon.types.includes(type))) return;
+      if (kind === 'freeze' && f.freezeImmuneT > 0) return;
+      mon.status = kind;
+      f.statusT = STATUS_TICK_SECONDS;
+      if (kind === 'freeze') { f.frozenT = randomFreezeTime(); f.dash = null; f.charge = null; }
+      const look = STATUS_LOOK[kind];
+      this.fx.statusFx(f.x, f.y + 10, look.fx);
+      this.floatText(f.x, f.y - 60, look.label, look.color, 'big');
+      this.log(`${mon.name} ${look.verb}!`);
+    }
+
+    thaw(f) {
+      f.mon.status = null;
+      f.frozenT = 0; f.stagger = 0;
+      f.freezeImmuneT = FREEZE_IMMUNE_SECONDS;
+      this.fx.statusFx(f.x, f.y + 10, 'freeze');
+      this.log(`${f.mon.name} thawed out!`);
+    }
+
+    // Mỗi khung: trúng độc/bỏng mất máu theo nhịp; đóng băng thì đứng im (dùng stagger: không đi, không đánh) tới khi tan
+    updateStatus(f, dt) {
+      f.freezeImmuneT = Math.max(0, f.freezeImmuneT - dt);
+      const kind = f.mon.status;
+      if (!kind || f.mon.fainted || f.summon || this.state !== 'fight') return;
+      if (kind === 'freeze') {
+        f.frozenT -= dt;
+        if (f.frozenT <= 0) this.thaw(f);
+        else f.stagger = Math.max(f.stagger, f.frozenT);
+        return;
+      }
+      f.statusT -= dt;
+      if (f.statusT > 0) return;
+      f.statusT = STATUS_TICK_SECONDS;
+      const look = STATUS_LOOK[kind];
+      const damage = Math.max(1, Math.floor(f.mon.maxHp * look.tickRatio));
+      f.mon.hp = Math.max(0, f.mon.hp - damage);
+      PG.Audio.sfx(look.sfx);
+      this.floatText(f.x + (Math.random() - 0.5) * 16, f.y - 30, `-${damage} ${look.icon}`, look.color);
+      this.fx.statusFx(f.x, f.y + 10, look.fx);
+      if (f.mon.fainted) this.onFaint(f);
+    }
+
+    // Quả mọng đang cầm: Pokémon tự ăn khi máu còn một nửa trở xuống, hoặc ngay khi dính trạng thái mà quả chữa được (như Pokémon của Ash trong phim), ăn xong là hết
+    eatBerry(f) {
+      const mon = f.mon, berry = mon.item && PG.ITEMS[mon.item].berry;
+      if (!berry || mon.fainted) return;
+      if (berry.cures ? !berry.cures.includes(mon.status) : mon.hp > mon.maxHp * BERRY_EAT_HP_RATIO) return;
+      this.log(`${mon.name} ate its ${PG.ITEMS[mon.item].name}!`);
+      mon.item = null;
+      PG.Audio.sfx('heal');
+      if (berry.cures) {
+        if (mon.status === 'freeze') this.thaw(f);
+        else mon.status = null;
+        return;
+      }
+      const healAmount = berry.healHp || Math.floor(mon.maxHp * berry.healRatio);
+      const healed = Math.min(mon.maxHp - mon.hp, healAmount);
+      mon.hp += healed;
+      this.floatText(f.x, f.y - 30, `+${healed}`, '#7fdc7f');
+    }
+
     floatText(x, y, text, color, style) { this.texts.push({ x, y, text, color, style, t: 1.1 }); }
 
     // ---------- actions ----------
@@ -331,6 +571,7 @@
         this.fx.chargeBurst(f, mv, charge);
         this.fx.shake(3 + charge * 5);
       }
+      this.trainerSay(f.side, `${MOVES[id].name}!`);
       this.floatText(f.x, f.y - 50, mv.name, PG.TYPES[mv.type].color);
       this.fx.cast(f, target, mv, ang);
       PG.Audio.sfx('move', mv);
@@ -385,6 +626,7 @@
           // xét che chắn trước: đá hứng trọn đợt sóng rồi mới vỡ, đối thủ nấp sau vẫn an toàn
           const shielded = this.solidBetween(f.x, f.y, target.x, target.y);
           this.hitObstaclesInRadius(f.x, f.y, mv.radius, mv);
+          this.shieldTrainers(f.x, f.y, mv.radius, mv);
           this.applyElement(mv, f.x, f.y, mv.radius, f, null);
           if (Math.hypot(target.x - f.x, target.y - f.y) <= mv.radius + RADIUS && !shielded) this.hit(f, target, mv);
           break;
@@ -425,6 +667,7 @@
       // dodge roll: invulnerable
       if (target.roll) { this.floatText(target.x, target.y - 60, 'Dodged!', '#bfe6ff'); return; }
       const contact = isContact(mv);
+      if (contact && attacker.mon.status === 'burn') scale *= BURN_CONTACT_POWER;
       // combos: hits landed in quick succession build a damage bonus (up to +40%)
       attacker.combo = attacker.comboT > 0 ? attacker.combo + 1 : 1;
       attacker.comboT = 1.6;
@@ -433,7 +676,9 @@
       const eff = PG.effectiveness(mv.type, target.mon.types);
       const stab = attacker.mon.types.includes(mv.type) ? 1.5 : 1;
       const L = attacker.mon.level;
-      const base = (((2 * L) / 5 + 2) * mv.power * (attacker.atk / target.def)) / 50 + 2;
+      // như bản gốc: chiêu Vật lý lấy Attack đánh vào Defense, chiêu Đặc biệt lấy Sp. Atk đánh vào Sp. Def
+      const statRatio = mv.special ? attacker.spAtk / target.spDef : attacker.atk / target.def;
+      const base = (((2 * L) / 5 + 2) * mv.power * statRatio) / 50 + 2;
       const dmg = eff === 0 ? 0 : Math.max(1, Math.round(base * stab * eff * scale * (0.85 + Math.random() * 0.15)));
       target.mon.hp = Math.max(0, target.mon.hp - dmg);
       target.flash = 0.2;
@@ -473,24 +718,28 @@
         attacker.mon.hp = Math.min(attacker.mon.maxHp, attacker.mon.hp + heal);
         this.floatText(attacker.x, attacker.y - 35, '+' + heal, '#7fdc7f');
       }
+      if (dmg > 0 && target.mon.status === 'freeze' && mv.type === 'fire') this.thaw(target);
+      else if (dmg > 0 && mv.status && Math.random() < mv.status.chance) this.inflictStatus(target, mv.status.kind);
       if (target.mon.fainted) this.onFaint(target);
     }
 
     onFaint(f) {
       PG.Audio.sfx('faint');
+      f.mon.status = null;
       this.fx.cheer(1);
-      f.faintT = 0.8;
+      f.faintT = FAINT_FALL_T + FAINT_LIE_T;
+      f.fallDir = Math.cos(f.hitAng) >= 0 ? 1 : -1;   // ngã theo hướng bị đánh văng
       this.fx.faintFx(f);
       this.log(`${f.mon.name} fainted!`);
       if (f.side === 'enemy') {
         this.awardXp(f.mon);
         this.enemyIndex++;
-        if (this.enemyIndex < this.enemies.length) this.queuePending(() => this.sendNextEnemy(), 1.0, 1);
+        if (this.enemyIndex < this.enemies.length) this.queuePending(() => this.sendNextEnemy(), AFTER_FAINT_T, 1);
         else this.queuePending(() => this.finish('win'), 1.2, 0);
       } else {
         const left = this.party.filter(m => !m.fainted);
         if (!left.length) this.queuePending(() => this.finish('lose'), 1.2, 0);
-        else this.queuePending(() => this.promptSwitch(true), 0.9, 2);
+        else this.queuePending(() => this.promptSwitch(true), AFTER_FAINT_T, 2);
       }
     }
 
@@ -508,16 +757,24 @@
 
     // A trainer's Pokémon comes out of a thrown Poké Ball (after `delay` s); a wild one just appears.
     sendOut(f, delay = 0) {
-      if (!this.trainers[f.side]) { this.fx.sendOut(f.x, f.y); return; }
+      if (!this.trainers[f.side]) { this.fx.sendOut(f.x, f.y); if (this.introT <= 0) this.shinyEntrance(f); return; }
       f.summon = { t: -delay };
     }
 
-    // The trainer calls a Pokémon back in a red beam; the fighter stays hidden from then on.
+    // Pokémon shiny lấp lánh khi vừa ra sân, như trong phim và game gốc
+    shinyEntrance(f) {
+      if (!f.mon.shiny) return;
+      this.fx.statusFx(f.x, f.y, 'shiny');
+      PG.Audio.sfx('shiny');
+    }
+
+    // The trainer calls a Pokémon back in a red beam (a fainted one from where it lies); the fighter stays hidden from then on.
     recall(f) {
       const tr = this.trainers[f.side];
-      if (!tr || f.mon.fainted || f.hidden || f.summon) return;
+      if (!tr || f.hidden || f.summon) return;
       f.hidden = true;
-      this.recalls.push({ species: f.mon.species, x: f.x, y: f.y, flipK: f.flipK, tr, t: 0 });
+      const pose = f.mon.fainted ? faintPose(f.mon, FAINT_FALL_T + FAINT_LIE_T) : null;
+      this.recalls.push({ species: f.mon.species, mon: f.mon, x: f.x, y: f.y, flipK: f.flipK, tr, t: 0, pose, tilt: pose && pose.tilts ? f.fallDir * FAINT_TILT : 0 });
       PG.Audio.sfx('sendOut');
     }
 
@@ -613,9 +870,10 @@
 
     // Legendaries are much harder to catch; better balls multiply the odds and a Master Ball never fails.
     resolveCatch(ballType = 'poke_ball') {
-      const mult = PG.ITEMS[ballType].ball;
-      if (mult === Infinity) return true;
       const m = this.enemy.mon;
+      const rule = BALL_RULES[ballType];
+      const mult = rule ? rule(this, m) : PG.ITEMS[ballType].ball;
+      if (mult === Infinity) return true;
       const hpFactor = 1 - (2 / 3) * (m.hp / m.maxHp);
       const levelFactor = Math.max(0.35, 1 - m.level / 80);
       const rarity = m.data.legendary ? 0.15 : m.data.rare ? 0.5 : 1;
@@ -633,10 +891,13 @@
     finish(result) {
       if (this.state === 'over') return;
       this.state = 'over';
+      for (const mon of [...this.party, ...this.enemies]) if (mon.status === 'freeze') mon.status = null;
       this.result = result;
       // trainers call back whoever is still standing
       this.recall(this.player);
       this.recall(this.enemy);
+      // dạng Mega chỉ có trong trận: trở lại loài gốc trước khi tính XP, tiến hoá và lưu
+      for (const mon of this.party) mon.revertMega();
       if (result === 'win') PG.Audio.sfx('victory');
       else if (result === 'lose') PG.Audio.sfx('defeat');
       this.opts.onEnd(result, this);
@@ -666,7 +927,12 @@
         }
       }
       this.updateFx(dt);
-      if (this.introT > 0) { this.introT -= dt; PG.Input.clear(); return; }
+      if (this.introT > 0) {
+        this.introT -= dt; PG.Input.clear();
+        // Pokémon không ai thả (hoang dã) đứng sẵn trên sân từ đầu: lấp lánh lúc màn VS vừa tắt cho người chơi thấy
+        if (this.introT <= 0) for (const f of [this.player, this.enemy]) if (!this.trainers[f.side]) this.shinyEntrance(f);
+        return;
+      }
       if (this.state !== 'fight' && this.state !== 'catching') return;
 
       // Player controls
@@ -675,7 +941,8 @@
       const summoning = p.summon || this.enemy.summon;   // nobody acts while a Poké Ball is in the air
       if (this.state === 'fight' && !p.mon.fainted && !this.pending && !summoning) {
         const a = p.stagger > 0 ? { x: 0, y: 0 } : I.axis();
-        if (!p.dash) {
+        // chỉ khi Hợp nhất người chơi mới tự đi; bình thường Pokémon tự di chuyển (updateAI bên dưới)
+        if (!p.dash && this.bond) {
           p.vx += (a.x * p.speed - p.vx) * Math.min(1, dt * 12 * p.grip);
           p.vy += (a.y * p.speed - p.vy) * Math.min(1, dt * 12);
         }
@@ -683,8 +950,9 @@
         for (let i = 0; i < 4; i++) {
           const tapped = I.consume('move' + i);
           if (p.charge || !MOVES[p.mon.moves[i]]) continue;   // empty slot: nothing to use or charge
-          if (I.held('move' + i)) { if (p.cd <= 0 && !p.roll && p.stagger <= 0 && !p.dash) p.charge = { i, t: 0, full: false }; }
-          else if (tapped) this.useMove(p, i);
+          // đang mệt thì chưa gồng được: lệnh vẫn được ghi nhận (Hợp nhất thì useMove tự từ chối như trước)
+          if (I.held('move' + i) && p.cd <= 0 && !p.roll && p.stagger <= 0 && !p.dash) p.charge = { i, t: 0, full: false };
+          else if (tapped) this.orderMove(p, i, 0);
         }
         if (p.charge) {
           p.charge.t += dt;
@@ -692,9 +960,12 @@
           if (!I.held('move' + p.charge.i)) {
             const lvl = Math.max(0, Math.min(1, (p.charge.t - 0.15) / CHARGE_FULL));
             const i = p.charge.i; p.charge = null;
-            this.useMove(p, i, lvl);
+            this.orderMove(p, i, lvl);
           }
         }
+        if (!this.bond) this.followCommand(p);
+        if (I.consume('bond')) this.toggleBond();
+        if (I.consume('mega')) this.megaEvolve();
         // dodge roll, ultimate
         if (I.consume('dodge')) this.startRoll(p, a.x, a.y);
         if (I.consume('pixel')) { PG.setBattlePixel(!PG.battlePixel()); this.log(PG.battlePixel() ? 'Pixel-art battle view' : 'Smooth battle view'); }
@@ -707,7 +978,8 @@
         I.clear();
       }
 
-      if (this.state === 'fight' && !this.enemy.mon.fainted && !this.pending && !summoning) this.updateAI(dt);
+      if (this.state === 'fight' && !this.enemy.mon.fainted && !this.pending && !summoning) this.updateAI(dt, this.enemy, p, this.ai, this.aiSkill, false);
+      if (this.state === 'fight' && !this.bond && !p.mon.fainted && !this.pending && !summoning) this.updateAI(dt, p, this.enemy, this.partnerAi, PARTNER_AI_SKILL, true);
 
       for (const f of [this.player, this.enemy]) {
         if (f.summon) {
@@ -716,7 +988,7 @@
           if (s.t <= 0 && s.t + dt > 0) { this.trainers[f.side].throwAt = this.time; PG.Audio.sfx('throwBall'); }
           s.t += dt;
           if (s.t < THROW_T) continue;
-          f.summon = null; f.spawnT = 0.45; this.fx.sendOut(f.x, f.y);
+          f.summon = null; f.spawnT = 0.45; this.fx.sendOut(f.x, f.y); this.shinyEntrance(f);
         }
         f.cd = Math.max(0, f.cd - dt);
         f.flash = Math.max(0, f.flash - dt);
@@ -728,9 +1000,11 @@
         f.hitT = Math.max(0, f.hitT - dt);
         f.rollCd = Math.max(0, f.rollCd - dt);
         f.comboT = Math.max(0, f.comboT - dt); if (f.comboT <= 0) f.combo = 0;
+        this.updateStatus(f, dt);
+        this.eatBerry(f);
         if (f.roll && !f.mon.fainted) {
           f.x += f.roll.vx * dt; f.y += f.roll.vy * dt; f.roll.t -= dt;
-          this.fx.ghosts.push({ species: f.mon.species, x: f.x, y: f.y, flip: f.flipK < 0, t: 0.18, max: 0.18 });
+          this.fx.ghosts.push({ species: f.mon.species, mon: f.mon, x: f.x, y: f.y, flip: f.flipK < 0, t: 0.18, max: 0.18 });
           if (f.roll.t <= 0) { f.vx = f.roll.vx * 0.2; f.vy = f.roll.vy * 0.2; f.roll = null; }
           f.x = Math.max(RADIUS, Math.min(ARENA_W - RADIUS, f.x)); f.y = Math.max(RADIUS + 20, Math.min(ARENA_H - RADIUS, f.y));
           continue;
@@ -738,7 +1012,12 @@
         // turn around smoothly instead of snapping
         const wantFlip = Math.cos(f.facing) > 0 ? -1 : 1;
         f.flipK += (wantFlip - f.flipK) * Math.min(1, dt * 14);
-        if (f.mon.fainted) { f.faintT = Math.max(0, f.faintT - dt); f.vx *= 0.8; f.vy *= 0.8; continue; }
+        if (f.mon.fainted) {
+          const lying = f.faintT > 0;
+          f.faintT = Math.max(0, f.faintT - dt); f.vx *= 0.8; f.vy *= 0.8;
+          if (lying && f.faintT <= 0) this.recall(f);   // không có huấn luyện viên (Pokémon hoang dã) thì nằm lại đó
+          continue;
+        }
         if (f.dash) {
           const dash = f.dash, t = f === this.player ? this.enemy : this.player;
           // dashes curve slightly toward the target so a small sidestep doesn't fully dodge them
@@ -768,7 +1047,8 @@
           }
         } else {
           f.x += f.vx * dt; f.y += f.vy * dt;
-          if (f !== this.player || this.state !== 'fight') { const damping = f.grip < 1 ? ICE_DAMPING : 0.9; f.vx *= damping; f.vy *= damping; }
+          // Pokémon do AI lái (kể cả của người chơi khi tự đánh) giảm tốc dần; Hợp nhất thì vận tốc theo đúng cần điều khiển
+          if (f !== this.player || this.state !== 'fight' || !this.bond) { const damping = f.grip < 1 ? ICE_DAMPING : 0.9; f.vx *= damping; f.vy *= damping; }
         }
         if (Math.abs(f.vx) > 5) f.facing = Math.atan2(f.vy, f.vx);
         f.x = Math.max(RADIUS, Math.min(ARENA_W - RADIUS, f.x));
@@ -823,18 +1103,19 @@
       }
     }
 
-    // Một đòn trúng vật cản. Đá chỉ sứt mẻ khi trúng chiêu mạnh hoặc chiêu hệ phá đá; hết máu thì vỡ.
+    // Một đòn trúng vật cản. Chỉ sứt mẻ khi chiêu đủ mạnh hoặc thuộc hệ khắc chế vật cản đó; hết máu thì vỡ.
     hitObstacle(o, mv, x, y, scale = 1) {
       this.fx.obstacleHit(o, x, y);
-      const breaker = ROCK_BREAKER_TYPES.includes(mv.type);
-      if (!o.maxHp || (!breaker && mv.power < ROCK_MIN_POWER)) return;
-      o.hp -= mv.power * scale * (breaker ? ROCK_BREAKER_MULT : 1);
+      const rules = OBSTACLE_RULES[o.kind], weak = rules.weakTo.includes(mv.type);
+      if (!o.maxHp || (!weak && mv.power < rules.minPower)) return;
+      o.hp -= mv.power * scale * (weak ? WEAKNESS_MULT : 1);
       o.hitT = OBSTACLE_SHAKE_TIME;
       if (o.hp <= 0) this.breakObstacle(o);
     }
 
     breakObstacle(o) {
       this.obstacles = this.obstacles.filter(other => other !== o);
+      if (o.rubble) this.debris.push(o);
       this.fx.obstacleBreak(o);
       PG.Audio.sfx('boom');
       this.floatText(o.x, o.y - o.r - 12, 'Smashed!', '#e8dcc0', 'big');
@@ -846,7 +1127,7 @@
         let mult = 1, grip = 1;
         for (const o of this.obstacles) {
           const d = Math.hypot(f.x - o.x, f.y - o.y);
-          if (o.kind === 'rock') {
+          if (isSolid(o)) {
             const min = o.r + RADIUS * 0.8;
             if (d < min) {
               const a = Math.atan2(f.y - o.y, f.x - o.x);
@@ -912,7 +1193,7 @@
         return;
       }
       const melts = mv.type === 'fire';
-      const shatters = ICE_BREAKER_TYPES.includes(mv.type) && mv.power >= ROCK_MIN_POWER;
+      const shatters = ICE_BREAKER_TYPES.includes(mv.type) && mv.power >= HEAVY_POWER;
       if (!melts && !shatters) return;
       o.frozen = false; o.iceT = 0;
       if (melts) { this.fx.terrainMelt(o); PG.Audio.sfx('burn'); this.floatText(o.x, o.y - 24, 'Melted!', '#9fd8ff'); }
@@ -968,10 +1249,26 @@
           if (pr.move.hazard) this.addHazard(target.x, target.y + 12, pr.move, pr.owner);
           pr.life = 0;
         }
+        // Chỉ chặn đạn đã bay quá mục tiêu, để lá chắn không bao giờ đỡ đòn thay cho Pokémon đứng sát trainer.
+        const hasPassedTarget = (target.x - pr.x) * pr.vx + (target.y - pr.y) * pr.vy < 0;
+        if (pr.life > 0 && hasPassedTarget && this.shieldTrainers(pr.x, pr.y, pr.size, pr.move)) pr.life = 0;
         if (pr.x < -50 || pr.y < -50 || pr.x > ARENA_W + 50 || pr.y > ARENA_H + 50) pr.life = 0;
       }
       this.resolveClashes();
       this.projectiles = this.projectiles.filter(p => p.life > 0);
+    }
+
+    // Chiêu (vòng tròn x, y, radius) chạm lá chắn của trainer nào thì lá chắn đó bật lên. Trả về true nếu có lá chắn bị chạm.
+    shieldTrainers(x, y, radius, mv) {
+      let isBlocked = false;
+      for (const tr of [this.trainers.player, this.trainers.enemy]) {
+        if (!tr) continue;
+        const shield = { x: tr.x, y: tr.y - TRAINER_SHIELD_LIFT, r: TRAINER_SHIELD_RADIUS };
+        if (Math.hypot(x - shield.x, y - shield.y) > shield.r + radius) continue;
+        this.fx.trainerShield(tr.side, shield, x, y, mv.type);
+        isBlocked = true;
+      }
+      return isBlocked;
     }
 
     // Opposing projectiles that meet in mid-air clash: the type that beats the other survives
@@ -1040,6 +1337,7 @@
         PG.Audio.sfx(look.sfx);
         this.floatText(victim.x + (Math.random() - 0.5) * 16, victim.y - 30, `-${dmg} ${look.icon}`, look.color);
         this.fx.statusFx(victim.x, victim.y + 10, z.kind);
+        if (HAZARD_STATUS[z.kind] && Math.random() < HAZARD_STATUS_CHANCE) this.inflictStatus(victim, HAZARD_STATUS[z.kind]);
         if (victim.mon.fainted) this.onFaint(victim);
       }
       this.hazards = this.hazards.filter(z => z.t > 0);
@@ -1107,6 +1405,7 @@
         if (s.t <= 0) {
           const target = s.owner === this.player ? this.enemy : this.player;
           this.fx.strikeLand(s);
+          this.shieldTrainers(s.x, s.y, s.r, s.move);
           if (s.move.power >= 90) PG.Audio.sfx('boom');
           if (s.move.hazard) this.addHazard(s.x, s.y, s.move, s.owner);
           const shielded = this.solidBetween(s.x, s.y, target.x, target.y);
@@ -1150,6 +1449,7 @@
           if (b.success) {
             this.log(`Gotcha! ${e.mon.name} was caught!`);
             PG.Audio.sfx('caught');
+            if (b.type === 'heal_ball') e.mon.heal();
             this.awardXp(e.mon);
             this.ball = null;
             this.finish('caught');
@@ -1170,10 +1470,10 @@
     }
 
     // ---------- AI ----------
-    updateAI(dt) {
-      const e = this.enemy, p = this.player, ai = this.ai;
+    // e: Pokémon do AI lái, p: đối thủ của nó. isPartner: Pokémon của người chơi ở chế độ tự đánh — dùng chung phần né
+    // và di chuyển, nhưng chỉ tung chiêu theo lệnh (followCommand), không tự chọn chiêu, gồng hay tung tuyệt chiêu.
+    updateAI(dt, e, p, ai, skill, isPartner) {
       if (e.dash || e.roll || e.stagger > 0) return;
-      const skill = this.aiSkill;
       const dist = Math.hypot(p.x - e.x, p.y - e.y);
       const toP = Math.atan2(p.y - e.y, p.x - e.x);
       const smart = skill >= 0.5; // gym leaders, tournament trainers, legendaries
@@ -1207,12 +1507,12 @@
       if (e.roll) return;
 
       // ---------- ultimate: fire it when you are tired, stunned or cornered ----------
-      if (e.meter >= 100 && !p.roll && e.cd <= 0 && (p.cd > 0.4 || p.stagger > 0 || Math.random() < 0.01 + skill * 0.01)) {
+      if (!isPartner && e.meter >= 100 && !p.roll && e.cd <= 0 && (p.cd > 0.4 || p.stagger > 0 || Math.random() < 0.01 + skill * 0.01)) {
         if (this.useUltimate(e)) return;
       }
 
-      // ---------- charging a move ----------
-      if (e.charge) {
+      // ---------- charging a move ---------- (người chơi tự gồng bằng nút, AI không thả hộ)
+      if (e.charge && !isPartner) {
         e.charge.t += dt;
         if (e.charge.t >= e.charge.hold || dist < 110) {
           const lvl = Math.max(0, Math.min(1, (e.charge.t - 0.15) / CHARGE_FULL)), i = e.charge.i;
@@ -1228,6 +1528,8 @@
       let preferred = hasRanged && (!hasMelee || e.mon.hp < e.mon.maxHp * 0.4) ? 260 : 90;
       if (punish) preferred = hasMelee ? 70 : 200;           // move in for the punish
       else if (smart && e.cd > 0.6 && !e.brawler) preferred = Math.max(preferred, 230); // back off while tired
+      const command = isPartner && e.command && MOVES[e.mon.moves[e.command.i]];
+      if (command && ['melee', 'dash', 'area'].includes(command.kind)) preferred = PARTNER_CLOSE_IN;
 
       let mx = 0, my = 0;
       // approach / keep distance
@@ -1278,7 +1580,7 @@
       }
 
       // attack decisions
-      if (e.charge) return;
+      if (isPartner || e.charge) return;
       if (e.cd > 0) { ai.think = (punish ? 0.02 : 0.15) + (1 - skill) * 0.6 * Math.random(); return; }
       ai.think -= dt;
       if (ai.think > 0) return;
@@ -1318,11 +1620,7 @@
           const eff = PG.effectiveness(m.type, p.mon.types);
           const stab = e.mon.types.includes(m.type) ? 1.5 : 1;
           score = m.power * eff * stab * (m.count ? 1.2 : 1) / Math.sqrt(m.recharge || 1);
-          const inRange =
-            m.kind === 'melee' ? dist < (m.range || 80) + RADIUS * 2 + CONFIG.MELEE_LUNGE :
-            m.kind === 'area' ? dist < m.radius + RADIUS :
-            m.kind === 'dash' ? dist < 320 : dist < 520;
-          if (!inRange) score *= 0.05;
+          if (!isMoveInRange(m, dist)) score *= 0.05;
           if (lastKind && m.power > 0 && contact(m.kind) !== contact(lastKind)) score *= 1.15;   // switch styles
         }
         // don't repeat yourself: the last move is less attractive, a third time in a row much less
@@ -1441,6 +1739,7 @@
       for (const [f, hop, col] of this.tagQueue) this.drawTag(ctx, f, hop, col);
       this.drawTexts(ctx);
       ctx.restore();
+      this.drawTrainerBubbles(ctx, L, vw);
 
       if (this.cinematic) this.drawCinematic(ctx, vw, vh);
       if (this.introT > 0) this.drawIntro(ctx, vw, vh);
@@ -1465,7 +1764,7 @@
       const size = Math.min(vh * 0.5, 340);
       const slide = (1 - Math.min(1, k / 0.22)) * vw * 0.45 * (left ? -1 : 1);
       const cx = (left ? vw * 0.28 : vw * 0.72) + slide, cy = vh * 0.46;
-      PG.drawMon(ctx, c.by.mon.species, cx, cy, size * (1 + 0.06 * Math.sin(k * 30)), left);
+      PG.drawMon(ctx, c.by.mon.species, cx, cy, size * (1 + 0.06 * Math.sin(k * 30)), left, 'idle', undefined, c.by.mon);
       // slanted banner with the move name, sweeping in from the opposite side
       const title = c.name.toUpperCase(), ty = Math.max(vh * 0.3, Math.min(vh * 0.64, vh - 240));
       let fs = Math.min(66, vw / 12);
@@ -1518,7 +1817,7 @@
         ctx.moveTo(-40, sd.y + bandH); ctx.lineTo(vw + 40, sd.y + bandH - 30); ctx.lineTo(vw + 40, sd.y - 30); ctx.lineTo(-40, sd.y); ctx.closePath();
         ctx.fill();
         const sx = sd.dir < 0 ? vw * 0.22 : vw * 0.78;
-        PG.drawMon(ctx, sd.mon.species, sx, sd.y + bandH / 2 - 14, bandH * 1.05, sd.dir < 0);
+        PG.drawMon(ctx, sd.mon.species, sx, sd.y + bandH / 2 - 14, bandH * 1.05, sd.dir < 0, 'idle', undefined, sd.mon);
         ctx.textAlign = sd.dir < 0 ? 'left' : 'right';
         const tx = sd.dir < 0 ? sx + bandH * 0.6 : sx - bandH * 0.6;
         ctx.fillStyle = 'rgba(255,255,255,0.8)';
@@ -1644,13 +1943,16 @@
       ctx.restore();
     }
 
-    // rocks: true draws boulders, false draws flat ground features (pools, tall grass).
+    // rocks: true draws boulders and crates, false draws flat ground features (pools, tall grass, rubble).
     drawTerrain(ctx, rocks) {
       const t = this.time;
+      if (!rocks) for (const o of this.debris) drawPropSprite(ctx, o.rubble, o);
       for (const o of this.obstacles) {
-        if ((o.kind === 'rock') !== rocks) continue;
+        if (isSolid(o) !== rocks) continue;
         const R = seededRand(o.seed * 1000 + 7);
-        if (o.kind === 'pool') {
+        if (o.kind === 'pool' && o.painted) {
+          this.drawIce(ctx, o);   // mặt nước đã có sẵn trong ảnh nền, chỉ phủ lớp băng
+        } else if (o.kind === 'pool') {
           const rx = o.r, ry = o.r * POOL_SQUASH;
           // wet sand rim and stones, following the uneven shore
           ctx.save(); ctx.translate(0, 3); ctx.fillStyle = '#b9a47a'; tracePool(ctx, o, 10); ctx.fill();
@@ -1718,6 +2020,12 @@
             ctx.fillStyle = ['#ffe066', '#ff9ec7', '#ffffff'][i % 3];
             for (const [ox, oy] of [[-2, 0], [2, 0], [0, -2], [0, 2]]) { ctx.beginPath(); ctx.arc(fx2 + ox, fy + oy, 1.8, 0, Math.PI * 2); ctx.fill(); }
           }
+        } else if (o.sprite) {
+          ctx.save();
+          if (o.hitT > 0) ctx.translate(Math.sin(t * 70) * 3 * (o.hitT / OBSTACLE_SHAKE_TIME), 0);
+          drawPropSprite(ctx, o.sprite, o);
+          this.drawObstacleDamage(ctx, o);
+          ctx.restore();
         } else {
           const r = o.r;
           // đá vừa trúng đòn thì rung ngang
@@ -1759,10 +2067,8 @@
       if (f.hidden || f.summon) return;
       const caught = this.ball && this.ball.phase === 'shake' && f === this.enemy;
       if (caught) return;
-      if (f.mon.fainted && f.faintT <= 0) return;
       ctx.save();
-      const fk = f.mon.fainted ? 1 - f.faintT / 0.8 : 0;
-      if (f.mon.fainted) ctx.globalAlpha = Math.min(1, (f.faintT / 0.8) * 1.6);
+      const fk = f.mon.fainted ? Math.min(1, 1 - (f.faintT - FAINT_LIE_T) / FAINT_FALL_T) : 0;   // tiến độ ngã gục
       const sideCol = f.side === 'player' ? '#50aaff' : '#ff5a5a';
       const baseY = f.y + RADIUS * 0.8;
       const hop = f.hop > 0 ? Math.abs(Math.sin(f.hop * Math.PI * 3)) * 26 : 0;
@@ -1789,6 +2095,14 @@
         ctx.fillStyle = g;
         ctx.beginPath(); ctx.arc(f.x, f.y - 8, 80, 0, Math.PI * 2); ctx.fill();
       }
+      // Hợp nhất: quầng nước xanh cuộn quanh Pokémon của người chơi
+      if (this.bond && f === this.player && !f.mon.fainted) {
+        const pulse = 0.5 + 0.5 * Math.sin(this.time * 6);
+        const g = ctx.createRadialGradient(f.x, f.y - 8, 12, f.x, f.y - 8, 64 + pulse * 8);
+        g.addColorStop(0, `rgba(94,200,255,${0.3 + pulse * 0.2})`); g.addColorStop(1, 'rgba(94,200,255,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(f.x, f.y - 8, 72, 0, Math.PI * 2); ctx.fill();
+      }
       // ultimate ready: a shimmering rainbow aura
       if (f.meter >= 100 && !f.mon.fainted) {
         const t = this.time;
@@ -1811,8 +2125,8 @@
       }
       if (fk > 0) { ctx.restore(); return; }
 
-      // dizzy stars while staggered
-      if (f.stagger > 0) {
+      // dizzy stars while staggered (bị băng giữ thì không)
+      if (f.stagger > 0 && f.mon.status !== 'freeze') {
         for (let i = 0; i < 3; i++) {
           const a = this.time * 7 + (i / 3) * Math.PI * 2;
           const x = f.x + Math.cos(a) * 24, y = f.y - 48 + Math.sin(a) * 7;
@@ -1859,6 +2173,12 @@
       ctx.fillStyle = sideCol; ctx.beginPath(); ctx.roundRect(px + pw - lw - 3, py + 2.5, lw, 9, 4.5); ctx.fill();
       ctx.font = 'bold 9px system-ui, sans-serif'; ctx.fillStyle = '#fff'; ctx.textAlign = 'center';
       ctx.fillText(lv, px + pw - lw / 2 - 3, py + 7.5);
+      const status = STATUS_LOOK[f.mon.status];
+      if (status) {
+        const sw = ctx.measureText(status.label).width + 8;
+        ctx.fillStyle = status.color; ctx.beginPath(); ctx.roundRect(px + pw + 3, py + 2, sw, 10, 5); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.fillText(status.label, px + pw + 3 + sw / 2, py + 7.5);
+      }
       ctx.textBaseline = 'alphabetic';
       ctx.restore();
     }
@@ -1894,14 +2214,23 @@
         rot += Math.cos(f.hitAng) * 0.25 * k;
         sx *= 1 + 0.15 * k; sy *= 1 - 0.15 * k;
       }
-      if (f.stagger > 0) ox += Math.sin(this.time * 40) * 3;
+      const frozen = f.mon.status === 'freeze' && !fk;
+      if (f.stagger > 0 && !frozen) ox += Math.sin(this.time * 40) * 3;
       let pop = 1;
       if (f.spawnT > 0) {
         // grow out of the ball with a little overshoot
         const k = 1 - f.spawnT / 0.45;
         pop = k < 0.7 ? (k / 0.7) * 1.15 : 1.15 - ((k - 0.7) / 0.3) * 0.15;
       }
-      if (fk > 0) { sx = 1 + fk * 0.25; sy = 1 - fk * 0.7; ox = 0; oy = 0; rot = 0; }
+      const pose = f.mon.fainted ? faintPose(f.mon, FAINT_FALL_T + FAINT_LIE_T - f.faintT) : null;
+      if (pose) {
+        sx = 1; sy = 1; ox = 0; oy = 0; rot = 0;
+        if (pose.tilts) {
+          // không có hoạt ảnh Faint: đổ nghiêng quanh chân, nhanh dần như rơi tự do, chạm đất nảy nhẹ rồi nằm yên
+          const fall = fk < 0.75 ? (fk / 0.75) ** 2 : 1 - Math.sin(((fk - 0.75) / 0.25) * Math.PI) * 0.06;
+          sy = 1 - fall * 0.1; rot = f.fallDir * FAINT_TILT * fall;
+        }
+      }
 
       ctx.save();
       ctx.translate(f.x + ox, baseY + oy);
@@ -1910,14 +2239,19 @@
       if (f.flash > 0) ctx.filter = 'brightness(2.5)';
       else if (f.spawnT > 0.15) ctx.filter = `brightness(${1 + (f.spawnT - 0.15) * 6})`;
       else if (fk > 0) ctx.filter = `grayscale(${fk}) brightness(${1 - fk * 0.4})`;
+      else if (frozen) ctx.filter = 'grayscale(0.5) brightness(1.3) sepia(0.4) hue-rotate(160deg)';
+      else if (STATUS_TINT[f.mon.status] && f.statusT > STATUS_TICK_SECONDS - STATUS_TINT_SECONDS) ctx.filter = STATUS_TINT[f.mon.status];
       if (!fk) {
         // soft type-coloured rim light
         ctx.shadowColor = hexA(PG.TYPES[f.mon.types[0]].color, 0.85);
         ctx.shadowBlur = 14;
       }
-      const act = f.act && f.act.t < PG.monAnimLength(f.mon.species, f.act.anim) ? f.act : null;
-      PG.drawMon(ctx, f.mon.species, 0, -(baseY - (f.y - 8)), size, false, act ? act.anim : !fk && moving ? 'walk' : 'idle', act && act.t);
+      const act = f.act && f.act.t < PG.monAnimLength(f.mon.species, f.act.anim, f.mon) ? f.act : null;
+      // bị băng giữ: đứng im ở khung đầu của tư thế nghỉ
+      const anim = pose ? pose.anim : frozen ? 'idle' : act ? act.anim : moving ? 'walk' : 'idle';
+      PG.drawMon(ctx, f.mon.species, 0, -(baseY - (f.y - 8)), size, false, anim, pose ? pose.t : frozen ? 0 : act && act.t, f.mon);
       ctx.restore();
+      if (frozen) this.drawIceBlock(ctx, f, size, baseY + oy);
 
       // sweat drop when panting
       if (low && !fk && f.mon.hp > 0) {
@@ -1925,6 +2259,48 @@
         ctx.fillStyle = `rgba(150,200,255,${1 - k})`;
         const dx = f.x + 26 * -f.flipK, dy = f.y - 40 + k * 14 - hop;
         ctx.beginPath(); ctx.arc(dx, dy, 3.5, 0, Math.PI * 2); ctx.lineTo(dx, dy - 8); ctx.fill();
+      }
+    }
+
+    // Khối băng trong suốt bọc lấy Pokémon đang đóng băng, có vệt sáng chéo
+    drawIceBlock(ctx, f, size, baseY) {
+      const w = size * 0.7, h = size * 0.78, x = f.x - w / 2, y = baseY - h + 4;
+      ctx.save();
+      ctx.fillStyle = 'rgba(170,225,255,0.38)';
+      ctx.strokeStyle = 'rgba(235,250,255,0.9)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.roundRect(x, y, w, h, 8); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(x + w * 0.18, y + h * 0.3); ctx.lineTo(x + w * 0.38, y + h * 0.1); ctx.stroke();
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(x + w * 0.2, y + h * 0.5); ctx.lineTo(x + w * 0.55, y + h * 0.15); ctx.stroke();
+      ctx.restore();
+    }
+
+    // Bong bóng lời huấn luyện viên, mũi chỉ xuống đầu trainer; vẽ theo pixel màn hình và không tràn ra ngoài khung hình.
+    drawTrainerBubbles(ctx, L, vw) {
+      const fontSize = Math.round(Math.max(BUBBLE_MIN_FONT, BUBBLE_FONT * L.scale));
+      for (const side of ['player', 'enemy']) {
+        const bubble = this.bubbles[side], tr = this.trainers[side];
+        if (!bubble || !tr || this.time >= bubble.until) continue;
+        ctx.save();
+        ctx.font = `900 italic ${fontSize}px system-ui, sans-serif`;
+        const width = ctx.measureText(bubble.text).width + fontSize * 1.4, height = fontSize * 1.8, tail = fontSize * 0.6;
+        const tipX = L.x + tr.x * L.scale, tipY = L.y + (tr.y - TRAINER_HEAD_LIFT) * L.scale;
+        const centerX = Math.max(width / 2 + 4, Math.min(vw - width / 2 - 4, tipX)), bottom = tipY - tail;
+        const tailX = Math.max(centerX - width / 2 + height / 2, Math.min(centerX + width / 2 - height / 2, tipX));
+        // bật ra từ mũi bong bóng, mờ dần lúc sắp tắt
+        const pop = 0.5 + 0.5 * Math.min(1, (this.time - bubble.from) / BUBBLE_POP_TIME);
+        ctx.globalAlpha = Math.min(1, (bubble.until - this.time) / BUBBLE_FADE_TIME);
+        ctx.translate(tipX, tipY); ctx.scale(pop, pop); ctx.translate(-tipX, -tipY);
+        ctx.beginPath();
+        ctx.roundRect(centerX - width / 2, bottom - height, width, height, height / 2);
+        ctx.moveTo(tailX - tail, bottom - 1); ctx.lineTo(tipX, tipY); ctx.lineTo(tailX + tail, bottom - 1);
+        // viền vẽ trước rồi tô trắng đè lên, để chỗ nối đuôi với thân bong bóng liền một khối
+        ctx.lineJoin = 'round'; ctx.lineWidth = 5; ctx.strokeStyle = '#1b1f2e'; ctx.stroke();
+        ctx.fillStyle = '#ffffff'; ctx.fill();
+        ctx.fillStyle = '#1b1f2e'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(bubble.text, centerX, bottom - height / 2 + 1);
+        ctx.restore();
       }
     }
 
@@ -1965,7 +2341,10 @@
         // the Pokémon turns red: drawn on a scratch canvas and painted over
         const tc = this.tintCv || (this.tintCv = document.createElement('canvas')), g = tc.getContext('2d');
         tc.width = tc.height = 200;
-        PG.drawMon(g, r.species, 100, 110, 104, r.flipK < 0);
+        // Pokémon đã ngã thì giữ nguyên tư thế gục (nằm nghiêng: xoay quanh chân, thấp hơn tâm hình 32 px) khi bị kéo về
+        if (r.tilt) { g.translate(100, 142); g.rotate(r.tilt); g.translate(-100, -142); }
+        PG.drawMon(g, r.species, 100, 110, 104, r.flipK < 0, r.pose ? r.pose.anim : 'idle', r.pose && r.pose.t, r.mon);
+        g.setTransform(1, 0, 0, 1, 0, 0);
         g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(255,45,45,0.8)'; g.fillRect(0, 0, 200, 200);
         ctx.drawImage(tc, x - 100 * (1 - k), y - 110 * (1 - k), 200 * (1 - k), 200 * (1 - k));
         this.drawBall(ctx, { x: hx, y: hy });
