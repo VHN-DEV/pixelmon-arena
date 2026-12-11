@@ -3,13 +3,15 @@
 //   - src/data/pokemon/sprite-variants.js                     PG.SPRITE_VARIANTS: loài nào có biến thể nào, kèm khung hình của nó
 // Nguồn: PMD SpriteCollab (github.com/PMDCollab/SpriteCollab, CC BY-NC 4.0), nơi sprite thường của pbranked được lấy ra, ghim ở một commit.
 // Chỉ nhận biến thể của loài mà Idle-Anim.png bản thường trên SpriteCollab giống từng byte với sprite thường game dùng (speciesSpriteDir)
-// (cùng bản vẽ); không khớp thì bỏ qua và in ra.
+// (cùng bản vẽ); không khớp thì bỏ qua và in ra, trừ loài có trong RECOLOURED_SHINY (bản shiny tự đổi màu từ sprite thường).
 // File tải về được giữ ở thư mục tạm của máy để chạy lại không phải tải lại.
 // Chạy từ thư mục gốc: node tools/import-sprite-variants.mjs
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import assert from 'node:assert/strict';
 import { ACTIONS, OPTIONAL_ACTIONS, exportSheets, speciesSpriteDir } from './pmd-sprites.mjs';
+import { readPng, writePng } from './png.mjs';
 
 const ROOT = process.cwd();
 const SPRITECOLLAB_COMMIT = '939768a8b2b7576c22434c8fdccc88749e1e5b5e';
@@ -20,6 +22,23 @@ const OUT_DATA = path.join(ROOT, 'src/data/pokemon/sprite-variants.js');
 // biến thể -> đường dẫn con tính từ dạng (form) của loài trên SpriteCollab
 const VARIANTS = { female: ['0000', '0002'], shiny: ['0001'], 'female-shiny': ['0001', '0002'] };
 const ANIM_NAMES = [...new Set(Object.values({ ...ACTIONS, ...OPTIONAL_ACTIONS }).flat())];
+// Loài mà SpriteCollab không còn bản vẽ game dùng (Charizard của pbranked là bản vẽ cũ): bản shiny đổi màu từ sheet thường.
+// palette: màu thường -> màu shiny, chỉnh tay theo sprite shiny Gen 5 (thân xám, cánh và mắt đỏ); phải có đủ mọi màu của sheet.
+// Lửa đuôi giữ nguyên: điểm ảnh mang màu trong flameColours cách một điểm flameCore không quá FLAME_RADIUS thì không đổi.
+const RECOLOURED_SHINY = {
+  charizard: {
+    palette: {
+      '802005': '3f3f47', d44a0c: '5f5f67', ff811b: '7f7787', ffac45: 'a39bab', // thân cam -> xám
+      '002959': '5f1020', '005580': '971f37', '107fac': 'c8405a', // cánh và mắt xanh -> đỏ
+      dec657: 'd1bc9a', fced91: 'f0e3ba', a67423: '9b946c', // bụng vàng -> kem
+      '000000': '000000', ffffff: 'ffffff', b0b8c0: 'b0b8c0', c80100: 'c80100',
+    },
+    flameCore: 'c80100',
+    flameColours: ['802005', 'd44a0c', 'ff811b', 'ffac45', 'fced91'],
+  },
+};
+const FLAME_RADIUS = 2;
+const RECOLOUR_DIR = path.join(os.tmpdir(), 'pixelmon-recoloured');
 
 // Đường dẫn file đã tải; null nếu SpriteCollab không có file đó (tracker liệt kê cả anim chỉ là CopyOf, không có sheet riêng)
 async function download(relPath) {
@@ -41,6 +60,36 @@ async function downloadSprite(node, keys) {
   return path.join(CACHE_DIR, dir);
 }
 
+// Ghi AnimData.xml và mọi sheet của srcDir, đã đổi màu theo recolour, vào outDir; trả về outDir
+function recolourSheets(srcDir, outDir, { palette, flameCore, flameColours }) {
+  fs.rmSync(outDir, { recursive: true, force: true });
+  fs.mkdirSync(outDir, { recursive: true });
+  for (const file of fs.readdirSync(srcDir)) {
+    if (!file.endsWith('.png')) { fs.copyFileSync(path.join(srcDir, file), path.join(outDir, file)); continue; }
+    const png = readPng(path.join(srcDir, file)), out = Buffer.from(png.rgba);
+    const colourAt = (x, y) => {
+      const i = (y * png.w + x) * 4;
+      return png.rgba[i + 3] ? png.rgba.readUIntBE(i, 3).toString(16).padStart(6, '0') : null;
+    };
+    const nearFlame = (x, y) => {
+      for (let dy = -FLAME_RADIUS; dy <= FLAME_RADIUS; dy++) for (let dx = -FLAME_RADIUS; dx <= FLAME_RADIUS; dx++) {
+        const nx = x + dx, ny = y + dy;
+        if (nx >= 0 && ny >= 0 && nx < png.w && ny < png.h && colourAt(nx, ny) === flameCore) return true;
+      }
+      return false;
+    };
+    for (let y = 0; y < png.h; y++) for (let x = 0; x < png.w; x++) {
+      const colour = colourAt(x, y);
+      if (!colour) continue;
+      assert.ok(palette[colour], `${srcDir} ${file}: colour ${colour} is not in the shiny palette`);
+      if (flameColours.includes(colour) && nearFlame(x, y)) continue;
+      out.writeUIntBE(parseInt(palette[colour], 16), (y * png.w + x) * 4, 3);
+    }
+    writePng(path.join(outDir, file), png.w, png.h, out);
+  }
+  return outDir;
+}
+
 const roster = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/pbranked-source/roster.json'), 'utf8'));
 const slug = (name) => name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
 const tracker = JSON.parse(fs.readFileSync(await download('tracker.json'), 'utf8'));
@@ -51,6 +100,11 @@ fs.rmSync(OUT_SPRITES, { recursive: true, force: true });
 const found = {}, skipped = [];
 for (const x of roster) {
   const id = slug(x.name), dex = x.dex.slice(0, 4), species = tracker[dex];
+  if (RECOLOURED_SHINY[id]) {
+    const sheets = recolourSheets(speciesSpriteDir(ROOT, id, x.dex), path.join(RECOLOUR_DIR, id, 'shiny'), RECOLOURED_SHINY[id]);
+    found[id] = { shiny: exportSheets(sheets, path.join(OUT_SPRITES, id, 'shiny'), `${id} shiny`) };
+    continue;
+  }
   const wanted = Object.entries(VARIANTS).filter(([, keys]) => species &&
     Object.keys(species.subgroups || {}).some(form => hasSprite(child(species, [form, ...keys]))));
   if (!wanted.length) continue;
