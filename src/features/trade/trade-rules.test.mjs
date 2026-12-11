@@ -10,6 +10,7 @@ const tables = {
     potion: { use: true },
     venusaurite: { mega: 'venusaur_mega' },
     bicycle: { key: true },
+    master_ball: { ball: 255 },
   },
   maxMoves: 4,
 };
@@ -17,14 +18,19 @@ const tables = {
 const validMon = {
   uid: 'p123', species: 'pikachu', level: 12, xp: 999999, hp: -5, moves: ['spark', 'quick_attack'],
   nickname: '<img onerror=alert(1)>', item: 'oran_berry', shiny: true, gender: 'female', nature: 'timid',
-  ivs: { hp: 31 }, evs: { atk: 252 }, status: 'burn',
+  ivs: { hp: 31 }, evs: { atk: 252 }, status: 'burn', ball: 'master_ball',
 };
 
 test('keeps the valid fields and drops uid, nickname, hp, xp and status', () => {
   assert.deepEqual(sanitizeTradedMon(validMon, tables), {
     species: 'pikachu', level: 12, moves: ['spark', 'quick_attack'], item: 'oran_berry',
-    shiny: true, gender: 'female', nature: 'timid', ivs: { hp: 31 }, evs: { atk: 252 },
+    shiny: true, gender: 'female', nature: 'timid', ivs: { hp: 31 }, evs: { atk: 252 }, ball: 'master_ball',
   });
+});
+
+test('keeps the ball it was caught in only if it is a real ball', () => {
+  assert.equal(sanitizeTradedMon({ ...validMon, ball: 'potion' }, tables).ball, undefined);
+  assert.equal(sanitizeTradedMon({ ...validMon, ball: 'toString' }, tables).ball, undefined);
 });
 
 test('reads a JSON string and rejects broken JSON', () => {

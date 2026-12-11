@@ -50,6 +50,8 @@ export function sanitizeTradedMon(raw, tables) {
     ivs: isPlainObject(data.ivs) ? data.ivs : undefined,
     // điểm nỗ lực là công luyện của Pokémon nên đi theo nó; Pokemon tự cắt về giới hạn hợp lệ (growth-rules.js, createEvs)
     evs: isPlainObject(data.evs) ? data.evs : undefined,
+    // quả bóng đã bắt nó đi theo nó (thả về tự nhiên thì trả lại bóng này); không phải bóng thật thì Pokemon lấy Poké Ball
+    ball: hasEntry(tables.items, data.ball) && tables.items[data.ball].ball ? data.ball : undefined,
   };
 }
 

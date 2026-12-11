@@ -1043,6 +1043,7 @@
             </div>
             <div class="row">
               ${partyIdx > 0 ? `<button class="btn sm" data-act="lead">${PG.t('Make lead')}</button>` : ''}
+              ${partyIdx >= 0 || s.box.includes(mon) ? `<button class="btn sm danger" data-act="release">${itemIcon(mon.ball)} ${PG.t('Release')}</button>` : ''}
             </div>
           </section>
           ${moveId ? movePanel(moveId) : statsPanel()}
@@ -1102,6 +1103,11 @@
           case 'lead': this.setLead(game, s.party.indexOf(mon)); break;
           case 'give': this.giveItem(game, mon, b.dataset.id); break;
           case 'take': this.takeItem(game, mon); break;
+          case 'release':
+            if (!this.releaseMon(game, mon)) return;
+            game.save();
+            this.closeModal(); this.updateWorldHud(game); if (back) back();
+            return;
           // Mega ngoài trận: mỗi lúc chỉ một con giữ dạng Mega (như mỗi trận chỉ một), con khác đang Mega trở lại dạng thường
           case 'mega':
             if (mon.megaFrom) mon.revertMega();
@@ -1210,6 +1216,21 @@
       if (mon.megaFrom && mon.megaForm() !== mon.species) mon.revertMega();
     },
 
+    // Thả Pokémon về tự nhiên (hỏi lại trước): nhận lại quả bóng đã bắt nó và món nó đang cầm; đội luôn còn ít nhất một con.
+    // Trả về true nếu đã thả.
+    releaseMon(game, mon) {
+      const s = game.state;
+      const list = s.party.includes(mon) ? s.party : s.box;
+      if (list === s.party && s.party.length === 1) { this.toast(PG.t('You need at least one Pokémon with you.')); return false; }
+      const ball = ITEMS[mon.ball].name;
+      if (!confirm(PG.t('Release {name}? It goes back to the wild, and you get back the {ball} you caught it with.', { name: mon.name, ball }))) return false;
+      this.takeItem(game, mon);
+      list.splice(list.indexOf(mon), 1);
+      s.balls[mon.ball] = game.ballCount(mon.ball) + 1;
+      this.toast(PG.t('{name} went back to the wild. You got back a {ball}.', { name: mon.name, ball }));
+      return true;
+    },
+
     // ---------- Poke Center: heal + storage grid ----------
     openCenter(game, sort) {
       const s = game.state;
@@ -1247,6 +1268,7 @@
             <button class="btn xs" data-act="moves" data-uid="${m.uid}">${PG.t('Moves')}${m.learnableMoves().length ? ` <span class="dot-new">${m.learnableMoves().length}</span>` : ''}</button>
             ${m.item ? `<button class="btn xs" data-act="take" data-uid="${m.uid}">${PG.t('Take {item}', { item: itemIcon(m.item) })}</button>`
               : shares ? `<button class="btn xs" data-act="give" data-uid="${m.uid}">${PG.t('Give {item}', { item: itemIcon('exp_share') })}</button>` : ''}
+            <button class="btn xs danger" data-act="release" data-uid="${m.uid}">${itemIcon(m.ball)} ${PG.t('Release')}</button>
           </span>
         </div>`;
       };
@@ -1273,6 +1295,7 @@
           case 'moves': this.openMoves(game, mon, () => this.openCenter(game, sort)); return;
           case 'give': this.giveItem(game, mon, 'exp_share'); break;
           case 'take': this.takeItem(game, mon); break;
+          case 'release': if (!this.releaseMon(game, mon)) return; break;
           case 'remove':
           case 'toggle': {
             const i = s.party.indexOf(mon);

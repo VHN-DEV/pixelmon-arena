@@ -97,6 +97,7 @@
           if (isCaught) {
             PG.Audio.sfx('caught');
             if (ballType === 'heal_ball') mon.heal();
+            mon.ball = ballType;   // thả nó về tự nhiên thì nhận lại đúng quả bóng này
             target.classList.add('caught');
             note.textContent = PG.t('Gotcha! {name} was caught!', { name: mon.name });
             // đã bắt được: chỉ còn nút Tiếp tục (nút đóng cũng là Tiếp tục), không ném hay bỏ đi nữa

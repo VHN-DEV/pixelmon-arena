@@ -139,6 +139,8 @@ import {
 
   // Shiny: màu hiếm, chỉ khác ngoại hình, không mạnh hơn (như trong phim: Gyarados đỏ, Noctowl của Ash)
   const SHINY_CHANCE = 1 / 512;
+  // bóng của Pokémon không bắt bằng bóng (khởi đầu, nở từ trứng) và của save cũ chưa ghi bóng
+  const DEFAULT_BALL = 'poke_ball';
 
   let uidCounter = Date.now();
 
@@ -161,6 +163,8 @@ import {
       this.gender = GENDERS.includes(opts.gender) ? opts.gender : rollGender(speciesId);   // save cũ: tung một lần như IV
       this.shiny = typeof opts.shiny === 'boolean' ? opts.shiny : Math.random() < SHINY_CHANCE;
       this.status = STATUSES.includes(opts.status) ? opts.status : null;
+      // quả bóng đã bắt nó (catch-ui.js ghi lúc bắt được): thả Pokémon về tự nhiên thì người chơi nhận lại quả bóng này
+      this.ball = PG.BALL_IDS.includes(opts.ball) ? opts.ball : DEFAULT_BALL;
       if (opts.moves) {
         this.moves = opts.moves.slice(0, CONFIG.MAX_MOVES);
       } else {
@@ -364,7 +368,7 @@ import {
 
     toJSON() {
       // luôn ghi loài gốc; mega: dạng Mega hoá ngoài trận (dạng hoá trong trận không lưu, kể cả khi lưu giữa trận)
-      return { uid: this.uid, species: this.baseSpecies, mega: this.megaFrom && !this.battleForm ? this.species : undefined, level: this.level, xp: this.xp, hp: this.hp, moves: this.moves, nickname: this.nickname, item: this.item, ivs: this.ivs, evs: this.evs, friendship: this.friendship, careAt: this.careAt, nature: this.nature, gender: this.gender, shiny: this.shiny, status: this.status };
+      return { uid: this.uid, species: this.baseSpecies, mega: this.megaFrom && !this.battleForm ? this.species : undefined, level: this.level, xp: this.xp, hp: this.hp, moves: this.moves, nickname: this.nickname, item: this.item, ivs: this.ivs, evs: this.evs, friendship: this.friendship, careAt: this.careAt, nature: this.nature, gender: this.gender, shiny: this.shiny, status: this.status, ball: this.ball };
     }
 
     static fromJSON(o) {
