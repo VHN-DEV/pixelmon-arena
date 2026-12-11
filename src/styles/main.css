@@ -1180,6 +1180,12 @@ img[src*="/sprites/pokemon/"] { image-rendering: pixelated; }
 .title-foot { margin-top: 4px; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 10px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.14em;
   color: rgba(220,228,255,0.55); text-shadow: 0 1px 2px rgba(0,0,0,0.6); }
 .title-foot span + span::before { content: '•'; margin-right: 10px; color: var(--accent); }
+/* nút chọn ngôn ngữ ở góc trên phải, nằm ngoài bố cục nên không đẩy logo và menu */
+.title-lang { position: absolute; top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); }
+.title-lang .tcard-toggle { background: rgba(17,20,31,0.82); }
+.title-lang .tcard-toggle button { font-size: 14px; padding: 5px 10px; }
+/* màn dọc hẹp: góc trên chạm vào logo, nên xếp nút vào dòng, sát phải, phía trên logo */
+@media (max-width: 480px) { .title-lang { position: static; align-self: flex-end; } }
 /* đăng nhập Google: nền tối như thẻ HLV để không tranh chú ý với nút chính */
 .title-google { background: rgba(12,16,30,0.78); animation-delay: 0.24s; }
 button.title-google { cursor: pointer; transition: transform 0.12s, border-color 0.15s; }
