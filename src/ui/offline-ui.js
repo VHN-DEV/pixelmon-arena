@@ -15,20 +15,20 @@
 
   function paintJob(job) {
     const percent = job.total ? (job.done / job.total) * 100 : 0;
-    if (job.isRunning) paintPanel(job.total ? `Downloading… ${job.done} / ${job.total} files` : 'Preparing the download…', percent, false);
-    else if (job.error) paintPanel('The download stopped. Check your connection and try again.', percent, true);
-    else if (job.failed) paintPanel(`${job.failed} files could not be downloaded. Try again to get the rest.`, percent, true);
-    else paintPanel('All set: the whole game is saved on this device for offline play.', 100, false);
+    if (job.isRunning) paintPanel(job.total ? PG.t('Downloading… {done} / {total} files', { done: job.done, total: job.total }) : PG.t('Preparing the download…'), percent, false);
+    else if (job.error) paintPanel(PG.t('The download stopped. Check your connection and try again.'), percent, true);
+    else if (job.failed) paintPanel(PG.t('{count} files could not be downloaded. Try again to get the rest.', { count: job.failed }), percent, true);
+    else paintPanel(PG.t('All set: the whole game is saved on this device for offline play.'), 100, false);
   }
 
   Object.assign(UI, {
     offlinePanel() {
       if (!PG.OfflineDownload.isSupported) return '';
       return `<div class="sound-panel">
-        <h4>${uiIcon('download')} Offline play</h4>
+        <h4>${uiIcon('download')} ${PG.t('Offline play')}</h4>
         <div class="bar" style="flex-basis: 100%"><div data-offline-bar style="width: 0%"></div></div>
-        <small class="muted" data-offline-status style="flex: 1; min-width: 180px">Checking the game files on this device…</small>
-        <button class="btn sm" data-act="offline-download" disabled>${uiIcon('download')} Download for offline play</button>
+        <small class="muted" data-offline-status style="flex: 1; min-width: 180px">${PG.t('Checking the game files on this device…')}</small>
+        <button class="btn sm" data-act="offline-download" disabled>${uiIcon('download')} ${PG.t('Download for offline play')}</button>
       </div>`;
     },
 
@@ -42,24 +42,24 @@
         return;
       }
       if (!navigator.onLine) {
-        paintPanel('Connect to the internet to check and download the game files.', 0, false);
+        paintPanel(PG.t('Connect to the internet to check and download the game files.'), 0, false);
         return;
       }
       try {
         const { total, missing, totalBytes } = await download.readStatus();
         const saved = total - missing;
-        if (!missing) paintPanel(`All ${total} game files are saved on this device.`, 100, false);
-        else paintPanel(`${saved} of ${total} files saved. Download the rest (about ${Math.round(totalBytes / 1e6)} MB for the whole game) to play offline with every picture.`, (saved / total) * 100, true);
+        if (!missing) paintPanel(PG.t('All {total} game files are saved on this device.', { total }), 100, false);
+        else paintPanel(PG.t('{saved} of {total} files saved. Download the rest (about {megabytes} MB for the whole game) to play offline with every picture.', { saved, total, megabytes: Math.round(totalBytes / 1e6) }), (saved / total) * 100, true);
       } catch (error) {
         console.warn('Offline download: could not check the game files.', error);
-        paintPanel('Could not check the game files. Try again later.', 0, false);
+        paintPanel(PG.t('Could not check the game files. Try again later.'), 0, false);
       }
     },
 
     startOfflineDownload() {
       PG.OfflineDownload.start(paintJob).then(() => {
         const job = PG.OfflineDownload.job;
-        if (!job.error && !job.failed) this.toast('The whole game is saved for offline play.');
+        if (!job.error && !job.failed) this.toast(PG.t('The whole game is saved for offline play.'));
       });
     },
   });

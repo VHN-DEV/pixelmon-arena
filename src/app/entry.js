@@ -3,6 +3,9 @@
 // Main entry point for Vite
 // ============================================
 
+// 0. Ngôn ngữ: nạp trước tiên vì dữ liệu game dịch chữ ngay lúc nạp
+import "../i18n/i18n.js";
+
 // 1. Base game data
 import "../data/base/game-data.js";
 

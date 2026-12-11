@@ -20,7 +20,7 @@
 
   function reportError(context, error) {
     console.warn(`Trade: ${context}.`, error);
-    UI.toast(escapeHtml(error.message || 'Something went wrong. Please try again.'));
+    UI.toast(escapeHtml(error.message || PG.t('Something went wrong. Please try again.')));
   }
 
   function monChip(mon, { act = '', isOn = false } = {}) {
@@ -39,31 +39,31 @@
     return `<div class="trade-chip">${itemIcon(id, 'large')}<span class="trade-info"><b>${ITEMS[id].name}</b><small>×${count}</small></span></div>`;
   }
 
-  function moneyChip(amount, note = 'Money', cls = '') {
+  function moneyChip(amount, note = PG.t('Money'), cls = '') {
     return `<div class="trade-chip ${cls}"><span class="trade-coin">₽</span><span class="trade-info"><b>₽ ${amount.toLocaleString()}</b><small>${note}</small></span></div>`;
   }
 
   // phần người đăng offer muốn nhận: một giá tiền hoặc một loài Pokémon
   function wantChip(offer) {
     const price = PG.Trade.readPrice(offer);
-    return price ? moneyChip(price, 'price', 'wanted') : speciesChip(offer.wantSpecies, 'wanted');
+    return price ? moneyChip(price, PG.t('price'), 'wanted') : speciesChip(offer.wantSpecies, PG.t('wanted'));
   }
 
   function describeReceived(mons, items, money = 0) {
     const names = [...mons.map((mon) => escapeHtml(mon.name)), ...Object.entries(items).map(([id, count]) => `${count}× ${ITEMS[id].name}`),
       ...(money ? [`₽ ${money.toLocaleString()}`] : [])];
-    return names.join(', ') || 'nothing';
+    return names.join(', ') || PG.t('nothing');
   }
 
   function describeNotice(notice) {
     const partner = escapeHtml(notice.partnerName);
-    if (notice.kind === 'broken') return `${partner} took your offer, but the Pokémon they sent could not be read.`;
-    if (notice.kind === 'traded') return `${partner} took your offer: ${escapeHtml(notice.mon.name)} joined you!`;
-    if (notice.kind === 'sold') return `${partner} bought ${escapeHtml(notice.soldName)} for ₽ ${notice.money.toLocaleString()}.`;
+    if (notice.kind === 'broken') return PG.t('{partner} took your offer, but the Pokémon they sent could not be read.', { partner });
+    if (notice.kind === 'traded') return PG.t('{partner} took your offer: {name} joined you!', { partner, name: escapeHtml(notice.mon.name) });
+    if (notice.kind === 'sold') return PG.t('{partner} bought {name} for ₽ {money}.', { partner, name: escapeHtml(notice.soldName), money: notice.money.toLocaleString() });
     // không nhận gì mà phòng vẫn chốt được thì mình là người tặng
-    if (!notice.mons.length && !Object.keys(notice.items).length && !notice.money && !notice.brokenCount) return `Your gift to ${partner} was delivered.`;
-    const broken = notice.brokenCount ? ` ${notice.brokenCount} Pokémon could not be read.` : '';
-    return `Trade with ${partner} complete: you got ${describeReceived(notice.mons, notice.items, notice.money)}.${broken}`;
+    if (!notice.mons.length && !Object.keys(notice.items).length && !notice.money && !notice.brokenCount) return PG.t('Your gift to {partner} was delivered.', { partner });
+    const broken = notice.brokenCount ? ` ${PG.t('{count} Pokémon could not be read.', { count: notice.brokenCount })}` : '';
+    return PG.t('Trade with {partner} complete: you got {received}.', { partner, received: describeReceived(notice.mons, notice.items, notice.money) }) + broken;
   }
 
   // Offer kèm Pokémon đọc được từ nó; offer có dữ liệu hỏng thì bỏ qua
@@ -71,7 +71,7 @@
     return { offer, mon: PG.Trade.readMon(offer.mon) };
   }
 
-  function tradeHead(title, { toggle = '', closeAct = 'back', closeLabel = 'Close' } = {}) {
+  function tradeHead(title, { toggle = '', closeAct = 'back', closeLabel = PG.t('Close') } = {}) {
     return `<div class="modal-head"><h2>${title}</h2>${toggle}
       <button class="tcard-close" data-act="${closeAct}" aria-label="${closeLabel}" title="${closeLabel}">${uiIcon('close')}</button></div>`;
   }
@@ -89,24 +89,24 @@
   Object.assign(UI.markup, { tradeHead, tradeView, sectionHead });
 
   function tradeShell(tab, body, foot = '') {
-    const tabs = [['board', 'Offers'], ['friend', 'Friends']];
+    const tabs = [['board', PG.t('Offers')], ['friend', PG.t('Friends')]];
     const toggle = `<div class="tcard-toggle">${tabs.map(([key, label]) => `<button class="${key === tab ? 'on' : ''}" data-act="tab" data-tab="${key}">${label}</button>`).join('')}</div>`;
-    return tradeView(tradeHead('Trade', { toggle }), body, foot);
+    return tradeView(tradeHead(PG.t('Trade'), { toggle }), body, foot);
   }
 
   Object.assign(UI, {
     async openTrade(game, back) {
       if (!PG.Trade.isAvailable()) {
         let reason = PG.CloudSave.user
-          ? 'Your save is not synced with the cloud yet. Open the main menu to finish syncing, then try again.'
-          : 'Sign in with Google on the main menu to trade with other trainers.';
-        if (!navigator.onLine) reason = 'You are offline. Trading comes back when you reconnect.';
-        const box = this.modal(tradeView(tradeHead('Trade'), `<p>${reason}</p>`), { cls: 'tcard-modal trade-modal' });
+          ? PG.t('Your save is not synced with the cloud yet. Open the main menu to finish syncing, then try again.')
+          : PG.t('Sign in with Google on the main menu to trade with other trainers.');
+        if (!navigator.onLine) reason = PG.t('You are offline. Trading comes back when you reconnect.');
+        const box = this.modal(tradeView(tradeHead(PG.t('Trade')), `<p>${reason}</p>`), { cls: 'tcard-modal trade-modal' });
         box.onclick = (ev) => { if (ev.target.closest('[data-act="back"]')) back(); };
         return;
       }
       const tab = this.tradeTab || 'board';
-      const box = this.modal(tradeShell(tab, '<p class="muted">Checking your trades…</p>'), { cls: TRADE_MODAL });
+      const box = this.modal(tradeShell(tab, `<p class="muted">${PG.t('Checking your trades…')}</p>`), { cls: TRADE_MODAL });
       box.onclick = (ev) => { if (ev.target.closest('[data-act="back"]')) back(); };
       try {
         const notices = await PG.Trade.collectPendingTrades(game);
@@ -132,7 +132,7 @@
     // ---------- bảng offer chung ----------
     async showOfferBoard(game, back) {
       this.tradeTab = 'board';
-      const box = this.modal(tradeShell('board', '<p class="muted">Loading offers…</p>'), { cls: TRADE_MODAL });
+      const box = this.modal(tradeShell('board', `<p class="muted">${PG.t('Loading offers…')}</p>`), { cls: TRADE_MODAL });
       box.onclick = (ev) => {
         const button = ev.target.closest('[data-act]');
         if (button) this.handleTradeShell(button, game, back);
@@ -142,7 +142,7 @@
         [myOffers, boardOffers] = await Promise.all([PG.Trade.listMyOffers(), PG.Trade.listBoard()]);
       } catch (error) {
         reportError('could not load offers', error);
-        if (box.isConnected) box.innerHTML = tradeShell('board', '<p class="muted">Could not load the offer board. Check your connection and open it again.</p>');
+        if (box.isConnected) box.innerHTML = tradeShell('board', `<p class="muted">${PG.t('Could not load the offer board. Check your connection and open it again.')}</p>`);
         return;
       }
       if (!box.isConnected) return;
@@ -153,18 +153,18 @@
       const offerRow = ({ offer, mon }, action, by = '') => `<div class="trade-offer">${by ? `<p class="trade-by">${by}</p>` : ''}
         ${monChip(mon)}<span class="trade-arrow">${uiIcon('trade')}</span>${wantChip(offer)}${action}</div>`;
       box.innerHTML = tradeShell('board', `
-        ${sectionHead('Your offers', `${mine.length} / ${PG.Trade.MAX_OPEN_OFFERS}`)}
-        ${mine.map((entry) => offerRow(entry, `<button class="btn sm" data-act="withdraw" data-id="${escapeHtml(entry.offer.id)}">Withdraw</button>`)).join('')
-          || '<p class="muted small">No open offers. A Pokémon you post leaves your team until someone trades or you withdraw it.</p>'}
-        ${sectionHead('Offers from trainers', others.length)}
+        ${sectionHead(PG.t('Your offers'), `${mine.length} / ${PG.Trade.MAX_OPEN_OFFERS}`)}
+        ${mine.map((entry) => offerRow(entry, `<button class="btn sm" data-act="withdraw" data-id="${escapeHtml(entry.offer.id)}">${PG.t('Withdraw')}</button>`)).join('')
+          || `<p class="muted small">${PG.t('No open offers. A Pokémon you post leaves your team until someone trades or you withdraw it.')}</p>`}
+        ${sectionHead(PG.t('Offers from trainers'), others.length)}
         ${others.map((entry) => {
           const price = PG.Trade.readPrice(entry.offer);
           const canTrade = price ? game.state.money >= price : ownedSpecies.has(entry.offer.wantSpecies);
-          return offerRow(entry, `<button class="btn sm" data-act="accept" data-id="${escapeHtml(entry.offer.id)}" ${canTrade ? '' : 'disabled'}>${price ? 'Buy' : 'Trade'}</button>`,
-            `From <b>${escapeHtml(entry.offer.ownerName)}</b>`);
-        }).join('') || '<p class="muted small">No offers right now. Check back later.</p>'}`,
-        `<p class="muted small">${canPost ? 'Trade a Pokémon for one you want, or sell it for money.' : `You already have ${PG.Trade.MAX_OPEN_OFFERS} open offers.`}</p>
-        <button class="btn primary" data-act="post" ${canPost ? '' : 'disabled'}>Post an offer</button>`);
+          return offerRow(entry, `<button class="btn sm" data-act="accept" data-id="${escapeHtml(entry.offer.id)}" ${canTrade ? '' : 'disabled'}>${price ? PG.t('Buy') : PG.t('Trade')}</button>`,
+            PG.t('From {name}', { name: `<b>${escapeHtml(entry.offer.ownerName)}</b>` }));
+        }).join('') || `<p class="muted small">${PG.t('No offers right now. Check back later.')}</p>`}`,
+        `<p class="muted small">${canPost ? PG.t('Trade a Pokémon for one you want, or sell it for money.') : PG.t('You already have {count} open offers.', { count: PG.Trade.MAX_OPEN_OFFERS })}</p>
+        <button class="btn primary" data-act="post" ${canPost ? '' : 'disabled'}>${PG.t('Post an offer')}</button>`);
       let isBusy = false;
       box.onclick = async (ev) => {
         const button = ev.target.closest('[data-act]');
@@ -180,7 +180,7 @@
         try {
           const result = await PG.Trade.closeOffer(game, button.dataset.id);
           // có thể vừa có người nhận offer ngay trước khi rút
-          this.toast(result.kind === 'returned' ? `${escapeHtml(result.mon.name)} came back to you.` : describeNotice(result));
+          this.toast(result.kind === 'returned' ? PG.t('{name} came back to you.', { name: escapeHtml(result.mon.name) }) : describeNotice(result));
           this.updateWorldHud(game);
         } catch (error) {
           reportError('could not withdraw the offer', error);
@@ -192,17 +192,17 @@
     showPostOffer(game, back) {
       const mons = PG.Trade.ownedMons(game);
       const speciesIds = Object.keys(SPECIES).filter((id) => !SPECIES[id].megaFrom).sort((a, b) => SPECIES[a].name.localeCompare(SPECIES[b].name));
-      const box = this.modal(tradeView(tradeHead('Post an offer', { closeAct: 'cancel', closeLabel: 'Back' }), `
-        ${sectionHead('In exchange for')}
+      const box = this.modal(tradeView(tradeHead(PG.t('Post an offer'), { closeAct: 'cancel', closeLabel: PG.t('Back') }), `
+        ${sectionHead(PG.t('In exchange for'))}
         <div class="trade-want">
-          <div class="tcard-toggle"><button class="on" data-act="want-kind" data-kind="species">Pokémon</button><button data-act="want-kind" data-kind="price">Money</button></div>
-          <select class="name-input" data-want><option value="">Choose a Pokémon…</option>
+          <div class="tcard-toggle"><button class="on" data-act="want-kind" data-kind="species">Pokémon</button><button data-act="want-kind" data-kind="price">${PG.t('Money')}</button></div>
+          <select class="name-input" data-want><option value="">${PG.t('Choose a Pokémon…')}</option>
             ${speciesIds.map((id) => `<option value="${id}">${SPECIES[id].name}</option>`).join('')}</select>
-          <input class="name-input" data-price type="number" min="1" max="9999999" step="1" inputmode="numeric" placeholder="Price in ₽" hidden>
+          <input class="name-input" data-price type="number" min="1" max="9999999" step="1" inputmode="numeric" placeholder="${PG.t('Price in ₽')}" hidden>
         </div>
-        ${sectionHead('Pokémon you give')}
+        ${sectionHead(PG.t('Pokémon you give'))}
         <div class="trade-grid">${mons.map((mon) => monChip(mon, { act: 'pick' })).join('')}</div>`,
-        '<p class="muted small">Choose the Pokémon you give and what you want for it.</p><button class="btn primary" data-act="post">Post offer</button>'), { cls: TRADE_MODAL });
+        `<p class="muted small">${PG.t('Choose the Pokémon you give and what you want for it.')}</p><button class="btn primary" data-act="post">${PG.t('Post offer')}</button>`), { cls: TRADE_MODAL });
       let pickedMon = null, isSale = false, isBusy = false;
       box.onclick = async (ev) => {
         const button = ev.target.closest('[data-act]');
@@ -223,14 +223,14 @@
         if (button.dataset.act !== 'post') return;
         const wantSpecies = isSale ? '' : box.querySelector('[data-want]').value;
         const price = isSale ? Math.floor(Number(box.querySelector('[data-price]').value || 0)) : 0;
-        if (!pickedMon) { this.toast('Choose the Pokémon you give.'); return; }
-        if (!isSale && !wantSpecies) { this.toast('Choose the Pokémon you want.'); return; }
-        if (isSale && !(price > 0)) { this.toast('Enter a price.'); return; }
+        if (!pickedMon) { this.toast(PG.t('Choose the Pokémon you give.')); return; }
+        if (!isSale && !wantSpecies) { this.toast(PG.t('Choose the Pokémon you want.')); return; }
+        if (isSale && !(price > 0)) { this.toast(PG.t('Enter a price.')); return; }
         if (isBusy) return;
         isBusy = true;
         try {
           await PG.Trade.postOffer(game, pickedMon, wantSpecies, price);
-          this.toast(`${escapeHtml(pickedMon.name)} is up for ${isSale ? 'sale' : 'trade'}.`);
+          this.toast(isSale ? PG.t('{name} is up for sale.', { name: escapeHtml(pickedMon.name) }) : PG.t('{name} is up for trade.', { name: escapeHtml(pickedMon.name) }));
           this.updateWorldHud(game);
           this.showOfferBoard(game, back);
         } catch (error) {
@@ -244,15 +244,15 @@
       const price = PG.Trade.readPrice(offer);
       const candidates = price ? [] : PG.Trade.ownedMons(game).filter((owned) => owned.species === offer.wantSpecies);
       const giveSection = price
-        ? `${sectionHead('You pay')}<div class="trade-grid">${moneyChip(price)}</div>`
-        : `${sectionHead(`Choose the ${SPECIES[offer.wantSpecies].name} you give`)}
+        ? `${sectionHead(PG.t('You pay'))}<div class="trade-grid">${moneyChip(price)}</div>`
+        : `${sectionHead(PG.t('Choose the {name} you give', { name: SPECIES[offer.wantSpecies].name }))}
           <div class="trade-grid">${candidates.map((owned) => monChip(owned, { act: 'give' })).join('')}</div>`;
       const foot = price
-        ? `<p class="muted small">You have ₽ ${game.state.money.toLocaleString()}.</p><button class="btn primary" data-act="confirm">Buy</button>`
-        : '<p class="muted small">The trade happens as soon as you confirm.</p><button class="btn primary" data-act="confirm" disabled>Trade</button>';
-      const title = `${price ? 'Buy from' : 'Trade with'} ${escapeHtml(offer.ownerName)}`;
-      const box = this.modal(tradeView(tradeHead(title, { closeAct: 'cancel', closeLabel: 'Back' }),
-        `${sectionHead('You get')}<div class="trade-grid">${monChip(mon)}</div>${giveSection}`, foot), { cls: TRADE_MODAL });
+        ? `<p class="muted small">${PG.t('You have ₽ {money}.', { money: game.state.money.toLocaleString() })}</p><button class="btn primary" data-act="confirm">${PG.t('Buy')}</button>`
+        : `<p class="muted small">${PG.t('The trade happens as soon as you confirm.')}</p><button class="btn primary" data-act="confirm" disabled>${PG.t('Trade')}</button>`;
+      const title = price ? PG.t('Buy from {name}', { name: escapeHtml(offer.ownerName) }) : PG.t('Trade with {name}', { name: escapeHtml(offer.ownerName) });
+      const box = this.modal(tradeView(tradeHead(title, { closeAct: 'cancel', closeLabel: PG.t('Back') }),
+        `${sectionHead(PG.t('You get'))}<div class="trade-grid">${monChip(mon)}</div>${giveSection}`, foot), { cls: TRADE_MODAL });
       let given = null, isBusy = false;
       box.onclick = async (ev) => {
         const button = ev.target.closest('[data-act]');
@@ -268,8 +268,8 @@
         isBusy = true;
         try {
           const received = await PG.Trade.acceptOffer(game, offer.id, given);
-          this.toast(price ? `You bought ${escapeHtml(received.name)} for ₽ ${price.toLocaleString()}!`
-            : `You traded ${escapeHtml(given.name)} for ${escapeHtml(received.name)}!`);
+          this.toast(price ? PG.t('You bought {name} for ₽ {money}!', { name: escapeHtml(received.name), money: price.toLocaleString() })
+            : PG.t('You traded {given} for {received}!', { given: escapeHtml(given.name), received: escapeHtml(received.name) }));
           this.updateWorldHud(game);
         } catch (error) {
           reportError('could not accept the offer', error);
@@ -282,20 +282,20 @@
     showFriendTrade(game, back) {
       this.tradeTab = 'friend';
       const box = this.modal(tradeShell('friend', `
-        <p class="muted">Trade or gift Pokémon, items and money with a friend: one of you creates a room and shares its code, the other joins with it.</p>
+        <p class="muted">${PG.t('Trade or gift Pokémon, items and money with a friend: one of you creates a room and shares its code, the other joins with it.')}</p>
         <div class="trade-friend">
-          <section class="trade-panel">${sectionHead('Create a room')}<p class="muted small">Get a code to share with your friend.</p>
-            <button class="btn primary" data-act="room-create">Create room</button></section>
-          <section class="trade-panel">${sectionHead('Join a room')}<p class="muted small">Enter the code your friend shared.</p>
-            <div class="trade-join"><input class="name-input" data-room-code maxlength="6" placeholder="Code" autocomplete="off" spellcheck="false">
-              <button class="btn" data-act="room-join">Join</button></div></section>
+          <section class="trade-panel">${sectionHead(PG.t('Create a room'))}<p class="muted small">${PG.t('Get a code to share with your friend.')}</p>
+            <button class="btn primary" data-act="room-create">${PG.t('Create room')}</button></section>
+          <section class="trade-panel">${sectionHead(PG.t('Join a room'))}<p class="muted small">${PG.t('Enter the code your friend shared.')}</p>
+            <div class="trade-join"><input class="name-input" data-room-code maxlength="6" placeholder="${PG.t('Code')}" autocomplete="off" spellcheck="false">
+              <button class="btn" data-act="room-join">${PG.t('Join')}</button></div></section>
         </div>`), { cls: TRADE_MODAL });
       let isBusy = false;
       box.onclick = async (ev) => {
         const button = ev.target.closest('[data-act]');
         if (!button || this.handleTradeShell(button, game, back) || isBusy) return;
         const code = box.querySelector('[data-room-code]').value.trim().toUpperCase();
-        if (button.dataset.act === 'room-join' && !ROOM_CODE_PATTERN.test(code)) { this.toast('Enter the 6-character room code.'); return; }
+        if (button.dataset.act === 'room-join' && !ROOM_CODE_PATTERN.test(code)) { this.toast(PG.t('Enter the 6-character room code.')); return; }
         isBusy = true;
         try {
           if (button.dataset.act === 'room-create') this.openTradeRoom(game, back, await PG.Trade.createRoom(game));
@@ -309,8 +309,8 @@
 
     openTradeRoom(game, back, code) {
       stopRoomSession();
-      const box = this.modal(tradeView(tradeHead('Trade room', { closeAct: 'room-leave', closeLabel: 'Leave the trade room' }),
-        '<p class="muted">Opening the trade room…</p>'), { cls: TRADE_MODAL });
+      const box = this.modal(tradeView(tradeHead(PG.t('Trade room'), { closeAct: 'room-leave', closeLabel: PG.t('Leave the trade room') }),
+        `<p class="muted">${PG.t('Opening the trade room…')}</p>`), { cls: TRADE_MODAL });
       roomSession = { code, box, room: null, lastJson: '', isBusy: false, isPolling: false };
       roomSession.timer = setInterval(() => this.refreshTradeRoom(game, back), ROOM_POLL_MS);
       box.onclick = (ev) => this.handleTradeRoomClick(ev, game, back);
@@ -339,7 +339,7 @@
       if (roomSession !== session) return;
       if (!room) {
         stopRoomSession();
-        this.toast('Your friend left the trade.');
+        this.toast(PG.t('Your friend left the trade.'));
         this.showFriendTrade(game, back);
         return;
       }
@@ -369,39 +369,39 @@
       const isTheirEmpty = !theirOffer.mons.length && !Object.keys(theirItems).length && !theirMoney;
       const canConfirm = !!room.guestUid && !isMyReady && !(isMyEmpty && isTheirEmpty);
       // một bên để trống là tặng quà: nút nói rõ mình đang tặng hay nhận
-      let confirmLabel = 'Confirm trade';
-      if (isMyReady) confirmLabel = 'Confirmed';
-      else if (isTheirEmpty && !isMyEmpty) confirmLabel = 'Send gift';
-      else if (isMyEmpty && !isTheirEmpty) confirmLabel = 'Accept gift';
+      let confirmLabel = PG.t('Confirm trade');
+      if (isMyReady) confirmLabel = PG.t('Confirmed');
+      else if (isTheirEmpty && !isMyEmpty) confirmLabel = PG.t('Send gift');
+      else if (isMyEmpty && !isTheirEmpty) confirmLabel = PG.t('Accept gift');
       const offerList = (mons, items, money) => [...mons.map((mon) => monChip(mon)), ...Object.entries(items).map(([id, count]) => itemChip(id, count)),
-        ...(money ? [moneyChip(money)] : [])].join('') || '<p class="muted small">Nothing yet.</p>';
-      const readyPill = (isReady) => isReady ? '<span class="trade-ready">Ready</span>' : '';
+        ...(money ? [moneyChip(money)] : [])].join('') || `<p class="muted small">${PG.t('Nothing yet.')}</p>`;
+      const readyPill = (isReady) => isReady ? `<span class="trade-ready">${PG.t('Ready')}</span>` : '';
       const partner = `<b>${escapeHtml(room[`${other}Name`])}</b>`;
-      const status = !room.guestUid ? 'Share the code with your friend and wait for them to join.'
-        : isMyReady ? `Waiting for ${partner} to confirm…`
-          : isTheirReady ? `${partner} is ready. Confirm to trade.`
-            : `Trading with ${partner}.`;
+      const status = !room.guestUid ? PG.t('Share the code with your friend and wait for them to join.')
+        : isMyReady ? PG.t('Waiting for {partner} to confirm…', { partner })
+          : isTheirReady ? PG.t('{partner} is ready. Confirm to trade.', { partner })
+            : PG.t('Trading with {partner}.', { partner });
       const itemRow = (id) => {
         const count = myItems[id] || 0, ownedCount = PG.Trade.bagCount(game, id);
-        return `<div class="bag-item"><span class="icon">${itemIcon(id)}</span><span class="trade-info"><b>${ITEMS[id].name}</b><small>You have ${ownedCount}</small></span>
+        return `<div class="bag-item"><span class="icon">${itemIcon(id)}</span><span class="trade-info"><b>${ITEMS[id].name}</b><small>${PG.t('You have {count}', { count: ownedCount })}</small></span>
           <span class="trade-qty"><button class="btn xs" data-act="room-item" data-id="${id}" data-delta="-1" ${count ? '' : 'disabled'}>−</button><b>${count}</b>
           <button class="btn xs" data-act="room-item" data-id="${id}" data-delta="1" ${count < ownedCount ? '' : 'disabled'}>+</button></span></div>`;
       };
       const oldBody = session.box.querySelector('.trade-body');
       const scrollTop = oldBody ? oldBody.scrollTop : 0;
       session.box.innerHTML = tradeView(
-        tradeHead(`Trade room <span class="trade-code">${session.code}</span>`, { closeAct: 'room-leave', closeLabel: 'Leave the trade room' }), `
+        tradeHead(`${PG.t('Trade room')} <span class="trade-code">${session.code}</span>`, { closeAct: 'room-leave', closeLabel: PG.t('Leave the trade room') }), `
         <div class="trade-sides">
-          <section class="trade-panel get">${sectionHead('You get', readyPill(isTheirReady))}<div class="trade-grid">${offerList(theirMons, theirItems, theirMoney)}</div></section>
-          <section class="trade-panel give">${sectionHead('You give', readyPill(isMyReady))}<div class="trade-grid">${offerList(owned.filter((mon) => myUids.includes(mon.uid)), myItems, myMoney)}</div></section>
+          <section class="trade-panel get">${sectionHead(PG.t('You get'), readyPill(isTheirReady))}<div class="trade-grid">${offerList(theirMons, theirItems, theirMoney)}</div></section>
+          <section class="trade-panel give">${sectionHead(PG.t('You give'), readyPill(isMyReady))}<div class="trade-grid">${offerList(owned.filter((mon) => myUids.includes(mon.uid)), myItems, myMoney)}</div></section>
         </div>
-        ${sectionHead('Choose what to give')}
-        <p class="muted small">Add any Pokémon, items or money, or nothing to just receive a gift. Changing your offer asks your friend to confirm again.</p>
+        ${sectionHead(PG.t('Choose what to give'))}
+        <p class="muted small">${PG.t('Add any Pokémon, items or money, or nothing to just receive a gift. Changing your offer asks your friend to confirm again.')}</p>
         <div class="trade-grid">${owned.map((mon) => monChip(mon, { act: 'room-mon', isOn: myUids.includes(mon.uid) })).join('')}</div>
         <div class="bag">
-          <div class="bag-item trade-money"><span class="icon trade-coin">₽</span><span class="trade-info"><b>Money</b><small>You have ₽ ${game.state.money.toLocaleString()}</small></span>
+          <div class="bag-item trade-money"><span class="icon trade-coin">₽</span><span class="trade-info"><b>${PG.t('Money')}</b><small>${PG.t('You have ₽ {money}', { money: game.state.money.toLocaleString() })}</small></span>
             <input class="name-input" data-room-money type="number" min="0" max="${game.state.money}" step="1" inputmode="numeric" placeholder="0" value="${myMoney || ''}">
-            <button class="btn sm" data-act="room-money">Set</button></div>
+            <button class="btn sm" data-act="room-money">${PG.t('Set')}</button></div>
           ${PG.Trade.tradeableItemIds(game).map(itemRow).join('')}</div>`,
         `<p class="muted small">${status}</p>
         <button class="btn primary" data-act="room-confirm" ${canConfirm ? '' : 'disabled'}>${confirmLabel}</button>`);

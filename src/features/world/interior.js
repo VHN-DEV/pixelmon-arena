@@ -20,9 +20,9 @@
         [0.5, 7.3, 2.4, 1], [12.1, 7.3, 2.4, 1], // benches
       ],
       stations: [
-        { id: 'heal', x: 7.5, y: 4.1, label: 'Heal your Pokémon', icon: '✚' },
-        { id: 'pc', x: 12.8, y: 4.0, label: 'Use the PC (storage)', icon: '🖥' },
-        { id: 'dex', x: 1.9, y: 3.9, label: 'Check the Pokédex', icon: '📖' },
+        { id: 'heal', x: 7.5, y: 4.1, label: PG.t('Heal your Pokémon'), icon: '✚' },
+        { id: 'pc', x: 12.8, y: 4.0, label: PG.t('Use the PC (storage)'), icon: '🖥' },
+        { id: 'dex', x: 1.9, y: 3.9, label: PG.t('Check the Pokédex'), icon: '📖' },
       ],
     },
     mart: {
@@ -34,7 +34,7 @@
         [7, 3.4, 6.5, 0.9], [7, 5.8, 6.5, 0.9], // shelves
       ],
       stations: [
-        { id: 'shop', x: 3.2, y: 4.1, label: 'Shop (Poké Balls & items)', icon: '🛒' },
+        { id: 'shop', x: 3.2, y: 4.1, label: PG.t('Shop (Poké Balls & items)'), icon: '🛒' },
       ],
     },
   };
@@ -47,7 +47,7 @@
       // Region portal at the Poké Center: Kanto → Johto once you are Kanto Champion, Johto → Kanto always.
       if (kind === 'center' && game && (PG.currentRegion === 2 || (game.state.champions && game.state.champions[1]))) {
         const to = PG.currentRegion === 1 ? 2 : 1;
-        this.stations.push({ id: 'portal', to, x: 10.4, y: 6.3, icon: '🌀', label: `Portal to ${PG.REGIONS[to].name} (${PG.REGIONS[to].home})` });
+        this.stations.push({ id: 'portal', to, x: 10.4, y: 6.3, icon: '🌀', label: PG.t('Portal to {region} ({town})', { region: PG.REGIONS[to].name, town: PG.REGIONS[to].home }) });
       }
       this.p = { x: 7.5 * TS, y: 8.6 * TS, dir: 'up', walk: 0, moving: false };
       this.time = 0;
@@ -104,7 +104,7 @@
           this.healT = 1.6;
           game.healParty();
           PG.Audio.sfx('heal');
-          setTimeout(() => UI.toast('Your Pokémon are fully healed! We hope to see you again!'), 1500);
+          setTimeout(() => UI.toast(PG.t('Your Pokémon are fully healed! We hope to see you again!')), 1500);
           break;
         case 'pc': game.openPC(); break;
         case 'dex': UI.openDex(game); break;
@@ -112,10 +112,12 @@
         case 'portal': {
           const R = PG.REGIONS[st.to], here = PG.region();
           const first = st.to === 2 && !(game.state.stash && game.state.stash[2]);
+          const names = { town: R.home, region: R.name, home: here.name };
           PG.Dialogue.choose(
-            `A shimmering portal hums behind the counter. Travel to ${R.home} in the ${R.name} region? ` +
-            (first ? `Your ${here.name} Pokémon will stay behind here, and you'll pick a new partner in ${R.name}.` : `Your ${here.name} Pokémon will stay in ${here.name}; your ${R.name} team is waiting for you.`),
-            [`Yes, go to ${R.name}!`, 'Not now'], 'Nurse Joy',
+            first
+              ? PG.t("A shimmering portal hums behind the counter. Travel to {town} in the {region} region? Your {home} Pokémon will stay behind here, and you'll pick a new partner in {region}.", names)
+              : PG.t('A shimmering portal hums behind the counter. Travel to {town} in the {region} region? Your {home} Pokémon will stay in {home}; your {region} team is waiting for you.', names),
+            [PG.t('Yes, go to {region}!', names), PG.t('Not now')], 'Nurse Joy',
           ).then(pick => { if (pick === 0) game.travel(st.to); });
           break;
         }
@@ -150,7 +152,7 @@
       // exit mat
       ctx.fillStyle = L.trim; ctx.fillRect(6.6 * TS, H - TS * 0.9, 1.8 * TS, TS * 0.9);
       ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.font = 'bold 11px system-ui, sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText('EXIT', 7.5 * TS, H - TS * 0.3);
+      ctx.fillText(PG.t('EXIT'), 7.5 * TS, H - TS * 0.3);
 
       if (this.kind === 'center') this.drawCenter(ctx, game); else this.drawMart(ctx);
       const portal = this.stations.find(s => s.id === 'portal');
@@ -242,8 +244,8 @@
       ctx.fillStyle = '#fff'; ctx.font = '900 22px system-ui';
       ctx.fillText(`${st.caught}/${st.total}`, 2.05 * TS, 1.6 * TS);
       ctx.font = '11px system-ui'; ctx.fillStyle = '#c9d4ea';
-      ctx.fillText(`caught · ${st.seen} seen`, 2.05 * TS, 1.95 * TS);
-      ctx.fillText(`★ ${st.legendCaught}/${st.legendTotal} legendary`, 2.05 * TS, 2.3 * TS);
+      ctx.fillText(PG.t('caught · {seen} seen', { seen: st.seen }), 2.05 * TS, 1.95 * TS);
+      ctx.fillText(PG.t('★ {caught}/{total} legendary', { caught: st.legendCaught, total: st.legendTotal }), 2.05 * TS, 2.3 * TS);
       ctx.fillStyle = '#3c4864'; ctx.fillRect(0.85 * TS, 2.5 * TS, 2.4 * TS, 6);
       ctx.fillStyle = '#7be07b'; ctx.fillRect(0.85 * TS, 2.5 * TS, 2.4 * TS * (st.caught / st.total), 6);
 

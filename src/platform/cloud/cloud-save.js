@@ -22,7 +22,7 @@ import { isNativeApp } from '../native-app.js';
   // Máy khác đã ghi lên cloud sau lần đồng bộ gần nhất của máy này.
   class SyncConflictError extends Error {
     constructor() {
-      super('The cloud save was changed on another device.');
+      super(PG.t('The cloud save was changed on another device.'));
       this.name = 'SyncConflictError';
     }
   }
@@ -53,7 +53,7 @@ import { isNativeApp } from '../native-app.js';
       const app = appApi.initializeApp(firebaseConfig);
       firebase = { auth: authApi.getAuth(app), db: firestoreApi.getFirestore(app), authApi, firestoreApi };
       authApi.onAuthStateChanged(firebase.auth, (user) => {
-        this.user = user ? { uid: user.uid, name: user.displayName || user.email || 'Google account' } : null;
+        this.user = user ? { uid: user.uid, name: user.displayName || user.email || PG.t('Google account') } : null;
         this.isSynced = false;
         pendingJson = null;
         this.isReady = true;

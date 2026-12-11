@@ -69,7 +69,7 @@ import { sanitizeTradedMon, sanitizeTradedItems, sanitizeTradedMoney, isTradeabl
   }
 
   function assertKeepsOnePokemon(game, givingCount) {
-    if (ownedMons(game).length - givingCount < 1) throw new Error('Keep at least one Pokémon with you.');
+    if (ownedMons(game).length - givingCount < 1) throw new Error(PG.t('Keep at least one Pokémon with you.'));
   }
 
   function toRecord(snapshot) {
@@ -154,13 +154,13 @@ import { sanitizeTradedMon, sanitizeTradedItems, sanitizeTradedMoney, isTradeabl
     // Đổi lấy một loài (wantSpecies, price = 0) hoặc bán lấy tiền (price > 0), đúng một trong hai.
     async postOffer(game, mon, wantSpecies, price = 0) {
       if (price !== 0) {
-        if (sanitizeTradedMoney(price) !== price) throw new Error('Enter a price from ₽ 1 to ₽ 9,999,999.');
+        if (sanitizeTradedMoney(price) !== price) throw new Error(PG.t('Enter a price from ₽ 1 to ₽ 9,999,999.'));
       } else if (!Object.hasOwn(PG.SPECIES, wantSpecies)) {
-        throw new Error('Choose the Pokémon you want.');
+        throw new Error(PG.t('Choose the Pokémon you want.'));
       }
       assertKeepsOnePokemon(game, 1);
       const openOffers = (await this.listMyOffers()).filter((offer) => offer.status === 'open');
-      if (openOffers.length >= MAX_OPEN_OFFERS) throw new Error(`You can have up to ${MAX_OPEN_OFFERS} offers at a time.`);
+      if (openOffers.length >= MAX_OPEN_OFFERS) throw new Error(PG.t('You can have up to {count} offers at a time.', { count: MAX_OPEN_OFFERS }));
       const { db, api } = firestore();
       await api.addDoc(api.collection(db, 'offers'), {
         ownerUid: currentUid(), ownerName: trainerName(game), mon: serializeMon(mon),
@@ -177,16 +177,16 @@ import { sanitizeTradedMon, sanitizeTradedItems, sanitizeTradedMoney, isTradeabl
       let receivedData = null, price = 0;
       await api.runTransaction(db, async (transaction) => {
         const snapshot = await transaction.get(ref);
-        if (!snapshot.exists() || snapshot.data().status !== 'open') throw new Error('This offer is no longer available.');
+        if (!snapshot.exists() || snapshot.data().status !== 'open') throw new Error(PG.t('This offer is no longer available.'));
         const offer = snapshot.data();
         price = this.readPrice(offer);
         if (price) {
-          if (game.state.money < price) throw new Error('You do not have enough money.');
+          if (game.state.money < price) throw new Error(PG.t('You do not have enough money.'));
         } else if (!mon || offer.wantSpecies !== mon.species) {
-          throw new Error('This trainer wants a different Pokémon.');
+          throw new Error(PG.t('This trainer wants a different Pokémon.'));
         }
         receivedData = sanitizeTradedMon(offer.mon, dataTables());
-        if (!receivedData) throw new Error('This offer has broken Pokémon data.');
+        if (!receivedData) throw new Error(PG.t('This offer has broken Pokémon data.'));
         const update = { status: 'taken', takerUid: currentUid(), takerName: trainerName(game) };
         if (!price) update.takerMon = serializeMon(mon);
         transaction.update(ref, update);
@@ -207,7 +207,7 @@ import { sanitizeTradedMon, sanitizeTradedItems, sanitizeTradedMoney, isTradeabl
       let offer = null;
       await api.runTransaction(db, async (transaction) => {
         const snapshot = await transaction.get(ref);
-        if (!snapshot.exists()) throw new Error('This offer is already closed.');
+        if (!snapshot.exists()) throw new Error(PG.t('This offer is already closed.'));
         offer = snapshot.data();
         transaction.delete(ref);
       });
@@ -218,7 +218,7 @@ import { sanitizeTradedMon, sanitizeTradedItems, sanitizeTradedMoney, isTradeabl
         game.state.money += price;
         game.save();
         const soldMon = this.readMon(offer.mon);
-        return { kind: 'sold', money: price, soldName: soldMon ? soldMon.name : 'your Pokémon', partnerName };
+        return { kind: 'sold', money: price, soldName: soldMon ? soldMon.name : PG.t('your Pokémon'), partnerName };
       }
       const monData = sanitizeTradedMon(isTraded ? offer.takerMon : offer.mon, dataTables());
       const mon = monData ? receiveMon(game, monData) : null;
@@ -246,7 +246,7 @@ import { sanitizeTradedMon, sanitizeTradedItems, sanitizeTradedMoney, isTradeabl
         });
         if (isCreated) return code;
       }
-      throw new Error('Could not create a trade room. Please try again.');
+      throw new Error(PG.t('Could not create a trade room. Please try again.'));
     },
 
     async joinRoom(game, code) {
@@ -254,12 +254,12 @@ import { sanitizeTradedMon, sanitizeTradedItems, sanitizeTradedMoney, isTradeabl
       const ref = api.doc(db, 'rooms', code);
       await api.runTransaction(db, async (transaction) => {
         const snapshot = await transaction.get(ref);
-        if (!snapshot.exists()) throw new Error('No trade room has this code.');
+        if (!snapshot.exists()) throw new Error(PG.t('No trade room has this code.'));
         const room = snapshot.data();
-        if (room.hostUid === currentUid()) throw new Error('This is your own room. Give the code to your friend.');
-        if (room.status !== 'open') throw new Error('This trade is already finished.');
+        if (room.hostUid === currentUid()) throw new Error(PG.t('This is your own room. Give the code to your friend.'));
+        if (room.status !== 'open') throw new Error(PG.t('This trade is already finished.'));
         if (room.guestUid === currentUid()) return;
-        if (room.guestUid) throw new Error('This trade room is full.');
+        if (room.guestUid) throw new Error(PG.t('This trade room is full.'));
         transaction.update(ref, { guestUid: currentUid(), guestName: trainerName(game) });
       });
     },
@@ -278,9 +278,9 @@ import { sanitizeTradedMon, sanitizeTradedItems, sanitizeTradedMoney, isTradeabl
     async setRoomOffer(game, code, role, mons, items, money = 0) {
       assertKeepsOnePokemon(game, mons.length);
       for (const [id, count] of Object.entries(items)) {
-        if (!isTradeableItem(PG.ITEMS, id) || count < 1 || count > bagCount(game, id)) throw new Error('You do not have that many of this item.');
+        if (!isTradeableItem(PG.ITEMS, id) || count < 1 || count > bagCount(game, id)) throw new Error(PG.t('You do not have that many of this item.'));
       }
-      if (!Number.isInteger(money) || money < 0 || money > game.state.money) throw new Error('Enter an amount of money you have.');
+      if (!Number.isInteger(money) || money < 0 || money > game.state.money) throw new Error(PG.t('Enter an amount of money you have.'));
       const offer = { mons: mons.map(serializeMon), items };
       if (money) offer.money = money;   // không đưa tiền thì không ghi khoá money
       const { db, api } = firestore();
@@ -299,12 +299,12 @@ import { sanitizeTradedMon, sanitizeTradedItems, sanitizeTradedMoney, isTradeabl
       const other = otherRole(role);
       await api.runTransaction(db, async (transaction) => {
         const snapshot = await transaction.get(ref);
-        if (!snapshot.exists()) throw new Error('Your friend left the trade.');
+        if (!snapshot.exists()) throw new Error(PG.t('Your friend left the trade.'));
         const room = snapshot.data();
         if (room.status !== 'open') return;
-        if (!room.guestUid) throw new Error('Wait for your friend to join.');
-        if (JSON.stringify(room[`${other}Offer`]) !== JSON.stringify(seenOtherOffer)) throw new Error('Your friend changed their offer. Check it again.');
-        if (isOfferEmpty(room.hostOffer) && isOfferEmpty(room.guestOffer)) throw new Error('Add something to trade first.');
+        if (!room.guestUid) throw new Error(PG.t('Wait for your friend to join.'));
+        if (JSON.stringify(room[`${other}Offer`]) !== JSON.stringify(seenOtherOffer)) throw new Error(PG.t('Your friend changed their offer. Check it again.'));
+        if (isOfferEmpty(room.hostOffer) && isOfferEmpty(room.guestOffer)) throw new Error(PG.t('Add something to trade first.'));
         const update = { [`${role}Ready`]: true };
         if (room[`${other}Ready`]) update.status = 'done';
         transaction.update(ref, update);
@@ -319,11 +319,11 @@ import { sanitizeTradedMon, sanitizeTradedItems, sanitizeTradedMoney, isTradeabl
       let room = null, role = null;
       await api.runTransaction(db, async (transaction) => {
         const snapshot = await transaction.get(ref);
-        if (!snapshot.exists()) throw new Error('This trade room is gone.');
+        if (!snapshot.exists()) throw new Error(PG.t('This trade room is gone.'));
         room = snapshot.data();
         role = this.roleIn(room);
-        if (room.status !== 'done') throw new Error('This trade is not finished yet.');
-        if (room[`${role}Claimed`]) throw new Error('You already received this trade.');
+        if (room.status !== 'done') throw new Error(PG.t('This trade is not finished yet.'));
+        if (room[`${role}Claimed`]) throw new Error(PG.t('You already received this trade.'));
         if (room[`${otherRole(role)}Claimed`]) transaction.delete(ref);
         else transaction.update(ref, { [`${role}Claimed`]: true });
       });
@@ -346,7 +346,7 @@ import { sanitizeTradedMon, sanitizeTradedItems, sanitizeTradedMoney, isTradeabl
       const money = sanitizeTradedMoney(theirOffer.money);
       game.state.money += money;
       game.save();
-      return { mons, items, money, brokenCount, partnerName: room[`${otherRole(role)}Name`] || 'your friend' };
+      return { mons, items, money, brokenCount, partnerName: room[`${otherRole(role)}Name`] || PG.t('your friend') };
     },
 
     // Rời phòng chưa chốt thì xoá phòng. Phòng đã chốt thì giữ lại để hai bên nhận đồ.

@@ -15,6 +15,8 @@ const OUT_DATA = path.join(ROOT, 'src/data/pokemon/roster.js');
 
 // The game's moves: load the data scripts the way the browser does (they only need window.PG).
 globalThis.window = globalThis;
+// dữ liệu game gọi PG.t lúc nạp; công cụ chỉ cần chữ tiếng Anh gốc
+globalThis.PG = { t: (text) => text };
 for (const f of ['src/data/base/game-data.js', 'src/data/regions/johto.js', 'src/data/pokemon/learnsets.js']) {
   await import('file:///' + path.join(ROOT, f).replace(/\\/g, '/'));
 }

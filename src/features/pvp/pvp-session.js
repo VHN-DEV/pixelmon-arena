@@ -16,9 +16,9 @@ const MAX_STEPS_AHEAD = 600;         // lệnh báo trước quá xa là bất t
 const WAITING_NOTICE_MS = 400;       // chờ lệnh đối thủ lâu hơn chừng này thì báo cho người chơi
 const JOIN_MESSAGE = '{"t":"join"}'; // khớp với worker/index.js
 const CLOSE_MESSAGES = {
-  4001: 'This room already has two players.',
-  4004: 'No room with this code. Check the code with your friend.',
-  4009: 'That code is taken. Create the room again.',
+  4001: PG.t('This room already has two players.'),
+  4004: PG.t('No room with this code. Check the code with your friend.'),
+  4009: PG.t('That code is taken. Create the room again.'),
 };
 // Hai máy phải chạy cùng một bản game thì mô phỏng mới khớp. Tên file bản build có mã hash nên đổi theo mỗi lần sửa code.
 const BUILD_ID = new URL(import.meta.url).pathname;
@@ -211,7 +211,7 @@ class PvpConnection {
   startMatch() {
     if (this.seed === null || !this.peerProfile || this.match) return;
     if (this.peerProfile.build !== BUILD_ID) {
-      this.fail('You and your friend are on different versions of the game. Both of you reload the page, then try again.');
+      this.fail(PG.t('You and your friend are on different versions of the game. Both of you reload the page, then try again.'));
       return;
     }
     const tables = createTables();
@@ -219,7 +219,7 @@ class PvpConnection {
     const ownProfile = sanitizeProfile(JSON.parse(JSON.stringify(this.profile)), tables);
     const peerProfile = sanitizeProfile(this.peerProfile, tables);
     if (!ownProfile || !peerProfile) {
-      this.fail("Your friend's team could not be read. Ask them to update the game and try again.");
+      this.fail(PG.t("Your friend's team could not be read. Ask them to update the game and try again."));
       return;
     }
     const isHost = this.role === 'host';

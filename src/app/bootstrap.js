@@ -111,7 +111,7 @@
         // One-time fix: undo the accidental Pikachu -> Raichu evolution in this save (runs once, then never again).
         if (!this.state.fixes.raichuReverted) {
           const r = [...this.state.party, ...this.state.box].find(m => m.species === 'raichu');
-          if (r) { r.devolve(); setTimeout(() => UI.toast('Your Raichu has been turned back into Pikachu.'), 1200); }
+          if (r) { r.devolve(); setTimeout(() => UI.toast(PG.t('Your Raichu has been turned back into Pikachu.')), 1200); }
           this.state.fixes.raichuReverted = true;
         }
         // Positions from a save made on a different-sized map are meaningless: start at home instead.
@@ -130,7 +130,7 @@
     async reset() {
       // Xoá luôn bản trên cloud, nếu không thì lần mở sau game sẽ tải lại đúng bản vừa xoá.
       if (PG.CloudSave.user) {
-        try { await PG.CloudSave.deleteSave(); } catch (e) { UI.toast(`Could not delete the cloud save: ${e.message}`); return; }
+        try { await PG.CloudSave.deleteSave(); } catch (e) { UI.toast(PG.t('Could not delete the cloud save: {error}', { error: e.message })); return; }
       }
       try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* ignore */ }
       location.reload();
@@ -153,8 +153,8 @@
         onUploadError: (error) => {
           console.warn('Cloud save upload failed.', error);
           UI.toast(error instanceof PG.CloudSave.SyncConflictError
-            ? 'Your cloud save was changed on another device. Go to the main menu to choose which one to keep.'
-            : 'Could not save to the cloud. Your progress is still saved on this device.');
+            ? PG.t('Your cloud save was changed on another device. Go to the main menu to choose which one to keep.')
+            : PG.t('Could not save to the cloud. Your progress is still saved on this device.'));
         },
       }).catch((error) => {
         console.warn('Cloud save unavailable: Firebase could not load.', error);
@@ -180,7 +180,7 @@
         else if (action === 'ask') UI.askWhichSave(JSON.parse(localJson), JSON.parse(cloudJson), (choice) => this.resolveSaveConflict(choice, localJson, cloudJson));
       } catch (error) {
         console.warn('Cloud sync failed.', error);
-        UI.toast(`Cloud sync failed: ${error.message}`);
+        UI.toast(PG.t('Cloud sync failed: {error}', { error: error.message }));
       } finally {
         this.isCloudSyncing = false;
       }
@@ -190,7 +190,7 @@
     applyCloudSave(json) {
       // Dữ liệu từ bên ngoài: kiểm tra đúng là bản lưu rồi mới ghi đè.
       const data = JSON.parse(json);
-      if (!data || !Array.isArray(data.party)) throw new Error('the cloud save is damaged');
+      if (!data || !Array.isArray(data.party)) throw new Error(PG.t('the cloud save is damaged'));
       localStorage.setItem(SAVE_KEY, json);
       location.reload();
     },
@@ -199,10 +199,10 @@
       try {
         if (choice === 'cloud') { this.applyCloudSave(cloudJson); return; }
         await PG.CloudSave.overwriteCloud(localJson);
-        UI.toast('Cloud save replaced with the progress on this device.');
+        UI.toast(PG.t('Cloud save replaced with the progress on this device.'));
       } catch (error) {
         console.warn('Could not resolve the save conflict.', error);
-        UI.toast(`Cloud sync failed: ${error.message}`);
+        UI.toast(PG.t('Cloud sync failed: {error}', { error: error.message }));
       }
     },
 
@@ -245,9 +245,9 @@
       this.enterWorld();
       if (this.adventureTipsShown) return;
       this.adventureTipsShown = true;
-      UI.toast('Bump into wild Pokémon to battle. Gyms are marked on the minimap.');
-      UI.toast('Buy Poké Balls at the Poké Mart (blue roof) before you try to catch anything.');
-      UI.toast('Open the menu (Esc) and pick Main menu to go back to the title screen.');
+      UI.toast(PG.t('Bump into wild Pokémon to battle. Gyms are marked on the minimap.'));
+      UI.toast(PG.t('Buy Poké Balls at the Poké Mart (blue roof) before you try to catch anything.'));
+      UI.toast(PG.t('Open the menu (Esc) and pick Main menu to go back to the title screen.'));
     },
 
     // Trận nhanh với một trainer máy ngẫu nhiên. Đội luôn vào trận đầy máu.
@@ -264,7 +264,7 @@
       this.beginBattle({
         kind: 'gym', quickMatch: true, party: team, enemies: opponent.team, enemyTrainer: opponent.trainerKey,
         stage: opponent.stage, aiSkill: opponent.aiSkill,
-        gym: { id: null, leader: opponent.name, type: opponent.team[0].types[0], name: 'Quick Battle' },
+        gym: { id: null, leader: opponent.name, type: opponent.team[0].types[0], name: PG.t('Quick Battle') },
       });
     },
 
@@ -274,7 +274,7 @@
       const s = this.state, rival = battle.opts.gym.leader;
       const money = result === 'win' ? battle.enemies.reduce((sum, m) => sum + m.level, 0) * 35 : 0;
       s.money += money;
-      await UI.processXp(this, result === 'win' ? `${rival} defeated!` : `${rival} won this time`, money);
+      await UI.processXp(this, result === 'win' ? PG.t('{rival} defeated!', { rival }) : PG.t('{rival} won this time', { rival }), money);
       for (const m of s.party) m.heal();
       this.save();
       this.showTitle();
@@ -344,23 +344,24 @@
           this.markCaught(id);
           this.enterWorld();
           this.save();
-          UI.toast(`Welcome to ${R.name}! ${s.party[0].name}, I choose you!`);
-          UI.toast(`Earn all ${R.gyms.length} ${R.name} badges to enter the ${R.leagueName}. Use the Poké Center portal to visit ${PG.REGIONS[from].name} any time.`);
+          UI.toast(PG.t('Welcome to {region}! {name}, I choose you!', { region: R.name, name: s.party[0].name }));
+          UI.toast(PG.t('Earn all {count} {region} badges to enter the {league}. Use the Poké Center portal to visit {otherRegion} any time.',
+            { count: R.gyms.length, region: R.name, league: R.leagueName, otherRegion: PG.REGIONS[from].name }));
         }, to);
       } else {
         this.enterWorld();
         this.save();
-        UI.toast(`Welcome back to ${R.name}!`);
+        UI.toast(PG.t('Welcome back to {region}!', { region: R.name }));
       }
     },
 
     // Get on / off the Bicycle in the overworld.
     toggleBike() {
       const p = this.world.player;
-      if (!this.state.items.bicycle) { UI.toast("You don't have a Bicycle yet. Buy one at the Poké Mart."); return; }
-      if (p.swimming) { UI.toast("You can't ride a Bicycle on the water!"); return; }
+      if (!this.state.items.bicycle) { UI.toast(PG.t("You don't have a Bicycle yet. Buy one at the Poké Mart.")); return; }
+      if (p.swimming) { UI.toast(PG.t("You can't ride a Bicycle on the water!")); return; }
       p.biking = !p.biking;
-      UI.toast(p.biking ? 'You got on the Bicycle! 🚲' : 'You got off the Bicycle.');
+      UI.toast(p.biking ? PG.t('You got on the Bicycle! 🚲') : PG.t('You got off the Bicycle.'));
       UI.updateWorldHud(this);
     },
     openMart() { UI.openMart(this); },
@@ -405,7 +406,7 @@
     startGymTrainerBattle(gymInterior, t, trainerIndex) {
       if (!this.state.party.some(m => !m.fainted)) {
         gymInterior.p.y = Math.min(gymInterior.p.y + 48, (gymInterior.exit.y - 0.5) * 40);
-        UI.toast('Your Pokémon are too tired to battle! Heal them at a Poké Center.');
+        UI.toast(PG.t('Your Pokémon are too tired to battle! Heal them at a Poké Center.'));
         return false;
       }
       const gym = gymInterior.gym;
@@ -417,7 +418,7 @@
 
     startWildBattle(mon, roamer) {
       if (!this.state.party.some(m => !m.fainted)) {
-        UI.toast('Your Pokémon are too tired to fight! Head to a Poké Center.');
+        UI.toast(PG.t('Your Pokémon are too tired to fight! Head to a Poké Center.'));
         this.world.player.immune = 2;
         if (roamer) this.world.roamers.push(roamer);
         return;
@@ -535,16 +536,16 @@
       // The League fully restores your team after every match, win or lose.
       for (const m of this.leaguePool()) m.heal();
       PG.Audio.sfx('heal');
-      UI.toast('The League nurse restored your Pokémon to full health.');
+      UI.toast(PG.t('The League nurse restored your Pokémon to full health.'));
       if (t.status === 'champion') {
         this.state.champions = this.state.champions || {};
         const firstTitle = !this.state.champions[PG.currentRegion];
         this.state.champions[PG.currentRegion] = true;
         this.state.balls.master_ball = this.ballCount('master_ball') + 1;
-        await UI.message(`🏆 You won the Final! You are the ${PG.region().leagueName} Champion! (+1 Master Ball)`);
-        if (PG.currentRegion === 1 && firstTitle) await UI.message('A shimmering portal has opened in every Poké Center. Step into it to travel to New Bark Town in the Johto region!');
+        await UI.message(PG.t('🏆 You won the Final! You are the {league} Champion! (+1 Master Ball)', { league: PG.region().leagueName }));
+        if (PG.currentRegion === 1 && firstTitle) await UI.message(PG.t('A shimmering portal has opened in every Poké Center. Step into it to travel to New Bark Town in the Johto region!'));
       }
-      const headline = result === 'win' ? `${T.roundName(round, t)} won!` : `Knocked out in the ${T.roundName(round, t)}`;
+      const headline = result === 'win' ? PG.t('{round} won!', { round: T.roundName(round, t) }) : PG.t('Knocked out in the {round}', { round: T.roundName(round, t) });
       await UI.processXp(this, headline, prize);
       this.world.player.immune = 2.5;
       this.enterWorld();
@@ -566,7 +567,7 @@
       if (result === 'caught') {
         const mon = battle.enemy.mon;
         const isInParty = this.receivePokemon(mon);
-        UI.toast(isInParty ? `${mon.name} joined your party!` : `${mon.name} was sent to the Box.`);
+        UI.toast(isInParty ? PG.t('{name} joined your party!', { name: mon.name }) : PG.t('{name} was sent to the Box.', { name: mon.name }));
       }
       if (result === 'win' && battle.kind === 'gym' && !battle.opts.gymTrainer) {
         const g = battle.opts.gym;
@@ -574,26 +575,29 @@
           battle.firstClear = true;
           s.badges.push(g.id);
           PG.Audio.sfx('badge');
-          await UI.message(`You defeated ${g.leader} and earned the ${g.badge}!`);
+          await UI.message(PG.t('You defeated {leader} and earned the {badge}!', { leader: g.leader, badge: g.badge }));
           const R = PG.region();
-          if (PG.gyms().every(gg => s.badges.includes(gg.id))) await UI.message(`You collected all ${PG.gyms().length} ${R.name} badges! The ${R.leagueName} at ${R.leagueTown} (the gold ★ on the map) is now open to you.`);
+          if (PG.gyms().every(gg => s.badges.includes(gg.id))) {
+            await UI.message(PG.t('You collected all {count} {region} badges! The {league} at {town} (the gold ★ on the map) is now open to you.',
+              { count: PG.gyms().length, region: R.name, league: R.leagueName, town: R.leagueTown }));
+          }
         } else {
-          UI.toast(`You beat ${g.leader} again!`);
+          UI.toast(PG.t('You beat {leader} again!', { leader: g.leader }));
         }
         // The gym restores your team after a leader battle (a loss already heals you at the Poké Center).
         for (const m of s.party) m.heal();
         PG.Audio.sfx('heal');
-        UI.toast('The gym restored your Pokémon to full health.');
+        UI.toast(PG.t('The gym restored your Pokémon to full health.'));
       }
       if (result === 'lose') {
         // XP already earned from knocked-out opponents is kept, even though the battle was lost.
-        await UI.message(battle.kind === 'gym' ? `${battle.opts.gym.leader} won this time. Train up and come back!` : 'You whited out...');
+        await UI.message(battle.kind === 'gym' ? PG.t('{leader} won this time. Train up and come back!', { leader: battle.opts.gym.leader }) : PG.t('You whited out...'));
         // Back to the starting town, healed.
         const c = this.world.center;
         this.world.player.x = (c.x + 0.5) * CONFIG.TILE;
         this.world.player.y = (c.y + 3.5) * CONFIG.TILE;
         for (const m of s.party) m.heal();
-        UI.toast('You rushed back to the Poké Center. Your Pokémon were healed.');
+        UI.toast(PG.t('You rushed back to the Poké Center. Your Pokémon were healed.'));
       }
       let money = 0;
       if (result === 'win') {
@@ -602,9 +606,9 @@
       } else if (result === 'caught') money = battle.enemy.mon.level * 10;
       s.money += money;
       const headline = {
-        win: battle.kind === 'gym' ? `${battle.opts.gym.leader} defeated!` : `Defeated wild ${battle.enemy.mon.name}!`,
-        caught: `Caught ${battle.enemy.mon.name}!`,
-        lose: 'Experience earned before the loss',
+        win: battle.kind === 'gym' ? PG.t('{rival} defeated!', { rival: battle.opts.gym.leader }) : PG.t('Defeated wild {name}!', { name: battle.enemy.mon.name }),
+        caught: PG.t('Caught {name}!', { name: battle.enemy.mon.name }),
+        lose: PG.t('Experience earned before the loss'),
       }[result];
       await UI.processXp(this, headline, money);
       // Gym battles drop you back inside the gym (a loss still sends you home).
@@ -644,7 +648,7 @@
         if (PG.Input.consume('view')) {
           PG.VIEW.d25 = !PG.VIEW.d25;
           try { localStorage.setItem('pg-view2', PG.VIEW.d25 ? '2.5d' : 'flat'); } catch (e) { /* not remembered */ }
-          UI.toast(PG.VIEW.d25 ? '2.5D view' : 'Classic top-down view');
+          UI.toast(PG.VIEW.d25 ? PG.t('2.5D view') : PG.t('Classic top-down view'));
         }
         for (let i = 0; i < CONFIG.PARTY_SIZE; i++) if (PG.Input.consume('slot' + i)) UI.setLead(this, i);
         this.world.update(dt, this);

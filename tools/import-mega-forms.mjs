@@ -39,6 +39,8 @@ const { Pokedex } = require(path.join(SHOWDOWN_DATA, 'pokedex.js'));
 
 // Các loài và hệ trong game: nạp file dữ liệu như trình duyệt (chỉ cần window.PG)
 globalThis.window = globalThis;
+// dữ liệu game gọi PG.t lúc nạp; công cụ chỉ cần chữ tiếng Anh gốc
+globalThis.PG = { t: (text) => text };
 for (const f of ['src/data/base/game-data.js', 'src/data/regions/johto.js', 'src/data/pokemon/roster.js']) await import('file:///' + path.join(ROOT, f).replace(/\\/g, '/'));
 const speciesIdByName = Object.fromEntries(Object.entries(PG.SPECIES).map(([id, s]) => [s.name, id]));
 

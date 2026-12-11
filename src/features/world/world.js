@@ -204,8 +204,9 @@
       const town = this.towns.find(t => Math.abs(tx - t.x) <= t.w / 2 + 1 && Math.abs(ty - t.y) <= t.h / 2 + 1);
       if (town) return { name: town.name, level: null };
       const biome = this.biome[this.idx(tx, ty)];
-      const label = { grass: 'Meadow', forest: 'Forest', sand: 'Beach', rock: 'Mountains', water: 'Lakeside' }[biome] || 'Route';
-      return { name: label, level: this.zoneLevel(tx, ty) };
+      // name đã dịch chỉ để hiển thị; nơi nào cần phân loại thì dùng biome
+      const label = { grass: PG.t('Meadow'), forest: PG.t('Forest'), sand: PG.t('Beach'), rock: PG.t('Mountains'), water: PG.t('Lakeside') }[biome] || PG.t('Route');
+      return { name: label, biome, level: this.zoneLevel(tx, ty) };
     }
 
     // special: 'league' builds Indigo Plateau (Poké Center, Mart and the League hall).
@@ -1064,8 +1065,8 @@
       if (this.hintT > 0) return;
       this.hintT = 8;
       PG.UI.toast(game.state.party.some(m => m.types.includes('water'))
-        ? 'The water is deep. Teach a water Pokémon Swim (Menu → Moves) and it can carry you.'
-        : 'The water is deep. A water-type Pokémon that knows Swim could carry you across.');
+        ? PG.t('The water is deep. Teach a water Pokémon Swim (Menu → Moves) and it can carry you.')
+        : PG.t('The water is deep. A water-type Pokémon that knows Swim could carry you across.'));
     }
 
     // Riding a Pokémon across the water: ripples, the swimmer, and the trainer on its back.
@@ -1362,8 +1363,15 @@
     const sun = Math.cos((phase - 0.5) * Math.PI * 2);
     const dark = Math.max(0, Math.min(0.5, (0.12 - sun) * 0.42));
     const warm = Math.max(0, 1 - Math.abs(sun) * 3.2) * 0.22;
-    const label = sun > 0.25 ? 'Day' : sun > -0.25 ? (phase < 0.5 ? 'Dawn' : 'Dusk') : 'Night';
-    return { phase, dark, warm, label, icon: { Day: '☀️', Dawn: '🌅', Dusk: '🌇', Night: '🌙' }[label] };
+    // period dùng cho luật chơi (Dusk Ball), label đã dịch chỉ để hiển thị
+    const period = sun > 0.25 ? 'day' : sun > -0.25 ? (phase < 0.5 ? 'dawn' : 'dusk') : 'night';
+    return { phase, dark, warm, period, label: TIME_OF_DAY[period].label, icon: TIME_OF_DAY[period].icon };
+  };
+  const TIME_OF_DAY = {
+    day: { label: PG.t('Day'), icon: '☀️' },
+    dawn: { label: PG.t('Dawn'), icon: '🌅' },
+    dusk: { label: PG.t('Dusk'), icon: '🌇' },
+    night: { label: PG.t('Night'), icon: '🌙' },
   };
 
   PG.World = World;

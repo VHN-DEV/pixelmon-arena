@@ -6,15 +6,15 @@
   // Khung vẽ bằng CSS (main.css, .avatar.frame-<id>).
   // goal(record) trả về [đã đạt, cần đạt]; đủ thì khung mở khóa.
   const FRAMES = [
-    { id: 'rookie', name: 'Rookie', desc: 'Every trainer starts with this one.', goal: () => [1, 1] },
-    { id: 'bronze_victor', name: 'Bronze Victor', desc: 'Win 10 battles.', goal: (r) => [r.wins, 10] },
-    { id: 'silver_victor', name: 'Silver Victor', desc: 'Win 50 battles.', goal: (r) => [r.wins, 50] },
-    { id: 'gold_victor', name: 'Gold Victor', desc: 'Win 100 battles.', goal: (r) => [r.wins, 100] },
-    { id: 'gym_challenger', name: 'Gym Challenger', desc: 'Earn 4 gym badges.', goal: (r) => [r.badges, 4] },
-    { id: 'badge_master', name: 'Badge Master', desc: 'Earn 8 gym badges.', goal: (r) => [r.badges, 8] },
-    { id: 'dex_explorer', name: 'Pokédex Explorer', desc: 'Catch 100 different Pokémon.', goal: (r) => [r.caught, 100] },
-    { id: 'shiny_hunter', name: 'Shiny Hunter', desc: 'Own a shiny Pokémon.', goal: (r) => [r.shinies, 1] },
-    { id: 'legend_keeper', name: 'Legend Keeper', desc: 'Catch a legendary Pokémon.', goal: (r) => [r.legendsCaught, 1] },
+    { id: 'rookie', name: PG.t('Rookie'), desc: PG.t('Every trainer starts with this one.'), goal: () => [1, 1] },
+    { id: 'bronze_victor', name: PG.t('Bronze Victor'), desc: PG.t('Win 10 battles.'), goal: (r) => [r.wins, 10] },
+    { id: 'silver_victor', name: PG.t('Silver Victor'), desc: PG.t('Win 50 battles.'), goal: (r) => [r.wins, 50] },
+    { id: 'gold_victor', name: PG.t('Gold Victor'), desc: PG.t('Win 100 battles.'), goal: (r) => [r.wins, 100] },
+    { id: 'gym_challenger', name: PG.t('Gym Challenger'), desc: PG.t('Earn 4 gym badges.'), goal: (r) => [r.badges, 4] },
+    { id: 'badge_master', name: PG.t('Badge Master'), desc: PG.t('Earn 8 gym badges.'), goal: (r) => [r.badges, 8] },
+    { id: 'dex_explorer', name: PG.t('Pokédex Explorer'), desc: PG.t('Catch 100 different Pokémon.'), goal: (r) => [r.caught, 100] },
+    { id: 'shiny_hunter', name: PG.t('Shiny Hunter'), desc: PG.t('Own a shiny Pokémon.'), goal: (r) => [r.shinies, 1] },
+    { id: 'legend_keeper', name: PG.t('Legend Keeper'), desc: PG.t('Catch a legendary Pokémon.'), goal: (r) => [r.legendsCaught, 1] },
   ];
   const DEFAULT_FRAME = FRAMES[0];
   // Khoảng số Pokédex quốc gia của từng vùng, cho mục "Pokédex theo vùng" (dạng vùng như Raichu Alola tính theo số của loài gốc)

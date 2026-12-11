@@ -11,7 +11,7 @@
     Object.defineProperty(SPECIES, id, { value: { ...from, ...form, evolves: undefined }, enumerable: false });
     if (form.shinySprite) PG.SPRITE_VARIANTS[id] = { shiny: form.shinySprite };
     ITEMS[form.stone] = { name: form.stoneName, pocket: 'mega', price: MEGA_STONE_PRICE, hold: true, mega: id,
-      desc: `Give it to ${from.name}: once per battle it can Mega Evolve into ${form.name}.` };
+      desc: PG.t('Give it to {from}: once per battle it can Mega Evolve into {form}.', { from: from.name, form: form.name }) };
   }
 
   // species -> the species it evolved from (for inheriting learnsets)
@@ -60,31 +60,31 @@
   // Tính cách: đủ 25 tính cách của bản gốc, tăng 10% một chỉ số và giảm 10% một chỉ số khác, HP không đổi;
   // năm tính cách trung tính (Hardy, Docile, Serious, Bashful, Quirky) không đổi gì.
   const NATURES = {
-    hardy: { name: 'Hardy' },
-    lonely: { name: 'Lonely', up: 'atk', down: 'def' },
-    brave: { name: 'Brave', up: 'atk', down: 'spd' },
-    adamant: { name: 'Adamant', up: 'atk', down: 'spAtk' },
-    naughty: { name: 'Naughty', up: 'atk', down: 'spDef' },
-    bold: { name: 'Bold', up: 'def', down: 'atk' },
-    docile: { name: 'Docile' },
-    relaxed: { name: 'Relaxed', up: 'def', down: 'spd' },
-    impish: { name: 'Impish', up: 'def', down: 'spAtk' },
-    lax: { name: 'Lax', up: 'def', down: 'spDef' },
-    timid: { name: 'Timid', up: 'spd', down: 'atk' },
-    hasty: { name: 'Hasty', up: 'spd', down: 'def' },
-    serious: { name: 'Serious' },
-    jolly: { name: 'Jolly', up: 'spd', down: 'spAtk' },
-    naive: { name: 'Naive', up: 'spd', down: 'spDef' },
-    modest: { name: 'Modest', up: 'spAtk', down: 'atk' },
-    mild: { name: 'Mild', up: 'spAtk', down: 'def' },
-    quiet: { name: 'Quiet', up: 'spAtk', down: 'spd' },
-    bashful: { name: 'Bashful' },
-    rash: { name: 'Rash', up: 'spAtk', down: 'spDef' },
-    calm: { name: 'Calm', up: 'spDef', down: 'atk' },
-    gentle: { name: 'Gentle', up: 'spDef', down: 'def' },
-    sassy: { name: 'Sassy', up: 'spDef', down: 'spd' },
-    careful: { name: 'Careful', up: 'spDef', down: 'spAtk' },
-    quirky: { name: 'Quirky' },
+    hardy: { name: PG.t('Hardy') },
+    lonely: { name: PG.t('Lonely'), up: 'atk', down: 'def' },
+    brave: { name: PG.t('Brave'), up: 'atk', down: 'spd' },
+    adamant: { name: PG.t('Adamant'), up: 'atk', down: 'spAtk' },
+    naughty: { name: PG.t('Naughty'), up: 'atk', down: 'spDef' },
+    bold: { name: PG.t('Bold'), up: 'def', down: 'atk' },
+    docile: { name: PG.t('Docile') },
+    relaxed: { name: PG.t('Relaxed'), up: 'def', down: 'spd' },
+    impish: { name: PG.t('Impish'), up: 'def', down: 'spAtk' },
+    lax: { name: PG.t('Lax'), up: 'def', down: 'spDef' },
+    timid: { name: PG.t('Timid'), up: 'spd', down: 'atk' },
+    hasty: { name: PG.t('Hasty'), up: 'spd', down: 'def' },
+    serious: { name: PG.t('Serious') },
+    jolly: { name: PG.t('Jolly'), up: 'spd', down: 'spAtk' },
+    naive: { name: PG.t('Naive'), up: 'spd', down: 'spDef' },
+    modest: { name: PG.t('Modest'), up: 'spAtk', down: 'atk' },
+    mild: { name: PG.t('Mild'), up: 'spAtk', down: 'def' },
+    quiet: { name: PG.t('Quiet'), up: 'spAtk', down: 'spd' },
+    bashful: { name: PG.t('Bashful') },
+    rash: { name: PG.t('Rash'), up: 'spAtk', down: 'spDef' },
+    calm: { name: PG.t('Calm'), up: 'spDef', down: 'atk' },
+    gentle: { name: PG.t('Gentle'), up: 'spDef', down: 'def' },
+    sassy: { name: PG.t('Sassy'), up: 'spDef', down: 'spd' },
+    careful: { name: PG.t('Careful'), up: 'spDef', down: 'spAtk' },
+    quirky: { name: PG.t('Quirky') },
   };
   // Trạng thái như trong phim: trúng độc và bỏng ở lại sau trận tới khi được chữa, đóng băng tan khi hết trận (battle-engine.js)
   const STATUSES = ['poison', 'burn', 'freeze'];

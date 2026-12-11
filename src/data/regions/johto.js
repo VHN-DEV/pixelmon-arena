@@ -4,9 +4,9 @@
   const { TYPES, MOVES } = PG;
 
   // ---------- new types ----------
-  TYPES.dark = { color: '#705848' };
-  TYPES.steel = { color: '#b8b8d0' };
-  TYPES.fairy = { color: '#ee99ac' };   // tương khắc của cả ba hệ nằm chung bảng PG.TYPE_CHART (game-data.js)
+  TYPES.dark = { name: PG.t('Dark'), color: '#705848' };
+  TYPES.steel = { name: PG.t('Steel'), color: '#b8b8d0' };
+  TYPES.fairy = { name: PG.t('Fairy'), color: '#ee99ac' };   // tương khắc của cả ba hệ nằm chung bảng PG.TYPE_CHART (game-data.js)
 
   // ---------- new moves ----------
   Object.assign(MOVES, {

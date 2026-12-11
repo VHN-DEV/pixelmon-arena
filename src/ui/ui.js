@@ -24,7 +24,9 @@
   // icon loại chiêu của game gốc: Physical / Special / Status
   function categoryIcon(m) {
     const category = moveCategory(m);
-    return `<img class="cat-ico" src="${ICON_BASE}categories/${category.toLowerCase()}.png" alt="${category}" title="${category}">`;
+    // tên file icon theo tên tiếng Anh, chữ hiện ra thì dịch
+    const label = CATEGORY_LABELS[category];
+    return `<img class="cat-ico" src="${ICON_BASE}categories/${category.toLowerCase()}.png" alt="${label}" title="${label}">`;
   }
   function ribbonIcon() {
     return `<img class="ribbon-ico" src="${ICON_BASE}champion-ribbon.png" alt="">`;
@@ -46,6 +48,7 @@
     swords: '<polyline points="14.5 17.5 3 6 3 3 6 3 17.5 14.5"/><line x1="13" x2="19" y1="19" y2="13"/><line x1="16" x2="20" y1="16" y2="20"/><line x1="19" x2="21" y1="21" y2="19"/><polyline points="14.5 6.5 18 3 21 3 21 6 17.5 9.5"/><line x1="5" x2="9" y1="14" y2="18"/><line x1="7" x2="4" y1="17" y2="20"/><line x1="3" x2="5" y1="19" y2="21"/>',
     download: '<path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/>',
     pencil: '<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>',
+    languages: '<path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/>',
   };
   // Ngôi sao 4 cánh cạnh cong: biểu tượng shiny như trong game gốc. Vẽ SVG để máy nào cũng hiện giống nhau, không phụ thuộc font của ký tự ✦
   const SHINY_STAR = '<svg class="star4" viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true"><path fill="currentColor" d="M12 0C12.9 7.2 16.8 11.1 24 12C16.8 12.9 12.9 16.8 12 24C11.1 16.8 7.2 12.9 0 12C7.2 11.1 11.1 7.2 12 0Z"/><path fill="#fff" opacity=".6" d="M12 6C12.4 9.6 14.4 11.6 18 12C14.4 12.4 12.4 14.4 12 18C11.6 14.4 9.6 12.4 6 12C9.6 11.6 11.6 9.6 12 6Z"/></svg>';
@@ -60,7 +63,7 @@
   }
   // Mặt trainer trong khung avatar (mặc định là khung đang đeo); khung vẽ bằng CSS theo class frame-<id>, cỡ đặt bằng --size
   function trainerAvatar(s, frame = PG.TrainerCard.equipped(s)) {
-    return `<span class="avatar frame-${frame.id}" title="${frame.name} frame">${s.trainer ? `<img class="avatar-face" src="${PG.trainerUrl(s.trainer, true)}" alt="">` : ''}</span>`;
+    return `<span class="avatar frame-${frame.id}" title="${PG.t('{frame} frame', { frame: frame.name })}">${s.trainer ? `<img class="avatar-face" src="${PG.trainerUrl(s.trainer, true)}" alt="">` : ''}</span>`;
   }
 
   function el(tag, cls, html) {
@@ -78,27 +81,31 @@
 
   // Thanh tiến trình của 3 bước tạo hồ sơ người chơi mới; current: 1 = tên, 2 = trainer, 3 = Pokémon
   function profileSteps(current) {
-    return `<ol class="profile-steps">${['Name', 'Trainer', 'Partner'].map((label, i) =>
+    return `<ol class="profile-steps">${[PG.t('Name'), PG.t('Trainer'), PG.t('Partner')].map((label, i) =>
       `<li class="${i + 1 < current ? 'done' : i + 1 === current ? 'on' : ''}"><span>${i + 1 < current ? '✓' : i + 1}</span>${label}</li>`).join('')}</ol>`;
   }
 
   function typeBadge(t) {
-    return `<span class="type" style="background:${TYPES[t].color}">${typeIcon(t)}${t}</span>`;
+    return `<span class="type" style="background:${TYPES[t].color}">${typeIcon(t)}${TYPES[t].name}</span>`;
   }
 
-  const KIND_LABEL = {
-    melee: '✊ Melee', dash: '➶ Dash', projectile: '➹ Ranged', area: '◎ Area', strike: '⊙ Strike',
-    buff: '▲ Buff', debuff: '▼ Debuff', heal: '✚ Heal', none: '· None',
+  // tên kiểu chiêu đã dịch; KIND_LABEL giữ dạng "ký hiệu + tên" vì nút chiêu tách ký hiệu ra bằng split(' ')
+  const KIND_NAMES = {
+    melee: PG.t('Melee'), dash: PG.t('Dash'), projectile: PG.t('Ranged'), area: PG.t('Area'), strike: PG.t('Strike'),
+    buff: PG.t('Buff'), debuff: PG.t('Debuff'), heal: PG.t('Heal'), none: PG.t('None'),
   };
+  const KIND_SYMBOLS = { melee: '✊', dash: '➶', projectile: '➹', area: '◎', strike: '⊙', buff: '▲', debuff: '▼', heal: '✚', none: '·' };
+  const KIND_LABEL = Object.fromEntries(Object.keys(KIND_SYMBOLS).map(kind => [kind, `${KIND_SYMBOLS[kind]} ${KIND_NAMES[kind]}`]));
 
   // loại chiêu như bản gốc: chiêu không gây sát thương là Status
   function moveCategory(m) { return !m.power ? 'Status' : m.special ? 'Special' : 'Physical'; }
+  const CATEGORY_LABELS = { Physical: PG.t('Physical'), Special: PG.t('Special'), Status: PG.t('Status') };
 
   function moveLine(id) {
     const m = MOVES[id];
-    const power = m.power ? `${m.power} pow` : m.kind;
+    const power = m.power ? PG.t('{power} pow', { power: m.power }) : KIND_NAMES[m.kind] || m.kind;
     return `<span class="move-chip" style="border-color:${TYPES[m.type].color}">
-      <b>${m.name}</b><small>${m.type} · ${categoryIcon(m)} ${power} · ${KIND_LABEL[m.kind] || m.kind}${m.recharge ? ` · ⏳ ${m.recharge}× cooldown` : ''}</small></span>`;
+      <b>${m.name}</b><small>${TYPES[m.type].name} · ${categoryIcon(m)} ${power} · ${KIND_LABEL[m.kind] || m.kind}${m.recharge ? ` · ⏳ ${PG.t('{times}× cooldown', { times: m.recharge })}` : ''}</small></span>`;
   }
 
   // Effectiveness of a damaging move against the current opponent, as a small badge.
@@ -120,31 +127,41 @@
     while (SPECIES[line[line.length - 1]].evolves) line.push(SPECIES[line[line.length - 1]].evolves.into);
     return line;
   }
-  const STAT_NAMES = { hp: 'HP', atk: 'Attack', def: 'Defense', spAtk: 'Sp. Atk', spDef: 'Sp. Def', spd: 'Speed' };
+  const STAT_NAMES = { hp: 'HP', atk: PG.t('Attack'), def: PG.t('Defense'), spAtk: PG.t('Sp. Atk'), spDef: PG.t('Sp. Def'), spd: PG.t('Speed') };
   // tầm của chiêu theo cách nó chạy trong battle-engine.js, ghi bằng chữ vì khoảng cách px không có nghĩa với người chơi
-  const MOVE_REACH = { melee: 'Close', dash: 'Charge', projectile: 'Long', strike: 'Long', area: 'Around', buff: 'Self', heal: 'Self', debuff: 'Foe', none: '—' };
+  const MOVE_REACH = { melee: PG.t('Short'), dash: PG.t('Charge'), projectile: PG.t('Long'), strike: PG.t('Long'), area: PG.t('Around'), buff: PG.t('Self'), heal: PG.t('Self'), debuff: PG.t('Foe'), none: '—' };
   const MULTIPLIER_LABEL = { 4: '×4', 2: '×2', 0.5: '×½', 0.25: '×¼', 0: '×0' };
 
   // Mô tả chiêu ghép từ chính dữ liệu chiêu (game-data.js), để chiêu mới tự có mô tả
   function moveDetails(m) {
     const lines = [{
-      melee: 'Hits right in front of the user, leaping in if the target is a little too far.',
-      dash: 'Charges at the target and hits on contact.',
-      projectile: m.homing ? 'Fires a shot that homes in on the target.' : "Fires at the target's position, so it can be dodged.",
-      area: 'Bursts all around the user.',
-      strike: `Marks the ground under the target and lands ${m.delay}s later, so it can be dodged.`,
-      buff: `Raises the user's ${STAT_NAMES[m.stat]} by ${m.stages}.`,
-      debuff: `Lowers the target's ${STAT_NAMES[m.stat]} by ${-m.stages}.`,
-      heal: `Restores ${Math.round(m.amount * 100)}% of the user's max HP.`,
-      none: 'Does nothing at all.',
+      melee: PG.t('Hits right in front of the user, leaping in if the target is a little too far.'),
+      dash: PG.t('Charges at the target and hits on contact.'),
+      projectile: m.homing ? PG.t('Fires a shot that homes in on the target.') : PG.t("Fires at the target's position, so it can be dodged."),
+      area: PG.t('Bursts all around the user.'),
+      strike: PG.t('Marks the ground under the target and lands {seconds}s later, so it can be dodged.', { seconds: m.delay }),
+      buff: PG.t("Raises the user's {stat} by {stages}.", { stat: STAT_NAMES[m.stat], stages: m.stages }),
+      debuff: PG.t("Lowers the target's {stat} by {stages}.", { stat: STAT_NAMES[m.stat], stages: -m.stages }),
+      heal: PG.t("Restores {percent}% of the user's max HP.", { percent: Math.round(m.amount * 100) }),
+      none: PG.t('Does nothing at all.'),
     }[m.kind]];
-    if (m.count > 1) lines.push(`Fires ${m.count} shots at once.`);
-    if (m.drain) lines.push(`Heals the user by ${Math.round(m.drain * 100)}% of the damage dealt.`);
-    if (m.recoil) lines.push(`The user takes ${Math.round(m.recoil * 100)}% of the damage dealt.`);
-    if (m.status) lines.push(`${Math.round(m.status.chance * 100)}% chance to ${m.status.kind} the target.`);
-    if (m.hazard) lines.push(`Leaves ${m.hazard.kind === 'poison' ? 'a poison pool' : 'a patch of fire'} on the ground for ${m.hazard.dur}s.`);
-    if (m.kind === 'melee' || m.kind === 'dash') lines.push('Contact move: shorter cooldown, and it staggers the target.');
-    if (m.recharge) lines.push(`Heavy move: cooldown ×${m.recharge}.`);
+    if (m.count > 1) lines.push(PG.t('Fires {count} shots at once.', { count: m.count }));
+    if (m.drain) lines.push(PG.t('Heals the user by {percent}% of the damage dealt.', { percent: Math.round(m.drain * 100) }));
+    if (m.recoil) lines.push(PG.t('The user takes {percent}% of the damage dealt.', { percent: Math.round(m.recoil * 100) }));
+    if (m.status) {
+      const chance = { chance: Math.round(m.status.chance * 100) };
+      lines.push({
+        poison: PG.t('{chance}% chance to poison the target.', chance),
+        burn: PG.t('{chance}% chance to burn the target.', chance),
+        freeze: PG.t('{chance}% chance to freeze the target.', chance),
+      }[m.status.kind]);
+    }
+    if (m.hazard) {
+      const seconds = { seconds: m.hazard.dur };
+      lines.push(m.hazard.kind === 'poison' ? PG.t('Leaves a poison pool on the ground for {seconds}s.', seconds) : PG.t('Leaves a patch of fire on the ground for {seconds}s.', seconds));
+    }
+    if (m.kind === 'melee' || m.kind === 'dash') lines.push(PG.t('Contact move: shorter cooldown, and it staggers the target.'));
+    if (m.recharge) lines.push(PG.t('Heavy move: cooldown ×{times}.', { times: m.recharge }));
     return lines;
   }
 
@@ -176,7 +193,7 @@
       const top = i === 0 ? y - 10 : i === 3 ? y + 2 : y - 5;
       return `<text x="${x}" y="${top.toFixed(1)}" text-anchor="${anchor}"><tspan class="k" style="fill:${STAT_COLORS[key]}">${label}</tspan><tspan x="${x}" dy="11">${statValue(mon, key)}</tspan></text>`;
     }).join('');
-    return `<svg class="pd-hex" viewBox="0 0 180 176" style="--c:${color}" role="img" aria-label="Stats: ${HEX_STATS.map(([key, label]) => `${label} ${statValue(mon, key)}`).join(', ')}">
+    return `<svg class="pd-hex" viewBox="0 0 180 176" style="--c:${color}" role="img" aria-label="${PG.t('Stats: {list}', { list: HEX_STATS.map(([key, label]) => `${label} ${statValue(mon, key)}`).join(', ') })}">
       ${[0.25, 0.5, 0.75, 1].map(f => `<polygon class="ring" points="${polygon(() => f)}"/>`).join('')}
       ${HEX_STATS.map((_, i) => `<line x1="${centerX}" y1="${centerY}" x2="${point(i, 1)[0]}" y2="${point(i, 1)[1]}"/>`).join('')}
       <polygon class="shape" points="${polygon(ratio)}"/>
@@ -190,18 +207,18 @@
     const relations = Object.keys(TYPES).map(t => [t, PG.effectiveness(t, types)]);
     const chips = list => list.length
       ? list.map(([t, e]) => `<span class="pd-rel-chip">${typeBadge(t)}<b>${MULTIPLIER_LABEL[e]}</b></span>`).join('')
-      : '<span class="muted small">None</span>';
+      : `<span class="muted small">${PG.t('None')}</span>`;
     // tương sinh: hệ bị ít nhất một hệ của chính con này đánh ×2 trở lên
     const strong = Object.keys(TYPES).map(t => [t, Math.max(...types.map(own => PG.effectiveness(own, [t])))]).filter(([, e]) => e > 1);
     return [
-      ['weak', 'Weak to', relations.filter(([, e]) => e > 1).sort((a, b) => b[1] - a[1])],
-      ['resist', 'Resists', relations.filter(([, e]) => e > 0 && e < 1).sort((a, b) => a[1] - b[1])],
-      ['immune', 'Immune to', relations.filter(([, e]) => e === 0)],
-      ['strong', 'Strong against', strong],
+      ['weak', PG.t('Weak to'), relations.filter(([, e]) => e > 1).sort((a, b) => b[1] - a[1])],
+      ['resist', PG.t('Resists'), relations.filter(([, e]) => e > 0 && e < 1).sort((a, b) => a[1] - b[1])],
+      ['immune', PG.t('Immune to'), relations.filter(([, e]) => e === 0)],
+      ['strong', PG.t('Strong against'), strong],
     ].map(([cls, title, list]) => `<div class="pd-rel-col ${cls}"><h4><i></i>${title}</h4><div class="pd-rel-list">${chips(list)}</div></div>`).join('');
   }
 
-  const STATUS_NAMES = { poison: 'Poisoned', burn: 'Burned', freeze: 'Frozen' };
+  const STATUS_NAMES = { poison: PG.t('Poisoned'), burn: PG.t('Burned'), freeze: PG.t('Frozen') };
   // Nhãn trạng thái (trúng độc / bỏng / đóng băng) của một Pokémon
   function statusPill(mon) {
     return mon.status ? `<span class="chip status-${mon.status}">${STATUS_NAMES[mon.status]}</span>` : '';
@@ -209,7 +226,7 @@
 
   // Ký hiệu cạnh tên: giới tính (loài không có giới tính thì thôi) và ngôi sao nếu là shiny
   function nameMarks(mon) {
-    const gender = mon.gender ? `<span class="gender ${mon.gender}" title="${mon.gender === 'male' ? 'Male' : 'Female'}">${mon.gender === 'male' ? '♂' : '♀'}</span>` : '';
+    const gender = mon.gender ? `<span class="gender ${mon.gender}" title="${mon.gender === 'male' ? PG.t('Male') : PG.t('Female')}">${mon.gender === 'male' ? '♂' : '♀'}</span>` : '';
     return gender + (mon.shiny ? `<span class="shiny-mark" title="Shiny">${SHINY_STAR}</span>` : '');
   }
 
@@ -221,8 +238,8 @@
       if (v) out.push(`<span class="chip ${v > 0 ? 'up' : 'down'}">${label}${v > 0 ? '+' : ''}${v}</span>`);
     }
     if (f.mon.status) out.push(statusPill(f.mon));
-    if (f.stagger > 0 && f.mon.status !== 'freeze') out.push('<span class="chip warn">Dizzy</span>');
-    if (f.brawler) out.push('<span class="chip brawler" title="Mostly contact moves: 15% faster">Brawler</span>');
+    if (f.stagger > 0 && f.mon.status !== 'freeze') out.push(`<span class="chip warn">${PG.t('Dizzy')}</span>`);
+    if (f.brawler) out.push(`<span class="chip brawler" title="${PG.t('Mostly contact moves: 15% faster')}">${PG.t('Brawler')}</span>`);
     return out.join('');
   }
 
@@ -277,8 +294,8 @@
         <div class="bar"><div style="width:${hp * 100}%;background:${hpColor(hp)}"></div></div>
         <div class="mon-sub">HP ${mon.hp}/${mon.maxHp} · Atk ${mon.atk} · Def ${mon.def} · SpA ${mon.spAtk} · SpD ${mon.spDef} · Spe ${mon.spd}</div>
         <div class="bar xp"><div style="width:${mon.xpProgress() * 100}%"></div></div>
-        <div class="mon-sub">XP ${mon.xp.toLocaleString()} · ${mon.xpToNext().toLocaleString()} to Lv ${mon.level + 1}</div>
-        ${mon.item ? `<div class="mon-sub held">Holding <b>${itemIcon(mon.item)} ${ITEMS[mon.item].name}</b></div>` : ''}
+        <div class="mon-sub">${PG.t('XP {xp} · {next} to Lv {level}', { xp: mon.xp.toLocaleString(), next: mon.xpToNext().toLocaleString(), level: mon.level + 1 })}</div>
+        ${mon.item ? `<div class="mon-sub held">${PG.t('Holding {item}', { item: `<b>${itemIcon(mon.item)} ${ITEMS[mon.item].name}</b>` })}</div>` : ''}
         ${extra}
       </div>
     </div>`;
@@ -320,8 +337,8 @@
     chooseTrainer(onPick) {
       const box = this.modal(`
         ${profileSteps(2)}
-        <h2>Choose your trainer</h2>
-        <p class="muted">Your look in the world and on the battlefield.</p>
+        <h2>${PG.t('Choose your trainer')}</h2>
+        <p class="muted">${PG.t('Your look in the world and on the battlefield.')}</p>
         <div class="trainer-grid">${PG.TRAINERS.map(t => `
           <button class="trainer-pick" data-key="${t.key}">
             <img src="${PG.trainerUrl(t.key, true)}" alt="">
@@ -339,8 +356,8 @@
         <div class="title-hero">
           <div class="logo-ball"></div>
           <div>
-            <h1 class="logo"><span class="logo-word">Pixelmon</span> <span class="logo-sub">${region === 1 ? 'Arena' : 'Johto Journey'}</span></h1>
-            <p>${region === 1 ? 'Pick your first partner. Explore a huge world, battle in real time, earn every badge and win the Pokémon League.' : `Welcome to ${R.home}! Your Kanto Pokémon stayed behind, so Professor Elm offers you a new partner. Earn all ${R.gyms.length} Johto badges and win the ${R.leagueName}.`}</p>
+            <h1 class="logo"><span class="logo-word">Pixelmon</span> <span class="logo-sub">${region === 1 ? 'Arena' : PG.t('Johto Journey')}</span></h1>
+            <p>${region === 1 ? PG.t('Pick your first partner. Explore a huge world, battle in real time, earn every badge and win the Pokémon League.') : PG.t('Welcome to {home}! Your Kanto Pokémon stayed behind, so Professor Elm offers you a new partner. Earn all {count} Johto badges and win the {league}.', { home: R.home, count: R.gyms.length, league: R.leagueName })}</p>
           </div>
         </div>
         <div class="starter-grid">${R.starters.map((id, i) => `
@@ -349,7 +366,7 @@
             ${portraitImg(id)}
             <b>${SPECIES[id].name}</b>
             <div>${SPECIES[id].types.map(typeBadge).join('')}</div>
-            <span class="choose">Choose</span>
+            <span class="choose">${PG.t('Choose')}</span>
           </button>`).join('')}
         </div>
         <div class="help">${this.controlsHelp()}</div>`, { cls: 'wide' });
@@ -372,21 +389,21 @@
         </div>
         <div class="title-menu">${hasTeam ? `
           <button class="title-btn primary" data-act="battle">
-            <i class="pb"></i><span><b>Battle</b><small>Random match against a trainer</small></span>
+            <i class="pb"></i><span><b>${PG.t('Battle')}</b><small>${PG.t('Random match against a trainer')}</small></span>
           </button>
           <button class="title-btn" data-act="friend-battle">
             <span class="title-icon">${uiIcon('swords')}</span><span><b>Friend Battle</b><small>Battle a friend with a room code</small></span>
           </button>
           <button class="title-btn" data-act="adventure">
-            <span class="title-icon">${itemIcon('explorer_kit', 'large')}</span><span><b>Adventure</b><small>Explore, catch Pokémon, earn badges</small></span>
+            <span class="title-icon">${itemIcon('explorer_kit', 'large')}</span><span><b>${PG.t('Adventure')}</b><small>${PG.t('Explore, catch Pokémon, earn badges')}</small></span>
           </button>` : `
           <button class="title-btn primary" data-act="new">
-            <i class="pb"></i><span><b>New Game</b><small>Pick a name, a trainer and a partner</small></span>
+            <i class="pb"></i><span><b>${PG.t('New Game')}</b><small>${PG.t('Pick a name, a trainer and a partner')}</small></span>
           </button>`}
         </div>
         ${hasTeam ? this.titleTrainerCard(s) : ''}
         ${this.titleAccount()}
-        <div class="title-foot"><span>Real-time battles</span><span>${Object.keys(SPECIES).length} Pokémon to catch</span></div>`;
+        <div class="title-foot"><span>${PG.t('Real-time battles')}</span><span>${PG.t('{count} Pokémon to catch', { count: Object.keys(SPECIES).length })}</span></div>`;
       root.onclick = (ev) => {
         const b = ev.target.closest('[data-act]');
         if (!b || this.modalOpen) return;
@@ -400,9 +417,9 @@
           // Người chơi tự đóng cửa sổ đăng nhập thì không phải lỗi
           if (error.code === 'auth/popup-closed-by-user' || error.code === 'auth/cancelled-popup-request') return;
           console.warn('Google sign-in failed.', error);
-          this.toast(`Could not sign in: ${error.message}`);
+          this.toast(PG.t('Could not sign in: {error}', { error: error.message }));
         });
-        else if (b.dataset.act === 'signout') PG.CloudSave.signOut().catch((error) => this.toast(`Could not sign out: ${error.message}`));
+        else if (b.dataset.act === 'signout') PG.CloudSave.signOut().catch((error) => this.toast(PG.t('Could not sign out: {error}', { error: error.message })));
       };
       if (!this.modalOpen) root.querySelector('.title-btn').focus();
     },
@@ -415,31 +432,33 @@
     titleAccount() {
       const cloud = PG.CloudSave;
       if (!cloud.isReady || !navigator.onLine) return '';
-      if (!cloud.user) return `<button class="title-google" data-act="signin">${GOOGLE_LOGO}<span><b>Sign in with Google</b><small>Save your progress to the cloud</small></span></button>`;
-      return `<div class="title-google">${GOOGLE_LOGO}<span><b>${escapeHtml(cloud.user.name)}</b><small>Progress saved to the cloud</small></span><button class="title-signout" data-act="signout">Sign out</button></div>`;
+      if (!cloud.user) return `<button class="title-google" data-act="signin">${GOOGLE_LOGO}<span><b>${PG.t('Sign in with Google')}</b><small>${PG.t('Save your progress to the cloud')}</small></span></button>`;
+      return `<div class="title-google">${GOOGLE_LOGO}<span><b>${escapeHtml(cloud.user.name)}</b><small>${PG.t('Progress saved to the cloud')}</small></span><button class="title-signout" data-act="signout">${PG.t('Sign out')}</button></div>`;
     },
     // Bản trên máy và bản trên cloud đều đã thay đổi: người chơi chọn giữ bản nào, bản còn lại sẽ bị thay thế.
     askWhichSave(deviceSave, cloudSave, onPick) {
       const describe = (d) => {
         const pokemonCount = [d, ...Object.values(d.stash || {})].reduce((n, st) => n + (st.party || []).length + (st.box || []).length, 0);
-        const savedAt = d.savedAt ? new Date(d.savedAt).toLocaleString() : 'unknown time';
-        return `${escapeHtml(d.playerName || 'Trainer')} · ${pokemonCount} Pokémon · ${(d.badges || []).length} badges<br>Saved ${savedAt}`;
+        const savedAt = d.savedAt ? new Date(d.savedAt).toLocaleString() : PG.t('unknown time');
+        return PG.t('{name} · {pokemon} Pokémon · {badges} badges<br>Saved {time}', {
+          name: escapeHtml(d.playerName || PG.t('Trainer')), pokemon: pokemonCount, badges: (d.badges || []).length, time: savedAt,
+        });
       };
       const box = this.modal(`
-        <h2>Which save do you want to keep?</h2>
-        <p class="muted">Your progress changed both on this device and in the cloud. The save you don't pick will be replaced.</p>
+        <h2>${PG.t('Which save do you want to keep?')}</h2>
+        <p class="muted">${PG.t("Your progress changed both on this device and in the cloud. The save you don't pick will be replaced.")}</p>
         <div class="row">
-          <button class="btn" data-pick="device"><b>This device</b><br><small>${describe(deviceSave)}</small></button>
-          <button class="btn" data-pick="cloud"><b>Cloud</b><br><small>${describe(cloudSave)}</small></button>
+          <button class="btn" data-pick="device"><b>${PG.t('This device')}</b><br><small>${describe(deviceSave)}</small></button>
+          <button class="btn" data-pick="cloud"><b>${PG.t('Cloud')}</b><br><small>${describe(cloudSave)}</small></button>
         </div>`);
       box.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => { this.closeModal(); onPick(b.dataset.pick); });
     },
     titleTrainerCard(s) {
-      return `<div class="title-card" data-act="card" title="Trainer Card">
+      return `<div class="title-card" data-act="card" title="${PG.t('Trainer Card')}">
         ${trainerAvatar(s)}
         <div class="title-card-info">
-          <b>${escapeHtml(s.playerName || 'Trainer')}</b>
-          <small>₽ ${s.money.toLocaleString()} · ${s.badges.length} badges · ${s.caught.length} caught</small>
+          <b>${escapeHtml(s.playerName || PG.t('Trainer'))}</b>
+          <small>${PG.t('₽ {money} · {badges} badges · {caught} caught', { money: s.money.toLocaleString(), badges: s.badges.length, caught: s.caught.length })}</small>
           <div class="title-team">${s.party.map(m => portraitImg(m.species, m, `title="${escapeHtml(m.name)} Lv ${m.level}"`)).join('')}</div>
         </div>
       </div>`;
@@ -449,11 +468,11 @@
     askPlayerName(onDone) {
       const box = this.modal(`
         ${profileSteps(1)}
-        <h2>What's your name?</h2>
-        <p class="muted">Other trainers will know you by this name.</p>
+        <h2>${PG.t("What's your name?")}</h2>
+        <p class="muted">${PG.t('Other trainers will know you by this name.')}</p>
         <form class="name-form">
-          <input class="name-input" maxlength="${PLAYER_NAME_MAX_LENGTH}" placeholder="Your name" autocomplete="off" spellcheck="false">
-          <button class="btn primary" type="submit" disabled>Continue</button>
+          <input class="name-input" maxlength="${PLAYER_NAME_MAX_LENGTH}" placeholder="${PG.t('Your name')}" autocomplete="off" spellcheck="false">
+          <button class="btn primary" type="submit" disabled>${PG.t('Continue')}</button>
         </form>`);
       const input = box.querySelector('input'), submit = box.querySelector('button');
       input.oninput = () => { submit.disabled = !input.value.trim(); };
@@ -472,10 +491,10 @@
       const needed = PG.STARTER_TEAM_SIZE;
       this.pickTeam({
         head: `${profileSteps(3)}
-          <h2>${needed === 1 ? 'Choose your partner' : `Choose ${needed} partners`}</h2>
-          <p class="muted">${needed === 1 ? 'It starts' : 'They start'} at level ${PG.STARTER_LEVEL}. Catch more Pokémon in Adventure.</p>`,
+          <h2>${needed === 1 ? PG.t('Choose your partner') : PG.t('Choose {count} partners', { count: needed })}</h2>
+          <p class="muted">${needed === 1 ? PG.t('It starts at level {level}. Catch more Pokémon in Adventure.', { level: PG.STARTER_LEVEL }) : PG.t('They start at level {level}. Catch more Pokémon in Adventure.', { level: PG.STARTER_LEVEL })}</p>`,
         list: PG.STARTER_TEAM_POOL.map(id => ({ id, name: SPECIES[id].name, level: PG.STARTER_LEVEL })),
-        min: needed, max: needed, confirm: 'Start journey',
+        min: needed, max: needed, confirm: PG.t('Start journey'),
         onDone: (chosen) => onDone(chosen.map(it => it.id)),
       });
     },
@@ -483,10 +502,10 @@
     // Trước trận nhanh: người chơi chọn mang những con nào trong đội (ít nhất 1), đối thủ mang cùng số con
     chooseBattleTeam(party, onDone) {
       this.pickTeam({
-        head: `<h2>Choose your team</h2>
-          <p class="muted">Bring 1 to ${party.length} Pokémon. Your opponent brings the same number.</p>`,
+        head: `<h2>${PG.t('Choose your team')}</h2>
+          <p class="muted">${PG.t('Bring 1 to {count} Pokémon. Your opponent brings the same number.', { count: party.length })}</p>`,
         list: party.map(mon => ({ id: mon.species, mon, name: mon.name, level: mon.level })),
-        min: 1, max: party.length, picked: party.map((_, i) => i), confirm: 'Battle!', cancel: 'Back',
+        min: 1, max: party.length, picked: party.map((_, i) => i), confirm: PG.t('Battle!'), cancel: PG.t('Back'),
         onDone: (chosen) => onDone(chosen.map(it => it.mon)),
       });
     },
@@ -519,9 +538,9 @@
         cards.forEach((card, i) => card.classList.toggle('picked', picked.includes(i)));
         slots.forEach((slot, i) => { slot.innerHTML = team[i] ? portraitImg(team[i].id, team[i].mon) : ''; });
         // Chọn 1 con thì thanh dưới ghi hệ và cấp của nó; nhiều con thì ghi số con đã chọn
-        info.innerHTML = !team.length ? '<b>No Pokémon chosen</b><small>Tap a card to choose</small>'
+        info.innerHTML = !team.length ? `<b>${PG.t('No Pokémon chosen')}</b><small>${PG.t('Tap a card to choose')}</small>`
           : `<b>${team.map(it => escapeHtml(it.name)).join(', ')}</b><small>${team.length === 1
-            ? `${SPECIES[team[0].id].types.map(typeBadge).join('')} Lv ${team[0].level}` : `${team.length} of ${max} Pokémon`}</small>`;
+            ? `${SPECIES[team[0].id].types.map(typeBadge).join('')} Lv ${team[0].level}` : PG.t('{count} of {max} Pokémon', { count: team.length, max })}</small>`;
         done.disabled = team.length < min;
       };
       render();
@@ -542,12 +561,12 @@
 
     controlsHelp() {
       const k = (...keys) => keys.map(x => `<kbd>${x}</kbd>`).join('');
-      return `<div class="controls"><h4>Controls</h4>
+      return `<div class="controls"><h4>${PG.t('Controls')}</h4>
         <div class="ctl-grid">
-          <span>${k('W', 'A', 'S', 'D')} move</span><span>${k('1', '2', '3', '4')} moves</span><span>${k('Q')} throw ball</span><span>${k('B')} ball type</span>
-          <span>${k('E')} switch</span><span>${k('R')} run</span><span>${k('C')} bicycle</span><span>${k('M')} map</span><span>${k('V')} 2.5D view</span><span>hold ${k('1')} charge</span><span>${k('Tab')} dodge</span><span>${k('U')} ultimate</span><span>${k('X')} mega</span><span>${k('P')} pixel look</span><span>${k('Esc')} menu</span><span>${k('Enter')} use / talk</span>
+          <span>${k('W', 'A', 'S', 'D')} ${PG.t('move')}</span><span>${k('1', '2', '3', '4')} ${PG.t('moves')}</span><span>${k('Q')} ${PG.t('throw ball')}</span><span>${k('B')} ${PG.t('ball type')}</span>
+          <span>${k('E')} ${PG.t('switch')}</span><span>${k('R')} ${PG.t('run')}</span><span>${k('C')} ${PG.t('bicycle')}</span><span>${k('M')} ${PG.t('map')}</span><span>${k('V')} ${PG.t('2.5D view')}</span><span>${PG.t('hold {key} charge', { key: k('1') })}</span><span>${k('Tab')} ${PG.t('dodge')}</span><span>${k('U')} ${PG.t('ultimate')}</span><span>${k('X')} mega</span><span>${k('P')} ${PG.t('pixel look')}</span><span>${k('Esc')} ${PG.t('menu')}</span><span>${k('Enter')} ${PG.t('use / talk')}</span>
         </div>
-        <p>${uiIcon('phone')} On a phone: drag on the left half of the screen to move and tap the buttons. After every move a Pokémon is tired for a moment, longer the more HP it has lost.</p></div>`;
+        <p>${uiIcon('phone')} ${PG.t('On a phone: drag on the left half of the screen to move and tap the buttons. After every move a Pokémon is tired for a moment, longer the more HP it has lost.')}</p></div>`;
     },
 
     // ---------- world HUD ----------
@@ -567,7 +586,7 @@
             </div>
             ${game.state.items.bicycle ? `<button class="btn hud-icon" id="hud-bike" title="Bicycle (C)">${itemIcon('bicycle')}</button>` : ''}
             <button class="btn hud-icon" id="hud-map" title="Town Map (M)">${itemIcon('town_map')}</button>
-            <button class="btn menu-btn" id="hud-menu"><i class="pb"></i>Menu</button>
+            <button class="btn menu-btn" id="hud-menu"><i class="pb"></i>${PG.t('Menu')}</button>
           </div>
         </div>
         <div class="party-bar" id="party-bar"></div>`;
@@ -592,12 +611,12 @@
       hud.classList.remove('hidden');
       hud.innerHTML = `
         <div class="hud-top">
-          <div class="area-pill"><b>${game.interior.L.title}</b><small>Walk to the mat to leave</small></div>
+          <div class="area-pill"><b>${game.interior.L.title}</b><small>${PG.t('Walk to the mat to leave')}</small></div>
           <div class="hud-right">
             <span class="pill" id="hud-money"></span>
             <span class="pill" id="hud-balls"></span>
-            <button class="btn hud-icon" id="hud-leave" title="Leave the building">${itemIcon('escape_rope')} Leave</button>
-            <button class="btn" id="hud-menu">Menu</button>
+            <button class="btn hud-icon" id="hud-leave" title="${PG.t('Leave the building')}">${itemIcon('escape_rope')} ${PG.t('Leave')}</button>
+            <button class="btn" id="hud-menu">${PG.t('Menu')}</button>
           </div>
         </div>
         <button class="btn primary interact-btn hidden" id="interact-btn"></button>`;
@@ -627,7 +646,7 @@
       const party = game.state.party;
       if (!party[i] || i === 0) return;
       [party[0], party[i]] = [party[i], party[0]];
-      this.toast(`${party[0].name} is now leading!`);
+      this.toast(PG.t('{name} is now leading!', { name: party[0].name }));
       game.save();
       this.updateWorldHud(game);
     },
@@ -641,8 +660,8 @@
       if (key !== this.partyKey) {
         this.partyKey = key;
         bar.innerHTML = party.map((m, i) => `
-          <button class="slot ${i === 0 ? 'lead' : ''}" style="--c:${TYPES[m.types[0]].color}" data-i="${i}" title="${m.name} — view summary (press ${i + 1} to make lead)">
-            ${i === 0 ? '<span class="lead-tag">LEAD</span>' : ''}
+          <button class="slot ${i === 0 ? 'lead' : ''}" style="--c:${TYPES[m.types[0]].color}" data-i="${i}" title="${PG.t('{name} — view summary (press {key} to make lead)', { name: m.name, key: i + 1 })}">
+            ${i === 0 ? `<span class="lead-tag">${PG.t('LEAD')}</span>` : ''}
             ${m.item ? `<span class="slot-item" title="${ITEMS[m.item].name}">${itemIcon(m.item)}</span>` : ''}
             <kbd>${i + 1}</kbd>
             ${portraitImg(m.species, m)}
@@ -662,18 +681,19 @@
       });
       const p = game.world.player;
       const area = game.world.areaName(Math.floor(p.x / CONFIG.TILE), Math.floor(p.y / CONFIG.TILE));
-      // nơi chốn: ký hiệu hệ của Pokémon sống ở đó, khu Liên đoàn là Champion Ribbon, thị trấn là ngôi nhà
-      const areaType = p.swimming ? 'water' : { Meadow: 'grass', Forest: 'bug', Beach: 'ground', Mountains: 'rock', Lakeside: 'water' }[area.name];
+      // nơi chốn: ký hiệu hệ của Pokémon sống ở đó, khu Liên đoàn là Champion Ribbon, thị trấn là ngôi nhà.
+      // Tra theo biome chứ không theo tên vùng, vì tên vùng (Meadow...) đã dịch theo ngôn ngữ.
+      const areaType = p.swimming ? 'water' : { grass: 'grass', forest: 'bug', sand: 'ground', rock: 'rock', water: 'water' }[area.biome];
       const icon = areaType ? typeDot(areaType) : ['Indigo Plateau', 'Silver Town'].includes(area.name) ? ribbonIcon() : uiIcon('home');
       const tod = PG.timeOfDay(game.time);
-      const areaHtml = `<span class="area-ico">${icon}</span><span><b>${p.swimming ? 'Open Water' : area.name}</b>${area.level ? `<small>Wild Lv ~${area.level} · ${tod.icon} ${tod.label}</small>` : `<small>Safe town · ${tod.icon} ${tod.label}</small>`}</span>`;
+      const areaHtml = `<span class="area-ico">${icon}</span><span><b>${p.swimming ? PG.t('Open Water') : area.name}</b>${area.level ? `<small>${PG.t('Wild Lv ~{level}', { level: area.level })} · ${tod.icon} ${tod.label}</small>` : `<small>${PG.t('Safe town')} · ${tod.icon} ${tod.label}</small>`}</span>`;
       if ($('#hud-area').dataset.k !== areaHtml) { $('#hud-area').dataset.k = areaHtml; $('#hud-area').innerHTML = areaHtml; }
       const balls = game.state.balls;
       $('#hud-balls').innerHTML = `${itemIcon('poke_ball')} ${game.totalBalls()}`;
       $('#hud-balls').title = PG.BALL_IDS.map(id => `${ITEMS[id].name}: ${balls[id] || 0}`).join('\n');
       $('#hud-money').textContent = `₽ ${game.state.money.toLocaleString()}`;
       $('#hud-badges').innerHTML = `${badgeIcon(PG.gyms()[0])} ${regionBadges(game.state)}/${PG.gyms().length}`;
-      $('#hud-badges').title = 'Gym badges';
+      $('#hud-badges').title = PG.t('Gym badges');
       if ($('#hud-bike')) $('#hud-bike').classList.toggle('on', !!game.world.player.biking);
     },
 
@@ -694,63 +714,64 @@
               ${art ? `<img class="tcard-art" src="${art}" alt="">` : s.trainer ? `<span class="tcard-trainer"><img src="${PG.trainerUrl(s.trainer)}" alt=""></span>` : ''}
               ${lead ? portraitImg(lead.species, lead, 'class="tcard-partner"') : ''}
             </div>
-            ${lead ? `<div class="tcard-partner-name" title="Partner: ${escapeHtml(lead.name)}">${itemIcon('poke_ball')}<span>Partner ${escapeHtml(lead.name)}</span></div>` : ''}
+            ${lead ? `<div class="tcard-partner-name" title="${PG.t('Partner: {name}', { name: escapeHtml(lead.name) })}">${itemIcon('poke_ball')}<span>${PG.t('Partner {name}', { name: escapeHtml(lead.name) })}</span></div>` : ''}
           </div>
           <div class="tcard-info">
-            <div class="tcard-name">${trainerAvatar(s)}<b>${escapeHtml(s.playerName || 'Trainer')}</b><small>#${trainerId}</small>
-              <button class="tcard-edit" data-act="side" data-side="frames" title="Change avatar frame" aria-label="Change avatar frame">${uiIcon('pencil')}</button></div>
+            <div class="tcard-name">${trainerAvatar(s)}<b>${escapeHtml(s.playerName || PG.t('Trainer'))}</b><small>#${trainerId}</small>
+              <button class="tcard-edit" data-act="side" data-side="frames" title="${PG.t('Change avatar frame')}" aria-label="${PG.t('Change avatar frame')}">${uiIcon('pencil')}</button></div>
             <div class="tcard-facts">
-              <span><small>Started</small><b>${new Date(r.startedAt).toLocaleDateString()}</b></span>
-              <span><small>Play time</small><b>${hours} h ${String(minutes).padStart(2, '0')}</b></span>
+              <span><small>${PG.t('Started')}</small><b>${new Date(r.startedAt).toLocaleDateString()}</b></span>
+              <span><small>${PG.t('Play time')}</small><b>${hours} h ${String(minutes).padStart(2, '0')}</b></span>
             </div>
             <div class="tcard-dex">
               <div class="tcard-ring" style="--p:${dexPercent}"><b>${dexPercent}%</b></div>
-              <span><b>Caught ${r.caught} / ${r.total}</b><small><span class="shiny-mark">${SHINY_STAR}</span> ${r.shinies} shiny · Seen ${r.seen}</small></span>
+              <span><b>${PG.t('Caught {caught} / {total}', { caught: r.caught, total: r.total })}</b><small><span class="shiny-mark">${SHINY_STAR}</span> ${PG.t('{shinies} shiny · Seen {seen}', { shinies: r.shinies, seen: r.seen })}</small></span>
             </div>
           </div>
         </div>
-        ${head('Party', `${s.party.length} / ${CONFIG.PARTY_SIZE}`)}
+        ${head(PG.t('Party'), `${s.party.length} / ${CONFIG.PARTY_SIZE}`)}
         <div class="tcard-party">${Array.from({ length: CONFIG.PARTY_SIZE }, (_, i) => s.party[i]
           ? `<span title="${escapeHtml(s.party[i].name)}">${portraitImg(s.party[i].species, s.party[i])}<b>${s.party[i].level}</b></span>`
           : '<span class="empty"></span>').join('')}</div>
-        ${head(`${PG.region().name} badges`, `${regionBadges(s)} / ${PG.gyms().length}`)}
+        ${head(PG.t('{region} badges', { region: PG.region().name }), `${regionBadges(s)} / ${PG.gyms().length}`)}
         <div class="tcard-badges">${PG.gyms().map(g => `<span class="${s.badges.includes(g.id) ? 'got' : ''}" title="${s.badges.includes(g.id) ? g.badge : '???'}"><i>${badgeIcon(g)}</i></span>`).join('')}</div>`;
       const backSide = `
-        <h3 class="tcard-head">Pokédex by region</h3>
+        <h3 class="tcard-head">${PG.t('Pokédex by region')}</h3>
         ${r.regions.map(rg => `<div class="tcard-region"><span><b>${rg.name}</b><b>${rg.caught} / ${rg.total}</b></span>
           <span class="bar"><div style="width:${(rg.caught / rg.total) * 100}%"></div></span></div>`).join('')}
-        ${head('Battles')}
+        ${head(PG.t('Battles'))}
         <div class="tcard-grid">
-          ${stat('<b class="tcard-vs">VS</b>', 'Total battles', r.battles)}
-          ${stat(ribbonIcon(), 'Wins', `${r.wins} · ${r.battles ? Math.round((r.wins / r.battles) * 100) : 0}%`)}
-          ${stat(itemIcon('poke_ball'), 'Balls thrown', r.ballsThrown)}
-          ${stat(itemIcon('ultra_ball'), 'Pokémon caught', r.catches)}
-          ${stat(itemIcon('relic_crown'), 'League titles', r.titles)}
-          ${stat(r.best ? portraitImg(r.best.species, r.best) : '', 'Highest level', r.best ? `${escapeHtml(r.best.name)} ${r.best.level}` : '-')}
+          ${stat('<b class="tcard-vs">VS</b>', PG.t('Total battles'), r.battles)}
+          ${stat(ribbonIcon(), PG.t('Wins'), `${r.wins} · ${r.battles ? Math.round((r.wins / r.battles) * 100) : 0}%`)}
+          ${stat(itemIcon('poke_ball'), PG.t('Balls thrown'), r.ballsThrown)}
+          ${stat(itemIcon('ultra_ball'), PG.t('Pokémon caught'), r.catches)}
+          ${stat(itemIcon('relic_crown'), PG.t('League titles'), r.titles)}
+          ${stat(r.best ? portraitImg(r.best.species, r.best) : '', PG.t('Highest level'), r.best ? `${escapeHtml(r.best.name)} ${r.best.level}` : '-')}
         </div>
-        ${head('Collection')}
+        ${head(PG.t('Collection'))}
         <div class="tcard-grid">
           ${stat(itemIcon('pokemon_box'), 'Pokémon', r.owned)}
           ${stat(`<span class="shiny-mark">${SHINY_STAR}</span>`, 'Shiny', r.shinies)}
-          ${stat(itemIcon('master_ball'), 'Legendary', `${r.legendsCaught} / ${r.legendsTotal}`)}
-          ${stat(itemIcon('thunder_stone'), 'Evolutions', r.evolutions)}
+          ${stat(itemIcon('master_ball'), PG.t('Legendary'), `${r.legendsCaught} / ${r.legendsTotal}`)}
+          ${stat(itemIcon('thunder_stone'), PG.t('Evolutions'), r.evolutions)}
         </div>`;
       const framesSide = `
-        <p class="muted small">Unlocked ${frames.filter(f => f.unlocked).length} / ${frames.length} · frames are earned through battles, badges and catches</p>
+        <p class="muted small">${PG.t('Unlocked {count} / {total} · frames are earned through battles, badges and catches', { count: frames.filter(f => f.unlocked).length, total: frames.length })}</p>
         <div class="frame-list">${frames.map(f => `
           <div class="frame-row ${f.unlocked ? '' : 'locked'} ${f.id === worn.id ? 'worn' : ''}">
             ${trainerAvatar(s, f)}
             <span class="frame-info"><b>${f.name}</b><small>${f.desc}</small>
               <span class="frame-progress"><span class="bar"><div style="width:${(f.have / f.need) * 100}%"></div></span><small>${f.have} / ${f.need}</small></span></span>
-            ${f.id === worn.id ? '<span class="pill gold">Equipped</span>'
-              : f.unlocked ? `<button class="btn sm" data-act="equip" data-id="${f.id}">Equip</button>` : '<span class="pill">Locked</span>'}
+            ${f.id === worn.id ? `<span class="pill gold">${PG.t('Equipped')}</span>`
+              : f.unlocked ? `<button class="btn sm" data-act="equip" data-id="${f.id}">${PG.t('Equip')}</button>` : `<span class="pill">${PG.t('Locked')}</span>`}
           </div>`).join('')}</div>`;
-      // hai mặt của thẻ; danh sách khung mở bằng nút bút chì cạnh tên
-      const sides = [['front', 'Front'], ['back', 'Back']];
+      // hai mặt của thẻ; danh sách khung mở bằng nút bút chì cạnh tên.
+      // 'Back side' chứ không phải 'Back' vì 'Back' (nút quay lại) dịch khác hẳn 'mặt sau'
+      const sides = [['front', PG.t('Front side')], ['back', PG.t('Back side')]];
       const box = this.modal(`
-        <div class="modal-head"><h2>Trainer Card</h2>
+        <div class="modal-head"><h2>${PG.t('Trainer Card')}</h2>
           <div class="tcard-toggle">${sides.map(([k, l]) => `<button class="${k === side ? 'on' : ''}" data-act="side" data-side="${k}">${l}</button>`).join('')}</div>
-          <button class="tcard-close" data-act="close" aria-label="Close">${uiIcon('close')}</button></div>
+          <button class="tcard-close" data-act="close" aria-label="${PG.t('Close')}">${uiIcon('close')}</button></div>
         ${{ front, back: backSide, frames: framesSide }[side]}`, { cls: 'wide tcard-modal' });
       box.onclick = (ev) => {
         const b = ev.target.closest('[data-act]');
@@ -766,61 +787,67 @@
     openMenu(game) {
       const s = game.state;
       const candies = s.items.rare_candy || 0, shares = s.items.exp_share || 0;
-      const partyHtml = s.party.map((m, i) => `<div class="card-link" data-act="info" data-i="${i}" title="View summary">${monCard(m, `
+      const partyHtml = s.party.map((m, i) => `<div class="card-link" data-act="info" data-i="${i}" title="${PG.t('View summary')}">${monCard(m, `
         <div class="moves">${m.moves.map(moveLine).join('')}</div>
         <div class="row">
-          ${i > 0 ? `<button class="btn sm" data-act="lead" data-i="${i}">Make lead</button>` : '<span class="pill gold">Lead</span>'}
-          <button class="btn sm" data-act="moves" data-i="${i}">Moves${m.learnableMoves().length ? ` <span class="dot-new">${m.learnableMoves().length}</span>` : ''}</button>
-          ${m.item ? `<button class="btn sm" data-act="take" data-i="${i}">Take ${itemIcon(m.item)} ${ITEMS[m.item].name}</button>`
-            : shares ? `<button class="btn sm" data-act="give" data-i="${i}">Give ${itemIcon('exp_share')} Exp. Share</button>` : ''}
-          ${candies && m.level < 100 ? `<button class="btn sm" data-act="candy" data-i="${i}">Use ${itemIcon('rare_candy')} Rare Candy (${candies})</button>` : ''}
+          ${i > 0 ? `<button class="btn sm" data-act="lead" data-i="${i}">${PG.t('Make lead')}</button>` : `<span class="pill gold">${PG.t('Lead')}</span>`}
+          <button class="btn sm" data-act="moves" data-i="${i}">${PG.t('Moves')}${m.learnableMoves().length ? ` <span class="dot-new">${m.learnableMoves().length}</span>` : ''}</button>
+          ${m.item ? `<button class="btn sm" data-act="take" data-i="${i}">${PG.t('Take {item}', { item: `${itemIcon(m.item)} ${ITEMS[m.item].name}` })}</button>`
+            : shares ? `<button class="btn sm" data-act="give" data-i="${i}">${PG.t('Give {item}', { item: `${itemIcon('exp_share')} Exp. Share` })}</button>` : ''}
+          ${candies && m.level < 100 ? `<button class="btn sm" data-act="candy" data-i="${i}">${PG.t('Use {item} ({count})', { item: `${itemIcon('rare_candy')} Rare Candy`, count: candies })}</button>` : ''}
         </div>`)}</div>`).join('');
       // chỉ hiện món đang có, xếp theo ngăn túi
       const bag = Object.entries(PG.POCKETS).map(([pocket, title]) => {
         const rows = Object.entries(ITEMS).filter(([id, it]) => it.pocket === pocket && ownedCount(s, id)).map(([id, it]) =>
-          `<div class="bag-item"><span class="icon">${itemIcon(id)}</span><span><b>${it.name}</b><small>${it.desc}</small></span><span class="qty">${it.key ? 'Owned' : '×' + ownedCount(s, id)}</span>${(it.use || it.hold) && s.party.some(m => canUseItemOn(id, m)) ? `<button class="btn sm" data-act="use-item" data-id="${id}">${it.hold ? 'Give' : 'Use'}</button>` : ''}</div>`).join('');
+          `<div class="bag-item"><span class="icon">${itemIcon(id)}</span><span><b>${it.name}</b><small>${it.desc}</small></span><span class="qty">${it.key ? PG.t('Owned') : '×' + ownedCount(s, id)}</span>${(it.use || it.hold) && s.party.some(m => canUseItemOn(id, m)) ? `<button class="btn sm" data-act="use-item" data-id="${id}">${it.hold ? PG.t('Give') : PG.t('Use')}</button>` : ''}</div>`).join('');
         return rows ? `<h3>${title}</h3><div class="bag">${rows}</div>` : '';
-      }).join('') || '<p class="muted">Your bag is empty. Buy items at the Poké Mart.</p>';
+      }).join('') || `<p class="muted">${PG.t('Your bag is empty. Buy items at the Poké Mart.')}</p>`;
       const tab = this.menuTab || 'party';
-      const tabs = [['party', itemIcon('poke_ball'), 'Party'], ['bag', itemIcon('seal_bag'), 'Bag'], ['badges', badgeIcon(PG.gyms()[0]), 'Badges'], ['options', uiIcon('settings'), 'Options']];
+      const tabs = [['party', itemIcon('poke_ball'), PG.t('Party')], ['bag', itemIcon('seal_bag'), PG.t('Bag')], ['badges', badgeIcon(PG.gyms()[0]), PG.t('Badges')], ['options', uiIcon('settings'), PG.t('Options')]];
       const badgesHtml = PG.gyms().map((g, i) => {
         const got = s.badges.includes(g.id);
         return `<div class="badge-card ${got ? 'got' : ''}" style="--c:${TYPES[g.type].color}">
-          <div class="badge-gem" title="${got ? 'Earned' : `Gym ${i + 1}`}">${badgeIcon(g)}</div>
+          <div class="badge-gem" title="${got ? PG.t('Earned') : PG.t('Gym {number}', { number: i + 1 })}">${badgeIcon(g)}</div>
           <b>${g.badge}</b><small>${g.leader} · ${g.city}</small></div>`;
       }).join('');
       const box = this.modal(`
-        <div class="modal-head"><h2>${escapeHtml(s.playerName || 'Trainer')}</h2><button class="btn" data-act="close" aria-label="Close">${uiIcon('close')}</button></div>
+        <div class="modal-head"><h2>${escapeHtml(s.playerName || PG.t('Trainer'))}</h2><button class="btn" data-act="close" aria-label="${PG.t('Close')}">${uiIcon('close')}</button></div>
         <div class="trainer-card">
           <div class="tc-ava">${trainerAvatar(s)}</div>
           <div class="tc-stats">
-            <span><b>₽ ${s.money.toLocaleString()}</b><small>Money</small></span>
-            <span><b>${regionBadges(s)}/${PG.gyms().length}</b><small>${PG.region().name} badges</small></span>
-            <span><b>${s.caught.length}/${Object.keys(SPECIES).length}</b><small>Caught</small></span>
-            <span><b>${s.party.length + s.box.length}</b><small>Owned</small></span>
+            <span><b>₽ ${s.money.toLocaleString()}</b><small>${PG.t('Money')}</small></span>
+            <span><b>${regionBadges(s)}/${PG.gyms().length}</b><small>${PG.t('{region} badges', { region: PG.region().name })}</small></span>
+            <span><b>${s.caught.length}/${Object.keys(SPECIES).length}</b><small>${PG.t('Caught')}</small></span>
+            <span><b>${s.party.length + s.box.length}</b><small>${PG.t('Owned')}</small></span>
           </div>
-          <button class="btn sm" data-act="card">${itemIcon('journal')} Trainer Card</button>
+          <button class="btn sm" data-act="card">${itemIcon('journal')} ${PG.t('Trainer Card')}</button>
           <button class="btn sm" data-act="dex">${itemIcon('poke_radar')} Pokédex</button>
-          ${PG.CloudSave.isConfigured ? `<button class="btn sm" data-act="trade">${uiIcon('trade')} Trade</button>` : ''}
+          ${PG.CloudSave.isConfigured ? `<button class="btn sm" data-act="trade">${uiIcon('trade')} ${PG.t('Trade')}</button>` : ''}
         </div>
         <div class="tabs">${tabs.map(([k, ic, l]) => `<button class="${k === tab ? 'on' : ''}" data-act="tab" data-tab="${k}">${ic} ${l}</button>`).join('')}</div>
         <section class="tab-panel" ${tab === 'party' ? '' : 'hidden'}>
-          <p class="muted small">Party ${s.party.length}/${CONFIG.PARTY_SIZE} · tap a Pokémon for its summary · swap with your Box at any Poké Center's PC</p>
+          <p class="muted small">${PG.t("Party {count}/{max} · tap a Pokémon for its summary · swap with your Box at any Poké Center's PC", { count: s.party.length, max: CONFIG.PARTY_SIZE })}</p>
           <div class="list">${partyHtml}</div>
         </section>
         <section class="tab-panel" ${tab === 'bag' ? '' : 'hidden'}>${bag}</section>
         <section class="tab-panel" ${tab === 'badges' ? '' : 'hidden'}><div class="badge-grid">${badgesHtml}</div>
-          <p class="muted small">${PG.gyms().every(g => s.badges.includes(g.id)) ? `${ribbonIcon()} All badges earned: the ${PG.region().leagueName} at ${PG.region().leagueTown} is open!` : `Earn all ${PG.gyms().length} badges to enter the ${PG.region().leagueName} at ${PG.region().leagueTown} (gold ★ on the map).`}</p></section>
+          <p class="muted small">${PG.gyms().every(g => s.badges.includes(g.id))
+            ? `${ribbonIcon()} ${PG.t('All badges earned: the {league} at {town} is open!', { league: PG.region().leagueName, town: PG.region().leagueTown })}`
+            : PG.t('Earn all {count} badges to enter the {league} at {town} (gold ★ on the map).', { count: PG.gyms().length, league: PG.region().leagueName, town: PG.region().leagueTown })}</p></section>
         <section class="tab-panel" ${tab === 'options' ? '' : 'hidden'}>
           <div class="sound-panel">
-            <h4>${itemIcon('gb_sounds')} Sound</h4>
-            <label>Music <input type="range" min="0" max="1" step="0.05" data-vol="music" value="${PG.Audio.settings.music}"></label>
-            <label>Effects <input type="range" min="0" max="1" step="0.05" data-vol="sfx" value="${PG.Audio.settings.sfx}"></label>
-            <button class="btn sm" data-act="mute">${itemIcon('gb_sounds')} ${PG.Audio.settings.muted ? 'Sound off: turn on' : 'Sound on: mute'}</button>
+            <h4>${uiIcon('languages')} ${PG.t('Language')}</h4>
+            <div class="tcard-toggle">${Object.entries(PG.LANGUAGES).map(([lang, label]) => `<button class="${lang === PG.lang ? 'on' : ''}" data-act="language" data-lang="${lang}">${label}</button>`).join('')}</div>
+          </div>
+          <div class="sound-panel">
+            <h4>${itemIcon('gb_sounds')} ${PG.t('Sound')}</h4>
+            <label>${PG.t('Music')} <input type="range" min="0" max="1" step="0.05" data-vol="music" value="${PG.Audio.settings.music}"></label>
+            <label>${PG.t('Effects')} <input type="range" min="0" max="1" step="0.05" data-vol="sfx" value="${PG.Audio.settings.sfx}"></label>
+            <button class="btn sm" data-act="mute">${itemIcon('gb_sounds')} ${PG.Audio.settings.muted ? PG.t('Sound off: turn on') : PG.t('Sound on: mute')}</button>
           </div>
           ${this.offlinePanel()}
           <div class="help">${this.controlsHelp()}</div>
-          <div class="row"><button class="btn" data-act="title">${uiIcon('home')} Main menu</button><button class="btn" data-act="save">${itemIcon('journal')} Save</button><button class="btn danger" data-act="reset">Reset game</button></div>
+          <div class="row"><button class="btn" data-act="title">${uiIcon('home')} ${PG.t('Main menu')}</button><button class="btn" data-act="save">${itemIcon('journal')} ${PG.t('Save')}</button><button class="btn danger" data-act="reset">${PG.t('Reset game')}</button></div>
         </section>`, { cls: 'wide' });
       box.querySelectorAll('[data-vol]').forEach(r => r.addEventListener('input', () => { PG.Audio.set(r.dataset.vol, +r.value); if (r.dataset.vol === 'sfx') PG.Audio.sfx('click'); }));
       if (tab === 'options') this.refreshOfflinePanel();
@@ -833,6 +860,11 @@
           case 'close': this.closeModal(); return;
           case 'tab': this.menuTab = b.dataset.tab; this.openMenu(game); return;
           case 'mute': PG.Audio.toggleMute(); this.openMenu(game); return;
+          case 'language':
+            if (b.dataset.lang === PG.lang) return;
+            game.save();
+            PG.setLanguage(b.dataset.lang);
+            return;
           case 'card': this.openTrainerCard(game, () => this.openMenu(game)); return;
           case 'dex': this.openDex(game, () => this.openMenu(game)); return;
           case 'trade': this.openTrade(game, () => this.openMenu(game)); return;
@@ -845,9 +877,9 @@
           case 'candy': await this.useItem(game, 'rare_candy', m); break;
           case 'use-item': this.openItemTarget(game, b.dataset.id); return;
           case 'title': this.closeModal(); game.save(); game.showTitle(); return;
-          case 'save': game.save(); this.toast('Game saved.'); return;
+          case 'save': game.save(); this.toast(PG.t('Game saved.')); return;
           case 'reset':
-            if (!confirm(PG.CloudSave.user ? 'Delete your save, including the cloud copy, and start over?' : 'Delete your save and start over?')) return;
+            if (!confirm(PG.CloudSave.user ? PG.t('Delete your save, including the cloud copy, and start over?') : PG.t('Delete your save and start over?'))) return;
             game.reset(); return;
         }
         game.save();
@@ -869,7 +901,7 @@
       const item = mon.item && ITEMS[mon.item];
       const [mainType, secondType = mainType] = mon.types;
       const nature = PG.NATURES[mon.nature];
-      const natureEffect = nature.up ? `+${STAT_NAMES[nature.up]} −${STAT_NAMES[nature.down]}` : 'no effect';
+      const natureEffect = nature.up ? `+${STAT_NAMES[nature.up]} −${STAT_NAMES[nature.down]}` : PG.t('no effect');
       // mũi tên cho biết chỉ số nào được tính cách tăng/giảm
       const natureMark = (key) => key === nature.up ? ' <b class="nature-up">▲</b>' : key === nature.down ? ' <b class="nature-down">▼</b>' : '';
       const learnable = mon.learnableMoves().length;
@@ -877,9 +909,9 @@
       // loài chưa gặp lần nào thì hiện bóng đen và ???, như Pokédex
       const known = id => id === mon.species || s.seen.includes(id) || s.caught.includes(id);
       const line = evolutionLine(mon.species);
-      const evolutionHtml = line.length < 2 ? '<p class="muted small">This Pokémon does not evolve.</p>' : line.map((id, i) => `
+      const evolutionHtml = line.length < 2 ? `<p class="muted small">${PG.t('This Pokémon does not evolve.')}</p>` : line.map((id, i) => `
         ${i ? (({ item, level }) => item
-          ? `<div class="pd-evo-step item" title="Use a ${ITEMS[item].name}">${itemIcon(item, 'large')}<small>${ITEMS[item].name}</small></div>`
+          ? `<div class="pd-evo-step item" title="${PG.t('Use a {item}', { item: ITEMS[item].name })}">${itemIcon(item, 'large')}<small>${ITEMS[item].name}</small></div>`
           : `<div class="pd-evo-step"><span>➜</span><small>Lv ${level}</small></div>`)(SPECIES[line[i - 1]].evolves) : ''}
         <div class="pd-evo-stage ${id === mon.species ? 'on' : ''} ${known(id) ? '' : 'unknown'}">
           ${portraitImg(id)}<b>${known(id) ? SPECIES[id].name : '???'}</b><small>#${String(SPECIES[id].dex).padStart(3, '0')}</small>
@@ -894,23 +926,23 @@
       const statsPanel = () => {
         const stats = Object.keys(STAT_NAMES).map(key => [key, statValue(mon, key)]);
         return `<section class="pd-panel pd-side">
-          <h3>Stats</h3>
+          <h3>${PG.t('Stats')}</h3>
           ${statHexagon(mon, TYPES[mainType].color)}
           <div class="pd-stats">${stats.map(([key, value]) => `
             <span>${STAT_NAMES[key]}${natureMark(key)}</span>
             <span class="bar"><div style="width:${statRatio(mon, key) * 100}%; background:${STAT_COLORS[key]}"></div></span>
             <b>${value}</b><small>IV ${mon.ivs[key]}/${PG.MAX_IV}</small>`).join('')}
-            <span class="pd-total">Total</span><span class="pd-total"></span><b class="pd-total">${stats.reduce((sum, [, value]) => sum + value, 0)}</b><span class="pd-total"></span>
+            <span class="pd-total">${PG.t('Total')}</span><span class="pd-total"></span><b class="pd-total">${stats.reduce((sum, [, value]) => sum + value, 0)}</b><span class="pd-total"></span>
           </div>
-          <p class="pd-note">Nature: <b>${nature.name}</b> (${natureEffect})</p>
+          <p class="pd-note">${PG.t('Nature: {nature} ({effect})', { nature: `<b>${nature.name}</b>`, effect: natureEffect })}</p>
         </section>`;
       };
       const movePanel = (id) => {
         const m = MOVES[id];
         const [kindIcon] = (KIND_LABEL[m.kind] || m.kind).split(' ');
-        const tiles = [['Power', m.power || '—'], ['PP', PG.movePP(m)], ['Cooldown', PG.moveCooldown(mon, m).toFixed(1) + 's'], ['Reach', MOVE_REACH[m.kind]]];
+        const tiles = [[PG.t('Power'), m.power || '—'], ['PP', PG.movePP(m)], [PG.t('Cooldown'), PG.moveCooldown(mon, m).toFixed(1) + 's'], [PG.t('Reach'), MOVE_REACH[m.kind]]];
         return `<section class="pd-panel pd-side pd-move-info" style="--c:${TYPES[m.type].color}">
-          <div class="pd-move-head"><h3>${m.name}</h3>${typeBadge(m.type)}${categoryIcon(m)}<button class="pd-close" data-act="stats" title="Back to stats" aria-label="Back to stats">${uiIcon('close')}</button></div>
+          <div class="pd-move-head"><h3>${m.name}</h3>${typeBadge(m.type)}${categoryIcon(m)}<button class="pd-close" data-act="stats" title="${PG.t('Back to stats')}" aria-label="${PG.t('Back to stats')}">${uiIcon('close')}</button></div>
           <div class="pd-move-art"><span>${kindIcon}</span><small>${KIND_LABEL[m.kind] || m.kind}</small></div>
           <div class="pd-tiles">${tiles.map(([label, value]) => `<div><small>${label}</small><b>${value}</b></div>`).join('')}</div>
           <ul class="pd-move-desc">${moveDetails(m).map(line => `<li>${line}</li>`).join('')}</ul>
@@ -918,65 +950,65 @@
       };
 
       const box = this.modal(`
-        <div class="modal-head"><h2>Pokémon details</h2><button class="btn" data-act="close" aria-label="Close">${uiIcon('close')}</button></div>
+        <div class="modal-head"><h2>${PG.t('Pokémon details')}</h2><button class="btn" data-act="close" aria-label="${PG.t('Close')}">${uiIcon('close')}</button></div>
         <div class="pd">
           <section class="pd-card" style="--c1:${TYPES[mainType].color}; --c2:${TYPES[secondType].color}">
             ${mon.shiny ? `<span class="pd-shiny" title="Shiny">${SHINY_STAR}</span>` : ''}
-            ${mon.megaForm() ? `<span class="pd-mega" title="${ITEMS[mon.item].name}: can Mega Evolve in battle">${itemIcon(mon.item)}</span>` : ''}
+            ${mon.megaForm() ? `<span class="pd-mega" title="${PG.t('{item}: can Mega Evolve in battle', { item: ITEMS[mon.item].name })}">${itemIcon(mon.item)}</span>` : ''}
             <h2 class="pd-name">${mon.name}${nameMarks(mon)}</h2>
             <div class="pd-types">${mon.types.map(typeBadge).join('')} ${statusPill(mon)}</div>
             <div class="pd-art">
-              ${siblings.length > 1 ? '<button class="pd-nav" data-act="nav" data-step="-1" title="Previous" aria-label="Previous"></button>' : ''}
+              ${siblings.length > 1 ? `<button class="pd-nav" data-act="nav" data-step="-1" title="${PG.t('Previous')}" aria-label="${PG.t('Previous')}"></button>` : ''}
               ${animatedPortraitImg(mon.species, mon)}
-              ${siblings.length > 1 ? '<button class="pd-nav next" data-act="nav" data-step="1" title="Next" aria-label="Next"></button>' : ''}
+              ${siblings.length > 1 ? `<button class="pd-nav next" data-act="nav" data-step="1" title="${PG.t('Next')}" aria-label="${PG.t('Next')}"></button>` : ''}
             </div>
-            <p class="pd-tag">${partyIdx === 0 ? 'Lead of your party' : partyIdx > 0 ? `Party slot ${partyIdx + 1}` : 'In storage'}${mon.fainted ? ' · Fainted' : ''}</p>
+            <p class="pd-tag">${partyIdx === 0 ? PG.t('Lead of your party') : partyIdx > 0 ? PG.t('Party slot {slot}', { slot: partyIdx + 1 }) : PG.t('In storage')}${mon.fainted ? ` · ${PG.t('Fainted')}` : ''}</p>
             <div class="pd-bars">
               <div class="bar"><div style="width:${hp * 100}%;background:${hpColor(hp)}"></div></div>
               <small>HP ${mon.hp}/${mon.maxHp}</small>
               <div class="bar xp"><div style="width:${mon.xpProgress() * 100}%"></div></div>
-              <small>XP ${mon.xp.toLocaleString()} · ${mon.level < 100 ? `${mon.xpToNext().toLocaleString()} to Lv ${mon.level + 1}` : 'Max level'}</small>
+              <small>XP ${mon.xp.toLocaleString()} · ${mon.level < 100 ? PG.t('{next} to Lv {level}', { next: mon.xpToNext().toLocaleString(), level: mon.level + 1 }) : PG.t('Max level')}</small>
             </div>
             <div class="pd-candy">
               ${itemIcon('rare_candy')}
-              <span><b>${mon.level < 100 ? `Rare Candy ×1 → Lv ${mon.level + 1}` : 'Max level'}</b><small>You have ${candies}</small></span>
-              <button class="btn sm primary" data-act="feed" ${candies && mon.level < 100 ? '' : 'disabled'}>Feed</button>
+              <span><b>${mon.level < 100 ? `Rare Candy ×1 → Lv ${mon.level + 1}` : PG.t('Max level')}</b><small>${PG.t('You have {count}', { count: candies })}</small></span>
+              <button class="btn sm primary" data-act="feed" ${candies && mon.level < 100 ? '' : 'disabled'}>${PG.t('Feed')}</button>
             </div>
-            <div class="pd-foot"><span>Pokédex <b>#${String(mon.data.dex).padStart(3, '0')}</b></span><span>Level <b>${mon.level}</b></span></div>
+            <div class="pd-foot"><span>Pokédex <b>#${String(mon.data.dex).padStart(3, '0')}</b></span><span>${PG.t('Level')} <b>${mon.level}</b></span></div>
           </section>
           <section class="pd-panel pd-moves">
-            <h3>Moves (${mon.moves.length}/${CONFIG.MAX_MOVES})</h3>
+            <h3>${PG.t('Moves ({count}/{max})', { count: mon.moves.length, max: CONFIG.MAX_MOVES })}</h3>
             <div class="pd-move-list">${mon.moves.map(id => {
               const m = MOVES[id];
               return `<button class="pd-move ${id === moveId ? 'on' : ''}" data-act="move" data-id="${id}" style="--c:${TYPES[m.type].color}">
                 <i>${typeIcon(m.type)}</i>
-                <span><b>${m.name}</b><small>${categoryIcon(m)} ${KIND_LABEL[m.kind] || m.kind}${m.power ? ` · ${m.power} power` : ''}</small></span>
-                <em title="Cooldown at the current HP">${PG.moveCooldown(mon, m).toFixed(1)}s</em>
+                <span><b>${m.name}</b><small>${categoryIcon(m)} ${KIND_LABEL[m.kind] || m.kind}${m.power ? ` · ${PG.t('{power} power', { power: m.power })}` : ''}</small></span>
+                <em title="${PG.t('Cooldown at the current HP')}">${PG.moveCooldown(mon, m).toFixed(1)}s</em>
               </button>`;
             }).join('')}</div>
-            <button class="btn primary pd-wide" data-act="moves">Change moves${learnable ? ` <span class="dot-new">${learnable}</span>` : ''}</button>
-            <h3>Held item</h3>
+            <button class="btn primary pd-wide" data-act="moves">${PG.t('Change moves')}${learnable ? ` <span class="dot-new">${learnable}</span>` : ''}</button>
+            <h3>${PG.t('Held item')}</h3>
             <div class="pd-item">${item
               ? `<span class="shop-icon">${itemIcon(mon.item, 'large')}</span><div class="shop-info"><b>${item.name}</b><p>${item.desc}</p></div>
-                 <button class="btn sm" data-act="take">Take</button>`
-              : `<div class="shop-info"><p>Not holding anything.</p></div>
-                 ${holdables.map(id => `<button class="btn sm" data-act="give" data-id="${id}">Give ${itemIcon(id)} ${ITEMS[id].name} (${s.items[id]})</button>`).join('')}`}
+                 <button class="btn sm" data-act="take">${PG.t('Take')}</button>`
+              : `<div class="shop-info"><p>${PG.t('Not holding anything.')}</p></div>
+                 ${holdables.map(id => `<button class="btn sm" data-act="give" data-id="${id}">${PG.t('Give {item}', { item: `${itemIcon(id)} ${ITEMS[id].name} (${s.items[id]})` })}</button>`).join('')}`}
             </div>
             <div class="row">
-              ${partyIdx > 0 ? `<button class="btn sm" data-act="lead">Make lead</button>` : ''}
-              ${mon.data.evolves && mon.data.evolves.level ? `<button class="btn sm ${mon.noEvolve ? '' : 'primary'}" data-act="evotoggle" title="Like holding an Everstone">Evolution: ${mon.noEvolve ? 'Off' : 'On'}</button>` : ''}
+              ${partyIdx > 0 ? `<button class="btn sm" data-act="lead">${PG.t('Make lead')}</button>` : ''}
+              ${mon.data.evolves && mon.data.evolves.level ? `<button class="btn sm ${mon.noEvolve ? '' : 'primary'}" data-act="evotoggle" title="${PG.t('Like holding an Everstone')}">${mon.noEvolve ? PG.t('Evolution: Off') : PG.t('Evolution: On')}</button>` : ''}
             </div>
           </section>
           ${moveId ? movePanel(moveId) : statsPanel()}
-          <section class="pd-panel pd-evo"><h3>Evolution</h3><div class="pd-evo-line">${evolutionHtml}</div></section>
-          <section class="pd-panel pd-rel"><h3>Type matchups</h3><div class="pd-rel-grid">${typeRelations(mon.types)}</div></section>
+          <section class="pd-panel pd-evo"><h3>${PG.t('Evolution')}</h3><div class="pd-evo-line">${evolutionHtml}</div></section>
+          <section class="pd-panel pd-rel"><h3>${PG.t('Type matchups')}</h3><div class="pd-rel-grid">${typeRelations(mon.types)}</div></section>
           <section class="pd-panel pd-learn">
-            <h3>Learnset <small>${learnedCount}/${learnset.length} learned</small></h3>
+            <h3>${PG.t('Learnset')} <small>${PG.t('{count}/{total} learned', { count: learnedCount, total: learnset.length })}</small></h3>
             <div class="pd-learn-list">${learnset.map(([level, id]) => {
               const m = MOVES[id];
-              const state = mon.moves.includes(id) ? 'Known' : level <= mon.level ? 'Learned' : `Lv ${level}`;
+              const state = mon.moves.includes(id) ? PG.t('Known') : level <= mon.level ? PG.t('Learned') : `Lv ${level}`;
               return `<button class="pd-move pd-learn-row ${level <= mon.level ? '' : 'locked'}" data-act="move" data-id="${id}" style="--c:${TYPES[m.type].color}">
-                <i>${typeIcon(m.type)}</i><span><b>${m.name}</b><small>${categoryIcon(m)}${m.power ? ` ${m.power} power` : ''}</small></span><em>${state}</em>
+                <i>${typeIcon(m.type)}</i><span><b>${m.name}</b><small>${categoryIcon(m)}${m.power ? ` ${PG.t('{power} power', { power: m.power })}` : ''}</small></span><em>${state}</em>
               </button>`;
             }).join('')}</div>
           </section>
@@ -1012,7 +1044,7 @@
           case 'take': this.takeItem(game, mon); break;
           case 'evotoggle':
             mon.noEvolve = !mon.noEvolve;
-            this.toast(mon.noEvolve ? `${mon.name} won't evolve.` : `${mon.name} can evolve again.`);
+            this.toast(mon.noEvolve ? PG.t("{name} won't evolve.", { name: mon.name }) : PG.t('{name} can evolve again.', { name: mon.name }));
             break;
         }
         game.save();
@@ -1026,7 +1058,7 @@
       if (!s.items[id] || mon.item) return;
       s.items[id]--;
       mon.item = id;
-      this.toast(`${mon.name} is now holding the ${ITEMS[id].name}.`);
+      this.toast(PG.t('{name} is now holding the {item}.', { name: mon.name, item: ITEMS[id].name }));
     },
 
     // Chọn Pokémon trong đội để dùng một món trong túi; xong quay lại túi
@@ -1034,11 +1066,11 @@
       const s = game.state;
       const backToBag = () => { this.menuTab = 'bag'; this.openMenu(game); };
       const cards = s.party.map((m, i) => (canUseItemOn(id, m)
-        ? `<div class="card-link" data-act="target" data-i="${i}" title="Use on ${m.name}">${monCard(m)}</div>`
+        ? `<div class="card-link" data-act="target" data-i="${i}" title="${PG.t('Use on {name}', { name: m.name })}">${monCard(m)}</div>`
         : `<div class="card-disabled">${monCard(m)}</div>`)).join('');
       const box = this.modal(`
-        <div class="modal-head"><h2>${itemIcon(id)} ${ITEMS[id].name} ×${ownedCount(s, id)}</h2><button class="btn" data-act="close" aria-label="Close">${uiIcon('close')}</button></div>
-        <p class="muted small">Choose a Pokémon.</p>
+        <div class="modal-head"><h2>${itemIcon(id)} ${ITEMS[id].name} ×${ownedCount(s, id)}</h2><button class="btn" data-act="close" aria-label="${PG.t('Close')}">${uiIcon('close')}</button></div>
+        <p class="muted small">${PG.t('Choose a Pokémon.')}</p>
         <div class="list">${cards}</div>`, { cls: 'wide' });
       box.onclick = async (ev) => {
         const b = ev.target.closest('[data-act]');
@@ -1069,19 +1101,19 @@
         const hpBefore = mon.hp;
         mon.hp = Math.min(mon.maxHp, mon.hp + item.healHp);
         PG.Audio.sfx('heal');
-        this.toast(`${mon.name} recovered ${mon.hp - hpBefore} HP.`);
+        this.toast(PG.t('{name} recovered {hp} HP.', { name: mon.name, hp: mon.hp - hpBefore }));
       } else if (item.reviveRatio) {
         mon.hp = Math.max(1, Math.floor(mon.maxHp * item.reviveRatio));
         PG.Audio.sfx('heal');
-        this.toast(`${mon.name} was revived!`);
+        this.toast(PG.t('{name} was revived!', { name: mon.name }));
       } else if (item.cures) {
         mon.status = null;
         PG.Audio.sfx('heal');
-        this.toast(`${mon.name} was cured!`);
+        this.toast(PG.t('{name} was cured!', { name: mon.name }));
       } else if (id === 'rare_candy') {
         this.closeModal();
         this.queueXp(mon, mon.xpToNext());
-        await this.processXp(game, `${mon.name} ate a Rare Candy!`);
+        await this.processXp(game, PG.t('{name} ate a Rare Candy!', { name: mon.name }));
       }
     },
 
@@ -1089,7 +1121,7 @@
       if (!mon.item) return;
       const s = game.state;
       s.items[mon.item] = (s.items[mon.item] || 0) + 1;
-      this.toast(`Took the ${ITEMS[mon.item].name} from ${mon.name}.`);
+      this.toast(PG.t('Took the {item} from {name}.', { item: ITEMS[mon.item].name, name: mon.name }));
       mon.item = null;
     },
 
@@ -1111,8 +1143,8 @@
       for (let i = 0; i < CONFIG.PARTY_SIZE; i++) {
         const m = s.party[i];
         slots.push(m
-          ? `<button class="pc-slot filled" data-act="remove" data-uid="${m.uid}" title="Remove from party">
-               ${portraitImg(m.species, m)}<small>Lv${m.level}</small>${i === 0 ? '<span class="lead-tag">LEAD</span>' : ''}</button>`
+          ? `<button class="pc-slot filled" data-act="remove" data-uid="${m.uid}" title="${PG.t('Remove from party')}">
+               ${portraitImg(m.species, m)}<small>Lv${m.level}</small>${i === 0 ? `<span class="lead-tag">${PG.t('LEAD')}</span>` : ''}</button>`
           : `<div class="pc-slot empty">+</div>`);
       }
       const card = (m) => {
@@ -1123,26 +1155,27 @@
           ${m.item ? `<span class="pc-item" title="${ITEMS[m.item].name}">${itemIcon(m.item)}</span>` : ''}
           ${portraitImg(m.species, m)}
           <b>${m.name}</b>${nameMarks(m)}
-          <small>Lv ${m.level} ${m.types.map(t => `<i class="tdot" style="background:${TYPES[t].color}" title="${t}"></i>`).join('')}</small>
+          <small>Lv ${m.level} ${m.types.map(t => `<i class="tdot" style="background:${TYPES[t].color}" title="${TYPES[t].name}"></i>`).join('')}</small>
           <span class="bar"><span style="width:${hp * 100}%;background:${hpColor(hp)}"></span></span>
           <span class="pc-actions">
-            <button class="btn xs" data-act="info" data-uid="${m.uid}">Info</button>
-            <button class="btn xs" data-act="moves" data-uid="${m.uid}">Moves${m.learnableMoves().length ? ` <span class="dot-new">${m.learnableMoves().length}</span>` : ''}</button>
-            ${m.item ? `<button class="btn xs" data-act="take" data-uid="${m.uid}">Take ${itemIcon(m.item)}</button>`
-              : shares ? `<button class="btn xs" data-act="give" data-uid="${m.uid}">Give ${itemIcon('exp_share')}</button>` : ''}
+            <button class="btn xs" data-act="info" data-uid="${m.uid}">${PG.t('Info')}</button>
+            <button class="btn xs" data-act="moves" data-uid="${m.uid}">${PG.t('Moves')}${m.learnableMoves().length ? ` <span class="dot-new">${m.learnableMoves().length}</span>` : ''}</button>
+            ${m.item ? `<button class="btn xs" data-act="take" data-uid="${m.uid}">${PG.t('Take {item}', { item: itemIcon(m.item) })}</button>`
+              : shares ? `<button class="btn xs" data-act="give" data-uid="${m.uid}">${PG.t('Give {item}', { item: itemIcon('exp_share') })}</button>` : ''}
           </span>
         </div>`;
       };
+      const sortLabels = { party: PG.t('Party first'), level: PG.t('Level'), dex: PG.t('Dex #'), name: PG.t('Name') };
       const box = this.modal(`
-        <div class="modal-head"><h2>PC Storage</h2><button class="btn" data-act="close" aria-label="Close">${uiIcon('close')}</button></div>
-        <p class="muted small">Store Pokémon here and choose who travels with you. Heal at the nurse's counter.</p>
-        <h3>Party (${s.party.length}/${CONFIG.PARTY_SIZE}) <small class="muted">— tap a slot to send it to storage</small></h3>
+        <div class="modal-head"><h2>${PG.t('PC Storage')}</h2><button class="btn" data-act="close" aria-label="${PG.t('Close')}">${uiIcon('close')}</button></div>
+        <p class="muted small">${PG.t("Store Pokémon here and choose who travels with you. Heal at the nurse's counter.")}</p>
+        <h3>${PG.t('Party ({count}/{max})', { count: s.party.length, max: CONFIG.PARTY_SIZE })} <small class="muted">${PG.t('— tap a slot to send it to storage')}</small></h3>
         <div class="pc-party">${slots.join('')}</div>
         <div class="pc-toolbar">
-          <h3>All Pokémon (${all.length}) <small class="muted">— tap to add or remove from your party</small></h3>
-          <div class="seg">${['party', 'level', 'dex', 'name'].map(k => `<button class="${k === sort ? 'on' : ''}" data-act="sort" data-sort="${k}">${{ party: 'Party first', level: 'Level', dex: 'Dex #', name: 'Name' }[k]}</button>`).join('')}</div>
+          <h3>${PG.t('All Pokémon ({count})', { count: all.length })} <small class="muted">${PG.t('— tap to add or remove from your party')}</small></h3>
+          <div class="seg">${['party', 'level', 'dex', 'name'].map(k => `<button class="${k === sort ? 'on' : ''}" data-act="sort" data-sort="${k}">${sortLabels[k]}</button>`).join('')}</div>
         </div>
-        ${shares ? `<p class="muted small">You have ${shares} ${itemIcon('exp_share')} Exp. Share to give.</p>` : ''}
+        ${shares ? `<p class="muted small">${PG.t('You have {count} {item} to give.', { count: shares, item: `${itemIcon('exp_share')} Exp. Share` })}</p>` : ''}
         <div class="pc-grid">${sorted.map(card).join('')}</div>`, { cls: 'wide' });
       box.onclick = (ev) => {
         const b = ev.target.closest('[data-act]');
@@ -1159,11 +1192,11 @@
           case 'toggle': {
             const i = s.party.indexOf(mon);
             if (i >= 0) {
-              if (s.party.length === 1) { this.toast('You need at least one Pokémon with you.'); return; }
+              if (s.party.length === 1) { this.toast(PG.t('You need at least one Pokémon with you.')); return; }
               s.party.splice(i, 1);
               s.box.push(mon);
             } else {
-              if (s.party.length >= CONFIG.PARTY_SIZE) { this.toast('Party is full — tap a party slot to make room.'); return; }
+              if (s.party.length >= CONFIG.PARTY_SIZE) { this.toast(PG.t('Party is full — tap a party slot to make room.')); return; }
               s.box.splice(s.box.indexOf(mon), 1);
               s.party.push(mon);
             }
@@ -1179,22 +1212,22 @@
     openMart(game) {
       const s = game.state;
       const box = this.modal(`
-        <div class="modal-head"><h2>Poké Mart</h2><button class="btn" data-act="close" aria-label="Close">${uiIcon('close')}</button></div>
-        <p>Wallet: <span class="pill gold">₽ ${s.money.toLocaleString()}</span> <small class="muted">Earn money by winning battles and catching Pokémon.</small></p>
+        <div class="modal-head"><h2>Poké Mart</h2><button class="btn" data-act="close" aria-label="${PG.t('Close')}">${uiIcon('close')}</button></div>
+        <p>${PG.t('Wallet:')} <span class="pill gold">₽ ${s.money.toLocaleString()}</span> <small class="muted">${PG.t('Earn money by winning battles and catching Pokémon.')}</small></p>
         ${Object.entries(PG.POCKETS).map(([pocket, title]) => `<h3>${title}</h3>
         <div class="shop">${Object.entries(ITEMS).filter(([, it]) => it.pocket === pocket).map(([id, it]) => {
           const owned = ownedCount(s, id);
           const qtys = it.ball && id !== 'master_ball' ? [1, 5, 10] : [1];
           if (it.key && owned) return `<div class="shop-item"><span class="shop-icon">${itemIcon(id, 'large')}</span>
-            <div class="shop-info"><b>${it.name}</b> <span class="pill gold">Owned</span><p>${it.desc}</p></div></div>`;
+            <div class="shop-info"><b>${it.name}</b> <span class="pill gold">${PG.t('Owned')}</span><p>${it.desc}</p></div></div>`;
           return `<div class="shop-item">
             <span class="shop-icon">${itemIcon(id, 'large')}</span>
-            <div class="shop-info"><b>${it.name}</b> <small class="muted">owned ×${owned}</small><p>${it.desc}</p></div>
+            <div class="shop-info"><b>${it.name}</b> <small class="muted">${PG.t('owned ×{count}', { count: owned })}</small><p>${it.desc}</p></div>
             <div class="shop-buy">${qtys.map(q => `<button class="btn sm ${q === 1 ? 'primary' : ''}" data-act="buy" data-id="${id}" data-q="${q}" ${s.money < it.price * q ? 'disabled' : ''}>
               ${q > 1 ? `×${q} ` : ''}₽${(it.price * q).toLocaleString()}</button>`).join('')}</div>
           </div>`;
         }).join('')}</div>`).join('')}
-        <p class="muted small">Give an Exp. Share from the Menu or at a Poké Center. Use medicine and Rare Candy from the Bag in the Menu.</p>`, { cls: 'wide' });
+        <p class="muted small">${PG.t('Give an Exp. Share from the Menu or at a Poké Center. Use medicine and Rare Candy from the Bag in the Menu.')}</p>`, { cls: 'wide' });
       box.onclick = (ev) => {
         const b = ev.target.closest('[data-act]');
         if (!b) return;
@@ -1206,8 +1239,8 @@
           PG.Audio.sfx('coin');
           if (ITEMS[id].ball) s.balls[id] = (s.balls[id] || 0) + q;
           else s.items[id] = (s.items[id] || 0) + q;
-          this.toast(`Bought ${q > 1 ? q + '× ' : ''}${ITEMS[id].name}!`);
-          if (ITEMS[id].key && id === 'bicycle') this.toast('Press C (or tap the Bicycle at the top) outside to ride it.');
+          this.toast(PG.t('Bought {item}!', { item: `${q > 1 ? q + '× ' : ''}${ITEMS[id].name}` }));
+          if (ITEMS[id].key && id === 'bicycle') this.toast(PG.t('Press C (or tap the Bicycle at the top) outside to ride it.'));
           game.save();
           this.openMart(game);
         }
@@ -1220,21 +1253,21 @@
       const learnable = mon.learnableMoves();
       const upcoming = mon.upcomingMoves();
       const box = this.modal(`
-        <div class="modal-head"><h2>${mon.name}'s moves</h2><button class="btn" data-act="close" aria-label="Close">${uiIcon('close')}</button></div>
+        <div class="modal-head"><h2>${PG.t("{name}'s moves", { name: mon.name })}</h2><button class="btn" data-act="close" aria-label="${PG.t('Close')}">${uiIcon('close')}</button></div>
         ${monCard(mon)}
-        <h3>Current moves (${mon.moves.length}/${CONFIG.MAX_MOVES}) <small class="muted">— the order is the battle key: move 1 is on key 1, and so on</small></h3>
+        <h3>${PG.t('Current moves ({count}/{max})', { count: mon.moves.length, max: CONFIG.MAX_MOVES })} <small class="muted">${PG.t('— the order is the battle key: move 1 is on key 1, and so on')}</small></h3>
         <div class="move-list">${mon.moves.map((id, i) => `<div class="move-row"><span class="move-key">${i + 1}</span>${moveLine(id)}
           <span class="move-order">
-            <button class="btn xs" data-act="up" data-i="${i}" ${i === 0 ? 'disabled' : ''} title="Move up">▲</button>
-            <button class="btn xs" data-act="down" data-i="${i}" ${i === mon.moves.length - 1 ? 'disabled' : ''} title="Move down">▼</button>
+            <button class="btn xs" data-act="up" data-i="${i}" ${i === 0 ? 'disabled' : ''} title="${PG.t('Move up')}">▲</button>
+            <button class="btn xs" data-act="down" data-i="${i}" ${i === mon.moves.length - 1 ? 'disabled' : ''} title="${PG.t('Move down')}">▼</button>
           </span>
-          ${mon.moves.length > 1 ? `<button class="btn xs" data-act="forget" data-i="${i}">Forget</button>` : ''}</div>`).join('')}</div>
-        <h3>Ready to learn (${learnable.length}) <small class="muted">— tap to teach</small></h3>
-        <div class="move-list">${learnable.length ? learnable.map(id => `<button class="move-row pick-move" data-act="learn" data-move="${id}">${moveLine(id)}<span class="btn xs primary">Learn</span></button>`).join('')
-          : '<p class="muted small">Nothing new right now. Level up to unlock more moves.</p>'}</div>
-        <h3>Coming up</h3>
+          ${mon.moves.length > 1 ? `<button class="btn xs" data-act="forget" data-i="${i}">${PG.t('Forget')}</button>` : ''}</div>`).join('')}</div>
+        <h3>${PG.t('Ready to learn ({count})', { count: learnable.length })} <small class="muted">${PG.t('— tap to teach')}</small></h3>
+        <div class="move-list">${learnable.length ? learnable.map(id => `<button class="move-row pick-move" data-act="learn" data-move="${id}">${moveLine(id)}<span class="btn xs primary">${PG.t('Learn')}</span></button>`).join('')
+          : `<p class="muted small">${PG.t('Nothing new right now. Level up to unlock more moves.')}</p>`}</div>
+        <h3>${PG.t('Coming up')}</h3>
         <div class="move-list">${upcoming.length ? upcoming.map(u => `<div class="move-row locked">${moveLine(u.move)}<span class="pill">Lv ${u.level}</span></div>`).join('')
-          : '<p class="muted small">No more level-up moves.</p>'}</div>`, { cls: 'wide' });
+          : `<p class="muted small">${PG.t('No more level-up moves.')}</p>`}</div>`, { cls: 'wide' });
       box.onclick = async (ev) => {
         const b = ev.target.closest('[data-act]');
         if (!b) return;
@@ -1247,7 +1280,7 @@
         }
         if (b.dataset.act === 'forget') {
           const old = mon.moves.splice(+b.dataset.i, 1)[0];
-          this.toast(`${mon.name} forgot ${MOVES[old].name}.`);
+          this.toast(PG.t('{name} forgot {move}.', { name: mon.name, move: MOVES[old].name }));
         }
         if (b.dataset.act === 'learn') {
           this.closeModal();
@@ -1281,16 +1314,16 @@
       }[filter];
       const shown = list.filter(([id, sp]) => keep(id, sp));
       const box = this.modal(`
-        <div class="modal-head"><h2>Pokédex</h2><button class="btn" data-act="close" aria-label="Close">${uiIcon('close')}</button></div>
+        <div class="modal-head"><h2>Pokédex</h2><button class="btn" data-act="close" aria-label="${PG.t('Close')}">${uiIcon('close')}</button></div>
         <div class="dex-stats">
-          <div class="dex-stat big"><b>${st.caught}</b><span>/ ${st.total} caught</span></div>
-          <div class="dex-stat"><b>${st.seen}</b><span>seen</span></div>
-          <div class="dex-stat"><b>${st.total - st.seen}</b><span>never seen</span></div>
-          <div class="dex-stat gold"><b>${st.legendCaught}/${st.legendTotal}</b><span>legendaries</span></div>
+          <div class="dex-stat big"><b>${st.caught}</b><span>${PG.t('/ {total} caught', { total: st.total })}</span></div>
+          <div class="dex-stat"><b>${st.seen}</b><span>${PG.t('seen')}</span></div>
+          <div class="dex-stat"><b>${st.total - st.seen}</b><span>${PG.t('never seen')}</span></div>
+          <div class="dex-stat gold"><b>${st.legendCaught}/${st.legendTotal}</b><span>${PG.t('legendaries')}</span></div>
         </div>
         <div class="dex-progress"><i style="width:${(st.caught / st.total) * 100}%"></i><i class="seen" style="width:${((st.seen - st.caught) / st.total) * 100}%"></i>
-          <span>${Math.round((st.caught / st.total) * 100)}% complete</span></div>
-        <div class="seg dex-filter">${[['all', 'All'], ['caught', 'Caught'], ['seen', 'Seen'], ['missing', 'Missing'], ['kanto', 'Kanto'], ['johto', 'Johto'], ['legendary', '★ Legendary']]
+          <span>${PG.t('{percent}% complete', { percent: Math.round((st.caught / st.total) * 100) })}</span></div>
+        <div class="seg dex-filter">${[['all', PG.t('All')], ['caught', PG.t('Caught')], ['seen', PG.t('Seen')], ['missing', PG.t('Missing')], ['kanto', 'Kanto'], ['johto', 'Johto'], ['legendary', `★ ${PG.t('Legendary')}`]]
           .map(([k, l]) => `<button class="${k === filter ? 'on' : ''}" data-act="filter" data-f="${k}">${l}</button>`).join('')}</div>
         <div class="dex-grid">${shown.map(([id, sp]) => {
           const caught = s.caught.includes(id), seen = s.seen.includes(id), shiny = shinyOwned.has(id), stone = megaStone.get(id);
@@ -1299,9 +1332,9 @@
             ${portraitImg(id, null, 'loading="lazy"')}
             <b${seen ? ` title="${sp.name}"` : ''}>${seen ? sp.name : '???'}</b>
             ${shiny || stone ? `<span class="dex-corner">${stone ? `<span title="${ITEMS[stone].name}">${itemIcon(stone)}</span>` : ''}${shiny ? `<span class="dex-shiny" title="Shiny">${SHINY_STAR}</span>` : ''}</span>` : ''}
-            ${seen ? `<span class="dex-types" title="${sp.types.join(' / ')}">${sp.types.map(typeDot).join('')}</span>` : ''}
+            ${seen ? `<span class="dex-types" title="${sp.types.map(t => TYPES[t].name).join(' / ')}">${sp.types.map(typeDot).join('')}</span>` : ''}
           </div>`;
-        }).join('') || '<p class="muted">Nothing here yet.</p>'}</div>`, { cls: 'wide' });
+        }).join('') || `<p class="muted">${PG.t('Nothing here yet.')}</p>`}</div>`, { cls: 'wide' });
       box.onclick = (ev) => {
         const b = ev.target.closest('[data-act]');
         if (!b) return;
@@ -1319,16 +1352,16 @@
       const picked = healthy.slice(0, CONFIG.GYM_TEAM_SIZE).map(m => m.uid);
       const render = () => {
         const box = this.modal(`
-          <div class="modal-head"><h2>${g.name}</h2><button class="btn" data-act="close" aria-label="Close">${uiIcon('close')}</button></div>
-          <p>Leader <b>${g.leader}</b> · ${typeBadge(g.type)} specialist ${beaten ? '· <span class="pill gold">Badge earned — rematch?</span>' : ''}</p>
+          <div class="modal-head"><h2>${g.name}</h2><button class="btn" data-act="close" aria-label="${PG.t('Close')}">${uiIcon('close')}</button></div>
+          <p>${PG.t('Leader {name} · {type} specialist', { name: `<b>${g.leader}</b>`, type: typeBadge(g.type) })} ${beaten ? `· <span class="pill gold">${PG.t('Badge earned — rematch?')}</span>` : ''}</p>
           <div class="gym-team">${g.team.map(([id, lv]) => `<div class="mini">${portraitImg(id)}<small>${SPECIES[id].name} Lv${lv}</small></div>`).join('')}</div>
-          <h3>Pick up to ${CONFIG.GYM_TEAM_SIZE} Pokémon (in order)</h3>
+          <h3>${PG.t('Pick up to {count} Pokémon (in order)', { count: CONFIG.GYM_TEAM_SIZE })}</h3>
           <div class="list">${s.party.map(m => {
             const idx = picked.indexOf(m.uid);
             return `<button class="pick ${idx >= 0 ? 'on' : ''}" data-uid="${m.uid}" ${m.fainted ? 'disabled' : ''}>
               ${idx >= 0 ? `<span class="order">${idx + 1}</span>` : ''}${monCard(m)}</button>`;
           }).join('')}</div>
-          <div class="row"><button class="btn primary" data-act="fight" ${picked.length ? '' : 'disabled'}>Battle ${g.leader}!</button></div>`, { cls: 'wide' });
+          <div class="row"><button class="btn primary" data-act="fight" ${picked.length ? '' : 'disabled'}>${PG.t('Battle {name}!', { name: g.leader })}</button></div>`, { cls: 'wide' });
         box.onclick = (ev) => {
           const p = ev.target.closest('.pick');
           if (p && !p.disabled) {
@@ -1348,7 +1381,7 @@
           }
         };
       };
-      if (!healthy.length) { this.toast('Your Pokémon need rest — visit a Poké Center first.'); return; }
+      if (!healthy.length) { this.toast(PG.t('Your Pokémon need rest — visit a Poké Center first.')); return; }
       render();
     },
 
@@ -1423,8 +1456,8 @@
         const m = MOVES[id];
         const kind = KIND_LABEL[m.kind] || m.kind;
         const [kindIcon] = kind.split(' ');   // nút gọn chỉ hiện biểu tượng loại chiêu ("✊ Melee" → "✊"), chữ đầy đủ ở tooltip
-        const extras = `${m.recharge ? ` · ⏳×${m.recharge}` : ''}${m.hazard ? (m.hazard.kind === 'poison' ? ' · ☠ pool' : ' · 🔥 ground') : ''}`;
-        const typeText = `${m.power ? ' · ' : ''}${m.type}`;
+        const extras = `${m.recharge ? ` · ⏳×${m.recharge}` : ''}${m.hazard ? (m.hazard.kind === 'poison' ? ` · ☠ ${PG.t('pool')}` : ` · 🔥 ${PG.t('ground')}`) : ''}`;
+        const typeText = `${m.power ? ' · ' : ''}${TYPES[m.type].name}`;
         // tên hệ nằm riêng để màn nhỏ ẩn đi (màu nút đã cho biết hệ)
         const details = `${categoryIcon(m)}${m.power || ''}<span class="mv-type">${typeText}</span>${extras}`;
         return `<button class="move-btn" data-i="${i}" style="--c:${TYPES[m.type].color}" title="${m.name} · ${kind} · ${m.power || ''}${typeText}${extras}">
@@ -1452,8 +1485,8 @@
       const m = f.mon;
       const trainer = battle.trainers[f.side];
       const isWild = f.side === 'enemy' && battle.kind === 'wild';
-      const wildLabel = battle.legendary ? '★ Legendary' : 'Wild';
-      const ownerName = f.side === 'player' ? (battle.opts.playerName || 'You') : isWild ? wildLabel : battle.opts.gym.leader;
+      const wildLabel = battle.legendary ? `★ ${PG.t('Legendary')}` : PG.t('Wild');
+      const ownerName = f.side === 'player' ? (battle.opts.playerName || PG.t('You')) : isWild ? wildLabel : battle.opts.gym.leader;
       return `
         <div class="bh-portrait" style="--type-color:${TYPES[m.types[0]].color}">
           ${portraitImg(m.species, m)}
@@ -1462,8 +1495,8 @@
           <div class="bh-name"><b>${m.name}</b>${nameMarks(m)}<span class="bh-lv">Lv${m.level}</span></div>
           <div class="bh-chips">${m.types.map(typeBadge).join('')}<span class="bh-status"></span></div>
           <div class="bar hp"><div class="hptrail"></div><div class="hpfill"></div><span class="hptext"></span></div>
-          <div class="bar cd" title="Tired: the next move can be used when this bar is full"><div class="cdbar"></div></div>
-          <div class="bar meter" title="Special meter: fills as you deal and take damage"><div class="meterfill"></div></div>
+          <div class="bar cd" title="${PG.t('Tired: the next move can be used when this bar is full')}"><div class="cdbar"></div></div>
+          <div class="bar meter" title="${PG.t('Special meter: fills as you deal and take damage')}"><div class="meterfill"></div></div>
           ${f === battle.me && !battle.pvp ? '<div class="bar xp"><div class="xpfill"></div></div>' : ''}
         </div>
         ${trainer ? `<img class="bh-trainer-face" src="${PG.trainerUrl(trainer.key, true)}" alt="" onerror="this.style.visibility='hidden'">` : ''}
@@ -1549,7 +1582,7 @@
       const bondBtn = document.querySelector('#battle-hud .bond-btn');
       if (bondBtn && bondBtn.classList.contains('on') !== battle.bond) {
         bondBtn.classList.toggle('on', battle.bond);
-        bondBtn.querySelector('.bond-label').textContent = battle.bond ? 'Bond ON' : 'Bond';
+        bondBtn.querySelector('.bond-label').textContent = battle.bond ? PG.t('Bond ON') : PG.t('Bond');
       }
       const ballBtn = document.querySelector('#battle-hud .ball-btn');
       if (ballBtn) {
@@ -1557,7 +1590,7 @@
         const it = ITEMS[battle.ballType];
         // icon đúng loại bóng đang chọn; chỉ đổi khi đổi bóng để khỏi gán lại ảnh mỗi khung hình
         const ballIcon = ballBtn.querySelector('.bicon');
-        if (ballIcon.dataset.ball !== battle.ballType) { ballIcon.dataset.ball = battle.ballType; ballIcon.src = `${ITEM_ICON_BASE}${battle.ballType}.png`; ballBtn.title = `Throw a ${it.name} (Q). Hold to change ball type (B)`; }
+        if (ballIcon.dataset.ball !== battle.ballType) { ballIcon.dataset.ball = battle.ballType; ballIcon.src = `${ITEM_ICON_BASE}${battle.ballType}.png`; ballBtn.title = PG.t('Throw a {ball} (Q). Hold to change ball type (B)', { ball: it.name }); }
         ballBtn.querySelector('.bcount').textContent = `×${battle.opts.getBalls(battle.ballType)}`;
       }
       // PP left on each move button
@@ -1582,13 +1615,13 @@
       const badges = regionBadges(s);
       const close = () => { this.closeModal(); };
       const R = PG.region(), size = R.league.size, nRounds = T.roundNames(size).length;
-      const head = `<div class="modal-head"><h2>${ribbonIcon()} ${R.leagueName}</h2><button class="btn" data-act="close" aria-label="Close">${uiIcon('close')}</button></div>
-        ${debug ? '<p class="debug-note">Debug mode: repeat entries, retry after a loss and entry without badges are on (TOURNAMENT_DEBUG in js/data.js).</p>' : ''}`;
+      const head = `<div class="modal-head"><h2>${ribbonIcon()} ${R.leagueName}</h2><button class="btn" data-act="close" aria-label="${PG.t('Close')}">${uiIcon('close')}</button></div>
+        ${debug ? `<p class="debug-note">${PG.t('Debug mode: repeat entries, retry after a loss and entry without badges are on (TOURNAMENT_DEBUG in js/data.js).')}</p>` : ''}`;
       const badgeRow = `<p>${PG.gyms().map(g => `<span class="pill ${s.badges.includes(g.id) ? 'gold' : ''}">${g.badge}</span>`).join(' ')}</p>`;
 
       // Not eligible yet
       if (!T.eligible(s)) {
-        const box = this.modal(`${head}<p>Only trainers holding all <b>${PG.gyms().length} ${R.name} gym badges</b> may enter. You have <b>${badges}/${PG.gyms().length}</b>.</p>${badgeRow}`, { cls: 'wide' });
+        const box = this.modal(`${head}<p>${PG.t('Only trainers holding all <b>{count} {region} gym badges</b> may enter. You have <b>{have}/{count}</b>.', { count: PG.gyms().length, region: R.name, have: badges })}</p>${badgeRow}`, { cls: 'wide' });
         box.querySelector('[data-act="close"]').onclick = close;
         return;
       }
@@ -1596,21 +1629,21 @@
       // No tournament yet, or a finished one: intro / results
       if (!t || t.status !== 'active') {
         let body = '';
-        if (t && t.status === 'champion') body = `<div class="league-result champ">${ribbonIcon()} You are the ${R.leagueName} Champion!<small>Prize money won: ₽${t.prize.toLocaleString()}</small></div>`;
+        if (t && t.status === 'champion') body = `<div class="league-result champ">${ribbonIcon()} ${PG.t('You are the {league} Champion!', { league: R.leagueName })}<small>${PG.t('Prize money won: ₽{prize}', { prize: t.prize.toLocaleString() })}</small></div>`;
         else if (t && t.status === 'eliminated') {
           const ms = T.matchesOf(t, t.round), pm = ms.find(([a, b]) => a === 0 || b === 0);
           const by = t.entrants[pm[0] === 0 ? pm[1] : pm[0]];
-          body = `<div class="league-result out">Knocked out in the ${T.roundName(t.round, t)} by ${by.title} ${by.name}.<small>Prize money won: ₽${t.prize.toLocaleString()}</small></div>`;
+          body = `<div class="league-result out">${PG.t('Knocked out in the {round} by {trainer}.', { round: T.roundName(t.round, t), trainer: `${by.title} ${by.name}` })}<small>${PG.t('Prize money won: ₽{prize}', { prize: t.prize.toLocaleString() })}</small></div>`;
         }
         const canEnter = T.canEnter(s);
         const box = this.modal(`${head}${body}
-          <p>${size} trainers, single elimination: win <b>${nRounds} matches</b> in a row to become Champion.${R.id === 2 ? ' <b>Your Kanto Pokémon may fight here too.</b>' : ''} Pick up to ${TEAM} Pokémon for each match. Opponents' teams are hidden, they level up and fight smarter every round, and from the quarter-finals they start with stat boosts. <b>Your team is fully healed after every match.</b>
-          Prize money for every round you win, and a Master Ball for the Champion.</p>
-          ${!debug ? `<p class="muted small">Lose and you start again from the Round of ${size} with a new bracket. Win it once and you are Champion for good.</p>` : ''}
+          <p>${PG.t('{size} trainers, single elimination: win <b>{rounds} matches</b> in a row to become Champion.', { size, rounds: nRounds })}${R.id === 2 ? ` <b>${PG.t('Your Kanto Pokémon may fight here too.')}</b>` : ''} ${PG.t("Pick up to {count} Pokémon for each match. Opponents' teams are hidden, they level up and fight smarter every round, and from the quarter-finals they start with stat boosts.", { count: TEAM })} <b>${PG.t('Your team is fully healed after every match.')}</b>
+          ${PG.t('Prize money for every round you win, and a Master Ball for the Champion.')}</p>
+          ${!debug ? `<p class="muted small">${PG.t('Lose and you start again from the Round of {size} with a new bracket. Win it once and you are Champion for good.', { size })}</p>` : ''}
           ${t ? this.bracketHtml(t) : ''}
           <div class="row">
-            ${t && t.status === 'eliminated' && debug ? '<button class="btn" data-act="retry">↺ Continue (retry match)</button>' : ''}
-            ${canEnter ? `<button class="btn primary" data-act="enter">${!t ? 'Enter the tournament' : t.status === 'eliminated' ? '↻ Try again from the start' : 'New tournament'}</button>` : (t ? '<span class="muted">You are the Champion! The League has no one left to challenge you.</span>' : '')}
+            ${t && t.status === 'eliminated' && debug ? `<button class="btn" data-act="retry">↺ ${PG.t('Continue (retry match)')}</button>` : ''}
+            ${canEnter ? `<button class="btn primary" data-act="enter">${!t ? PG.t('Enter the tournament') : t.status === 'eliminated' ? `↻ ${PG.t('Try again from the start')}` : PG.t('New tournament')}</button>` : (t ? `<span class="muted">${PG.t('You are the Champion! The League has no one left to challenge you.')}</span>` : '')}
           </div>`, { cls: 'wide' });
         box.onclick = (ev) => {
           const b = ev.target.closest('[data-act]');
@@ -1632,20 +1665,20 @@
       const render = () => {
         const box = this.modal(`${head}
           <div class="league-next">
-            <div><small class="muted">${T.roundName(t.round, t)} · match ${pm.index + 1} · Stage: ${T.stage(t).icon} ${T.stage(t).name}</small>
+            <div><small class="muted">${PG.t('{round} · match {match} · Stage: {stage}', { round: T.roundName(t.round, t), match: pm.index + 1, stage: `${T.stage(t).icon} ${T.stage(t).name}` })}</small>
               <h3>vs ${o.title} ${o.name} ${o.type ? typeBadge(o.type) : ''}</h3></div>
-            <div class="gym-team hidden-team">${o.team.map(() => `<div class="mini secret"><span>?</span><small>Hidden</small></div>`).join('')}</div>
-            <p class="muted small league-warn">Their ${o.team.length} Pokémon stay secret until the battle. Expect around Lv ${PG.Tournament.matchTeam(t, o)[0][1]}+ this round, and every round gets tougher.</p>
+            <div class="gym-team hidden-team">${o.team.map(() => `<div class="mini secret"><span>?</span><small>${PG.t('Hidden')}</small></div>`).join('')}</div>
+            <p class="muted small league-warn">${PG.t('Their {count} Pokémon stay secret until the battle. Expect around Lv {level}+ this round, and every round gets tougher.', { count: o.team.length, level: PG.Tournament.matchTeam(t, o)[0][1] })}</p>
           </div>
-          <h3>Pick up to ${TEAM} Pokémon (in order)</h3>
+          <h3>${PG.t('Pick up to {count} Pokémon (in order)', { count: TEAM })}</h3>
           <div class="list">${pool.map(m => {
             const idx = picked.indexOf(m.uid);
             const kanto = PG.currentRegion === 2 && !s.party.includes(m);
             return `<button class="pick ${idx >= 0 ? 'on' : ''}" data-uid="${m.uid}" ${m.fainted ? 'disabled' : ''}>
               ${idx >= 0 ? `<span class="order">${idx + 1}</span>` : ''}${kanto ? '<span class="region-tag">Kanto</span>' : ''}${monCard(m)}</button>`;
           }).join('')}</div>
-          <div class="row"><button class="btn primary" data-act="fight" ${picked.length ? '' : 'disabled'}>Battle ${o.name}!</button>
-            <button class="btn" data-act="close">Leave (progress is saved)</button></div>
+          <div class="row"><button class="btn primary" data-act="fight" ${picked.length ? '' : 'disabled'}>${PG.t('Battle {name}!', { name: o.name })}</button>
+            <button class="btn" data-act="close">${PG.t('Leave (progress is saved)')}</button></div>
           ${this.bracketHtml(t)}`, { cls: 'wide' });
         box.onclick = (ev) => {
           const p = ev.target.closest('.pick');
@@ -1671,7 +1704,7 @@
     // The whole bracket: one column per round, the player's path in gold.
     bracketHtml(t) {
       const T = PG.Tournament;
-      const name = (i) => i === undefined ? '' : i === 0 ? '<b>You</b>' : `${t.entrants[i].name}`;
+      const name = (i) => i === undefined ? '' : i === 0 ? `<b>${PG.t('You')}</b>` : `${t.entrants[i].name}`;
       const cols = [];
       const size = t.size || 32, nR = T.rounds(t);
       for (let r = 0; r < nR; r++) {
@@ -1687,16 +1720,16 @@
         }
         cols.push(`<div class="bk-col ${r === t.round && t.status === 'active' ? 'now' : ''}"><div class="bk-title">${T.roundName(r, t)}<small>${T.stage(t, r).icon} ${T.stage(t, r).name}</small></div><div class="bk-list">${matches.join('')}</div></div>`);
       }
-      const champ = t.status === 'champion' ? '<b>You</b>' : t.winners[nR - 1] && t.winners[nR - 1][0] !== undefined ? name(t.winners[nR - 1][0]) : '?';
-      cols.push(`<div class="bk-col"><div class="bk-title">Champion</div><div class="bk-list"><div class="bk-match champ">${ribbonIcon()} ${champ}</div></div></div>`);
+      const champ = t.status === 'champion' ? `<b>${PG.t('You')}</b>` : t.winners[nR - 1] && t.winners[nR - 1][0] !== undefined ? name(t.winners[nR - 1][0]) : '?';
+      cols.push(`<div class="bk-col"><div class="bk-title">${PG.t('Champion')}</div><div class="bk-list"><div class="bk-match champ">${ribbonIcon()} ${champ}</div></div></div>`);
       return `<div class="bracket">${cols.join('')}</div>`;
     },
 
     // Pick a Pokemon to send out. forced = current one fainted (can't cancel).
     chooseFighter(party, current, forced, cb) {
       const box = this.modal(`
-        <div class="modal-head"><h2>${forced ? 'Choose your next Pokémon' : 'Switch Pokémon'}</h2>
-        ${forced ? '' : '<button class="btn" data-act="close" aria-label="Close">' + uiIcon('close') + '</button>'}</div>
+        <div class="modal-head"><h2>${forced ? PG.t('Choose your next Pokémon') : PG.t('Switch Pokémon')}</h2>
+        ${forced ? '' : `<button class="btn" data-act="close" aria-label="${PG.t('Close')}">${uiIcon('close')}</button>`}</div>
         <div class="list">${party.map(m => `<button class="pick" data-uid="${m.uid}" ${m.fainted || m === current ? 'disabled' : ''}>${monCard(m)}</button>`).join('')}</div>`);
       box.onclick = (ev) => {
         const p = ev.target.closest('.pick');
@@ -1713,14 +1746,14 @@
       const merged = new Map();
       for (const { mon, amount } of this.xpQueue) merged.set(mon, (merged.get(mon) || 0) + amount);
       this.xpQueue = [];
-      if (!merged.size) { if (money) this.toast(`You got ₽${money}!`); game.save(); return; }
+      if (!merged.size) { if (money) this.toast(PG.t('You got ₽{money}!', { money })); game.save(); return; }
       const results = [];
       for (const [mon, amount] of merged) {
         const from = mon.level + mon.xpProgress();
         const events = mon.gainXp(amount);
         results.push({ mon, amount, from, to: mon.level + mon.xpProgress(), events });
       }
-      await this.showXpResults(results, headline || 'Battle results', money);
+      await this.showXpResults(results, headline || PG.t('Battle results'), money);
       for (const { mon, events } of results) {
         for (const ev of events) {
           if (ev.type === 'level') PG.Audio.sfx('levelUp');
@@ -1746,13 +1779,13 @@
               <div class="xp-info">
                 <div class="xp-head"><b>${r.mon.name}</b>${r.mon.item === 'exp_share' ? `<span class="share-tag">${itemIcon('exp_share')} Exp. Share</span>` : ''}<span class="lv">Lv ${Math.floor(r.from)}</span><span class="gain">+${r.amount.toLocaleString()} XP</span></div>
                 <div class="bar xp big"><div></div></div>
-                <div class="xp-foot"><span class="lvup"></span><small>${r.mon.xpToNext().toLocaleString()} XP to Lv ${r.mon.level + 1}</small></div>
-                <div class="xp-moves">${r.events.filter(e => e.type === 'learn').map(e => `<span class="new-move">★ New move: ${MOVES[e.move].name}</span>`).join('')}
-                  ${(() => { const n = r.mon.upcomingMoves()[0]; return n ? `<small class="muted">Next move: <b>${MOVES[n.move].name}</b> at Lv ${n.level}</small>` : ''; })()}</div>
+                <div class="xp-foot"><span class="lvup"></span><small>${PG.t('{xp} XP to Lv {level}', { xp: r.mon.xpToNext().toLocaleString(), level: r.mon.level + 1 })}</small></div>
+                <div class="xp-moves">${r.events.filter(e => e.type === 'learn').map(e => `<span class="new-move">★ ${PG.t('New move: {move}', { move: MOVES[e.move].name })}</span>`).join('')}
+                  ${(() => { const n = r.mon.upcomingMoves()[0]; return n ? `<small class="muted">${PG.t('Next move: {move} at Lv {level}', { move: `<b>${MOVES[n.move].name}</b>`, level: n.level })}</small>` : ''; })()}</div>
               </div>
             </div>`).join('')}
           </div>
-          <div class="row center"><button class="btn primary" data-enter>Continue <kbd>Enter</kbd></button></div>`);
+          <div class="row center"><button class="btn primary" data-enter>${PG.t('Continue')} <kbd>Enter</kbd></button></div>`);
         const rows = [...box.querySelectorAll('.xp-row')];
         const start = performance.now();
         let raf;
@@ -1771,7 +1804,7 @@
             const gained = (k >= 1 ? r.mon.level : lv) - Math.floor(r.from);
             if (gained > 0) {
               row.classList.add('leveled');
-              row.querySelector('.lvup').textContent = `▲ Level up${gained > 1 ? ' ×' + gained : ''}!`;
+              row.querySelector('.lvup').textContent = gained > 1 ? `▲ ${PG.t('Level up ×{count}!', { count: gained })}` : `▲ ${PG.t('Level up!')}`;
             }
           });
           if (!done) raf = requestAnimationFrame(tick);
@@ -1795,17 +1828,17 @@
       const before = mon.name;
       const offers = mon.evolve();
       game.state.stats.evolutions++;
-      await this.message(`Congratulations! ${before} evolved into ${SPECIES[mon.species].name}!`, mon.species);
+      await this.message(PG.t('Congratulations! {name} evolved into {species}!', { name: before, species: SPECIES[mon.species].name }), mon.species);
       for (const m of offers) await this.offerMove(mon, m);
     },
 
     confirmEvolve(mon, into) {
       return new Promise(res => {
         const box = this.modal(`
-          <h2 class="center">What? ${mon.name} is evolving!</h2>
+          <h2 class="center">${PG.t('What? {name} is evolving!', { name: mon.name })}</h2>
           <div class="evo">${portraitImg(mon.species, mon)}<span>➜</span>${portraitImg(into, mon, 'class="glow"')}</div>
           <p class="center">${SPECIES[mon.species].name} → <b>${SPECIES[into].name}</b></p>
-          <div class="row center"><button class="btn primary" data-v="1">Evolve</button><button class="btn" data-v="0">Not now</button></div>`);
+          <div class="row center"><button class="btn primary" data-v="1">${PG.t('Evolve')}</button><button class="btn" data-v="0">${PG.t('Not now')}</button></div>`);
         box.querySelectorAll('button').forEach(b => b.onclick = () => { this.closeModal(); res(b.dataset.v === '1'); });
       });
     },
@@ -1813,25 +1846,25 @@
     // Learn a move: auto-add if there's room, otherwise the player replaces one or discards the new move.
     offerMove(mon, moveId) {
       if (mon.moves.includes(moveId)) return Promise.resolve();
-      if (mon.tryLearn(moveId)) return this.message(`<b>${mon.name}</b> learned <b>${MOVES[moveId].name}</b>!<br>${moveLine(moveId)}`, mon.species);
+      if (mon.tryLearn(moveId)) return this.message(`${PG.t('{name} learned {move}!', { name: `<b>${mon.name}</b>`, move: `<b>${MOVES[moveId].name}</b>` })}<br>${moveLine(moveId)}`, mon.species);
       return new Promise(res => {
         const box = this.modal(`
-          <h2>${mon.name} wants to learn ${MOVES[moveId].name}</h2>
-          <p>New: ${moveLine(moveId)}</p>
-          <p>${mon.name} already knows ${CONFIG.MAX_MOVES} moves. Pick one to forget, or discard the new move.</p>
-          <div class="list">${mon.moves.map((id, i) => `<button class="pick" data-i="${i}">Forget ${moveLine(id)}</button>`).join('')}</div>
-          <div class="row"><button class="btn danger" data-skip="1">Discard ${MOVES[moveId].name}</button></div>`);
+          <h2>${PG.t('{name} wants to learn {move}', { name: mon.name, move: MOVES[moveId].name })}</h2>
+          <p>${PG.t('New: {move}', { move: moveLine(moveId) })}</p>
+          <p>${PG.t('{name} already knows {count} moves. Pick one to forget, or discard the new move.', { name: mon.name, count: CONFIG.MAX_MOVES })}</p>
+          <div class="list">${mon.moves.map((id, i) => `<button class="pick" data-i="${i}">${PG.t('Forget {move}', { move: moveLine(id) })}</button>`).join('')}</div>
+          <div class="row"><button class="btn danger" data-skip="1">${PG.t('Discard {move}', { move: MOVES[moveId].name })}</button></div>`);
         box.onclick = (ev) => {
           const p = ev.target.closest('.pick');
           if (p) {
             const old = mon.moves[+p.dataset.i];
             mon.replaceMove(+p.dataset.i, moveId);
             this.closeModal();
-            this.toast(`${mon.name} forgot ${MOVES[old].name} and learned ${MOVES[moveId].name}!`);
+            this.toast(PG.t('{name} forgot {old} and learned {move}!', { name: mon.name, old: MOVES[old].name, move: MOVES[moveId].name }));
             res();
           } else if (ev.target.closest('[data-skip]')) {
             this.closeModal();
-            this.toast(`${mon.name} did not learn ${MOVES[moveId].name}.`);
+            this.toast(PG.t('{name} did not learn {move}.', { name: mon.name, move: MOVES[moveId].name }));
             res();
           }
         };

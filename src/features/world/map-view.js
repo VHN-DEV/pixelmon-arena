@@ -60,32 +60,32 @@
       if (!world.detailMap) world.detailMap = renderDetail(world);
       const gymTowns = world.gyms.map((g, i) => ({ ...world.gymSpots[i], g, i, beaten: s.badges.includes(g.id) }));
       const places = [
-        { name: world.region.home, x: world.center.x, y: world.center.y, icon: '🏠', sub: 'Start' },
+        { name: world.region.home, x: world.center.x, y: world.center.y, icon: '🏠', sub: PG.t('Start') },
         ...gymTowns.map(t => ({ name: t.g.city, x: t.x, y: t.y, icon: t.beaten ? '★' : String(t.i + 1),
-          sub: `${t.g.leader} · ${t.g.type} gym${t.beaten ? ' · beaten' : ''}`, color: PG.TYPES[t.g.type].color, beaten: t.beaten })),
+          sub: `${t.g.leader} · ${t.beaten ? PG.t('{type} gym · beaten', { type: PG.TYPES[t.g.type].name }) : PG.t('{type} gym', { type: PG.TYPES[t.g.type].name })}`, color: PG.TYPES[t.g.type].color, beaten: t.beaten })),
         { name: world.region.leagueTown, x: world.league.x, y: world.league.y, icon: '🏆', sub: world.region.leagueName, color: '#d4a017' },
       ];
       places.forEach(p => { p.lv = world.zoneLevel(p.x, p.y); });
       const box = UI.modal(`
-        <div class="modal-head"><h2>🗺️ ${world.region.name} Map</h2><button class="btn" data-act="close">✕</button></div>
+        <div class="modal-head"><h2>🗺️ ${PG.t('{region} Map', { region: world.region.name })}</h2><button class="btn" data-act="close">✕</button></div>
         <div class="map-wrap">
           <div class="map-stage"><canvas class="map-canvas"></canvas>
             <div class="map-tools">
-              <button class="btn" data-act="zin" title="Zoom in">+</button>
-              <button class="btn" data-act="zout" title="Zoom out">−</button>
-              <button class="btn" data-act="me" title="Center on you">⌖</button>
+              <button class="btn" data-act="zin" title="${PG.t('Zoom in')}">+</button>
+              <button class="btn" data-act="zout" title="${PG.t('Zoom out')}">−</button>
+              <button class="btn" data-act="me" title="${PG.t('Center on you')}">⌖</button>
             </div>
-            <div class="map-hint">Drag to move · scroll or +/− to zoom</div>
+            <div class="map-hint">${PG.t('Drag to move · scroll or +/− to zoom')}</div>
           </div>
           <div class="map-side">
             <div class="map-legend">
               <span><i style="background:#e2524a"></i>Poké Center</span><span><i style="background:#3d7be0"></i>Poké Mart</span>
-              <span><i style="background:#ffd700"></i>League</span><span><i style="background:#5fae4c"></i>Tall grass</span>
-              <span><i style="background:#356fbe"></i>Deep water</span><span><i style="background:#ab9e86"></i>Mountains</span>
+              <span><i style="background:#ffd700"></i>League</span><span><i style="background:#5fae4c"></i>${PG.t('Tall grass')}</span>
+              <span><i style="background:#356fbe"></i>${PG.t('Deep water')}</span><span><i style="background:#ab9e86"></i>${PG.t('Mountains')}</span>
             </div>
             <div class="map-places">${places.map((p, i) => `
               <button class="map-place ${p.beaten ? 'done' : ''}" data-act="go" data-i="${i}" style="--c:${p.color || '#7cc860'}">
-                <span class="mp-ico">${p.icon}</span><span><b>${p.name}</b><small>${p.sub} · wild Lv ~${p.lv}</small></span>
+                <span class="mp-ico">${p.icon}</span><span><b>${p.name}</b><small>${p.sub} · ${PG.t('wild Lv ~{level}', { level: p.lv })}</small></span>
               </button>`).join('')}</div>
           </div>
         </div>`, { cls: 'map-modal' });
@@ -151,7 +151,8 @@
         ctx.beginPath(); ctx.moveTo(10, 0); ctx.lineTo(-7, -7); ctx.lineTo(-3, 0); ctx.lineTo(-7, 7); ctx.closePath(); ctx.fill(); ctx.stroke();
         ctx.restore();
         ctx.font = '800 11px system-ui, sans-serif'; ctx.fillStyle = '#fff'; ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.lineWidth = 3;
-        ctx.strokeText('YOU', px, py + 18); ctx.fillText('YOU', px, py + 18);
+        const youLabel = PG.t('YOU');
+        ctx.strokeText(youLabel, px, py + 18); ctx.fillText(youLabel, px, py + 18);
         anim = requestAnimationFrame(draw);
       };
       anim = requestAnimationFrame(draw);

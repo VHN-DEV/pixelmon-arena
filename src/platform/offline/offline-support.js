@@ -24,8 +24,8 @@ import { isNativeApp } from '../native-app.js';
     if (PG.game.scene === 'title' && !PG.UI.modalOpen) PG.game.showTitle();
   }
 
-  const OFFLINE_MESSAGE = 'You are offline. Trading and cloud saves pause until you reconnect.';
+  const OFFLINE_MESSAGE = PG.t('You are offline. Trading and cloud saves pause until you reconnect.');
   window.addEventListener('load', () => { if (!navigator.onLine) PG.UI.toast(OFFLINE_MESSAGE); });
   window.addEventListener('offline', () => { PG.UI.toast(OFFLINE_MESSAGE); refreshTitleScreen(); });
-  window.addEventListener('online', () => { PG.UI.toast('Back online.'); refreshTitleScreen(); });
+  window.addEventListener('online', () => { PG.UI.toast(PG.t('Back online.')); refreshTitleScreen(); });
 })();

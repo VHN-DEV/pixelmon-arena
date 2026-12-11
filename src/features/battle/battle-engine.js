@@ -51,9 +51,9 @@
   // Trận diễn ra liên tục nên "mỗi lượt" của bản gốc đổi thành mỗi STATUS_TICK_SECONDS giây; độc mất máu gấp đôi bỏng như bản gốc.
   const STATUS_TICK_SECONDS = 2;
   const STATUS_LOOK = {
-    poison: { label: 'PSN', verb: 'was poisoned', color: '#a040c0', tickRatio: 1 / 16, icon: '☠', fx: 'poison', sfx: 'poison' },
-    burn: { label: 'BRN', verb: 'was burned', color: '#e0562a', tickRatio: 1 / 32, icon: '🔥', fx: 'fire', sfx: 'burn' },
-    freeze: { label: 'FRZ', verb: 'was frozen solid', color: '#3aa8e0', fx: 'freeze' },
+    poison: { label: PG.t('PSN'), message: (name) => PG.t('{name} was poisoned!', { name }), color: '#a040c0', tickRatio: 1 / 16, icon: '☠', fx: 'poison', sfx: 'poison' },
+    burn: { label: PG.t('BRN'), message: (name) => PG.t('{name} was burned!', { name }), color: '#e0562a', tickRatio: 1 / 32, icon: '🔥', fx: 'fire', sfx: 'burn' },
+    freeze: { label: PG.t('FRZ'), message: (name) => PG.t('{name} was frozen solid!', { name }), color: '#3aa8e0', fx: 'freeze' },
   };
   const STATUS_IMMUNE_TYPES = { poison: ['poison', 'steel'], burn: ['fire'], freeze: ['ice'] };
   // ánh tím (độc) / đỏ (bỏng) trên người Pokémon trong chốc lát sau mỗi lần mất máu
@@ -68,7 +68,7 @@
   const BALL_RULES = {
     net_ball: (battle, mon) => (mon.types.includes('water') || mon.types.includes('bug') ? 3.5 : 1),
     nest_ball: (battle, mon) => Math.max(1, (41 - mon.level) / 10),
-    dusk_ball: (battle) => (battle.opts.tod && battle.opts.tod.label === 'Night' ? 3 : 1),
+    dusk_ball: (battle) => (battle.opts.tod && battle.opts.tod.period === 'night' ? 3 : 1),
     quick_ball: (battle) => (battle.time <= INTRO_TIME + QUICK_BALL_SECONDS ? 5 : 1),
     timer_ball: (battle) => 1 + 3 * Math.min(1, Math.max(0, battle.time - INTRO_TIME) / TIMER_BALL_FULL_SECONDS),
     repeat_ball: (battle, mon) => (battle.opts.hasCaught && battle.opts.hasCaught(mon.species) ? 3.5 : 1),
@@ -354,7 +354,11 @@
       this.sendOut(this.enemy);
       this.legendary = this.kind === 'wild' && !!this.enemy.mon.data.legendary;
       this.ballType = PG.BALL_IDS.find(id => opts.getBalls && opts.getBalls(id) > 0) || 'poke_ball';
-      this.log(this.legendary ? `A legendary ${this.enemy.mon.name} appeared!` : this.kind === 'wild' ? `A wild ${this.enemy.mon.shiny ? 'shiny ' : ''}${this.enemy.mon.name} appeared!` : `${opts.gym.leader} sent out ${this.enemy.mon.name}!`);
+      const enemyName = this.enemy.mon.name;
+      if (this.legendary) this.log(PG.t('A legendary {name} appeared!', { name: enemyName }));
+      else if (this.kind !== 'wild') this.log(PG.t('{trainer} sent out {name}!', { trainer: opts.gym.leader, name: enemyName }));
+      else if (this.enemy.mon.shiny) this.log(PG.t('A wild shiny {name} appeared!', { name: enemyName }));
+      else this.log(PG.t('A wild {name} appeared!', { name: enemyName }));
     }
 
     gainMeter(f, amount) {
@@ -363,7 +367,7 @@
       f.meter = Math.min(100, f.meter + amount);
       f.mon._meter = f.meter;
       if (was < 100 && f.meter >= 100) {
-        this.floatText(f.x, f.y - 92, 'ULTIMATE READY!', '#ffcb05', 'big');
+        this.floatText(f.x, f.y - 92, PG.t('ULTIMATE READY!'), '#ffcb05', 'big');
         PG.Audio.sfx('levelUp');
       }
     }
@@ -375,7 +379,7 @@
       // a roll costs stamina (DODGE_TIREDNESS of the tiredness bar), so it needs that much left: too tired, no dodge
       const full = moveCooldown(f.mon), cost = full * CONFIG.DODGE_TIREDNESS;
       if (f.cd + cost > full + 1e-6) {
-        if (f === this.player && !(f.tiredMsgT > this.time)) { this.floatText(f.x, f.y - 60, 'Too tired to dodge!', '#ff9a9a'); f.tiredMsgT = this.time + 0.8; }
+        if (f === this.player && !(f.tiredMsgT > this.time)) { this.floatText(f.x, f.y - 60, PG.t('Too tired to dodge!'), '#ff9a9a'); f.tiredMsgT = this.time + 0.8; }
         return false;
       }
       if (!dx && !dy) {
@@ -438,8 +442,8 @@
       const side = this.sides[p.side];
       side.bond = !side.bond;
       p.command = null;
-      this.trainerSay(p.side, side.bond ? `${p.mon.name}, let's fight as one!` : `${p.mon.name}, I'm counting on you!`);
-      this.floatText(p.x, p.y - 70, side.bond ? 'BOND!' : 'AUTO', side.bond ? '#5ec8ff' : '#e0e0e0', 'big');
+      this.trainerSay(p.side, side.bond ? PG.t("{name}, let's fight as one!", { name: p.mon.name }) : PG.t("{name}, I'm counting on you!", { name: p.mon.name }));
+      this.floatText(p.x, p.y - 70, side.bond ? PG.t('BOND!') : PG.t('AUTO'), side.bond ? '#5ec8ff' : '#e0e0e0', 'big');
       if (side.bond) { this.fx.screenFlash('#5ec8ff', 0.3); PG.Audio.sfx('levelUp'); }
     }
 
@@ -455,12 +459,12 @@
       if (!this.canMega(p) || !p.mon.megaEvolve()) return;
       this.sides[p.side].megaUsed = true;
       p.spawnT = 0.45;
-      this.trainerSay(p.side, `${before}, Mega Evolve!`);
-      this.floatText(p.x, p.y - 70, 'MEGA EVOLUTION!', '#ff7ae0', 'big');
+      this.trainerSay(p.side, PG.t('{name}, Mega Evolve!', { name: before }));
+      this.floatText(p.x, p.y - 70, PG.t('MEGA EVOLUTION!'), '#ff7ae0', 'big');
       this.fx.screenFlash('#ffd6fb', 0.45);
       this.fx.statusFx(p.x, p.y, 'shiny');
       PG.Audio.sfx('levelUp');
-      this.log(`${before} has Mega Evolved into ${p.mon.data.name}!`);
+      this.log(PG.t('{name} has Mega Evolved into {form}!', { name: before, form: p.mon.data.name }));
     }
 
     // Lời huấn luyện viên trong bong bóng trên đầu (Pokémon hoang dã không có trainer thì thôi).
@@ -493,7 +497,7 @@
       const look = STATUS_LOOK[kind];
       this.fx.statusFx(f.x, f.y + 10, look.fx);
       this.floatText(f.x, f.y - 60, look.label, look.color, 'big');
-      this.log(`${mon.name} ${look.verb}!`);
+      this.log(look.message(mon.name));
     }
 
     thaw(f) {
@@ -501,7 +505,7 @@
       f.frozenT = 0; f.stagger = 0;
       f.freezeImmuneT = FREEZE_IMMUNE_SECONDS;
       this.fx.statusFx(f.x, f.y + 10, 'freeze');
-      this.log(`${f.mon.name} thawed out!`);
+      this.log(PG.t('{name} thawed out!', { name: f.mon.name }));
     }
 
     // Mỗi khung: trúng độc/bỏng mất máu theo nhịp; đóng băng thì đứng im (dùng stagger: không đi, không đánh) tới khi tan
@@ -532,7 +536,7 @@
       const mon = f.mon, berry = mon.item && PG.ITEMS[mon.item].berry;
       if (!berry || mon.fainted) return;
       if (berry.cures ? !berry.cures.includes(mon.status) : mon.hp > mon.maxHp * BERRY_EAT_HP_RATIO) return;
-      this.log(`${mon.name} ate its ${PG.ITEMS[mon.item].name}!`);
+      this.log(PG.t('{name} ate its {item}!', { name: mon.name, item: PG.ITEMS[mon.item].name }));
       mon.item = null;
       PG.Audio.sfx('heal');
       if (berry.cures) {
@@ -566,7 +570,7 @@
       const pp = this.ppOf(f.mon);
       if (this.outOfPP(f.mon)) id = 'struggle';
       else if (pp[id] <= 0) {
-        if (f === this.player) this.floatText(f.x, f.y - 50, 'No PP left!', '#ff8080');
+        if (f === this.player) this.floatText(f.x, f.y - 50, PG.t('No PP left!'), '#ff8080');
         return false;
       } else pp[id]--;
       let mv = MOVES[id];
@@ -579,7 +583,8 @@
         mv = Object.assign({}, mv, {
           power: Math.round(mv.power * (1 + 0.6 * charge)), charged: charge,
           size: mv.size ? mv.size * (1 + 0.5 * charge) : mv.size, radius: mv.radius ? mv.radius * (1 + 0.25 * charge) : mv.radius,
-          range: (mv.range || 80) * (1 + 0.3 * charge), name: (charge >= 0.99 ? 'MAX ' : 'Charged ') + mv.name,
+          range: (mv.range || 80) * (1 + 0.3 * charge),
+          name: charge >= 0.99 ? PG.t('MAX {move}', { move: mv.name }) : PG.t('Charged {move}', { move: mv.name }),
         });
         this.fx.chargeBurst(f, mv, charge);
         this.fx.shake(3 + charge * 5);
@@ -667,7 +672,7 @@
           break;
         }
         case 'none':
-          this.floatText(f.x, f.y - 30, 'But nothing happened!', '#ccc');
+          this.floatText(f.x, f.y - 30, PG.t('But nothing happened!'), '#ccc');
           break;
       }
       return true;
@@ -678,7 +683,7 @@
       // A Pokémon inside a shaking Poké Ball can't be hit (otherwise a late attack could knock it out mid-catch).
       if (this.ball && this.ball.phase === 'shake' && target === this.enemy) return;
       // dodge roll: invulnerable
-      if (target.roll) { this.floatText(target.x, target.y - 60, 'Dodged!', '#bfe6ff'); return; }
+      if (target.roll) { this.floatText(target.x, target.y - 60, PG.t('Dodged!'), '#bfe6ff'); return; }
       const contact = isContact(mv);
       if (contact && attacker.mon.status === 'burn') scale *= BURN_CONTACT_POWER;
       // combos: hits landed in quick succession build a damage bonus (up to +40%)
@@ -698,7 +703,7 @@
       // special meter: dealing and taking damage both charge it
       this.gainMeter(attacker, 2 + (dmg / target.mon.maxHp) * 55);
       this.gainMeter(target, (dmg / target.mon.maxHp) * 35);
-      if (attacker.combo >= 2) this.floatText(attacker.x, attacker.y - 78, `${attacker.combo} HIT COMBO!`, '#ffcb05', attacker.combo >= 4 ? 'big' : undefined);
+      if (attacker.combo >= 2) this.floatText(attacker.x, attacker.y - 78, PG.t('{count} HIT COMBO!', { count: attacker.combo }), '#ffcb05', attacker.combo >= 4 ? 'big' : undefined);
       target.hitT = 0.3; target.hitAng = Math.atan2(target.y - attacker.y, target.x - attacker.x);
       // knockback; contact hits push less but stagger, so a brawler can follow up
       const ang = Math.atan2(target.y - attacker.y, target.x - attacker.x);
@@ -713,9 +718,9 @@
       this.fx.impact(target, mv, eff, contact, attacker);
       PG.Audio.sfx('hit', eff, contact);
       let col = '#ffe14a';
-      if (eff > 1) { col = '#ff9d2e'; this.floatText(target.x, target.y - 70, 'Super effective!', col); }
-      else if (eff === 0) { this.floatText(target.x, target.y - 70, 'No effect...', '#aaa'); }
-      else if (eff < 1) { col = '#bbb'; this.floatText(target.x, target.y - 70, 'Not very effective', col); }
+      if (eff > 1) { col = '#ff9d2e'; this.floatText(target.x, target.y - 70, PG.t('Super effective!'), col); }
+      else if (eff === 0) { this.floatText(target.x, target.y - 70, PG.t('No effect...'), '#aaa'); }
+      else if (eff < 1) { col = '#bbb'; this.floatText(target.x, target.y - 70, PG.t('Not very effective'), col); }
       const heavy = eff > 1 || dmg >= target.mon.maxHp * 0.3;
       if (heavy || mv.ult) this.fx.cheer(mv.ult ? 1 : 0.5);
       this.floatText(target.x + (Math.random() - 0.5) * 20, target.y - 35, '-' + dmg, col, heavy ? 'big' : 'dmg');
@@ -742,7 +747,7 @@
       f.faintT = FAINT_FALL_T + FAINT_LIE_T;
       f.fallDir = Math.cos(f.hitAng) >= 0 ? 1 : -1;   // ngã theo hướng bị đánh văng
       this.fx.faintFx(f);
-      this.log(`${f.mon.name} fainted!`);
+      this.log(PG.t('{name} fainted!', { name: f.mon.name }));
       if (this.pvp) {
         // đấu với bạn: không có XP; con khoẻ kế tiếp tự ra sân để không ai phải chờ người kia chọn
         if (!this.teamOf(f.side).some(m => !m.fainted)) this.queuePending(() => this.finish(f.side === 'enemy' ? 'win' : 'lose'), 1.2, 0);
@@ -770,7 +775,7 @@
       this.enemy.cd = this.enemy.cdMax = 1.2;
       this.resetArena();
       this.sendOut(this.enemy);
-      this.log(`${this.opts.gym.leader} sent out ${next.name}!`);
+      this.log(PG.t('{trainer} sent out {name}!', { trainer: this.opts.gym.leader, name: next.name }));
     }
 
     // A trainer's Pokémon comes out of a thrown Poké Ball (after `delay` s); a wild one just appears.
@@ -834,18 +839,18 @@
       for (const m of this.opts.fullParty || this.party) {
         if (m.item === 'exp_share' && !m.fainted && !fought.includes(m)) this.opts.ui.queueXp(m, each);
       }
-      if (!this.player.mon.fainted) this.floatText(this.player.x, this.player.y - 80, `+${each} XP`, '#7cc4ff');
+      if (!this.player.mon.fainted) this.floatText(this.player.x, this.player.y - 80, PG.t('+{amount} XP', { amount: each }), '#7cc4ff');
     }
 
     promptSwitch(forced) {
       if (this.state === 'over') return;
       const options = this.party.filter(m => !m.fainted && m !== this.player.mon);
-      if (!options.length) { if (!forced) this.log('No other Pokémon can fight!'); return; }
+      if (!options.length) { if (!forced) this.log(PG.t('No other Pokémon can fight!')); return; }
       this.state = 'choose';
       this.opts.ui.chooseFighter(this.party, this.player.mon, forced, (mon) => {
         if (!mon) { this.state = 'fight'; return; }
         this.bringIn('player', mon);
-        this.log(`Go, ${mon.name}!`);
+        this.log(PG.t('Go, {name}!', { name: mon.name }));
         this.state = 'fight';
       });
     }
@@ -872,7 +877,7 @@
       const next = this.teamOf(side).find(m => !m.fainted);
       if (!next || !this[side].mon.fainted || this.state === 'over') return;
       this.bringIn(side, next);
-      this.log(`${this.ownerName(side)} sent out ${next.name}!`);
+      this.log(PG.t('{trainer} sent out {name}!', { trainer: this.ownerName(side), name: next.name }));
     }
 
     // Đổi Pokémon theo lệnh (số thứ tự trong đội): nút đổi nhanh trên HUD, hoặc lệnh của bạn khi đấu với bạn.
@@ -881,20 +886,20 @@
       const current = this[side], mon = this.teamOf(side)[index];
       if (this.state !== 'fight' || !mon || mon.fainted || mon === current.mon || current.mon.fainted || current.summon) return;
       this.bringIn(side, mon);
-      this.log(`${this.ownerName(side)} sent out ${mon.name}!`);
+      this.log(PG.t('{trainer} sent out {name}!', { trainer: this.ownerName(side), name: mon.name }));
     }
 
     forfeit(side) {
       if (!this.pvp) return;
-      this.log(`${this.ownerName(side)} gave up the battle.`);
+      this.log(PG.t('{trainer} gave up the battle.', { trainer: this.ownerName(side) }));
       this.finish(side === 'player' ? 'lose' : 'win');
     }
 
     throwBall() {
-      if (this.kind !== 'wild') { this.log("You can't catch a trainer's Pokémon!"); return; }
+      if (this.kind !== 'wild') { this.log(PG.t("You can't catch a trainer's Pokémon!")); return; }
       if (this.ballCd > 0 || this.ball || this.enemy.mon.fainted) return;
       if (this.opts.getBalls(this.ballType) <= 0) this.cycleBall(true);
-      if (this.opts.getBalls(this.ballType) <= 0) { this.log('Out of Poké Balls! Buy more at the Poké Mart.'); return; }
+      if (this.opts.getBalls(this.ballType) <= 0) { this.log(PG.t('Out of Poké Balls! Buy more at the Poké Mart.')); return; }
       this.opts.useBall(this.ballType);
       this.ballCd = CONFIG.BALL_COOLDOWN;
       PG.Audio.sfx('throwBall');
@@ -908,7 +913,7 @@
       for (let k = 1; k <= ids.length; k++) {
         const id = ids[(start + k) % ids.length];
         if (this.opts.getBalls(id) > 0) {
-          if (id !== this.ballType && !quiet) this.log(`${PG.ITEMS[id].name} ready (×${this.opts.getBalls(id)})`);
+          if (id !== this.ballType && !quiet) this.log(PG.t('{ball} ready (×{count})', { ball: PG.ITEMS[id].name, count: this.opts.getBalls(id) }));
           this.ballType = id;
           return;
         }
@@ -930,8 +935,8 @@
     }
 
     run() {
-      if (this.kind !== 'wild') { this.log("You can't run from a gym battle!"); return; }
-      this.log('Got away safely!');
+      if (this.kind !== 'wild') { this.log(PG.t("You can't run from a gym battle!")); return; }
+      this.log(PG.t('Got away safely!'));
       this.finish('run');
     }
 
@@ -954,7 +959,7 @@
     // Mỗi khung hình: đổi kiểu vẽ (chỉ riêng máy này, không phải lệnh trận) rồi chạy đủ số bước cố định cho thời gian đã trôi.
     // Đấu với bạn: chỉ chạy bước kế tiếp khi đã có lệnh của cả hai bên cho bước đó (lockstep.prepareStep).
     update(frameDt) {
-      if (PG.Input.consume('pixel')) { PG.setBattlePixel(!PG.battlePixel()); this.log(PG.battlePixel() ? 'Pixel-art battle view' : 'Smooth battle view'); }
+      if (PG.Input.consume('pixel')) { PG.setBattlePixel(!PG.battlePixel()); this.log(PG.battlePixel() ? PG.t('Pixel-art battle view') : PG.t('Smooth battle view')); }
       const lockstep = this.opts.lockstep;
       // chờ lệnh đối thủ lâu thì không dồn quá nhiều bước, để lúc lệnh tới không phải chạy bù một mạch
       this.stepDebt = Math.min(this.stepDebt + frameDt, MAX_STEP_DEBT_SECONDS);
@@ -1140,7 +1145,7 @@
       if (taps.has('mega')) this.megaEvolve(f);
       // dodge roll, ultimate
       if (taps.has('dodge')) this.startRoll(f, axis.x, axis.y);
-      if (taps.has('ult')) { if (!this.useUltimate(f) && f.meter < 100) this.floatText(f.x, f.y - 60, `Meter ${Math.floor(f.meter)}%`, '#aaa'); }
+      if (taps.has('ult')) { if (!this.useUltimate(f) && f.meter < 100) this.floatText(f.x, f.y - 60, PG.t('Meter {percent}%', { percent: Math.floor(f.meter) }), '#aaa'); }
       if (taps.has('ball')) this.throwBall();
       if (taps.has('ballnext')) this.cycleBall(false);
       if (taps.has('switch')) this.promptSwitch(false);
@@ -1153,7 +1158,7 @@
 
     opponentOf(f) { return f === this.player ? this.enemy : this.player; }
     teamOf(side) { return side === 'player' ? this.party : this.enemies; }
-    ownerName(side) { return side === 'player' ? (this.opts.playerName || 'You') : this.opts.gym ? this.opts.gym.leader : 'Wild'; }
+    ownerName(side) { return side === 'player' ? (this.opts.playerName || PG.t('You')) : this.opts.gym ? this.opts.gym.leader : PG.t('Wild'); }
     // Góc nhìn của máy này: Pokémon của mình, của đối thủ, Hợp nhất của mình, kết quả của mình
     get me() { return this.localSide === 'player' ? this.player : this.enemy; }
     get foe() { return this.opponentOf(this.me); }
@@ -1206,7 +1211,7 @@
       if (o.rubble) this.debris.push(o);
       this.fx.obstacleBreak(o);
       PG.Audio.sfx('boom');
-      this.floatText(o.x, o.y - o.r - 12, 'Smashed!', '#e8dcc0', 'big');
+      this.floatText(o.x, o.y - o.r - 12, PG.t('Smashed!'), '#e8dcc0', 'big');
     }
 
     // Stage terrain: boulders block fighters; pools and tall grass change speed by type.
@@ -1270,7 +1275,7 @@
           this.hazards = this.hazards.filter(z => !(z.kind === 'electric' && Math.hypot(z.x - o.x, z.y - o.y) < o.r));
           this.fx.terrainFreeze(o);
           PG.Audio.sfx('clash');
-          this.floatText(o.x, o.y - 24, 'Frozen!', '#bfefff');
+          this.floatText(o.x, o.y - 24, PG.t('Frozen!'), '#bfefff');
         } else if (mv.type === 'electric') {
           const zone = this.addHazard(o.x, o.y, { hazard: Object.assign({ r: o.r }, WATER_SHOCK) }, owner);
           zone.pool = o;   // điện chạy khắp mặt nước, theo đúng đường bờ
@@ -1284,8 +1289,8 @@
       const shatters = ICE_BREAKER_TYPES.includes(mv.type) && mv.power >= HEAVY_POWER;
       if (!melts && !shatters) return;
       o.frozen = false; o.iceT = 0;
-      if (melts) { this.fx.terrainMelt(o); PG.Audio.sfx('burn'); this.floatText(o.x, o.y - 24, 'Melted!', '#9fd8ff'); }
-      else { this.fx.terrainShatter(o); PG.Audio.sfx('boom'); this.floatText(o.x, o.y - 24, 'Shattered!', '#dff6ff', 'big'); }
+      if (melts) { this.fx.terrainMelt(o); PG.Audio.sfx('burn'); this.floatText(o.x, o.y - 24, PG.t('Melted!'), '#9fd8ff'); }
+      else { this.fx.terrainShatter(o); PG.Audio.sfx('boom'); this.floatText(o.x, o.y - 24, PG.t('Shattered!'), '#dff6ff', 'big'); }
     }
 
     reactGrass(o, mv, owner) {
@@ -1294,7 +1299,7 @@
       this.addHazard(o.x, o.y, { hazard: Object.assign({ r: o.r * 0.9 }, GRASS_FIRE) }, owner);
       this.fx.terrainIgnite(o);
       PG.Audio.sfx('burn');
-      this.floatText(o.x, o.y - 24, 'Ablaze!', '#ff9d2e');
+      this.floatText(o.x, o.y - 24, PG.t('Ablaze!'), '#ff9d2e');
     }
 
     // Nước / băng dập tắt các vùng lửa mà nó phủ tới, bốc hơi nước.
@@ -1378,13 +1383,13 @@
             win.powerScale *= 0.75;
             this.fx.clash(x, y, win.move, lose.move, false);
             PG.Audio.sfx('hit', 1, false);
-            this.floatText(x, y - 24, `${win.move.name} wins!`, PG.TYPES[win.move.type].color);
+            this.floatText(x, y - 24, PG.t('{move} wins!', { move: win.move.name }), PG.TYPES[win.move.type].color);
             if (lose === a) break;
           } else {
             a.life = 0; b.life = 0;
             this.fx.clash(x, y, a.move, b.move, true);
             PG.Audio.sfx('clash');
-            this.floatText(x, y - 24, 'BOOM!', '#ffd84a', 'big');
+            this.floatText(x, y - 24, PG.t('BOOM!'), '#ffd84a', 'big');
             break;
           }
         }
@@ -1526,7 +1531,7 @@
           this.hazards = [];
           this.player.dash = null;
         } else if (b.life <= 0) {
-          this.log('The ball missed!');
+          this.log(PG.t('The ball missed!'));
           this.ball = null;
         }
       } else if (b.phase === 'shake') {
@@ -1535,14 +1540,14 @@
         if (Math.floor(b.t / 0.6) !== prevShake && b.t < b.shakes * 0.6) PG.Audio.sfx('shake');
         if (b.t >= b.shakes * 0.6 + 0.3) {
           if (b.success) {
-            this.log(`Gotcha! ${e.mon.name} was caught!`);
+            this.log(PG.t('Gotcha! {name} was caught!', { name: e.mon.name }));
             PG.Audio.sfx('caught');
             if (b.type === 'heal_ball') e.mon.heal();
             this.awardXp(e.mon);
             this.ball = null;
             this.finish('caught');
           } else {
-            this.log(`Oh no! ${e.mon.name} broke free!`);
+            this.log(PG.t('Oh no! {name} broke free!', { name: e.mon.name }));
             PG.Audio.sfx('breakFree');
             this.ball = null;
             this.state = 'fight';
@@ -1875,7 +1880,7 @@
       sh.addColorStop(u + 0.04, 'rgba(255,255,255,0.75)'); sh.addColorStop(u + 0.08, 'rgba(255,255,255,0)'); sh.addColorStop(1, 'rgba(255,255,255,0)');
       ctx.fillStyle = sh; ctx.fillText(title, tx, ty);
       ctx.font = `800 ${Math.round(Math.min(22, vw / 36))}px system-ui, sans-serif`;
-      const sub = `${c.by.mon.name.toUpperCase()}'S ${c.type.toUpperCase()} ULTIMATE`;
+      const sub = PG.t("{name}'S {type} ULTIMATE", { name: c.by.mon.name.toUpperCase(), type: PG.TYPES[c.type].name.toUpperCase() });
       ctx.lineWidth = 5; ctx.strokeText(sub, tx, ty - fs * 1.05); ctx.fillStyle = P[1]; ctx.fillText(sub, tx, ty - fs * 1.05);
       ctx.restore();
     }
@@ -1891,8 +1896,8 @@
       ctx.fillStyle = 'rgba(0,0,0,0.35)';
       ctx.fillRect(0, 0, vw, vh);
       const sides = [
-        { y: vh / 2 - bandH - 6, dir: -1, col: '#2b7de0', mon: this.player.mon, title: this.opts.playerName || 'You' },
-        { y: vh / 2 + 6, dir: 1, col: '#d93c3c', mon: this.enemy.mon, title: this.opts.tournament || this.opts.quickMatch || this.pvp ? this.opts.gym.leader : this.kind === 'gym' ? `Leader ${this.opts.gym.leader}` : this.legendary ? '★ Legendary Pokémon ★' : 'Wild Pokémon' },
+        { y: vh / 2 - bandH - 6, dir: -1, col: '#2b7de0', mon: this.player.mon, title: this.opts.playerName || PG.t('You') },
+        { y: vh / 2 + 6, dir: 1, col: '#d93c3c', mon: this.enemy.mon, title: this.opts.tournament || this.opts.quickMatch || this.pvp ? this.opts.gym.leader : this.kind === 'gym' ? PG.t('Leader {name}', { name: this.opts.gym.leader }) : this.legendary ? PG.t('★ Legendary Pokémon ★') : PG.t('Wild Pokémon') },
       ];
       for (const sd of sides) {
         const off = (1 - ease) * vw * sd.dir;
@@ -1921,7 +1926,7 @@
         ctx.globalAlpha = fade * Math.min(1, t / 0.5);
         ctx.font = `800 ${Math.round(bandH * 0.18)}px system-ui, sans-serif`;
         ctx.textAlign = 'center'; ctx.lineWidth = 5; ctx.strokeStyle = '#111'; ctx.lineJoin = 'round';
-        const label = `Stage: ${this.stage.name}`;
+        const label = PG.t('Stage: {name}', { name: this.stage.name });
         ctx.strokeText(label, vw / 2, vh / 2 + bandH * 1.45);
         ctx.fillStyle = '#ffe680'; ctx.fillText(label, vw / 2, vh / 2 + bandH * 1.45);
         ctx.restore();
@@ -1941,10 +1946,10 @@
     // Result banner shown in the moment between the battle ending and the results screen.
     drawResult(ctx, vw, vh) {
       const spec = {
-        win: [this.opts.tournament ? 'MATCH WON!' : this.opts.gymTrainer || this.pvp ? 'VICTORY!' : this.kind === 'gym' ? 'GYM CLEARED!' : 'VICTORY!', '#ffcb05'],
-        caught: ['GOTCHA!', '#7be07b'],
-        lose: ['DEFEATED', '#ff5a5a'],
-        run: ['GOT AWAY!', '#9ec5ff'],
+        win: [this.opts.tournament ? PG.t('MATCH WON!') : this.opts.gymTrainer || this.pvp ? PG.t('VICTORY!') : this.kind === 'gym' ? PG.t('GYM CLEARED!') : PG.t('VICTORY!'), '#ffcb05'],
+        caught: [PG.t('GOTCHA!'), '#7be07b'],
+        lose: [PG.t('DEFEATED'), '#ff5a5a'],
+        run: [PG.t('GOT AWAY!'), '#9ec5ff'],
       }[this.localResult];
       if (!spec) return;
       const k = Math.min(1, this.overT / 0.3);
