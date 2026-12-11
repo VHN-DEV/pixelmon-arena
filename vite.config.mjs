@@ -1,7 +1,7 @@
 ﻿import { defineConfig } from "vite";
 
 export default defineConfig({
-  base: "/pixelmon/",
+  base: "./",
 
   server: {
     host: true,
