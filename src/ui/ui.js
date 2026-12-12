@@ -35,6 +35,11 @@
   function ribbonIcon() {
     return `<img class="ribbon-ico" src="${ICON_BASE}champion-ribbon.png" alt="">`;
   }
+  // Thời tiết ngoài trời trên HUD (weather-rules.js)
+  const WEATHER_HUD = {
+    sun: { icon: '🔆', label: PG.t('Harsh sun') }, rain: { icon: '🌧️', label: PG.t('Rain') }, storm: { icon: '⛈️', label: PG.t('Storm') },
+    snow: { icon: '🌨️', label: PG.t('Snow') }, sandstorm: { icon: '🌪️', label: PG.t('Sandstorm') }, fog: { icon: '🌫️', label: PG.t('Fog') },
+  };
   // huy hiệu gym chính thức có ảnh (tools/import-ui-icons.mjs); huy hiệu game tự đặt dùng ký hiệu hệ của gym
   const BADGE_ART = new Set(['boulder', 'cascade', 'thunder', 'rainbow', 'soul', 'marsh', 'volcano', 'earth',
     'zephyr', 'hive', 'plain', 'fog', 'storm', 'mineral', 'glacier', 'rising']);
@@ -745,7 +750,11 @@
       const areaType = p.swimming ? 'water' : area.type;
       const icon = areaType ? typeDot(areaType) : ['Indigo Plateau', 'Silver Town'].includes(area.name) ? ribbonIcon() : uiIcon('home');
       const tod = PG.timeOfDay(game.time);
-      const areaHtml = `<span class="area-ico">${icon}</span><span><b>${p.swimming ? PG.t('Open Water') : area.name}</b>${area.level ? `<small>${PG.t('Wild Lv ~{level}', { level: area.level })} · ${tod.icon} ${tod.label}</small>` : `<small>${PG.t('Safe town')} · ${tod.icon} ${tod.label}</small>`}</span>`;
+      // thời tiết nơi đang đứng (World.weather) hiện sau giờ trong ngày; trời quang thì thôi
+      const weather = WEATHER_HUD[game.world.weather];
+      const sky = `<span>${tod.icon} ${tod.label}${weather ? ' ·' : ''}</span>${weather ? ` <span>${weather.icon} ${weather.label}</span>` : ''}`;
+      // từng cụm không gãy giữa chừng: màn hẹp thì mỗi cụm xuống một dòng
+      const areaHtml = `<span class="area-ico">${icon}</span><span><b>${p.swimming ? PG.t('Open Water') : area.name}</b><small><span>${area.level ? PG.t('Wild Lv ~{level}', { level: area.level }) : PG.t('Safe town')} ·</span> ${sky}</small></span>`;
       if ($('#hud-area').dataset.k !== areaHtml) { $('#hud-area').dataset.k = areaHtml; $('#hud-area').innerHTML = areaHtml; }
       const balls = game.state.balls;
       $('#hud-balls').innerHTML = `${itemIcon('poke_ball')} ${game.totalBalls()}`;

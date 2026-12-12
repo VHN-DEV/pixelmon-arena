@@ -483,7 +483,7 @@
       const alt = { grass: ['shrine'], forest: ['shrine'], rock: ['snow', 'volcano'] }[arena];
       if (alt && Math.random() < 0.35) arena = alt[Math.floor(Math.random() * alt.length)];
       // Legendaries fight like gym leaders.
-      this.beginBattle({ kind: 'wild', party: this.state.party, enemies: [mon], aiSkill: mon.data.legendary ? CONFIG.LEGENDARY_AI_SKILL : 0.35, arena, tod: PG.timeOfDay(this.time) });
+      this.beginBattle({ kind: 'wild', party: this.state.party, enemies: [mon], aiSkill: mon.data.legendary ? CONFIG.LEGENDARY_AI_SKILL : 0.35, arena, tod: PG.timeOfDay(this.time), weather: this.world.battleWeather() });
     },
 
     startGymBattle(gymIndex, team) {

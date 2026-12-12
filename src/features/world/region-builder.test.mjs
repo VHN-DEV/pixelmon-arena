@@ -56,6 +56,7 @@ for (const [id, region] of Object.entries(REGIONS)) {
       }
     }
     assert.equal(map.gymSpots.filter(Boolean).length, region.gyms.length);
+    for (const town of map.towns) assert.ok(Object.values(BIOME_OF_CODE).includes(town.biome), `${town.name} lies in ${town.biome}`);
   });
 
   test(`region ${id}: every biome of the legend appears, with its signature ground`, () => {

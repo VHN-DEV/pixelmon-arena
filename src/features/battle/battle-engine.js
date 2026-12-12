@@ -451,6 +451,8 @@ import {
       this.strikes = [];
       this.hazards = [];        // lingering poison pools / burning ground
       this.weather = null;      // thời tiết đang có { kind, t: còn bao giây, tickT: tới lần mất máu kế tiếp } (setWeather)
+      // trận hoang dã mang theo thời tiết ngoài trời (opts.weather): kéo dài cả trận, tới khi một chiêu gọi thời tiết khác thay nó
+      if (opts.weather) this.weather = { kind: opts.weather, t: Infinity, tickT: WEATHER_TICK_SECONDS };
       this.texts = [];
       this.pp = new Map();      // mon uid -> { moveId: uses left }
       this.healUses = new Map(); // mon uid -> số lần đã dùng chiêu hồi máu trong trận (moveLocked)
@@ -2675,7 +2677,9 @@ import {
       if (tod) pills.push({ text: tod.label.toUpperCase(), color: TIME_COLORS[tod.period] });
       if (weather) {
         const rule = WEATHER_RULES[weather.kind];
-        pills.push({ text: `${rule.label} ${Math.ceil(weather.t)}`, color: rule.color, share: weather.t / WEATHER_SECONDS });
+        // thời tiết ngoài trời không hết giờ: không đếm ngược, không vạch thời gian
+        const lasting = weather.t === Infinity;
+        pills.push({ text: lasting ? rule.label : `${rule.label} ${Math.ceil(weather.t)}`, color: rule.color, share: lasting ? undefined : weather.t / WEATHER_SECONDS });
       }
       const fontSize = Math.round(Math.max(BADGE_MIN_FONT, BADGE_FONT * L.scale));
       const paddingX = fontSize * 0.8, height = fontSize * 2.2, gap = fontSize * 0.5;

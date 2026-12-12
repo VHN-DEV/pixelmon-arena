@@ -7,6 +7,8 @@ import {
 import { BLOCKED, DOORS, HOME_SPAWN_OFFSET, TILE, buildRegion, hash2 } from './region-builder.js';
 import { REGION_BLUEPRINTS } from './region-blueprints.js';
 import { findRegionSpawnWeight } from './spawn-weights.js';
+import { OverworldWeather } from './overworld-weather.js';
+import { WEATHER, findWeather, findWeatherSpawnWeight } from './weather-rules.js';
 import { TRAINER_HEIGHT_M, findMapHeightRatio } from '../pokemon/size-rules.js';
 
 (function () {
@@ -80,6 +82,10 @@ import { TRAINER_HEIGHT_M, findMapHeightRatio } from '../pokemon/size-rules.js';
     town: {},
   };
   const FAVOURED_TYPE_WEIGHT = 3;
+  // Dung nham phát sáng ban đêm: mỗi ô (cách một ô) là một đốm sáng; chỉ xét các ô trong chừng này ô quanh người chơi
+  const LAVA_LIGHT_RANGE = 22, LAVA_LIGHT_RADIUS = 56, LAVA_LIGHT_STRENGTH = 0.3;   // nhiều ô dung nham chồng sáng lên nhau nên mỗi ô chỉ soi nhẹ
+  // Thời tiết bay hạt (mưa, tuyết, cát) thì bướm, đom đóm, lá rơi không ra
+  const ROUGH_WEATHER = new Set(['rain', 'storm', 'snow', 'sandstorm']);
   // Bụi bốc lên dưới chân theo loại đất (TERRAIN_OF_TILE, hoặc đất nền của sinh cảnh khi đứng trên ô cỏ)
   const FOOTSTEP_DUST = { path: '#d8c49a', rock: '#d8c49a', sand: '#e8d6a0', snow: '#ffffff', ash: '#8a6a5e', marsh: '#7d8a5a' };
   const groundOf = (biome) => BIOMES[biome] && BIOMES[biome].ground;
@@ -120,6 +126,8 @@ import { TRAINER_HEIGHT_M, findMapHeightRatio } from '../pokemon/size-rules.js';
       this.roamers = [];
       this.player = { x: 0, y: 0, dir: 'down', walk: 0, immune: 0, lastTile: -1, onDoor: false };
       this.spawnRng = Math.random;
+      this.weather = 'clear';   // thời tiết nơi người chơi đứng (weather-rules.js), cập nhật mỗi khung hình
+      this.weatherView = new OverworldWeather();
       this.generate();
       this.minimap = this.renderMinimap();
       // street lamps beside every building door (purely decorative)
@@ -169,14 +177,29 @@ import { TRAINER_HEIGHT_M, findMapHeightRatio } from '../pokemon/size-rules.js';
       }
     }
 
+    townAt(tx, ty) {
+      return this.towns.find(t => Math.abs(tx - t.x) <= t.w / 2 + 1 && Math.abs(ty - t.y) <= t.h / 2 + 1);
+    }
+
     // Name of the area the player is standing in, for the HUD.
     areaName(tx, ty) {
-      const town = this.towns.find(t => Math.abs(tx - t.x) <= t.w / 2 + 1 && Math.abs(ty - t.y) <= t.h / 2 + 1);
+      const town = this.townAt(tx, ty);
       if (town) return { name: town.name, level: null };
       const biome = this.biome[this.idx(tx, ty)];
       // name đã dịch chỉ để hiển thị; nơi nào cần phân loại thì dùng biome. type: hệ làm ký hiệu vùng trên HUD
       const info = BIOMES[biome] || {};
       return { name: info.label || PG.t('Route'), biome, type: info.hudType, level: this.zoneLevel(tx, ty) };
+    }
+
+    // Sinh cảnh quyết định thời tiết ở ô (tx, ty): trong thị trấn là sinh cảnh bao quanh thị trấn (region-builder.js)
+    weatherBiomeAt(tx, ty) {
+      const town = this.townAt(tx, ty);
+      return town ? town.biome : this.biome[this.idx(tx, ty)];
+    }
+
+    // Thời tiết của sân khi trận hoang dã bắt đầu lúc này (battle-engine.js WEATHER_RULES), null là trời quang
+    battleWeather() {
+      return WEATHER[this.weather].battle;
     }
 
     // Sàn trận đấu hợp với nơi đứng (battle-fx.js THEMES)
@@ -223,7 +246,7 @@ import { TRAINER_HEIGHT_M, findMapHeightRatio } from '../pokemon/size-rules.js';
         if ((!favoured && !s.habitat.some(h => info.habitats.includes(h))) || (s.minLv || 1) > zoneLevel) continue;
         if (!s.legendary && !findWildLevelRange(zoneLevel, wildLevelBand(id))) continue;
         const offHours = this.period === 'day' || this.period === 'night' ? activeTimeOf(id) && activeTimeOf(id) !== this.period : false;
-        pool.push({ id, w: (s.legendary ? 0.004 : s.rare ? 0.12 : 1) * (offHours ? OFF_HOURS_WEIGHT : 1) * (favoured ? FAVOURED_TYPE_WEIGHT : 1) * findRegionSpawnWeight(s.gen, this.region.id) }); // legendaries: roughly 1 in a few hundred spawns
+        pool.push({ id, w: (s.legendary ? 0.004 : s.rare ? 0.12 : 1) * (offHours ? OFF_HOURS_WEIGHT : 1) * (favoured ? FAVOURED_TYPE_WEIGHT : 1) * findRegionSpawnWeight(s.gen, this.region.id) * findWeatherSpawnWeight(this.weather, s.types) }); // legendaries: roughly 1 in a few hundred spawns
       }
       if (!pool.length) return null;
       let total = pool.reduce((a, p) => a + p.w, 0);
@@ -297,6 +320,8 @@ import { TRAINER_HEIGHT_M, findMapHeightRatio } from '../pokemon/size-rules.js';
       const tIdx = this.idx(tx, ty);
       const t = this.tile(tx, ty);
       p.swimming = t === TILE.WATER;
+      this.weather = findWeather(this.weatherBiomeAt(tx, ty), game.time, this.seed, PG.timeOfDay(game.time).period === 'night');
+      this.weatherView.update(dt, this.weather);
       this.hintT = Math.max(0, (this.hintT || 0) - dt);
       if (p.swimming) this.swimmer = game.swimmer();
 
@@ -404,6 +429,7 @@ import { TRAINER_HEIGHT_M, findMapHeightRatio } from '../pokemon/size-rules.js';
       this.drawClouds(ctx, camX, camY, vw, vh, time);
       ctx.restore();
       this.drawLighting(ctx, camX, camY, vw, vh, time, tod);
+      this.weatherView.draw(ctx, vw, vh, this.cam, time, tod.dark);
     }
 
     // ---------- 2.5D view ----------
@@ -525,6 +551,7 @@ import { TRAINER_HEIGHT_M, findMapHeightRatio } from '../pokemon/size-rules.js';
       hz.addColorStop(0, `rgba(205,228,250,${0.42 * (1 - tod.dark)})`); hz.addColorStop(1, 'rgba(205,228,250,0)');
       ctx.fillStyle = hz; ctx.fillRect(0, 0, vw, vh * 0.32);
       this.drawLighting(ctx, gx0, gy0, vw, vh, time, tod);
+      this.weatherView.draw(ctx, vw, vh, { x: v.fx, y: v.fz }, time, tod.dark);
     }
 
     // ---------- atmosphere ----------
@@ -552,6 +579,7 @@ import { TRAINER_HEIGHT_M, findMapHeightRatio } from '../pokemon/size-rules.js';
     // Butterflies over meadows, falling leaves in forests, fireflies at night. Stateless: each
     // ~6x6-tile cell may own one critter whose path is a function of time, so nothing needs updating.
     drawCritters(ctx, camX, camY, vw, vh, time, tod) {
+      if (ROUGH_WEATHER.has(this.weather)) return;
       const C = 6 * T;
       const cx0 = Math.floor(camX / C) - 1, cy0 = Math.floor(camY / C) - 1;
       const cx1 = Math.floor((camX + vw) / C) + 1, cy1 = Math.floor((camY + vh) / C) + 1;
@@ -628,6 +656,8 @@ import { TRAINER_HEIGHT_M, findMapHeightRatio } from '../pokemon/size-rules.js';
       for (const l of this.lamps) light(l.x, l.y, 130, 0.9, LAMP_HEAD_HEIGHT);
       for (const b of this.buildings) light((b.doorX + 0.5) * T, (b.doorY + 0.6) * T, 90, 0.7);
       for (const r of this.roamers) if (r.mon.data.legendary) light(r.x, r.y + 8, 110, 0.8, 14);
+      const lava = this.lavaNear(p);
+      for (const [x, y] of lava) light((x + 0.5) * T, (y + 0.5) * T, LAVA_LIGHT_RADIUS, LAVA_LIGHT_STRENGTH);
       ctx.drawImage(lc, 0, 0, vw, vh);
       // warm glow around lamp heads
       ctx.globalCompositeOperation = 'lighter';
@@ -638,7 +668,24 @@ import { TRAINER_HEIGHT_M, findMapHeightRatio } from '../pokemon/size-rules.js';
         gr.addColorStop(0, `rgba(255,200,110,${0.5 * tod.dark})`); gr.addColorStop(1, 'rgba(255,200,110,0)');
         ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.fill();
       }
+      // quầng đỏ cam trên dung nham
+      for (const [x, y] of lava) {
+        const sp = this.toScreen((x + 0.5) * T, (y + 0.5) * T), R = LAVA_LIGHT_RADIUS * 0.6 * sp.s;
+        if (sp.s <= 0 || sp.x < -R || sp.y < -R || sp.x > vw + R || sp.y > vh + R) continue;
+        const gr = ctx.createRadialGradient(sp.x, sp.y, 0, sp.x, sp.y, R);
+        gr.addColorStop(0, `rgba(255,120,50,${0.35 * tod.dark})`); gr.addColorStop(1, 'rgba(255,120,50,0)');
+        ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(sp.x, sp.y, R, 0, Math.PI * 2); ctx.fill();
+      }
       ctx.globalCompositeOperation = 'source-over';
+    }
+
+    // Ô dung nham quanh người chơi (cách một ô lấy một ô, đủ sáng mà đỡ tốn), cho ánh sáng ban đêm
+    lavaNear(p) {
+      const cx = Math.floor(p.x / T), cy = Math.floor(p.y / T), out = [];
+      for (let y = cy - LAVA_LIGHT_RANGE; y <= cy + LAVA_LIGHT_RANGE; y++) {
+        for (let x = cx - LAVA_LIGHT_RANGE; x <= cx + LAVA_LIGHT_RANGE; x++) if ((x + y) % 2 === 0 && this.tile(x, y) === TILE.LAVA) out.push([x, y]);
+      }
+      return out;
     }
 
     variant(x, y) { return hash2(x, y, 7); }

@@ -368,6 +368,8 @@ Pokémon hoang dã mạnh hơn khi người chơi khám phá những khu vực x
 
 Mỗi vùng được vẽ tay thành một bản thiết kế ASCII trong `src/features/world/region-blueprints.js` (mỗi ký tự là một khối 4x4 ô: biển, hồ và sông, bãi cát, đồng cỏ, rừng, rừng sâu, núi đá, đồng tuyết, sa mạc, đầm lầy, núi lửa, cùng vị trí các thị trấn). `region-builder.js` uốn mép các khối, điền cỏ cao, cây, vách núi, dung nham, dựng thị trấn có nhà dân, rồi vạch đường nối các thị trấn (qua nước thì thành cầu). Mỗi sinh cảnh có loài Pokémon riêng: loài theo môi trường sống, cộng loài thuộc hệ hợp nơi đó (hệ Băng ở đồng tuyết, hệ Lửa ở núi lửa, hệ Độc ở đầm lầy...), và trận đấu dùng sàn hợp nơi đó.
 
+Mỗi sinh cảnh có thời tiết riêng (`src/features/world/weather-rules.js`): tuyết ở đồng tuyết, bão cát ở sa mạc, sương mù ở đầm lầy và rừng sâu, mưa, giông và nắng gắt ở nơi khác; ban đêm không có nắng gắt. Mỗi đợt thời tiết kéo dài 1/3 ngày chơi và được tính lại từ vùng và giờ chơi, nên không cần lưu. Thời tiết hiện trên HUD, vẽ hạt mưa, tuyết, cát trên bản đồ (`overworld-weather.js`), đi vào trận hoang dã và kéo dài cả trận (mưa, nắng, bão cát, mưa đá), và làm loài hợp với nó xuất hiện gấp đôi (hệ Nước khi mưa, hệ Băng khi tuyết, hệ Ma khi sương mù...).
+
 Bản đồ ngoài trời vẽ bằng bộ gạch "Pokémon Tileset from Public Tiles" (32x32) của chaoticcherrycake (DeviantArt), tổng hợp từ các tác giả của dự án Public Tiles; bản gốc và các bộ gạch tham khảo khác nằm trong `docs/map`. Toạ độ từng ô gạch ở `src/features/world/overworld-tiles.js`.
 
 ### 9.3. Hệ thống chiến đấu

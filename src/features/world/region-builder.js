@@ -36,6 +36,8 @@ const TOWN_LAYOUTS = {
 export const HOME_SPAWN_OFFSET = { x: 0, y: 3 };
 
 const BORDER = 2;               // viền ngoài cùng bản đồ: cây hoặc vách đá để không đi ra ngoài
+const TOWN_SURROUNDINGS = 6;    // xét sinh cảnh trong chừng này ô quanh thị trấn để biết thị trấn nằm giữa vùng nào
+const OPEN_WATER_BIOMES = new Set(['ocean', 'water']);
 const EDGE_WARP = 7;            // biên độ (ô) uốn mép giữa các khối sinh cảnh để không lộ lưới 4x4
 const ROCKY_BIOMES = new Set(['rock', 'snow', 'volcano', 'desert']);   // viền bản đồ ở đây là vách đá thay vì cây
 
@@ -148,7 +150,7 @@ export function buildRegion(region, blueprint) {
     const { x: cx, y: cy } = markers[marker];
     const { w, h, buildings } = TOWN_LAYOUTS[layout];
     const x0 = cx - Math.floor(w / 2), y0 = cy - Math.floor(h / 2);
-    map.towns.push({ x: cx, y: cy, w, h, name });
+    map.towns.push({ x: cx, y: cy, w, h, name, biome: surroundingBiome(x0, y0, w, h) });
     // lát nền, và dọn một vòng quanh thị trấn: không để cây, vách đá hay dung nham sát mép
     for (let y = y0 - 1; y <= y0 + h; y++) for (let x = x0 - 1; x <= x0 + w; x++) {
       if (!inside(x, y)) continue;
@@ -158,6 +160,15 @@ export function buildRegion(region, blueprint) {
     for (const [kind, dx, dy] of buildings) placeBuilding(cx + dx, cy + dy, kind, kind === 'gym' ? gymIndex : null);
     if (layout === 'gym') map.gymSpots[gymIndex] = { x: cx + 3, y: cy };
     return { x: cx, y: cy };
+  };
+  // Sinh cảnh trên cạn gặp nhiều nhất quanh thị trấn (thời tiết trong thị trấn theo nó); thị trấn giữa biển thì là biển
+  const surroundingBiome = (x0, y0, w, h) => {
+    const counts = {};
+    for (let y = y0 - TOWN_SURROUNDINGS; y < y0 + h + TOWN_SURROUNDINGS; y++) for (let x = x0 - TOWN_SURROUNDINGS; x < x0 + w + TOWN_SURROUNDINGS; x++) {
+      const biome = inside(x, y) && map.biome[idx(x, y)];
+      if (biome && biome !== 'town') counts[biome] = (counts[biome] || 0) + (OPEN_WATER_BIOMES.has(biome) ? 0 : 1);
+    }
+    return Object.keys(counts).sort((a, b) => counts[b] - counts[a])[0] || 'grass';
   };
   const placeBuilding = (x, y, kind, gymIndex) => {
     const [w, h] = BUILDING_FOOTPRINT[kind];
