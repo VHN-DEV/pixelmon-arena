@@ -12,6 +12,8 @@
     const rnd = (x, y) => { let h = (x * 374761393 + y * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const t = world.tile(x, y), px = x * PX, py = y * PX, r = rnd(x, y);
+      // sinh cảnh có đất nền riêng (tuyết, tro núi lửa, cát, đá): ô cỏ lấy màu đất đó
+      if (world.groundAt(x, y) && (t === TILE.GRASS || t === TILE.TALL)) { c.fillStyle = world.flatColor(x, y); c.fillRect(px, py, PX, PX); continue; }
       switch (t) {
         case TILE.WATER: {
           const d = world.depth[world.idx(x, y)] || 1;
@@ -27,7 +29,7 @@
           c.fillStyle = '#4a9a3c'; c.fillRect(px + 1, py + 1, 1, 3); c.fillRect(px + 4, py + 2, 1, 3);
           break;
         case TILE.TREE:
-          c.fillStyle = '#6fb354'; c.fillRect(px, py, PX, PX);
+          c.fillStyle = world.groundAt(x, y) ? world.flatColor(x, y) : '#6fb354'; c.fillRect(px, py, PX, PX);
           c.fillStyle = r < 0.5 ? '#2f7a3a' : '#2a6e34';
           c.beginPath(); c.arc(px + PX / 2, py + PX / 2, PX * 0.55, 0, Math.PI * 2); c.fill();
           break;
@@ -37,6 +39,15 @@
           c.fillStyle = '#7d715e'; c.beginPath(); c.arc(px + PX / 2, py + PX / 2, PX * 0.45, 0, Math.PI * 2); c.fill();
           break;
         case TILE.PATH: c.fillStyle = '#dcc48f'; c.fillRect(px, py, PX, PX); break;
+        case TILE.LAVA:
+          c.fillStyle = r < 0.5 ? '#e8542a' : '#de4a22'; c.fillRect(px, py, PX, PX);
+          if (r < 0.15) { c.fillStyle = '#ffd36a'; c.fillRect(px + 2, py + 2, 2, 2); }
+          break;
+        case TILE.MARSH: c.fillStyle = r < 0.5 ? '#5d6b3a' : '#566335'; c.fillRect(px, py, PX, PX); break;
+        case TILE.CLIFF:
+          c.fillStyle = '#6b6258'; c.fillRect(px, py, PX, PX);
+          c.fillStyle = '#544c44'; c.fillRect(px, py + PX - 2, PX, 2);
+          break;
         case TILE.BRIDGE:
           c.fillStyle = '#a0703c'; c.fillRect(px, py, PX, PX);
           c.fillStyle = '#7d5428'; c.fillRect(px, py + 2, PX, 1);

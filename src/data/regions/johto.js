@@ -95,14 +95,14 @@
   ];
   PG.REGIONS = {
     1: {
-      id: 1, name: 'Kanto', seed: 1337, mapW: 220, mapH: 160, home: 'Home Town', maxZone: 60,
+      id: 1, name: 'Kanto', seed: 1337, home: 'Home Town', maxZone: 60,
       gyms: PG.GYMS, starters: PG.STARTERS, leagueTown: 'Indigo Plateau', leagueName: 'Pokémon League',
       league: { size: 32, prizes: [2000, 4000, 8000, 15000, 30000], stages: STAGES,
         levelCap: 78,   // no other entrant goes above this, so Blue is always the strongest
         rival: { name: 'Blue', level: 80, team: ['pidgeot', 'alakazam', 'gyarados', 'arcanine', 'exeggutor', 'rhydon'] } },   // level: fixed level for the rival's team
     },
     2: {
-      id: 2, name: 'Johto', seed: 2002, mapW: 260, mapH: 200, home: 'New Bark Town', maxZone: 75,
+      id: 2, name: 'Johto', seed: 2002, home: 'New Bark Town', maxZone: 75,
       gyms: PG.GYMS_JOHTO, starters: ['chikorita', 'cyndaquil', 'totodile'], leagueTown: 'Silver Town', leagueName: 'Silver Conference',
       league: { size: 64, prizes: [3000, 6000, 10000, 16000, 25000, 40000],
         stages: [

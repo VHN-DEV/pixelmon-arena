@@ -740,7 +740,7 @@
       const area = game.world.areaName(Math.floor(p.x / CONFIG.TILE), Math.floor(p.y / CONFIG.TILE));
       // nơi chốn: ký hiệu hệ của Pokémon sống ở đó, khu Liên đoàn là Champion Ribbon, thị trấn là ngôi nhà.
       // Tra theo biome chứ không theo tên vùng, vì tên vùng (Meadow...) đã dịch theo ngôn ngữ.
-      const areaType = p.swimming ? 'water' : { grass: 'grass', forest: 'bug', sand: 'ground', rock: 'rock', water: 'water' }[area.biome];
+      const areaType = p.swimming ? 'water' : area.type;
       const icon = areaType ? typeDot(areaType) : ['Indigo Plateau', 'Silver Town'].includes(area.name) ? ribbonIcon() : uiIcon('home');
       const tod = PG.timeOfDay(game.time);
       const areaHtml = `<span class="area-ico">${icon}</span><span><b>${p.swimming ? PG.t('Open Water') : area.name}</b>${area.level ? `<small>${PG.t('Wild Lv ~{level}', { level: area.level })} · ${tod.icon} ${tod.label}</small>` : `<small>${PG.t('Safe town')} · ${tod.icon} ${tod.label}</small>`}</span>`;

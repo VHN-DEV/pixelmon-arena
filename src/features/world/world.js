@@ -1,9 +1,12 @@
 // Open world: procedural tile map, towns, gyms, roaming wild Pokemon, player movement.
 import { findWildLevelBand, findWildLevelRange, rollWildLevel } from '../pokemon/growth-rules.js';
 import {
-  AUTOTILES, BOULDER_SPRITES, BUILDING_SPRITES, GROUND_TILES, LAMP_HEAD_HEIGHT, LAMP_SPRITE, TREE_SPRITES,
+  AUTOTILES, BOULDER_SPRITES, BUILDING_SPRITES, GROUND_TILES, HOUSE_SPRITES, LAMP_HEAD_HEIGHT, LAMP_SPRITE, TREE_SPRITES,
   drawAutotile, drawBuildingSprite, drawSpriteAtFoot, drawTallGrassFront, drawTile, isTileSheetReady,
 } from './overworld-tiles.js';
+import { BLOCKED, DOORS, HOME_SPAWN_OFFSET, TILE, buildRegion, hash2 } from './region-builder.js';
+import { REGION_BLUEPRINTS } from './region-blueprints.js';
+import { findRegionSpawnWeight } from './spawn-weights.js';
 
 (function () {
   const { CONFIG, SPECIES } = PG;
@@ -15,71 +18,63 @@ import {
     return findWildLevelBand(PG.EVOLUTION_STAGES[speciesId], evolution && evolution.level);
   }
 
-  const TILE = {
-    WATER: 0, SAND: 1, GRASS: 2, TALL: 3, TREE: 4, ROCK: 5, BOULDER: 6,
-    PATH: 7, TOWN: 8, BUILDING: 9, DOOR_CENTER: 10, DOOR_GYM: 11, BRIDGE: 12, DOOR_MART: 13, DOOR_LEAGUE: 14,
-  };
   // Overworld camera: the classic flat top-down view, or an optional 2.5D view (tilted ground, things stand up). V toggles it.
   PG.VIEW = { d25: false };
   try { PG.VIEW.d25 = localStorage.getItem('pg-view2') === '2.5d'; } catch (e) { /* storage blocked: default view */ }
   const CHUNK = 12;           // 2.5D view: the flat ground is cached in CHUNK x CHUNK tile canvases
-  const DOORS = new Set([TILE.DOOR_CENTER, TILE.DOOR_GYM, TILE.DOOR_MART, TILE.DOOR_LEAGUE]);
-  const BLOCKED = new Set([TILE.WATER, TILE.TREE, TILE.BOULDER, TILE.BUILDING]);
   const TILE_COLOR = {
     [TILE.WATER]: '#3a7bd5', [TILE.SAND]: '#e8d8a0', [TILE.GRASS]: '#7cc860', [TILE.TALL]: '#4fa04a',
     [TILE.TREE]: '#2f7a3a', [TILE.ROCK]: '#a89a84', [TILE.BOULDER]: '#a89a84', [TILE.PATH]: '#d9c08c',
     [TILE.TOWN]: '#cfc6b4', [TILE.BUILDING]: '#cfc6b4', [TILE.DOOR_CENTER]: '#cfc6b4', [TILE.DOOR_GYM]: '#cfc6b4', [TILE.DOOR_MART]: '#cfc6b4', [TILE.DOOR_LEAGUE]: '#cfc6b4',
-    [TILE.BRIDGE]: '#a0703c',
+    [TILE.BRIDGE]: '#a0703c', [TILE.LAVA]: '#e8542a', [TILE.MARSH]: '#5d6b3a', [TILE.CLIFF]: '#6b6258',
   };
-  // Autotile (overworld-tiles.js) vẽ cho từng loại ô; ô cỏ, cỏ cao, cây chỉ có cỏ nền.
+  // Màu phẳng của đất nền riêng (BIOMES ground) thay cho màu cỏ: lúc ảnh gạch chưa nạp và trên bản đồ thu nhỏ
+  const GROUND_COLOR = { sand: '#e8d8a0', rock: '#a89a84', snow: '#eef3f7', ash: '#7a4b3c' };
+  // Autotile (overworld-tiles.js) vẽ cho từng loại ô; ô cỏ, cỏ cao, cây, tảng đá chỉ có nền của sinh cảnh
+  // (tảng đá vẫn nằm liền với nền đá xung quanh nhờ TERRAIN_JOINS.rock).
   const TOWN_TILES = [TILE.TOWN, TILE.BUILDING, ...DOORS];
   const TERRAIN_OF_TILE = {
-    [TILE.WATER]: 'water', [TILE.BRIDGE]: 'water', [TILE.SAND]: 'sand', [TILE.ROCK]: 'rock', [TILE.BOULDER]: 'rock', [TILE.PATH]: 'path',
+    [TILE.WATER]: 'water', [TILE.BRIDGE]: 'water', [TILE.SAND]: 'sand', [TILE.ROCK]: 'rock', [TILE.PATH]: 'path',
+    [TILE.LAVA]: 'lava', [TILE.MARSH]: 'marsh', [TILE.CLIFF]: 'cliff',
     ...Object.fromEntries(TOWN_TILES.map(t => [t, 'town'])),
   };
   // Ô lân cận thuộc nhóm này thì không vẽ mép ở phía đó. Cát coi nước là liền (mép cát của nước nối vào),
   // đường đất nối thẳng vào cầu và thị trấn (thị trấn vẫn có viền lát ở phía giáp đường).
+  // Tuyết và tro núi lửa chỉ là đất nền của sinh cảnh: liền nhau theo sinh cảnh, không theo loại ô.
   const TERRAIN_JOINS = {
     water: new Set([TILE.WATER, TILE.BRIDGE]),
     sand: new Set([TILE.SAND, TILE.WATER, TILE.BRIDGE]),
     rock: new Set([TILE.ROCK, TILE.BOULDER]),
     path: new Set([TILE.PATH, TILE.BRIDGE, ...TOWN_TILES]),
     town: new Set(TOWN_TILES),
+    lava: new Set([TILE.LAVA]),
+    marsh: new Set([TILE.MARSH]),
+    cliff: new Set([TILE.CLIFF]),
+    snow: new Set(),
+    ash: new Set(),
   };
 
-  function hash2(x, y, seed) {
-    let h = (x * 374761393 + y * 668265263 + seed * 2147483647) | 0;
-    h = Math.imul(h ^ (h >>> 13), 1274126177);
-    h ^= h >>> 16;
-    return (h >>> 0) / 4294967296;
-  }
-
-  function mulberry32(a) {
-    return function () {
-      a |= 0; a = (a + 0x6d2b79f5) | 0;
-      let t = Math.imul(a ^ (a >>> 15), 1 | a);
-      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-  }
-
-  function valueNoise(x, y, seed) {
-    const ix = Math.floor(x), iy = Math.floor(y);
-    const fx = x - ix, fy = y - iy;
-    const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
-    const a = hash2(ix, iy, seed), b = hash2(ix + 1, iy, seed);
-    const c = hash2(ix, iy + 1, seed), d = hash2(ix + 1, iy + 1, seed);
-    return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
-  }
-
-  function fbm(x, y, seed) {
-    let v = 0, amp = 0.5, f = 1, norm = 0;
-    for (let o = 0; o < 4; o++) {
-      v += amp * valueNoise(x * f, y * f, seed + o * 101);
-      norm += amp; amp *= 0.5; f *= 2;
-    }
-    return v / norm;
-  }
+  // Sinh cảnh (region-builder.js): tên vùng trên HUD, ký hiệu hệ trên HUD (hudType), sàn trận đấu (arena, mặc định trùng tên sinh cảnh),
+  // đất nền riêng phủ lên cỏ (ground, AUTOTILES), cây và cỏ cao mọc ở đó, và Pokémon gặp được: loài có môi trường sống
+  // (species.habitat) trong habitats, cộng loài thuộc hệ favours ở bất cứ đâu (gặp nhiều hơn FAVOURED_TYPE_WEIGHT lần), trừ loài có hệ trong shuns.
+  const BIOMES = {
+    grass: { label: PG.t('Meadow'), hudType: 'grass', trees: 'meadow', habitats: ['grass'] },
+    forest: { label: PG.t('Forest'), hudType: 'bug', trees: 'forest', habitats: ['forest'] },
+    deepforest: { label: PG.t('Deep Forest'), hudType: 'ghost', arena: 'forest', trees: 'forest', habitats: ['forest'], favours: ['bug', 'ghost', 'dark'] },
+    sand: { label: PG.t('Beach'), hudType: 'ground', ground: 'sand', trees: 'palm', habitats: ['sand', 'water'] },
+    desert: { label: PG.t('Desert'), hudType: 'ground', arena: 'sand', ground: 'sand', trees: 'cactus', tallGrass: 'dryGrass', habitats: ['sand'], favours: ['ground', 'rock'], shuns: ['water', 'ice', 'grass'] },
+    rock: { label: PG.t('Mountains'), hudType: 'rock', ground: 'rock', trees: 'smallPine', habitats: ['rock'] },
+    snow: { label: PG.t('Snowfield'), hudType: 'ice', ground: 'snow', trees: 'snow', tallGrass: 'frostedGrass', habitats: ['rock'], favours: ['ice'], shuns: ['fire'] },
+    swamp: { label: PG.t('Marsh'), hudType: 'poison', arena: 'forest', trees: 'dead', tallGrass: 'reeds', habitats: ['water', 'forest'], favours: ['poison'] },
+    volcano: { label: PG.t('Volcano'), hudType: 'fire', ground: 'ash', trees: 'dead', tallGrass: 'dryGrass', habitats: ['rock'], favours: ['fire'], shuns: ['water', 'ice', 'grass'] },
+    water: { label: PG.t('Lakeside'), hudType: 'water', trees: 'meadow', habitats: ['water'] },
+    ocean: { label: PG.t('Sea'), hudType: 'water', arena: 'ocean', trees: 'palm', habitats: ['ocean'] },
+    town: {},
+  };
+  const FAVOURED_TYPE_WEIGHT = 3;
+  // Bụi bốc lên dưới chân theo loại đất (TERRAIN_OF_TILE, hoặc đất nền của sinh cảnh khi đứng trên ô cỏ)
+  const FOOTSTEP_DUST = { path: '#d8c49a', rock: '#d8c49a', sand: '#e8d6a0', snow: '#ffffff', ash: '#8a6a5e', marsh: '#7d8a5a' };
+  const groundOf = (biome) => BIOMES[biome] && BIOMES[biome].ground;
 
   // Overworld sheet of the chosen trainer; null until it has loaded (or if it failed), then the drawn kid is used.
   function trainerSheet() {
@@ -114,23 +109,14 @@ import {
       this.region = PG.REGIONS[regionId];
       this.gyms = this.region.gyms;
       this.seed = this.region.seed;
-      const seed = this.seed;
-      this.W = this.region.mapW;
-      this.H = this.region.mapH;
-      this.tiles = new Uint8Array(this.W * this.H);
-      this.biome = new Array(this.W * this.H);
-      this.buildings = [];
-      this.gymSpots = [];
-      this.center = { x: Math.floor(this.W / 2), y: Math.floor(this.H / 2) };
       this.roamers = [];
       this.player = { x: 0, y: 0, dir: 'down', walk: 0, immune: 0, lastTile: -1, onDoor: false };
-      this.rng = mulberry32(seed ^ 0x9e3779b9);
       this.spawnRng = Math.random;
       this.generate();
       this.minimap = this.renderMinimap();
       // street lamps beside every building door (purely decorative)
       this.lamps = [];
-      for (const b of this.buildings) for (const dx of [-1.4, 1.4]) {
+      for (const b of this.buildings) for (const dx of b.kind === 'house' ? [] : [-1.4, 1.4]) {
         const lx = (b.doorX + 0.5 + dx) * T, ly = (b.doorY + 1.15) * T;
         if (this.tile(Math.floor(lx / T), Math.floor(ly / T)) === TILE.TOWN) this.lamps.push({ x: lx, y: ly });
       }
@@ -141,74 +127,18 @@ import {
     idx(x, y) { return y * this.W + x; }
     inBounds(x, y) { return x >= 0 && y >= 0 && x < this.W && y < this.H; }
     tile(x, y) { return this.inBounds(x, y) ? this.tiles[this.idx(x, y)] : TILE.TREE; }
-    setTile(x, y, t) { if (this.inBounds(x, y)) this.tiles[this.idx(x, y)] = t; }
 
+    // Bản đồ dựng từ bản thiết kế vẽ tay của vùng (region-builder.js, region-blueprints.js)
     generate() {
-      const s = this.seed;
-      for (let y = 0; y < this.H; y++) {
-        for (let x = 0; x < this.W; x++) {
-          const e = fbm(x / 22, y / 22, s);
-          const m = fbm(x / 18, y / 18, s + 500);
-          const d = fbm(x / 4, y / 4, s + 900);
-          let t, b;
-          if (e < 0.33) { t = TILE.WATER; b = 'water'; }
-          else if (e < 0.38) { t = TILE.SAND; b = 'sand'; }
-          else if (e > 0.66) { t = d > 0.68 ? TILE.BOULDER : TILE.ROCK; b = 'rock'; }
-          else if (m > 0.54) { t = d > 0.52 ? TILE.TREE : TILE.TALL; b = 'forest'; }
-          else { t = d > 0.64 ? TILE.TALL : TILE.GRASS; b = 'grass'; }
-          // Border of trees so the player can't leave the map.
-          if (x < 2 || y < 2 || x >= this.W - 2 || y >= this.H - 2) t = TILE.TREE;
-          this.tiles[this.idx(x, y)] = t;
-          this.biome[this.idx(x, y)] = b;
-        }
-      }
-
-      const c = this.center;
-      this.makeTown(c.x, c.y, 16, 11, null);
-      this.player.x = (c.x + 0.5) * T;
-      this.player.y = (c.y + 3.5) * T;
-
-      // Gym towns spiral outward from home: each one is farther away (tougher wild Pokémon) than the last.
-      // Positions are fractions of the map so they scale with the map size.
-      const gymPositions = (this.region.id === 1
-        ? [[0.62, 0.44], [0.40, 0.31], [0.29, 0.62], [0.68, 0.74], [0.56, 0.10], [0.84, 0.46], [0.14, 0.80], [0.89, 0.875]]
-        : this.spiralPositions(this.gyms.length))
-        .map(([fx, fy]) => ({ x: Math.round(fx * this.W), y: Math.round(fy * this.H) }));
-      let prev = c;
-      this.gyms.forEach((g, i) => {
-        const p = gymPositions[i];
-        this.carvePath(c.x, c.y, p.x, p.y);
-        if (i > 0) this.carvePath(prev.x, prev.y, p.x, p.y); // a route on from the previous gym
-        this.makeTown(p.x, p.y, 14, 11, i);
-        prev = p;
+      const map = buildRegion(this.region, REGION_BLUEPRINTS[this.region.id]);
+      Object.assign(this, {
+        W: map.W, H: map.H, tiles: map.tiles, biome: map.biome,
+        towns: map.towns, buildings: map.buildings, gymSpots: map.gymSpots, league: map.league,
+        center: map.home,   // cấp Pokémon hoang dã tăng theo khoảng cách tới nhà (zoneLevel); thua trận thì về đây
       });
-      // The League town (Indigo Plateau / Silver Town), far to the north-west.
-      this.league = this.region.id === 1 ? { x: Math.round(0.13 * this.W), y: Math.round(0.15 * this.H) } : { x: Math.round(0.09 * this.W), y: Math.round(0.08 * this.H) };
-      this.carvePath(c.x, c.y, this.league.x, this.league.y);
-      this.carvePath(prev.x, prev.y, this.league.x, this.league.y);
-      this.makeTown(this.league.x, this.league.y, 16, 11, null, 'league');
-      // A few extra trails into the wilderness so every biome is reachable.
-      const trailTargets = [[0.5, 0.94], [0.09, 0.5], [0.5, 0.05], [0.95, 0.19], [0.91, 0.62], [0.27, 0.94]];
-      for (const [fx, fy] of trailTargets) this.carvePath(c.x, c.y, Math.round(fx * this.W), Math.round(fy * this.H), true);
+      this.player.x = (map.home.x + HOME_SPAWN_OFFSET.x + 0.5) * T;
+      this.player.y = (map.home.y + HOME_SPAWN_OFFSET.y + 0.5) * T;
       this.computeWaterDepth();
-    }
-
-    // Town spots for many gyms: a widening spiral around the centre, pushed apart so towns never overlap
-    // and kept clear of the League corner. Deterministic for a given map.
-    spiralPositions(n) {
-      const out = [], rng = mulberry32(this.seed ^ 0x51ed);
-      for (let i = 0; i < n; i++) {
-        const k = (i + 1) / n;
-        let a = i * 2.39996 + 0.6, r = 0.14 + k * 0.33, p, tries = 0;
-        do {
-          p = [0.5 + Math.cos(a) * r * 1.0, 0.5 + Math.sin(a) * r * 0.95];
-          p[0] = Math.min(0.93, Math.max(0.07, p[0])); p[1] = Math.min(0.92, Math.max(0.08, p[1]));
-          a += 0.35; r = Math.min(0.46, r + 0.01 * rng());
-        } while (tries++ < 60 && (out.some(q => Math.abs(q[0] - p[0]) * this.W < 22 && Math.abs(q[1] - p[1]) * this.H < 17) ||
-          (Math.abs(p[0] - 0.5) * this.W < 22 && Math.abs(p[1] - 0.5) * this.H < 17) || (p[0] < 0.22 && p[1] < 0.2)));
-        out.push(p);
-      }
-      return out;
     }
 
     // Distance (in tiles, capped at 3) from each water tile to the nearest land; used for shallow/deep shading.
@@ -236,69 +166,15 @@ import {
       const town = this.towns.find(t => Math.abs(tx - t.x) <= t.w / 2 + 1 && Math.abs(ty - t.y) <= t.h / 2 + 1);
       if (town) return { name: town.name, level: null };
       const biome = this.biome[this.idx(tx, ty)];
-      // name đã dịch chỉ để hiển thị; nơi nào cần phân loại thì dùng biome
-      const label = { grass: PG.t('Meadow'), forest: PG.t('Forest'), sand: PG.t('Beach'), rock: PG.t('Mountains'), water: PG.t('Lakeside') }[biome] || PG.t('Route');
-      return { name: label, biome, level: this.zoneLevel(tx, ty) };
+      // name đã dịch chỉ để hiển thị; nơi nào cần phân loại thì dùng biome. type: hệ làm ký hiệu vùng trên HUD
+      const info = BIOMES[biome] || {};
+      return { name: info.label || PG.t('Route'), biome, type: info.hudType, level: this.zoneLevel(tx, ty) };
     }
 
-    // special: 'league' builds Indigo Plateau (Poké Center, Mart and the League hall).
-    makeTown(cx, cy, w, h, gymIndex, special) {
-      this.towns = this.towns || [];
-      this.towns.push({ x: cx, y: cy, w, h, name: special === 'league' ? this.region.leagueTown : gymIndex === null ? this.region.home : this.gyms[gymIndex].city });
-      const x0 = cx - Math.floor(w / 2), y0 = cy - Math.floor(h / 2);
-      for (let y = y0; y < y0 + h; y++) {
-        for (let x = x0; x < x0 + w; x++) {
-          if (x < 2 || y < 2 || x >= this.W - 2 || y >= this.H - 2) continue;
-          this.setTile(x, y, TILE.TOWN);
-          this.biome[this.idx(x, y)] = 'town';
-        }
-      }
-      // Poke Center (left of center), gym (right of center) if this is a gym town.
-      if (special === 'league') {
-        this.placeBuilding(cx - 7, cy - 4, 'center', null);
-        this.placeBuilding(cx - 7, cy + 1, 'mart', null);
-        this.placeBuilding(cx, cy - 5, 'league', null);
-        return;
-      }
-      const pcX = gymIndex === null ? cx - 2 : cx - 6;
-      this.placeBuilding(pcX, cy - 4, 'center', null);
-      if (gymIndex === null) this.placeBuilding(cx + 3, cy - 4, 'mart', null);
-      else this.placeBuilding(cx - 6, cy + 1, 'mart', null);
-      if (gymIndex !== null) {
-        this.placeBuilding(cx + 1, cy - 4, 'gym', gymIndex);
-        this.gymSpots[gymIndex] = { x: cx + 3, y: cy };
-      }
-    }
-
-    // Kích thước nhà theo sprite của nó (overworld-tiles.js) để thân nhà vẽ ra khớp đúng các ô chắn đường.
-    placeBuilding(x, y, kind, gymIndex) {
-      const { tilesWide: w, tilesHigh: h } = BUILDING_SPRITES[kind];
-      for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) this.setTile(xx, yy, TILE.BUILDING);
-      const doorX = x + Math.floor(w / 2), doorY = y + h - 1;
-      this.setTile(doorX, doorY, { gym: TILE.DOOR_GYM, center: TILE.DOOR_CENTER, mart: TILE.DOOR_MART, league: TILE.DOOR_LEAGUE }[kind]);
-      this.buildings.push({ x, y, w, h, kind, gymIndex, doorX, doorY });
-    }
-
-    // Wobbly 2-wide path; water becomes bridge.
-    carvePath(x0, y0, x1, y1, trail) {
-      let x = x0, y = y0;
-      const rng = this.rng;
-      let guard = 0;
-      while ((x !== x1 || y !== y1) && guard++ < 2000) {
-        const dx = Math.sign(x1 - x), dy = Math.sign(y1 - y);
-        if (dx && (!dy || rng() < Math.abs(x1 - x) / (Math.abs(x1 - x) + Math.abs(y1 - y)))) x += dx;
-        else y += dy;
-        if (rng() < 0.15) { x += rng() < 0.5 ? -1 : 1; x = Math.max(3, Math.min(this.W - 4, x)); }
-        for (const [ox, oy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
-          const tx = x + ox, ty = y + oy;
-          if (!this.inBounds(tx, ty) || tx < 2 || ty < 2 || tx >= this.W - 2 || ty >= this.H - 2) continue;
-          const cur = this.tile(tx, ty);
-          if (cur === TILE.TOWN || cur === TILE.BUILDING || DOORS.has(cur)) continue;
-          if (cur === TILE.WATER) this.setTile(tx, ty, TILE.BRIDGE);
-          else if (trail && (cur === TILE.GRASS || cur === TILE.TALL || cur === TILE.SAND || cur === TILE.ROCK)) continue;
-          else this.setTile(tx, ty, TILE.PATH);
-        }
-      }
+    // Sàn trận đấu hợp với nơi đứng (battle-fx.js THEMES)
+    arenaAt(tx, ty) {
+      const biome = this.biome[this.idx(tx, ty)];
+      return (BIOMES[biome] && BIOMES[biome].arena) || biome;
     }
 
     // Wild level grows with distance from the starting town.
@@ -326,18 +202,20 @@ import {
       return false;
     }
 
-    // Loài gặp được ở vùng cấp zoneLevel: đúng sinh cảnh, đúng giờ hoạt động (activeTimeOf), vùng đủ cấp minLv của loài, và khoảng cấp theo dạng tiến hoá của loài
-    // chạm khoảng cấp của vùng. Huyền thoại không theo dạng tiến hoá: luôn ở Lv 95-100 (makeWild).
+    // Loài gặp được ở sinh cảnh biome (BIOMES: môi trường sống, hệ được ưu tiên, hệ không sống ở đó), vùng cấp zoneLevel: đúng giờ hoạt động
+    // (activeTimeOf), vùng đủ cấp minLv của loài, và khoảng cấp theo dạng tiến hoá của loài chạm khoảng cấp của vùng.
+    // Huyền thoại không theo dạng tiến hoá: luôn ở Lv 95-100 (makeWild). Loài cùng đời với vùng gặp nhiều hơn (spawn-weights.js).
     pickWildSpecies(biome, zoneLevel) {
-      let b = biome;
-      if (b === 'sand' && this.spawnRng() < 0.5) b = 'water';
-      if (b === 'town') return null;
+      const info = BIOMES[biome];
+      if (!info || !info.habitats) return null;   // thị trấn
       const pool = [];
       for (const [id, s] of Object.entries(SPECIES)) {
-        if (!s.habitat.includes(b) || (s.minLv || 1) > zoneLevel) continue;
+        if (info.shuns && s.types.some(type => info.shuns.includes(type))) continue;
+        const favoured = info.favours && s.types.some(type => info.favours.includes(type));
+        if ((!favoured && !s.habitat.some(h => info.habitats.includes(h))) || (s.minLv || 1) > zoneLevel) continue;
         if (!s.legendary && !findWildLevelRange(zoneLevel, wildLevelBand(id))) continue;
         const offHours = this.period === 'day' || this.period === 'night' ? activeTimeOf(id) && activeTimeOf(id) !== this.period : false;
-        pool.push({ id, w: (s.legendary ? 0.004 : s.rare ? 0.12 : 1) * (offHours ? OFF_HOURS_WEIGHT : 1) }); // legendaries: roughly 1 in a few hundred spawns
+        pool.push({ id, w: (s.legendary ? 0.004 : s.rare ? 0.12 : 1) * (offHours ? OFF_HOURS_WEIGHT : 1) * (favoured ? FAVOURED_TYPE_WEIGHT : 1) * findRegionSpawnWeight(s.gen, this.region.id) }); // legendaries: roughly 1 in a few hundred spawns
       }
       if (!pool.length) return null;
       let total = pool.reduce((a, p) => a + p.w, 0);
@@ -399,7 +277,8 @@ import {
         if (this.stepT <= 0) {
           this.stepT = p.biking ? 0.07 : 0.14;
           const gt = this.tile(Math.floor(p.x / T), Math.floor((p.y + 10) / T));
-          if (gt === TILE.PATH || gt === TILE.SAND || gt === TILE.ROCK) this.puffs.push({ x: p.x + (Math.random() - 0.5) * 8, y: p.y + 11, vx: -a.x * 20, vy: -6, t: 0.5, max: 0.5, kind: 'dust', col: gt === TILE.SAND ? '#e8d6a0' : '#d8c49a' });
+          const dust = FOOTSTEP_DUST[gt === TILE.GRASS ? groundOf(this.biome[this.idx(Math.floor(p.x / T), Math.floor((p.y + 10) / T))]) : TERRAIN_OF_TILE[gt]];
+          if (dust) this.puffs.push({ x: p.x + (Math.random() - 0.5) * 8, y: p.y + 11, vx: -a.x * 20, vy: -6, t: 0.5, max: 0.5, kind: 'dust', col: dust });
           if (gt === TILE.TALL) for (let i = 0; i < 2; i++) this.puffs.push({ x: p.x + (Math.random() - 0.5) * 14, y: p.y + 4, vx: (Math.random() - 0.5) * 50, vy: -40 - Math.random() * 30, t: 0.6, max: 0.6, kind: 'leaf', col: Math.random() < 0.5 ? '#4c9f45' : '#79c55e' });
         }
         if (Math.abs(a.x) > Math.abs(a.y)) p.dir = a.x > 0 ? 'right' : 'left';
@@ -432,12 +311,12 @@ import {
       // Tall grass hidden encounters.
       if (tIdx !== p.lastTile) {
         p.lastTile = tIdx;
-        // out on open water: ocean Pokémon
+        // out on open water: ocean Pokémon, or lake Pokémon on a lake or river
         if (t === TILE.WATER && p.immune <= 0 && Math.random() < 0.06) {
-          const mon = this.makeWild(tx, ty, 'ocean');
+          const mon = this.makeWild(tx, ty, this.biome[tIdx] === 'water' ? 'water' : 'ocean');
           if (mon) { game.startWildBattle(mon, null); return; }
         }
-        if (t === TILE.TALL && p.immune <= 0 && Math.random() < 0.05) {
+        if ((t === TILE.TALL || t === TILE.MARSH) && p.immune <= 0 && Math.random() < 0.05) {
           const mon = this.makeWild(tx, ty);
           if (mon) { game.startWildBattle(mon, null); return; }
         }
@@ -688,7 +567,7 @@ import {
               ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, 9, 0, Math.PI * 2); ctx.fill();
             });
           }
-        } else if (biome === 'forest' && h > 0.55) {
+        } else if ((biome === 'forest' || biome === 'deepforest') && h > 0.55) {
           // a falling leaf drifting down through the cell
           const k = ((time * 0.12 + h) % 1);
           const x = bx + Math.sin(time * 1.5 + ph) * 18, y = by - 60 + k * 140;
@@ -756,24 +635,46 @@ import {
 
     variant(x, y) { return hash2(x, y, 7); }
 
-    // Mặt đất một ô. tiled=false: ảnh gạch chưa nạp xong (hoặc nạp lỗi) thì tô màu phẳng theo loại ô.
+    // Mặt đất một ô, ba lớp: cỏ nền, đất nền của sinh cảnh (tuyết, tro, cát, đá: liền nhau theo sinh cảnh, mép mờ vào cỏ ở ranh giới),
+    // rồi địa hình của chính ô đó. tiled=false: ảnh gạch chưa nạp xong (hoặc nạp lỗi) thì tô màu phẳng.
     drawGround(ctx, x, y, tiled) {
       const t = this.tile(x, y);
       const px = x * T, py = y * T;
+      const ground = groundOf(this.biome[this.idx(x, y)]);
       if (!tiled) {
-        ctx.fillStyle = TILE_COLOR[t];
+        ctx.fillStyle = this.flatColor(x, y);
         ctx.fillRect(px, py, T, T);
         return;
       }
       // cỏ nền dưới mọi ô: mép cát, đường, đá, bờ nước trong bộ gạch mờ dần vào cỏ
       drawTile(ctx, this.grassTileAt(x, y), px, py);
+      if (ground) {
+        const joins = TERRAIN_JOINS[ground];
+        drawAutotile(ctx, AUTOTILES[ground], px, py, (dx, dy) => this.groundAt(x + dx, y + dy) === ground || joins.has(this.tile(x + dx, y + dy)));
+      }
       const terrain = TERRAIN_OF_TILE[t];
-      if (terrain) {
+      if (terrain && terrain !== ground) {
         const joins = TERRAIN_JOINS[terrain];
         drawAutotile(ctx, AUTOTILES[terrain], px, py, (dx, dy) => joins.has(this.tile(x + dx, y + dy)));
       }
       if (t === TILE.BRIDGE) this.drawBridge(ctx, x, y, px, py);
-      else if (t === TILE.TALL) drawTile(ctx, GROUND_TILES.tallGrass, px, py);
+      else if (t === TILE.TALL) drawTile(ctx, this.tallGrassTileAt(x, y), px, py);
+    }
+
+    // Đất nền của sinh cảnh ở ô (x, y); ngoài bản đồ coi như liền với ô bên cạnh để không vẽ mép ở rìa
+    groundAt(x, y) {
+      return this.inBounds(x, y) ? groundOf(this.biome[this.idx(x, y)]) : undefined;
+    }
+
+    // Màu phẳng của một ô: màu loại ô, riêng ô cỏ, cỏ cao, cây lấy màu đất nền của sinh cảnh (tuyết, tro...)
+    flatColor(x, y) {
+      const t = this.tile(x, y), ground = groundOf(this.biome[this.idx(x, y)]);
+      return ground && (t === TILE.GRASS || t === TILE.TALL || t === TILE.TREE) ? GROUND_COLOR[ground] : TILE_COLOR[t];
+    }
+
+    tallGrassTileAt(x, y) {
+      const info = BIOMES[this.biome[this.idx(x, y)]];
+      return GROUND_TILES[(info && info.tallGrass) || 'tallGrass'];
     }
 
     // Cỏ nền: phần lớn trơn, thỉnh thoảng một búi cỏ; đồng cỏ có ô hoa.
@@ -789,6 +690,7 @@ import {
       for (let y = Math.max(0, Math.floor(y0)); y <= Math.min(this.H - 1, y1); y++) {
         for (let x = Math.max(0, Math.floor(x0)); x <= Math.min(this.W - 1, x1); x++) {
           const i = this.idx(x, y);
+          if (this.tiles[i] === TILE.LAVA) { this.drawLavaGlow(ctx, x, y, time); continue; }
           if (this.tiles[i] !== TILE.WATER || this.depth[i] < 2) continue;
           const gv = hash2(x, y, 13);
           if (gv <= 0.78) continue;
@@ -800,6 +702,16 @@ import {
           ctx.fillRect(gx - 3, gy - 0.5, 6, 1);
         }
       }
+    }
+
+    // Dung nham sủi bọt: vài đốm sáng phồng lên rồi vỡ, mỗi ô một nhịp riêng.
+    drawLavaGlow(ctx, x, y, time) {
+      const gv = hash2(x, y, 19);
+      if (gv <= 0.6) return;
+      const k = (time * 0.5 + gv * 7) % 1;   // vòng đời một bọt: phồng to dần rồi tắt
+      const gx = x * T + 8 + gv * 16, gy = y * T + 8 + (gv * 37 % 1) * 16;
+      ctx.fillStyle = `rgba(255,226,120,${(1 - k) * 0.85})`;
+      ctx.beginPath(); ctx.arc(gx, gy, 1.5 + k * 3, 0, Math.PI * 2); ctx.fill();
     }
 
     // Cầu gỗ: ván nằm ngang cho cầu đi dọc, xoay 90° cho cầu đi ngang; viền tối ở phía giáp nước.
@@ -824,26 +736,28 @@ import {
 
     // Búi cỏ cao đã nằm trong mặt đất (drawGround); đây vẽ lại nửa dưới đè lên chân ai đang đứng trong cỏ.
     drawTallGrass(ctx, px, py) {
-      if (isTileSheetReady()) drawTallGrassFront(ctx, px, py);
+      if (isTileSheetReady()) drawTallGrassFront(ctx, this.tallGrassTileAt(px / T, py / T), px, py);
     }
 
     drawTree(ctx, x, y) {
       const footX = (x + 0.5) * T, footY = (y + 1) * T;
       if (!isTileSheetReady()) {
-        ctx.fillStyle = TILE_COLOR[TILE.TREE];
+        ctx.fillStyle = this.biome[this.idx(x, y)] === 'snow' ? '#9fb8c8' : TILE_COLOR[TILE.TREE];
         ctx.beginPath(); ctx.arc(footX, footY - T * 0.6, T * 0.55, 0, Math.PI * 2); ctx.fill();
         return;
       }
       drawSpriteAtFoot(ctx, this.treeSpriteAt(x, y), footX, footY);
     }
 
-    // Loại cây theo sinh cảnh: núi đá mọc thông, rừng cây lá rộng xen cây thay lá, đồng cỏ cây tròn nhỏ.
-    // Cây cùng loại mọc thành cụm 4x4 ô để rừng không lốm đốm màu.
+    // Loại cây theo sinh cảnh (BIOMES trees): đồng cỏ cây tròn nhỏ xen thông, rừng cây lá rộng xen cây thay lá, núi thông nhỏ,
+    // tuyết cây phủ tuyết, bãi biển cây cọ, sa mạc xương rồng, đầm lầy và núi lửa cây chết. Cùng loại mọc thành cụm 4x4 ô để rừng không lốm đốm màu.
     treeSpriteAt(x, y) {
-      const h = this.variant(x, y), biome = this.biome[this.idx(x, y)];
-      let group = TREE_SPRITES.meadow;
-      if (biome === 'rock' || h > 0.93) group = TREE_SPRITES.pine;
-      else if (biome === 'forest') group = hash2(x >> 2, y >> 2, 17) > 0.9 ? TREE_SPRITES.autumn : TREE_SPRITES.forest;
+      // cây ngoài rìa bản đồ (2.5D nhìn thấy) theo sinh cảnh của ô gần nhất bên trong
+      const insideX = Math.min(this.W - 1, Math.max(0, x)), insideY = Math.min(this.H - 1, Math.max(0, y));
+      const h = this.variant(x, y), info = BIOMES[this.biome[this.idx(insideX, insideY)]];
+      let group = TREE_SPRITES[(info && info.trees) || 'meadow'];
+      if (group === TREE_SPRITES.meadow && h > 0.93) group = TREE_SPRITES.pine;
+      else if (group === TREE_SPRITES.forest && hash2(x >> 2, y >> 2, 17) > 0.9) group = TREE_SPRITES.autumn;
       return group[Math.floor(hash2(x >> 2, y >> 2, 21) * group.length)];
     }
 
@@ -855,7 +769,8 @@ import {
 
     drawBuilding(ctx, b) {
       const centerX = (b.x + b.w / 2) * T, bottomY = (b.y + b.h) * T;
-      if (isTileSheetReady()) drawBuildingSprite(ctx, BUILDING_SPRITES[b.kind], centerX, bottomY);
+      const sprite = b.kind === 'house' ? HOUSE_SPRITES[Math.floor(hash2(b.x, b.y, 29) * HOUSE_SPRITES.length)] : BUILDING_SPRITES[b.kind];
+      if (isTileSheetReady()) drawBuildingSprite(ctx, sprite, centerX, bottomY);
       else { ctx.fillStyle = TILE_COLOR[TILE.BUILDING]; ctx.fillRect(b.x * T, b.y * T, b.w * T, b.h * T); }
       // Poké Center và Mart đã có biển hiệu trong ảnh; gym và League cần biển tên để phân biệt
       if (b.kind !== 'gym' && b.kind !== 'league') return;
@@ -1082,7 +997,7 @@ import {
       const img = g.createImageData(this.W, this.H);
       const hex = (s) => [parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), parseInt(s.slice(5, 7), 16)];
       for (let i = 0; i < this.tiles.length; i++) {
-        let col = TILE_COLOR[this.tiles[i]];
+        let col = this.flatColor(i % this.W, Math.floor(i / this.W));
         if (this.tiles[i] === TILE.BUILDING) col = '#e05050';
         if (this.tiles[i] === TILE.DOOR_MART) col = '#3d7be0';
         if (this.tiles[i] === TILE.DOOR_LEAGUE) col = '#ffd700';

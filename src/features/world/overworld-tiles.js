@@ -19,6 +19,9 @@ export const GROUND_TILES = {
   grassTuft: [64, 2272],
   grassFlowers: [128, 2240],
   tallGrass: [160, 2784],      // búi cỏ cao nền trong suốt, đặt lên cỏ thường
+  frostedGrass: [224, 2720],   // búi cỏ phủ sương của đồng tuyết
+  dryGrass: [224, 2304],       // cỏ khô của sa mạc và núi lửa
+  reeds: [160, 2816],          // lau sậy của đầm lầy
   bridgeDeck: [32, 8800],      // ván cầu tàu nằm ngang, dùng cho cầu đi theo chiều dọc
 };
 
@@ -30,6 +33,11 @@ export const AUTOTILES = {
   rock: { island: [16, 2544], inner: [208, 2512], innerAtCenter: true },
   town: { island: [112, 2960], inner: [208, 2960], innerAtCenter: true },
   water: { island: [16, 4016], inner: [208, 4016], innerAtCenter: false },
+  snow: { island: [16, 2736], inner: [112, 2768], innerAtCenter: true },
+  ash: { island: [16, 3152], inner: [208, 3152], innerAtCenter: true },      // đất đỏ núi lửa
+  lava: { island: [16, 4560], inner: [208, 4560], innerAtCenter: true },     // hồ dung nham viền đá
+  marsh: { island: [112, 4560], inner: [208, 4624], innerAtCenter: true },   // vũng lầy nước đục
+  cliff: { island: [112, 5104], inner: [208, 5136], innerAtCenter: true },   // khối núi đá nhô cao, mép dưới là vách
 };
 
 // Sprite cây: ô 64 rộng; footY = chân gốc cây trong sprite, đặt trùng mép dưới ô bản đồ.
@@ -41,37 +49,53 @@ export const TREE_SPRITES = {
   forest: [...treeRow(576, 96, 83), ...treeRow(672, 96, 90)],
   autumn: treeRow(320, 64, 56, [0, 64, 128]),
   pine: [...treeRow(384, 96, 89), ...treeRow(480, 96, 83)],
+  // cây tuyết = cây thông hoặc cây tán rộng, phủ thêm lớp tuyết vẽ sẵn cùng khuôn ở snowY
+  snow: [...treeRow(384, 96, 89).map(tree => ({ ...tree, snowY: tree.y + 640 })), ...treeRow(576, 96, 83, [64, 192]).map(tree => ({ ...tree, snowY: tree.y + 544 }))],
+  palm: [{ x: 0, y: 1344, w: 64, h: 64, footY: 52 }, { x: 128, y: 1344, w: 64, h: 64, footY: 50 }],
+  cactus: [{ x: 192, y: 1280, w: 64, h: 64, footY: 56 }],
+  dead: [{ x: 64, y: 1472, w: 64, h: 64, footY: 55 }, { x: 128, y: 1472, w: 64, h: 64, footY: 58 }],
+  smallPine: [{ x: 0, y: 1280, w: 32, h: 64, footY: 56 }, { x: 32, y: 1280, w: 32, h: 64, footY: 56 }],
 };
 
 export const BOULDER_SPRITES = [{ x: 0, y: 6272, w: 32, h: 32, footY: 30 }, { x: 32, y: 6272, w: 32, h: 32, footY: 30 }];
 export const LAMP_SPRITE = { x: 64, y: 9088, w: 32, h: 64, footY: 62 };
 export const LAMP_HEAD_HEIGHT = 42;   // đèn sáng ở độ cao này phía trên chân cột
 
-// Nhà: tilesWide/tilesHigh = số ô chắn đường trên bản đồ (cửa ở giữa hàng dưới cùng).
+// Nhà: số ô chắn đường của mỗi loại nằm ở BUILDING_FOOTPRINT (region-builder.js), cửa ở giữa hàng dưới cùng.
 // bodyCenterX/bodyBottomY: tâm và đáy thân nhà trong sprite (không tính bóng đổ), để thân nhà khớp đúng các ô đó.
 export const BUILDING_SPRITES = {
-  center: { x: 0, y: 11520, w: 96, h: 128, bodyCenterX: 47, bodyBottomY: 96, tilesWide: 3, tilesHigh: 3 },
-  mart: { x: 96, y: 11520, w: 96, h: 128, bodyCenterX: 44, bodyBottomY: 96, tilesWide: 3, tilesHigh: 3 },
-  gym: { x: 0, y: 17024, w: 128, h: 160, bodyCenterX: 57, bodyBottomY: 118, tilesWide: 4, tilesHigh: 4 },
-  league: { x: 32, y: 17344, w: 192, h: 192, bodyCenterX: 95, bodyBottomY: 160, tilesWide: 5, tilesHigh: 5 },
+  center: { x: 0, y: 11520, w: 96, h: 128, bodyCenterX: 47, bodyBottomY: 96 },
+  mart: { x: 96, y: 11520, w: 96, h: 128, bodyCenterX: 44, bodyBottomY: 96 },
+  gym: { x: 0, y: 17024, w: 128, h: 160, bodyCenterX: 57, bodyBottomY: 118 },
+  league: { x: 32, y: 17344, w: 192, h: 192, bodyCenterX: 95, bodyBottomY: 160 },
 };
+// Nhà dân trang trí trong thị trấn: mái đỏ, mái xanh dương, nhà mái tôn xanh lá
+export const HOUSE_SPRITES = [
+  { x: 0, y: 12256, w: 96, h: 128, bodyCenterX: 46, bodyBottomY: 95 },
+  { x: 96, y: 12256, w: 128, h: 128, bodyCenterX: 56, bodyBottomY: 96 },
+  { x: 0, y: 12384, w: 96, h: 128, bodyCenterX: 46, bodyBottomY: 95 },
+  { x: 96, y: 12384, w: 128, h: 128, bodyCenterX: 56, bodyBottomY: 96 },
+  { x: 0, y: 12704, w: 96, h: 128, bodyCenterX: 40, bodyBottomY: 97 },
+  { x: 96, y: 12704, w: 128, h: 128, bodyCenterX: 48, bodyBottomY: 97 },
+];
 
 export function drawTile(ctx, [x, y], px, py) {
   ctx.drawImage(sheet, x, y, 32, 32, px, py, 32, 32);
 }
 
-// Vẽ sprite sao cho điểm (footX, footY) của bản đồ là chân sprite (giữa, footY trong sprite).
+// Vẽ sprite sao cho điểm (footX, footY) của bản đồ là chân sprite (giữa, footY trong sprite); cây tuyết vẽ thêm lớp tuyết.
 export function drawSpriteAtFoot(ctx, sprite, footX, footY) {
-  ctx.drawImage(sheet, sprite.x, sprite.y, sprite.w, sprite.h, Math.round(footX - sprite.w / 2), Math.round(footY - sprite.footY), sprite.w, sprite.h);
+  const left = Math.round(footX - sprite.w / 2), top = Math.round(footY - sprite.footY);
+  ctx.drawImage(sheet, sprite.x, sprite.y, sprite.w, sprite.h, left, top, sprite.w, sprite.h);
+  if (sprite.snowY) ctx.drawImage(sheet, sprite.x, sprite.snowY, sprite.w, sprite.h, left, top, sprite.w, sprite.h);
 }
 
 export function drawBuildingSprite(ctx, sprite, footprintCenterX, footprintBottomY) {
   ctx.drawImage(sheet, sprite.x, sprite.y, sprite.w, sprite.h, footprintCenterX - sprite.bodyCenterX, footprintBottomY - sprite.bodyBottomY, sprite.w, sprite.h);
 }
 
-// Phần dưới của búi cỏ cao, vẽ đè lên chân nhân vật đang đứng trong cỏ.
-export function drawTallGrassFront(ctx, px, py) {
-  const [x, y] = GROUND_TILES.tallGrass;
+// Phần dưới của búi cỏ cao (tile: một ô cỏ cao trong GROUND_TILES), vẽ đè lên chân nhân vật đang đứng trong cỏ.
+export function drawTallGrassFront(ctx, [x, y], px, py) {
   const top = 24;   // chỉ che phần chân: búi cỏ dày, che cao hơn thì nhân vật gần như biến mất
   ctx.drawImage(sheet, x, y + top, 32, 32 - top, px, py + top, 32, 32 - top);
 }

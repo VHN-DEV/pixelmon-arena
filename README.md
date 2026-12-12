@@ -366,6 +366,8 @@ Các chức năng bao gồm:
 
 Pokémon hoang dã mạnh hơn khi người chơi khám phá những khu vực xa điểm xuất phát.
 
+Mỗi vùng được vẽ tay thành một bản thiết kế ASCII trong `src/features/world/region-blueprints.js` (mỗi ký tự là một khối 4x4 ô: biển, hồ và sông, bãi cát, đồng cỏ, rừng, rừng sâu, núi đá, đồng tuyết, sa mạc, đầm lầy, núi lửa, cùng vị trí các thị trấn). `region-builder.js` uốn mép các khối, điền cỏ cao, cây, vách núi, dung nham, dựng thị trấn có nhà dân, rồi vạch đường nối các thị trấn (qua nước thì thành cầu). Mỗi sinh cảnh có loài Pokémon riêng: loài theo môi trường sống, cộng loài thuộc hệ hợp nơi đó (hệ Băng ở đồng tuyết, hệ Lửa ở núi lửa, hệ Độc ở đầm lầy...), và trận đấu dùng sàn hợp nơi đó.
+
 Bản đồ ngoài trời vẽ bằng bộ gạch "Pokémon Tileset from Public Tiles" (32x32) của chaoticcherrycake (DeviantArt), tổng hợp từ các tác giả của dự án Public Tiles; bản gốc và các bộ gạch tham khảo khác nằm trong `docs/map`. Toạ độ từng ô gạch ở `src/features/world/overworld-tiles.js`.
 
 ### 9.3. Hệ thống chiến đấu
