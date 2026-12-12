@@ -371,7 +371,7 @@
     water_gun: 'watergun', hydro_pump: 'jet', bubble_beam: 'bubble', octazooka: 'orb', water_pulse: 'waterpulse',
     thunder_shock: 'bolt', thunderbolt: 'thunderbolt', air_slash: 'airslash',
     hyper_beam: 'beam', solar_beam: 'beam', ice_beam: 'beam', aurora_beam: 'beam', psybeam: 'beam', signal_beam: 'beam', aeroblast: 'beam',
-    shadow_ball: 'orb', dark_pulse: 'orb', dragon_pulse: 'orb', moonblast: 'orb', sludge: 'orb', acid: 'orb', confusion: 'confusion',
+    shadow_ball: 'orb', dark_pulse: 'orb', dragon_pulse: 'dragonpulse', moonblast: 'moonblast', sludge: 'orb', acid: 'orb', confusion: 'confusion',
     absorb: 'drain', mega_drain: 'drain', giga_drain: 'drain', swift: 'star', razor_leaf: 'leaf',
     earth_power: 'earthpower',
     feint: 'feint', brine: 'brine', ice_shard: 'iceshard', inferno: 'inferno', mud_shot: 'rock', smack_down: 'rock',
@@ -383,8 +383,8 @@
   const PROJECTILE_LOOK_BY_TYPE = { fire: 'fireball', water: 'water', electric: 'bolt', grass: 'leaf', rock: 'rock', ground: 'rock', flying: 'wind' };
   // kiểu và màu của quả cầu năng lượng (k8e / v8e của pbranked)
   const ORB = {
-    shadow_ball: ['ghost', [140, 80, 225]], dark_pulse: ['dark', [140, 90, 170]], dragon_pulse: ['energy', [120, 110, 255]],
-    moonblast: ['energy', [255, 175, 230]], sludge: ['sludge', [190, 90, 230]], acid: ['sludge', [175, 85, 205]],
+    shadow_ball: ['ghost', [140, 80, 225]], dark_pulse: ['dark', [140, 90, 170]],
+    sludge: ['sludge', [190, 90, 230]], acid: ['sludge', [175, 85, 205]],
     octazooka: ['water', [70, 80, 110]],
   };
   // màu [viền ngoài, thân, lõi], dải màu hạt, ánh sáng, mảnh vụn dọc tia (theo Ice Beam của pbranked)
@@ -409,6 +409,10 @@
   const TORNADO_COUNT = 2, TORNADO_LIFE = 40, TORNADO_GROW_TICKS = 8, TORNADO_FADE_TICKS = 10, TORNADO_ORBIT_SPEED = 0.08;
   const TORNADO_HEIGHT = 46, TORNADO_TOP_RADIUS = 14, TORNADO_RINGS = 12;
   const HURRICANE_COLOR = '235,245,255', TWISTER_COLOR = '170,140,255';
+  // Dragon Pulse: bề dày thân rồng so với cỡ đạn, độ uốn lượn lớn nhất (pixel sprite), cỡ đầu rồng so với bề dày thân
+  const DRAGON_PULSE_WIDTH = 1.1, DRAGON_PULSE_SWAY = 12, DRAGON_HEAD_SCALE = 1.7;
+  // Moonblast: bề dày tia so với cỡ đạn; bông hoa nở ở chỗ trúng: thời gian (tick) và bán kính lớn nhất (pixel sprite)
+  const MOONBLAST_WIDTH = 1.0, MOONBLAST_BLOOM_LIFE = 24, MOONBLAST_BLOOM_SIZE = 22;
   // Cột đá Stone Edge: trồi lên, đứng một lúc rồi lún xuống (tick)
   const STONE_SPIKE_LIFE = 34, STONE_SPIKE_RISE_TICKS = 4, STONE_SPIKE_SINK_TICKS = 8;
   // Vết nứt mạng nhện của Earthquake: lan hết trong chừng này tick, rồi mờ dần (vết vẫn còn trên sàn)
@@ -538,6 +542,73 @@
       ctx.strokeStyle = `rgba(${color},${fade * (0.35 + 0.5 * t)})`;
       ctx.beginPath(); ctx.ellipse(x + sway, ringY, radiusX, radiusX * 0.3, 0, start, start + Math.PI * 1.3); ctx.stroke();
     }
+    ctx.restore();
+  }
+
+  // Trái tim: hai nửa tròn phía trên và mũi nhọn phía dưới, tâm ở (x, y)
+  function drawHeart(ctx, x, y, size, color) {
+    ctx.fillStyle = color; ctx.beginPath();
+    ctx.arc(x - size * 0.5, y - size * 0.2, size * 0.55, Math.PI, 0);
+    ctx.arc(x + size * 0.5, y - size * 0.2, size * 0.55, Math.PI, 0);
+    ctx.lineTo(x, y + size); ctx.closePath(); ctx.fill();
+  }
+
+  // Bông hoa năm cánh hồng (hai lớp cánh), trái tim đỏ ở giữa (Moonblast của pbranked). size: bán kính hoa
+  function drawBloom(ctx, x, y, size, spin, alpha) {
+    ctx.save(); ctx.globalAlpha = alpha; ctx.translate(x, y);
+    for (const [scale, color] of [[1, '#ff8fcf'], [0.62, '#ffd0ec']]) {
+      ctx.fillStyle = color;
+      for (let k = 0; k < 5; k++) {
+        const angle = spin + (k * TAU) / 5, reach = size * 0.55 * scale;
+        ctx.beginPath(); ctx.ellipse(Math.cos(angle) * reach, Math.sin(angle) * reach, reach, size * 0.3 * scale, angle, 0, TAU); ctx.fill();
+      }
+    }
+    drawHeart(ctx, 0, -size * 0.08, size * 0.22, '#e0306a');
+    ctx.restore();
+  }
+
+  // Thân rồng uốn lượn từ người bắn tới đầu tia, gai xanh sẫm dọc sống lưng, đầu rồng há miệng (Dragon Pulse của pbranked).
+  // Vẽ trong hệ toạ độ đã xoay theo hướng bay: đầu tia ở gốc, thân kéo về phía x âm.
+  function drawDragonPulse(ctx, length, width, tick) {
+    const count = Math.max(2, Math.ceil(length / 4)), sway = Math.min(DRAGON_PULSE_SWAY, length * 0.12), points = [];
+    for (let i = 0; i <= count; i++) {
+      const k = i / count;
+      points.push({ x: -length * (1 - k), y: sway * Math.sin(k * TAU + tick * 0.15) * Math.sin(k * Math.PI) });
+    }
+    ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (const [lineWidth, color] of [[width * 1.4, '#5a32c8'], [width, '#c8b8ff'], [width * 0.35, '#ffffff']]) {
+      ctx.strokeStyle = color; ctx.lineWidth = lineWidth; ctx.beginPath();
+      for (const point of points) ctx.lineTo(point.x, point.y);
+      ctx.stroke();
+    }
+    // gai trên sống lưng, chĩa về phía đuôi
+    ctx.fillStyle = '#2a7a8a';
+    for (let i = 2; i < points.length - 2; i += 3) {
+      const point = points[i], next = points[i + 1], angle = Math.atan2(next.y - point.y, next.x - point.x);
+      const dirX = Math.cos(angle), dirY = Math.sin(angle), edge = width * 0.6, tip = edge + width * 0.8;
+      ctx.beginPath();
+      ctx.moveTo(point.x + dirY * edge, point.y - dirX * edge);
+      ctx.lineTo(point.x - dirX * width + dirY * tip, point.y - dirY * width - dirX * tip);
+      ctx.lineTo(point.x + dirX * width * 0.6 + dirY * edge, point.y + dirY * width * 0.6 - dirX * edge);
+      ctx.closePath(); ctx.fill();
+    }
+    // đầu rồng: sừng, lòng miệng, hàm trên, hàm dưới, mảng sáng trên đỉnh, răng, mắt
+    const h = width * DRAGON_HEAD_SCALE;
+    const polygon = (color, corners) => {
+      ctx.fillStyle = color; ctx.beginPath();
+      for (const [cornerX, cornerY] of corners) ctx.lineTo(cornerX * h, cornerY * h);
+      ctx.closePath(); ctx.fill();
+    };
+    polygon('#3a1a90', [[-0.5, -0.45], [-1.3, -1.0], [-0.1, -0.55]]);
+    polygon('#2a1060', [[-0.2, 0], [1.0, -0.1], [0.9, 0.4]]);
+    polygon('#7b4dff', [[-0.9, -0.5], [0.2, -0.6], [1.1, -0.15], [0.2, -0.02], [-0.9, 0.1]]);
+    polygon('#7b4dff', [[-0.8, 0.15], [0.2, 0.12], [0.9, 0.45], [-0.5, 0.55]]);
+    polygon('#c9b2ff', [[-0.7, -0.45], [0.2, -0.55], [0.7, -0.3], [-0.6, -0.3]]);
+    for (const toothX of [0.35, 0.6, 0.85]) {
+      const edgeY = -0.03 - (toothX - 0.2) * 0.14;
+      polygon('#ffffff', [[toothX - 0.06, edgeY], [toothX + 0.06, edgeY], [toothX, edgeY + 0.15]]);
+    }
+    ctx.fillStyle = '#fff6a0'; ctx.fillRect(-h * 0.15, -h * 0.38, h * 0.18, h * 0.12);
     ctx.restore();
   }
 
@@ -1065,6 +1136,47 @@
         for (let i = 0; i < 2; i++) fx.add({ x: geometry.x + random.range(-2, 2), y: geometry.y + random.range(-2, 2), vx: -geometry.vx * 0.2 + random.range(-0.3, 0.3), vy: -geometry.vy * 0.2 + random.range(-0.3, 0.3), life: random.int(10, 16), size: geometry.size * 0.35, size1: geometry.size * 0.7, stops: PALETTES.dragon, shape: 'pxpuff', add: false, turb: 0.3 });
         if (pr.age % 2 === 0) fx.add({ x: geometry.x, y: geometry.y, vx: random.range(-0.8, 0.8), vy: random.range(-0.8, 0.4), vz: random.range(0.3, 1), grav: 0.08, life: random.int(14, 24), size: 1, stops: PALETTES.ember, shape: 'px', glow: 3 });
         fx.light(geometry.x, geometry.y, geometry.size * 3, [170, 110, 255], 0.6);
+      },
+    },
+    // Dragon Pulse: thân rồng tím uốn lượn nối từ người bắn, gai dọc sống lưng, đầu rồng há miệng lao tới mục tiêu (theo pbranked)
+    dragonpulse: {
+      body(ctx, pr, geometry, fx) {
+        const width = geometry.size * DRAGON_PULSE_WIDTH;
+        drawGlow(ctx, geometry.x, geometry.y, width * 3, [150, 100, 255], 0.5);
+        ctx.save(); ctx.translate(geometry.x, geometry.y); ctx.rotate(geometry.angle);
+        // bay sang trái thì lật dọc để sừng vẫn ở phía trên
+        if (Math.cos(geometry.angle) < 0) ctx.scale(1, -1);
+        drawDragonPulse(ctx, geometry.traveled, width, fx.tick);
+        ctx.restore();
+      },
+      trail(fx, pr, geometry) {
+        if (pr.age % 2 === 0) {
+          const back = random.range(0, geometry.traveled);
+          fx.add({ x: geometry.x - Math.cos(geometry.angle) * back + random.range(-4, 4), y: geometry.y - Math.sin(geometry.angle) * back + random.range(-4, 4), vx: random.range(-0.5, 0.5), vy: random.range(-0.5, 0.5), life: random.int(10, 16), size: random.range(1.5, 2.5), stops: PALETTES.dragon, shape: 'shard', rot: random.range(0, TAU), glow: 1.5 });
+        }
+        fx.light(geometry.x, geometry.y, 24, [150, 100, 255], 0.5);
+      },
+    },
+    // Moonblast: tia hồng thẳng lõi trắng, hạt hồng trôi dọc thân, đầu tia là bông hoa hồng xoay; trúng thì hoa nở to (impact)
+    moonblast: {
+      body(ctx, pr, geometry, fx) {
+        const width = geometry.size * MOONBLAST_WIDTH, length = geometry.traveled;
+        const tailX = geometry.x - Math.cos(geometry.angle) * length, tailY = geometry.y - Math.sin(geometry.angle) * length;
+        ctx.save(); ctx.lineCap = 'round';
+        for (const [lineWidth, color] of [[width * 1.8, 'rgba(255,143,208,0.35)'], [width, '#ffb6e6'], [width * 0.4, '#ffffff']]) {
+          ctx.strokeStyle = color; ctx.lineWidth = lineWidth;
+          ctx.beginPath(); ctx.moveTo(tailX, tailY); ctx.lineTo(geometry.x, geometry.y); ctx.stroke();
+        }
+        ctx.restore();
+        drawGlow(ctx, geometry.x, geometry.y, width * 2, [255, 170, 220], 0.35);
+        drawBloom(ctx, geometry.x, geometry.y, width * 2.2, fx.tick * 0.05, 1);
+      },
+      trail(fx, pr, geometry) {
+        if (pr.age % 2 === 0) {
+          const back = random.range(0, geometry.traveled);
+          fx.add({ x: geometry.x - Math.cos(geometry.angle) * back, y: geometry.y - Math.sin(geometry.angle) * back, vx: random.range(-0.3, 0.3), vy: random.range(-0.3, 0.3), life: random.int(12, 20), size: random.range(1, 1.8), stops: PALETTES.fairy, shape: 'pxball', add: false });
+        }
+        fx.light(geometry.x, geometry.y, 24, [255, 170, 220], 0.5);
       },
     },
     // Water Gun: tia nước mảnh bắn thẳng, giọt nước rơi lả tả dọc đường
@@ -2763,6 +2875,22 @@
           this.blast(feet.x, feet.y, 10, [255, 150, 60], 0.8);
           this.hitAt('rock', feet.x, feet.y - 4, 1);
           break;
+        case 'moonblast': {
+          // bông hoa hồng nở bung ở chỗ trúng, vòng hồng trên sàn và tim bay lên
+          this.visual('top', MOONBLAST_BLOOM_LIFE, (ctx, age) => {
+            const k = age / MOONBLAST_BLOOM_LIFE;
+            drawBloom(ctx, c.x, c.y, MOONBLAST_BLOOM_SIZE * Math.min(1, 0.4 + k * 2), age * 0.04, 1 - k * k);
+          });
+          this.add({ x: feet.x, y: feet.y, life: 26, size: 6, size1: 34, stops: PALETTES.fairy, shape: 'ring', layer: 'ground', width: 2.5 });
+          const hearts = Array.from({ length: 6 }, () => ({ x: c.x + random.range(-24, 24), y: c.y + random.range(-10, 14), size: random.range(1.6, 2.6) }));
+          const heartLife = MOONBLAST_BLOOM_LIFE + 10;
+          this.visual('top', heartLife, (ctx, age) => {
+            ctx.globalAlpha = 1 - age / heartLife;
+            for (const heart of hearts) drawHeart(ctx, heart.x, heart.y - age * 0.5, heart.size, '#ff6fa8');
+            ctx.globalAlpha = 1;
+          });
+          break;
+        }
         case 'flash_cannon':
           // mảnh bạc vỡ bắn tung quanh mục tiêu
           for (let i = 0; i < 10; i++) {
