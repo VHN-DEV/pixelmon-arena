@@ -36,10 +36,9 @@ for (const [id, region] of Object.entries(REGIONS)) {
         queue.push(j);
       }
     }
-    const doors = map.buildings.filter(b => b.kind !== 'house');
-    // Poké Center và Mart ở mọi thị trấn, một gym ở mỗi thị trấn gym, một sảnh Liên đoàn
-    assert.equal(doors.length, 2 * (region.gyms.length + 2) + region.gyms.length + 1);
-    for (const b of doors) {
+    // Poké Center và Mart ở mọi thị trấn, một gym ở mỗi thị trấn gym, một sảnh Liên đoàn; nhà dân cũng vào được
+    assert.equal(map.buildings.filter(b => b.kind !== 'house').length, 2 * (region.gyms.length + 2) + region.gyms.length + 1);
+    for (const b of map.buildings) {
       assert.ok(DOORS.has(map.tiles[b.doorY * map.W + b.doorX]), `${b.kind} door tile`);
       assert.ok(seen[(b.doorY + 1) * map.W + b.doorX], `${b.kind} at ${b.doorX},${b.doorY} is reachable`);
     }

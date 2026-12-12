@@ -374,6 +374,8 @@ Mỗi vùng có bốn hang động (`caves` trong bản thiết kế, miệng ha
 
 Bản đồ ngoài trời vẽ bằng bộ gạch "Pokémon Tileset from Public Tiles" (32x32) của chaoticcherrycake (DeviantArt), tổng hợp từ các tác giả của dự án Public Tiles; bản gốc và các bộ gạch tham khảo khác nằm trong `docs/map`. Toạ độ từng ô gạch ở `src/features/world/overworld-tiles.js`.
 
+Bên trong Pokémon Center, Poké Mart, sảnh Liên đoàn, nhà dân và các gym (`src/features/world/interior.js`, `src/features/gyms/gym-system.js`) vẽ bằng bộ "4th gen Indoor Tileset" của Akizakura16, lấy từ dự án Pokémon Burning Scales của Benitex (GitHub, giấy phép CC BY-NC-SA 4.0: chỉ dùng phi thương mại, ghi công và chia sẻ cùng giấy phép). `tools/pack-indoor-atlas.mjs` cắt những ô dùng tới từ ảnh gốc trong `docs/map/gen4-indoor` thành `public/assets/map/indoor-gen4.png`. Nhà dân có người ở kể mẹo về thế giới; mỗi nhà một kiểu sàn, thảm và giường. NPC trong nhà và trong gym dùng sprite đi bộ của bộ OpenMon trong `docs/trainers` (`src/features/world/npc-sprites.js`), thêm y tá Joy, cô dâu, chú rể và người gác cửa.
+
 ### 9.3. Hệ thống chiến đấu
 
 Game sử dụng cơ chế chiến đấu thời gian thực trên đấu trường.

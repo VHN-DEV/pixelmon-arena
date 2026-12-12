@@ -1,72 +1,183 @@
-// Walk-in building interiors (Poké Center, Poké Mart). The player walks around and uses
-// stations: the nurse counter heals, the PC manages storage, the Pokédex board shows progress.
+// Walk-in building interiors (Poké Center, Poké Mart, Pokémon League lobby, town houses). The player walks around and uses
+// stations: the nurse counter heals, the PC manages storage, the Pokédex terminal shows progress.
+// Vẽ bằng bộ gạch Gen 4 (indoor-tiles.js); ảnh chưa nạp xong thì chỉ tô sàn và tường màu phẳng.
+import {
+  COUNTER_HEIGHT, INDOOR_ATLAS, INDOOR_SCALE,
+  drawIndoorCounter, drawIndoorRect, fillIndoorPattern, isIndoorSheetReady,
+} from './indoor-tiles.js';
+import { drawNpc } from './npc-sprites.js';
+
 (function () {
   const TS = 40;                 // tile size inside buildings
   const COLS = 15, ROWS = 10;
   const W = COLS * TS, H = ROWS * TS;
   const R = 11;                  // player collision radius
   const REACH = 58;              // how close you must be to use a station
+  const WALL_BOTTOM = 2;         // mặt tường sau cao 2 ô, sàn bắt đầu từ hàng 2
+  const COUNTER_DEPTH = COUNTER_HEIGHT / TS;
+  const FURNITURE_SOLID_SHARE = 0.6;   // chỉ phần dưới đồ đạc chặn đường, phần trên che người đứng sau
+  const ATLAS_TILE = TS / INDOOR_SCALE; // một ô 32px trong ảnh gạch bằng một ô phòng
+  const HUD_GAP = 6;             // khoảng hở giữa thanh HUD trên cùng và mép trên phòng
+  const HEAL_SECONDS = 1.6;
+  const HEAL_BALL_SECONDS = 0.18;      // mỗi quả Poké Ball đặt lên máy hồi máu cách nhau chừng này
 
-  // solid: rects the player can't walk through. stations: things to use. door: exit mat.
+  // Lời người dân trong nhà: mẹo về thế giới, mỗi nhà một câu cố định theo vị trí nhà
+  const HOUSE_TIPS = [
+    PG.t('Caves are pitch dark. A Fire- or Electric-type Pokémon in your party lights the way.'),
+    PG.t('Rain brings Water-type Pokémon out, and snowfields are full of Ice types.'),
+    PG.t('Some Pokémon only come out at night. Try the tall grass after dark!'),
+    PG.t('Ghost-type Pokémon love the fog over the marshes.'),
+    PG.t('The deeper you go into a cave, the stronger the wild Pokémon get.'),
+    PG.t('Leave two Pokémon at the Day Care in the Poké Center. Sometimes they find an Egg!'),
+    PG.t('Gym trainers guard the way to their leader. Beat them first!'),
+    PG.t('My Pokémon likes this sofa more than its Poké Ball.'),
+  ];
+  // Người dân (npc-sprites.js): dân phố đủ mọi lứa tuổi
+  const RESIDENTS = [
+    'grandma', 'oldManCane', 'youngWoman', 'farmer', 'strawHatWoman', 'greyHairMan', 'vestMan', 'pinkHairGirl',
+    'curlyGirl', 'blondBoy', 'capBoy', 'lady', 'gentleman', 'baker', 'schoolKid', 'sunHatGirl', 'bride', 'groom',
+  ];
+  // mỗi nhà một kiểu: sàn, thảm, giường
+  const HOUSE_FLOORS = ['floorPlanks', 'floorParquet', 'floorWood'];
+  const HOUSE_RUGS = ['rugPink', 'rugBlue', 'rugGreen', 'rugBrown'];
+  const HOUSE_BEDS = ['bedBlue', 'bedBrown'];
+
+  // Mọi toạ độ tính theo ô phòng. solid: vùng không đi qua được. counters: quầy đỏ [x, y, rộng] (cao COUNTER_DEPTH ô).
+  // staff: người sau quầy [x, y, NPC] (npc-sprites.js). floorDecor: thảm và hoa văn nằm dưới mọi thứ [tên, x, y].
+  // wallDecor: treo trên tường. furniture: đồ đạc đứng trên sàn [tên, x, y] (góc trên-trái), vẽ theo chiều sâu.
+  // onCounter: đồ đặt trên mặt quầy, vẽ ngay sau quầy. stations: chỗ dùng được.
   const LAYOUTS = {
     center: {
-      title: 'Poké Center',
-      floor: ['#f4ead8', '#efe3cc'], wall: '#f6c9c9', trim: '#e2524a',
-      solid: [
-        [0, 0, COLS, 2.2],                // back wall
-        [4, 2, 7, 1.4],                   // nurse counter
-        [11.6, 2, 2.4, 1.3],              // PC desk
-        [0.6, 2, 2.6, 1.2],               // Pokédex board base
-        [0.6, 4.5, 2.6, 0.9],             // Day Care counter
-        [0.5, 7.3, 2.4, 1], [12.1, 7.3, 2.4, 1], // benches
+      title: PG.t('Poké Center'),
+      floorTiles: 'floorCenter', wallTiles: 'wallCenter',
+      floor: ['#f4ead8', '#efe3cc'], wall: '#f6e9c0', trim: '#e2524a',
+      solid: [],
+      counters: [[1.5, 2.6, 10]],
+      staff: [[7.5, 2.3, 'nurseJoy'], [3, 2.3, 'grandma']],
+      floorDecor: [['alcove', 6, 0], ['pokeballFloor', 6, 5], ['doormat', 6.6, 9.2]],
+      wallDecor: [],
+      onCounter: [['healMachine', 4.8, 1.4], ['register', 9.3, 2.35], ['flowers', 10.4, 2.75]],
+      furniture: [
+        ['treeRound', 0.6, 0.9], ['pcTerminal', 12.1, 1.45], ['globeTerminal', 13.3, 1.3],
+        ['sofaSideL', 0.6, 5], ['glassTable', 1.65, 5.9], ['sofaSideR', 3.7, 5],
+        ['benchRed', 11.4, 5.4], ['stoolBlue', 11.8, 7.1], ['stoolYellow', 12.9, 7.1],
+        ['treeTall', 5, 7.5], ['treeTall', 10, 7.5],
       ],
       stations: [
-        { id: 'heal', x: 7.5, y: 4.1, label: PG.t('Heal your Pokémon'), icon: '✚' },
-        { id: 'pc', x: 12.8, y: 4.0, label: PG.t('Use the PC (storage)'), icon: '🖥' },
-        { id: 'dex', x: 1.9, y: 3.9, label: PG.t('Check the Pokédex'), icon: '📖' },
+        { id: 'heal', x: 7.5, y: 5, label: PG.t('Heal your Pokémon'), icon: '✚' },
+        { id: 'pc', x: 12.6, y: 3.5, label: PG.t('Use the PC (storage)'), icon: '🖥' },
+        { id: 'dex', x: 13.8, y: 3.5, label: PG.t('Check the Pokédex'), icon: '📖' },
         // nhà trẻ: gửi hai Pokémon để chúng đẻ trứng (ui/egg-ui.js)
-        { id: 'daycare', x: 1.9, y: 6.1, label: PG.t('Day Care (leave Pokémon, get Eggs)'), icon: '🥚' },
+        { id: 'daycare', x: 3, y: 5, label: PG.t('Day Care (leave Pokémon, get Eggs)'), icon: '🥚' },
       ],
     },
     mart: {
-      title: 'Poké Mart',
-      floor: ['#e3ecf5', '#d8e4ef'], wall: '#cfe0f5', trim: '#3d7be0',
-      solid: [
-        [0, 0, COLS, 2.2],
-        [1, 2, 4.5, 1.4],                 // shop counter
-        [7, 3.4, 6.5, 0.9], [7, 5.8, 6.5, 0.9], // shelves
+      title: PG.t('Poké Mart'),
+      floorTiles: 'floorTan', wallTiles: 'wallMart',
+      floor: ['#f2dfb4', '#ead5a6'], wall: '#efe6cf', trim: '#3d7be0',
+      solid: [[0.5, 2.6, 7, 1.4]],   // thân quầy Mart (phần trên khung ảnh là hai đầu quầy áp vào tường)
+      counters: [],
+      staff: [[3.5, 1.95, 'shopClerk']],
+      floorDecor: [['doormat', 6.6, 9.2]],
+      wallDecor: [],
+      onCounter: [],
+      furniture: [
+        ['martCounter', 0.5, 1.6], ['vending', 8.1, 0.25], ['fridgeShop', 9.4, 0.3], ['fridgeShop', 11.5, 0.3],
+        ['shelfShop', 7.3, 3.4], ['shelfShop2', 9.6, 3.4], ['shelfDark', 11.9, 3.5],
+        ['shelfShop2', 7.3, 6.2], ['shelfShop', 9.6, 6.2], ['shelfDark', 11.9, 6.3],
+        ['treeRound', 0.6, 7.6], ['treeRound', 13.5, 7.6],
       ],
       stations: [
-        { id: 'shop', x: 3.2, y: 4.1, label: PG.t('Shop (Poké Balls & items)'), icon: '🛒' },
+        { id: 'shop', x: 3.5, y: 4.6, label: PG.t('Shop (Poké Balls & items)'), icon: '🛒' },
       ],
+    },
+    // Sảnh Liên đoàn: quầy lễ tân mở bảng giải đấu, hai bên là quầy hồi máu và quầy bán hàng
+    league: {
+      title: PG.t('Pokémon League'),
+      floorTiles: 'floorSteel', wallTiles: 'wallTech',
+      floor: ['#dfe6f0', '#d3dcea'], wall: '#4a4f5c', trim: '#d4a017',
+      solid: [],
+      counters: [[5, 2.6, 5], [0.5, 2.6, 3.4], [11.1, 2.6, 3.4]],
+      staff: [[7.5, 2.3, 'valet'], [2.2, 2.3, 'nurseJoy'], [12.8, 2.3, 'shopClerk']],
+      floorDecor: [['emblemLeague', 5.5, 5.2], ['doormat', 6.6, 9.2]],
+      wallDecor: [],
+      onCounter: [['healMachine', 0.9, 1.4], ['register', 13.4, 2.35]],
+      furniture: [['ropeRed', 2.6, 6.2], ['ropeRed', 9.6, 6.2], ['treeTall', 0.5, 6.9], ['treeTall', 13.5, 6.9]],
+      stations: [
+        { id: 'league', x: 7.5, y: 5, label: PG.t('League reception'), icon: '🏆' },
+        { id: 'heal', x: 2.2, y: 5, label: PG.t('Heal your Pokémon'), icon: '✚' },
+        { id: 'shop', x: 12.8, y: 5, label: PG.t('Shop (Poké Balls & items)'), icon: '🛒' },
+      ],
+    },
+    // Nhà dân: bếp, tủ lạnh, TV, kệ sách, giường; một người dân trong nhà kể một mẹo
+    house: {
+      title: PG.t('House'),
+      floorTiles: 'floorPlanks', wallTiles: 'wallHouse',
+      floor: ['#d8b98c', '#cfae80'], wall: '#e8d8b8', trim: '#8a5a32',
+      solid: [],
+      counters: [],
+      staff: [],
+      floorDecor: [['doormat', 6.6, 9.2]],
+      wallDecor: [['window', 5.6, 0.45], ['paintingA', 11.9, 0.6]],
+      onCounter: [],
+      furniture: [
+        ['kitchen', 0.6, 0.85], ['fridge', 4.6, 1.5], ['tvCabinet', 7.3, 0.9], ['bookshelf', 9.4, 0.8],
+        ['tableWood', 1.6, 4.4], ['sofaBlueLong', 6.5, 4.6], ['dresser', 12.8, 5], ['treeTall', 0.6, 7.4], ['treeRound', 13.5, 7.6],
+      ],
+      stations: [],
     },
   };
 
   class Interior {
-    constructor(kind, game) {
+    // variant: số cố định theo từng nhà dân (vị trí cửa), chọn sàn, thảm, giường, người dân và câu mẹo
+    constructor(kind, game, variant = 0) {
       this.kind = kind;
       this.L = LAYOUTS[kind];
       this.stations = this.L.stations.slice();
+      this.floorTiles = this.L.floorTiles;
+      this.floorDecor = this.L.floorDecor;
+      this.furniture = this.L.furniture;
+      this.residents = [];
+      if (kind === 'league') this.L = { ...this.L, title: PG.region().leagueName };
+      if (kind === 'house') {
+        this.floorTiles = HOUSE_FLOORS[variant % HOUSE_FLOORS.length];
+        this.floorDecor = [...this.L.floorDecor, [HOUSE_RUGS[variant % HOUSE_RUGS.length], 6, 3.6]];
+        this.furniture = [...this.L.furniture, [HOUSE_BEDS[variant % HOUSE_BEDS.length], 11.5, 2.1]];
+        const resident = { npc: RESIDENTS[variant % RESIDENTS.length], x: 4.9, y: 6.6, tip: HOUSE_TIPS[variant % HOUSE_TIPS.length] };
+        this.residents.push(resident);
+        this.stations.push({ id: 'talk', resident, x: resident.x, y: resident.y + 0.3, icon: '💬', label: PG.t('Talk') });
+      }
       // Region portal at the Poké Center: Kanto → Johto once you are Kanto Champion, Johto → Kanto always.
       if (kind === 'center' && game && (PG.currentRegion === 2 || (game.state.champions && game.state.champions[1]))) {
         const to = PG.currentRegion === 1 ? 2 : 1;
         this.stations.push({ id: 'portal', to, x: 10.4, y: 6.3, icon: '🌀', label: PG.t('Portal to {region} ({town})', { region: PG.REGIONS[to].name, town: PG.REGIONS[to].home }) });
       }
+      // đồ đạc chặn đường bằng phần dưới khung (quầy Mart có vùng chặn riêng); quầy chặn cả mặt trước; người dân chặn chỗ đứng
+      this.solids = [
+        ...this.L.solid,
+        ...this.L.counters.map(([x, y, width]) => [x, y + 0.2, width, COUNTER_DEPTH - 0.4]),
+        ...this.furniture.filter(([name]) => name !== 'martCounter').map(([name, x, y]) => {
+          const [, , w, h] = INDOOR_ATLAS[name], tilesW = w / ATLAS_TILE, tilesH = h / ATLAS_TILE;
+          return [x, y + tilesH * (1 - FURNITURE_SOLID_SHARE), tilesW, tilesH * FURNITURE_SOLID_SHARE];
+        }),
+        ...this.residents.map(r => [r.x - 0.35, r.y - 0.2, 0.7, 0.5]),
+      ];
       this.p = { x: 7.5 * TS, y: 8.6 * TS, dir: 'up', walk: 0, moving: false };
       this.time = 0;
       this.near = null;
       this.healT = 0;          // healing machine animation
       this.cooldown = 0.3;     // ignore input for a moment after entering
+      this.hudInsetTop = 0;    // đáy thanh HUD trên cùng (ui.js đo), phòng vẽ bên dưới để không bị che
       this.drawProxy = { player: this.p, tile: () => -1, drawTallGrass() {} };
     }
 
     solidAt(x, y) {
-      if (x < TS * 0.5 + R || x > W - TS * 0.5 - R || y > H - TS * 0.5 - R) {
+      if (x < TS * 0.5 + R || x > W - TS * 0.5 - R || y > H - TS * 0.5 - R || y < WALL_BOTTOM * TS + R * 0.6) {
         // side/bottom walls, except the doorway in the bottom wall
         const inDoor = x > 6.5 * TS && x < 8.5 * TS && y > H - TS;
         if (!inDoor) return true;
       }
-      for (const [rx, ry, rw, rh] of this.L.solid) {
+      for (const [rx, ry, rw, rh] of this.solids) {
         if (x + R > rx * TS && x - R < (rx + rw) * TS && y + R * 0.6 > ry * TS && y - R * 0.6 < (ry + rh) * TS) return true;
       }
       return false;
@@ -91,9 +202,12 @@
       // leaving through the door
       if (p.y > H - TS * 0.35) { game.enterWorld(); return; }
 
+      // chỗ dùng gần nhất trong tầm với (máy PC và máy Pokédex đứng sát nhau)
       this.near = null;
+      let nearest = REACH;
       for (const s of this.stations) {
-        if (Math.hypot(s.x * TS - p.x, s.y * TS - p.y) < REACH) { this.near = s; break; }
+        const distance = Math.hypot(s.x * TS - p.x, s.y * TS - p.y);
+        if (distance < nearest) { nearest = distance; this.near = s; }
       }
       PG.UI.setInteriorPrompt(this.near && this.healT <= 0 ? this.near : null);
       if (I.consume('interact') && this.near && this.cooldown <= 0) this.use(this.near, game);
@@ -104,7 +218,7 @@
       switch (st.id) {
         case 'heal':
           if (this.healT > 0) return;
-          this.healT = 1.6;
+          this.healT = HEAL_SECONDS;
           game.healParty();
           PG.Audio.sfx('heal');
           setTimeout(() => UI.toast(PG.t('Your Pokémon are fully healed! We hope to see you again!')), 1500);
@@ -113,6 +227,16 @@
         case 'dex': UI.openDex(game); break;
         case 'daycare': UI.openDaycare(game); break;
         case 'shop': game.openMart(); break;
+        case 'league': game.openLeague(); break;
+        case 'talk': {
+          // người dân quay sang nhìn người chơi trong lúc nói
+          const resident = st.resident;
+          resident.dir = Math.abs(this.p.x - resident.x * TS) > Math.abs(this.p.y - resident.y * TS)
+            ? (this.p.x > resident.x * TS ? 'right' : 'left') : (this.p.y > resident.y * TS ? 'down' : 'up');
+          this.cooldown = 0.6;
+          PG.Dialogue.say([resident.tip]).then(() => { resident.dir = 'down'; this.cooldown = 0.3; });
+          break;
+        }
         case 'portal': {
           const R = PG.REGIONS[st.to], here = PG.region();
           const first = st.to === 2 && !(game.state.stash && game.state.stash[2]);
@@ -130,44 +254,54 @@
 
     // ---------- drawing ----------
     draw(ctx, vw, vh, game) {
-      const scale = Math.min(vw / W, (vh - 10) / H);
-      const ox = (vw - W * scale) / 2, oy = (vh - H * scale) / 2;
+      // phòng nằm gọn dưới thanh HUD trên cùng
+      const top = this.hudInsetTop ? this.hudInsetTop + HUD_GAP : 0;
+      const scale = Math.min(vw / W, (vh - top - 10) / H);
+      const ox = (vw - W * scale) / 2, oy = top + (vh - top - H * scale) / 2;
       ctx.fillStyle = '#15171f';
       ctx.fillRect(0, 0, vw, vh);
       ctx.save();
       ctx.translate(ox, oy);
       ctx.scale(scale, scale);
-      const L = this.L;
+      ctx.imageSmoothingEnabled = false;
+      const L = this.L, tiled = isIndoorSheetReady();
 
-      // floor
-      for (let y = 2; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
-        ctx.fillStyle = L.floor[(x + y) & 1];
-        ctx.fillRect(x * TS, y * TS, TS, TS);
+      this.drawRoom(ctx, tiled);
+      if (tiled) {
+        for (const [name, x, y] of this.floorDecor) drawIndoorRect(ctx, INDOOR_ATLAS[name], x * TS, y * TS);
+        for (const [name, x, y] of L.wallDecor) drawIndoorRect(ctx, INDOOR_ATLAS[name], x * TS, y * TS);
+      } else {
+        // chưa có ảnh: thảm lối ra tô màu để vẫn thấy cửa
+        ctx.fillStyle = L.trim; ctx.fillRect(6.6 * TS, H - TS * 0.8, 1.8 * TS, TS * 0.8);
       }
-      // back wall with trim and windows
-      ctx.fillStyle = L.wall; ctx.fillRect(0, 0, W, 2.2 * TS);
-      ctx.fillStyle = L.trim; ctx.fillRect(0, 2.05 * TS, W, 0.15 * TS);
-      ctx.fillStyle = shade(L.wall, -0.08);
-      for (let x = 0; x < COLS; x += 2) ctx.fillRect(x * TS, 0, 2, 2.05 * TS);
-      // side and bottom walls
-      ctx.fillStyle = '#3a3f4f';
-      ctx.fillRect(0, 2.2 * TS, TS * 0.5, H); ctx.fillRect(W - TS * 0.5, 2.2 * TS, TS * 0.5, H);
-      ctx.fillRect(0, H - TS * 0.5, 6.5 * TS, TS * 0.5); ctx.fillRect(8.5 * TS, H - TS * 0.5, W - 8.5 * TS, TS * 0.5);
-      // exit mat
-      ctx.fillStyle = L.trim; ctx.fillRect(6.6 * TS, H - TS * 0.9, 1.8 * TS, TS * 0.9);
-      ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.font = 'bold 11px system-ui, sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText(PG.t('EXIT'), 7.5 * TS, H - TS * 0.3);
-
-      if (this.kind === 'center') this.drawCenter(ctx, game); else this.drawMart(ctx);
       const portal = this.stations.find(s => s.id === 'portal');
       if (portal) this.drawPortal(ctx, portal.x * TS, portal.y * TS);
 
-      // player
+      // người, quầy, đồ đạc và người chơi vẽ theo chiều sâu: chân càng thấp càng vẽ sau
+      const pieces = [];
+      for (const [x, y, npc] of L.staff) pieces.push({ footY: y * TS + 22, draw: () => drawNpc(ctx, npc, x * TS, y * TS) });
+      for (const [x, y, width] of L.counters) {
+        pieces.push({ footY: (y + COUNTER_DEPTH) * TS, draw: () => this.drawCounter(ctx, x, y, width, tiled, game) });
+      }
+      if (tiled) {
+        for (const [name, x, y] of this.furniture) {
+          const rect = INDOOR_ATLAS[name];
+          pieces.push({ footY: y * TS + rect[3] * INDOOR_SCALE, draw: () => drawIndoorRect(ctx, rect, x * TS, y * TS) });
+        }
+      }
+      for (const r of this.residents) pieces.push({ footY: r.y * TS + 22, draw: () => drawNpc(ctx, r.npc, r.x * TS, r.y * TS, r.dir) });
       const p = this.p;
-      ctx.save();
-      ctx.translate(p.x, p.y); ctx.scale(1.25, 1.25); ctx.translate(-p.x, -p.y);
-      game.world.drawPlayer.call(this.drawProxy, ctx, this.time);
-      ctx.restore();
+      pieces.push({
+        footY: p.y + 12,
+        draw: () => {
+          ctx.save();
+          ctx.translate(p.x, p.y); ctx.scale(1.25, 1.25); ctx.translate(-p.x, -p.y);
+          game.world.drawPlayer.call(this.drawProxy, ctx, this.time);
+          ctx.restore();
+        },
+      });
+      pieces.sort((a, b) => a.footY - b.footY);
+      for (const piece of pieces) piece.draw();
 
       // station highlight
       if (this.near) {
@@ -176,12 +310,42 @@
         ctx.beginPath(); ctx.moveTo(s.x * TS, (s.y - 1.15) * TS + bob); ctx.lineTo(s.x * TS - 8, (s.y - 1.45) * TS + bob); ctx.lineTo(s.x * TS + 8, (s.y - 1.45) * TS + bob); ctx.closePath();
         ctx.fill(); ctx.stroke();
       }
-
-      // soft lighting
-      const g = ctx.createRadialGradient(W / 2, H * 0.45, H * 0.2, W / 2, H * 0.45, W * 0.75);
-      g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.25)');
-      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
       ctx.restore();
+    }
+
+    // Sàn, mặt tường sau (2 ô), tường hai bên và tường dưới chừa cửa
+    drawRoom(ctx, tiled) {
+      const L = this.L;
+      if (tiled) {
+        fillIndoorPattern(ctx, INDOOR_ATLAS[this.floorTiles], 0, WALL_BOTTOM * TS, W, H - WALL_BOTTOM * TS);
+        fillIndoorPattern(ctx, INDOOR_ATLAS[L.wallTiles], 0, 0, W, WALL_BOTTOM * TS);
+      } else {
+        for (let y = WALL_BOTTOM; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+          ctx.fillStyle = L.floor[(x + y) & 1];
+          ctx.fillRect(x * TS, y * TS, TS, TS);
+        }
+        ctx.fillStyle = L.wall; ctx.fillRect(0, 0, W, WALL_BOTTOM * TS);
+      }
+      // side and bottom walls
+      ctx.fillStyle = '#1c1e26';
+      ctx.fillRect(0, WALL_BOTTOM * TS, TS * 0.5, H); ctx.fillRect(W - TS * 0.5, WALL_BOTTOM * TS, TS * 0.5, H);
+      ctx.fillRect(0, H - TS * 0.5, 6.5 * TS, TS * 0.5); ctx.fillRect(8.5 * TS, H - TS * 0.5, W - 8.5 * TS, TS * 0.5);
+    }
+
+    // Quầy đỏ cùng những thứ đặt trên mặt quầy (máy hồi máu, máy tính tiền, lọ hoa, trứng nhà trẻ)
+    drawCounter(ctx, x, y, width, tiled, game) {
+      if (!tiled) {
+        ctx.fillStyle = this.L.trim; roundRect(ctx, x * TS, (y + 0.3) * TS, width * TS, (COUNTER_DEPTH - 0.3) * TS, 8); ctx.fill();
+        ctx.fillStyle = '#fff'; roundRect(ctx, x * TS, y * TS, width * TS, 0.4 * TS, 6); ctx.fill();
+        return;
+      }
+      drawIndoorCounter(ctx, x * TS, y * TS, width * TS);
+      for (const [name, itemX, itemY] of this.L.onCounter) {
+        if (itemX < x || itemX >= x + width) continue;
+        drawIndoorRect(ctx, INDOOR_ATLAS[name], itemX * TS, itemY * TS);
+        if (name === 'healMachine') this.drawHealBalls(ctx, itemX, itemY, game);
+      }
+      if (this.kind === 'center' && PG.Eggs.isDaycareEggReady(game.state.daycare, Date.now())) this.drawEgg(ctx, 3.9 * TS, 3.25 * TS);
     }
 
     // A swirling region portal.
@@ -204,97 +368,16 @@
       ctx.restore();
     }
 
-    drawCenter(ctx, game) {
-      const t = this.time;
-      // big Poké Center logo on the back wall
-      ctx.save(); ctx.translate(7.5 * TS, 0.85 * TS);
-      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0, 0, 24, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#e2524a'; ctx.beginPath(); ctx.arc(0, 0, 24, Math.PI, 0); ctx.fill();
-      ctx.strokeStyle = '#333'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, 24, 0, Math.PI * 2); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(-24, 0); ctx.lineTo(24, 0); ctx.stroke();
-      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0, 0, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.restore();
-
-      // nurse (Audino helps out) behind the counter, and the healing machine
-      PG.drawMon(ctx, 'audino', 6.2 * TS, 1.9 * TS, 54, false);
-      this.drawNurse(ctx, 7.5 * TS, 2.05 * TS);
-      ctx.fillStyle = '#9aa3b5'; roundRect(ctx, 8.6 * TS, 1.25 * TS, 1.6 * TS, 0.9 * TS, 6); ctx.fill();
-      for (let i = 0; i < 6; i++) {
-        const bx = 8.85 * TS + (i % 3) * 0.55 * TS, by = 1.5 * TS + Math.floor(i / 3) * 0.38 * TS;
-        const lit = this.healT > 0 && Math.floor((1.6 - this.healT) / 0.18) % 6 >= i && i < game.state.party.length;
-        ctx.fillStyle = lit ? '#fff9c4' : i < game.state.party.length ? '#e33' : '#5d6475';
-        if (lit) { ctx.shadowColor = '#fff59d'; ctx.shadowBlur = 12; }
-        ctx.beginPath(); ctx.arc(bx, by, 6, 0, Math.PI * 2); ctx.fill();
-        ctx.shadowBlur = 0;
+    // Lúc hồi máu: từng quả Poké Ball của đội hiện lên khay máy (2 hàng x 3), nhấp nháy sáng cho tới khi xong
+    drawHealBalls(ctx, machineX, machineY, game) {
+      if (this.healT <= 0) return;
+      const shown = Math.min(game.state.party.length, Math.floor((HEAL_SECONDS - this.healT) / HEAL_BALL_SECONDS) + 1);
+      const glow = Math.sin(this.time * 18) > 0;
+      for (let i = 0; i < shown; i++) {
+        const bx = (machineX + 0.28 + (i % 3) * 0.22) * TS, by = (machineY + 1.2 + Math.floor(i / 3) * 0.22) * TS;
+        ctx.fillStyle = glow ? '#fff9c4' : '#e33';
+        ctx.beginPath(); ctx.arc(bx, by, 3.5, 0, Math.PI * 2); ctx.fill();
       }
-      // counter
-      ctx.fillStyle = '#e2524a'; roundRect(ctx, 4 * TS, 2.3 * TS, 7 * TS, 1.1 * TS, 8); ctx.fill();
-      ctx.fillStyle = '#fff'; roundRect(ctx, 4 * TS, 2.15 * TS, 7 * TS, 0.35 * TS, 6); ctx.fill();
-      ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(4.3 * TS, 2.95 * TS, 6.4 * TS, 3);
-
-      // PC desk
-      ctx.fillStyle = '#8b6b4a'; roundRect(ctx, 11.6 * TS, 2.5 * TS, 2.4 * TS, 0.8 * TS, 5); ctx.fill();
-      ctx.fillStyle = '#2d3445'; roundRect(ctx, 12.1 * TS, 1.45 * TS, 1.4 * TS, 1.05 * TS, 5); ctx.fill();
-      ctx.fillStyle = `rgba(110,200,255,${0.75 + Math.sin(t * 3) * 0.15})`; ctx.fillRect(12.22 * TS, 1.57 * TS, 1.16 * TS, 0.72 * TS);
-      ctx.fillStyle = '#fff'; ctx.font = 'bold 9px system-ui'; ctx.textAlign = 'center';
-      ctx.fillText('PC', 12.8 * TS, 2.05 * TS);
-
-      // Pokédex progress board
-      const st = PG.dexStats(game.state);
-      ctx.fillStyle = '#26324a'; roundRect(ctx, 0.6 * TS, 0.45 * TS, 2.9 * TS, 2.5 * TS, 8); ctx.fill();
-      ctx.strokeStyle = '#ffcb05'; ctx.lineWidth = 3; ctx.stroke();
-      ctx.textAlign = 'center'; ctx.fillStyle = '#ffcb05'; ctx.font = 'bold 12px system-ui';
-      ctx.fillText('POKéDEX', 2.05 * TS, 0.95 * TS);
-      ctx.fillStyle = '#fff'; ctx.font = '900 22px system-ui';
-      ctx.fillText(`${st.caught}/${st.total}`, 2.05 * TS, 1.6 * TS);
-      ctx.font = '11px system-ui'; ctx.fillStyle = '#c9d4ea';
-      ctx.fillText(PG.t('caught · {seen} seen', { seen: st.seen }), 2.05 * TS, 1.95 * TS);
-      ctx.fillText(PG.t('★ {caught}/{total} legendary', { caught: st.legendCaught, total: st.legendTotal }), 2.05 * TS, 2.3 * TS);
-      ctx.fillStyle = '#3c4864'; ctx.fillRect(0.85 * TS, 2.5 * TS, 2.4 * TS, 6);
-      ctx.fillStyle = '#7be07b'; ctx.fillRect(0.85 * TS, 2.5 * TS, 2.4 * TS * (st.caught / st.total), 6);
-
-      // Day Care: cô trông nhà trẻ sau quầy xanh lá; nhà trẻ có trứng chờ nhận thì quả trứng nằm trên quầy
-      this.drawNurse(ctx, 1.9 * TS, 4.4 * TS, '#7cb342');
-      ctx.fillStyle = '#7cb342'; roundRect(ctx, 0.6 * TS, 4.5 * TS, 2.6 * TS, 0.9 * TS, 8); ctx.fill();
-      ctx.fillStyle = '#fff'; roundRect(ctx, 0.6 * TS, 4.4 * TS, 2.6 * TS, 0.3 * TS, 6); ctx.fill();
-      ctx.fillStyle = '#fff'; ctx.font = 'bold 10px system-ui'; ctx.textAlign = 'center';
-      ctx.fillText('DAY CARE', 1.9 * TS, 5.2 * TS);
-      if (PG.Eggs.isDaycareEggReady(game.state.daycare, Date.now())) this.drawEgg(ctx, 2.8 * TS, 4.25 * TS);
-
-      // benches and plants
-      for (const bx of [0.5, 12.1]) { ctx.fillStyle = '#b5835a'; roundRect(ctx, bx * TS, 7.3 * TS, 2.4 * TS, 0.7 * TS, 6); ctx.fill(); }
-      this.drawPlant(ctx, 0.95 * TS, 6.6 * TS); this.drawPlant(ctx, 14.05 * TS, 6.6 * TS);
-    }
-
-    drawMart(ctx) {
-      // clerk and counter
-      this.drawNurse(ctx, 3.2 * TS, 2.05 * TS, '#3d7be0');
-      ctx.fillStyle = '#3d7be0'; roundRect(ctx, 1 * TS, 2.3 * TS, 4.5 * TS, 1.1 * TS, 8); ctx.fill();
-      ctx.fillStyle = '#fff'; roundRect(ctx, 1 * TS, 2.15 * TS, 4.5 * TS, 0.35 * TS, 6); ctx.fill();
-      // sign
-      ctx.fillStyle = '#3d7be0'; roundRect(ctx, 6.2 * TS, 0.4 * TS, 6 * TS, 1.1 * TS, 8); ctx.fill();
-      ctx.fillStyle = '#fff'; ctx.font = '900 20px system-ui'; ctx.textAlign = 'center';
-      ctx.fillText('POKé MART', 9.2 * TS, 1.15 * TS);
-      // shelves stocked with balls and items
-      const colors = PG.BALL_IDS.map(id => PG.ITEMS[id].color);
-      for (const sy of [3.4, 5.8]) {
-        ctx.fillStyle = '#9c7650'; roundRect(ctx, 7 * TS, sy * TS, 6.5 * TS, 0.9 * TS, 5); ctx.fill();
-        for (let i = 0; i < 12; i++) {
-          const x = 7.35 * TS + i * 0.52 * TS, y = sy * TS + 0.25 * TS;
-          ctx.fillStyle = colors[i % colors.length]; ctx.beginPath(); ctx.arc(x, y, 7, Math.PI, 0); ctx.fill();
-          ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y, 7, 0, Math.PI); ctx.fill();
-        }
-      }
-      this.drawPlant(ctx, 14.05 * TS, 7.6 * TS);
-    }
-
-    drawNurse(ctx, x, y, coat = '#ff8fb0') {
-      ctx.fillStyle = coat; roundRect(ctx, x - 13, y - 14, 26, 22, 8); ctx.fill();
-      ctx.fillStyle = '#ffe0c7'; ctx.beginPath(); ctx.arc(x, y - 24, 11, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = coat === '#ff8fb0' ? '#f06292' : '#5b3a1e';
-      ctx.beginPath(); ctx.arc(x, y - 28, 11, Math.PI, 0); ctx.fill();
-      if (coat === '#ff8fb0') { ctx.fillStyle = '#fff'; roundRect(ctx, x - 8, y - 41, 16, 7, 3); ctx.fill(); ctx.fillStyle = '#e2524a'; ctx.fillRect(x - 1.5, y - 40, 3, 5); ctx.fillRect(x - 3.5, y - 38, 7, 1.5); }
-      ctx.fillStyle = '#333'; ctx.fillRect(x - 5, y - 25, 2, 3); ctx.fillRect(x + 3, y - 25, 2, 3);
     }
 
     // Quả trứng nhỏ màu kem chấm xanh như trứng trong game gốc
@@ -304,21 +387,10 @@
       ctx.fillStyle = '#7cb342';
       for (const [dx, dy, r] of [[-2, -3, 2.2], [3, 1, 1.8], [-1, 4, 1.5]]) { ctx.beginPath(); ctx.arc(x + dx, y + dy, r, 0, Math.PI * 2); ctx.fill(); }
     }
-
-    drawPlant(ctx, x, y) {
-      ctx.fillStyle = '#b5835a'; roundRect(ctx, x - 12, y, 24, 18, 4); ctx.fill();
-      ctx.fillStyle = '#4caf50';
-      for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + (i - 2) * 0.45; ctx.beginPath(); ctx.ellipse(x + Math.cos(a) * 12, y + Math.sin(a) * 12, 10, 5, a, 0, Math.PI * 2); ctx.fill(); }
-    }
   }
 
   function roundRect(ctx, x, y, w, h, r) {
     ctx.beginPath(); ctx.roundRect(x, y, w, h, r);
-  }
-  function shade(hex, amt) {
-    const c = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
-    const out = c.map(v => Math.round(amt >= 0 ? v + (255 - v) * amt : v * (1 + amt)));
-    return `rgb(${out[0]},${out[1]},${out[2]})`;
   }
 
   PG.Interior = Interior;

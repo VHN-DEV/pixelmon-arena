@@ -8,8 +8,9 @@ export const TILE = {
   LAVA: 15, MARSH: 16, CLIFF: 17,
   // hang động (cave-builder.js): CAVE là miệng hang ngoài trời và lối ra trong hang, CAVE_WALL vách hang, CRYSTAL khối pha lê
   CAVE: 18, CAVE_WALL: 19, LADDER_DOWN: 20, LADDER_UP: 21, CRYSTAL: 22,
+  DOOR_HOUSE: 23,
 };
-export const DOORS = new Set([TILE.DOOR_CENTER, TILE.DOOR_GYM, TILE.DOOR_MART, TILE.DOOR_LEAGUE]);
+export const DOORS = new Set([TILE.DOOR_CENTER, TILE.DOOR_GYM, TILE.DOOR_MART, TILE.DOOR_LEAGUE, TILE.DOOR_HOUSE]);
 // Không đi bộ qua được; nước thì bơi qua được khi có Pokémon biết Swim (World.walkable)
 export const BLOCKED = new Set([TILE.WATER, TILE.TREE, TILE.BOULDER, TILE.BUILDING, TILE.LAVA, TILE.CLIFF, TILE.CAVE_WALL, TILE.CRYSTAL]);
 
@@ -26,7 +27,7 @@ export const LEAGUE_MARKER = 'L';
 
 // Số ô chắn đường của mỗi loại nhà (rộng, cao); cửa ở giữa hàng dưới cùng. Sprite trong overworld-tiles.js vẽ khớp đúng chừng này ô.
 export const BUILDING_FOOTPRINT = { center: [3, 3], mart: [3, 3], gym: [4, 4], league: [5, 5], house: [3, 3] };
-const DOOR_OF_BUILDING = { center: TILE.DOOR_CENTER, mart: TILE.DOOR_MART, gym: TILE.DOOR_GYM, league: TILE.DOOR_LEAGUE };
+const DOOR_OF_BUILDING = { center: TILE.DOOR_CENTER, mart: TILE.DOOR_MART, gym: TILE.DOOR_GYM, league: TILE.DOOR_LEAGUE, house: TILE.DOOR_HOUSE };
 
 // Kích thước thị trấn (ô) và chỗ đặt từng nhà, tính từ tâm thị trấn. Hàng ngang qua tâm luôn để trống làm phố chính.
 const TOWN_LAYOUTS = {
@@ -180,7 +181,7 @@ export function buildRegion(region, blueprint) {
     const [w, h] = BUILDING_FOOTPRINT[kind];
     for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) setTile(xx, yy, TILE.BUILDING);
     const doorX = x + Math.floor(w / 2), doorY = y + h - 1;
-    if (DOOR_OF_BUILDING[kind] !== undefined) setTile(doorX, doorY, DOOR_OF_BUILDING[kind]);   // nhà dân chỉ để trang trí, chưa vào được
+    setTile(doorX, doorY, DOOR_OF_BUILDING[kind]);
     map.buildings.push({ x, y, w, h, kind, gymIndex, doorX, doorY });
   };
   map.home = makeTown(HOME_MARKER, 'home', region.home, null);

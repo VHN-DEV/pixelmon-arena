@@ -37,7 +37,7 @@ import { TRAINER_HEIGHT_M, findMapHeightRatio } from '../pokemon/size-rules.js';
   const TILE_COLOR = {
     [TILE.WATER]: '#3a7bd5', [TILE.SAND]: '#e8d8a0', [TILE.GRASS]: '#7cc860', [TILE.TALL]: '#4fa04a',
     [TILE.TREE]: '#2f7a3a', [TILE.ROCK]: '#a89a84', [TILE.BOULDER]: '#a89a84', [TILE.PATH]: '#d9c08c',
-    [TILE.TOWN]: '#cfc6b4', [TILE.BUILDING]: '#cfc6b4', [TILE.DOOR_CENTER]: '#cfc6b4', [TILE.DOOR_GYM]: '#cfc6b4', [TILE.DOOR_MART]: '#cfc6b4', [TILE.DOOR_LEAGUE]: '#cfc6b4',
+    [TILE.TOWN]: '#cfc6b4', [TILE.BUILDING]: '#cfc6b4', [TILE.DOOR_CENTER]: '#cfc6b4', [TILE.DOOR_GYM]: '#cfc6b4', [TILE.DOOR_MART]: '#cfc6b4', [TILE.DOOR_LEAGUE]: '#cfc6b4', [TILE.DOOR_HOUSE]: '#cfc6b4',
     [TILE.BRIDGE]: '#a0703c', [TILE.LAVA]: '#e8542a', [TILE.MARSH]: '#5d6b3a', [TILE.CLIFF]: '#6b6258',
     [TILE.CAVE]: '#1c1714', [TILE.CAVE_WALL]: '#4a3f37', [TILE.LADDER_DOWN]: '#1c1714', [TILE.LADDER_UP]: '#8a6a3a', [TILE.CRYSTAL]: '#6fc8e8',
   };
@@ -97,6 +97,8 @@ import { TRAINER_HEIGHT_M, findMapHeightRatio } from '../pokemon/size-rules.js';
   const LAVA_LIGHT_RANGE = 22, LAVA_LIGHT_RADIUS = 56, LAVA_LIGHT_STRENGTH = 0.3;   // nhiều ô dung nham chồng sáng lên nhau nên mỗi ô chỉ soi nhẹ
   // Hang động: cấp Pokémon hoang dã tăng chừng này mỗi tầng sâu hơn; mỗi bước trên nền hang có chừng này cơ hội gặp Pokémon
   const CAVE_FLOOR_LEVEL_STEP = 4, CAVE_ENCOUNTER_CHANCE = 0.04;
+  // Nhà dân (interior.js): số kiểu nhà (sàn, thảm, người dân, câu mẹo) chọn theo vị trí cửa
+  const HOUSE_VARIANTS = 1000, HOUSE_VARIANT_SALT = 31;
   const ROAMERS = 14, CAVE_ROAMERS = 6;   // số Pokémon hoang dã đi lại quanh người chơi; hang hẹp nên ít hơn
   // Trong hang luôn tối, tầng càng sâu càng tối. Pokémon hệ Lửa hay Điện trong đội soi sáng rộng quanh người chơi (như Pikachu, Charmander trong phim)
   const CAVE_DARKNESS = 0.8, CAVE_DARKNESS_PER_FLOOR = 0.05;
@@ -377,7 +379,8 @@ import { TRAINER_HEIGHT_M, findMapHeightRatio } from '../pokemon/size-rules.js';
           p.y = (ty + 1.5) * T; // step back out so it doesn't retrigger
           if (t === TILE.DOOR_CENTER) game.enterBuilding('center');
           else if (t === TILE.DOOR_MART) game.enterBuilding('mart');
-          else if (t === TILE.DOOR_LEAGUE) game.openLeague();
+          else if (t === TILE.DOOR_LEAGUE) game.enterBuilding('league');
+          else if (t === TILE.DOOR_HOUSE) game.enterBuilding('house', Math.floor(hash2(tx, ty, HOUSE_VARIANT_SALT) * HOUSE_VARIANTS));   // mỗi nhà một kiểu cố định
           else {
             const b = this.buildings.find(b => b.doorX === tx && b.doorY === ty);
             game.enterGym(b.gymIndex);

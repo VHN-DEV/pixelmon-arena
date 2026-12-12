@@ -10,6 +10,10 @@
 //   R rock  M machine  F brazier  W water  B hedge   (decor, solid)
 //   I  invisible wall (shows up once you bump into it)
 //   X/x Y/y Z/z V/v U/u  linked warp pads (step on one to arrive at its partner)
+import { INDOOR_ATLAS, INDOOR_SCALE, drawIndoorRect, fillIndoorPattern, isIndoorSheetReady } from '../world/indoor-tiles.js';
+import { drawNpc } from '../world/npc-sprites.js';
+import { CAVE_ROCK_SPRITES, drawSpriteAtFoot, isTileSheetReady } from '../world/overworld-tiles.js';
+
 (function () {
   const { SPECIES } = PG;
   const TS = 40, COLS = 15, ROWS = 12;
@@ -17,6 +21,38 @@
   const R = 12; // player collision radius
   const SOLID = new Set('#LG123DKSQNRMFWBI'.split(''));
   const PADS = 'XYZVU';
+
+  // Diện mạo theo hệ của gym: sàn và tường (indoor-tiles.js), trainer trong gym (npc-sprites.js, trainer thứ i lấy người thứ i)
+  const GYM_LOOKS = {
+    rock: { floor: 'floorStone', wall: 'wallOlive', trainers: ['hiker', 'minerRock', 'hikerGirl', 'minerBlond'] },
+    ground: { floor: 'floorChecker', wall: 'wallOlive', trainers: ['workerShovel', 'minerGreen', 'pickaxeGirl', 'diggerMan'] },
+    water: { floor: 'floorNavy', wall: 'wallMart', trainers: ['swimmer', 'swimmerGirl', 'sailor', 'beachBoy'] },
+    ice: { floor: 'floorIce', wall: 'wallMart', trainers: ['raincoatGirl', 'diver', 'sailorGirl', 'fisherman'] },
+    electric: { floor: 'floorYellow', wall: 'wallTech', trainers: ['workerHelmet', 'drillWorker', 'rocker', 'foreman'] },
+    steel: { floor: 'floorSteel', wall: 'wallTech', trainers: ['workerBig', 'workerPlank', 'drillWorker', 'minerGirl'] },
+    grass: { floor: 'floorGrass', wall: 'wallWood', trainers: ['gardener', 'camperGirl', 'picnicker', 'strawHatWoman'] },
+    bug: { floor: 'floorScales', wall: 'wallWood', trainers: ['bugCatcherGirl', 'bugCatcher', 'camper', 'camperGirl'] },
+    fire: { floor: 'floorChecker', wall: 'wallTech', trainers: ['blackBelt', 'rocker', 'woodcutter', 'chef'] },
+    poison: { floor: 'floorPurple', wall: 'wallTech', trainers: ['wildMan', 'explorer', 'rocker', 'suitMan'] },
+    psychic: { floor: 'floorPinkCircle', wall: 'wallHouse', trainers: ['lady', 'purpleGirl', 'gentleman', 'beautyGirl'] },
+    ghost: { floor: 'floorPurple', wall: 'wallWood', trainers: ['housekeeper', 'oldManCane', 'grandma', 'baldOldMan'] },
+    dark: { floor: 'floorNavy', wall: 'wallTech', trainers: ['rocker', 'policeman', 'wildMan', 'suitMan'] },
+    fighting: { floor: 'floorWood', wall: 'wallWood', trainers: ['blackBelt', 'lumberjack', 'woodcutter', 'lifeguard'] },
+    flying: { floor: 'floorPlate', wall: 'wallMart', trainers: ['rangerScout', 'hikerGirl', 'sailor', 'capKid'] },
+    dragon: { floor: 'floorScales', wall: 'wallTech', trainers: ['ranger', 'explorer', 'rangerScout', 'gentleman'] },
+    normal: { floor: 'floorParquet', wall: 'wallHouse', trainers: ['vestMan', 'youngWoman', 'capBoy', 'shopper'] },
+    fairy: { floor: 'floorPink', wall: 'wallHouse', trainers: ['sunHatGirl', 'floatGirl', 'blondeGirl', 'pinkHairGirl'] },
+  };
+  // Thủ lĩnh từng gym: NPC gần với hình dáng của họ nhất
+  const LEADER_NPCS = {
+    pewter: 'vestMan', cerulean: 'swimmerGirl', vermilion: 'ranger', celadon: 'youngWoman', fuchsia: 'suitMan', saffron: 'purpleGirl',
+    cinnabar: 'baldOldMan', viridian: 'gentleman', cherrygrove: 'sailorGirl', violet: 'rangerScout', azalea: 'bugCatcher', ilex: 'gardener',
+    goldenrod: 'pinkHairGirl', ecruteak: 'blondBoy', cinder: 'rocker', cianwood: 'blackBelt', olivine: 'lady', rockvale: 'foreman',
+    mahogany: 'oldManCane', ragewater: 'drillWorker', alph: 'scientistMan', venom: 'explorer', shadowmere: 'beautyGirl', blackthorn: 'greenHairGirl',
+  };
+  const GUIDE_NPC = 'sunglassesGuide';
+  const HUD_GAP = 6;            // khoảng hở giữa thanh HUD trên cùng và mép trên phòng
+  const ROCK_SCALE = TS / 32;   // đá xám của hang (bộ gạch ngoài trời, ô 32px) phóng cho vừa ô gym
 
   // ---------- per-gym plans ----------
   const PLANS = {
@@ -544,22 +580,41 @@
 
     // ---------- drawing ----------
     draw(ctx, vw, vh, game) {
-      const scale = Math.min(vw / W, (vh - 10) / H);
-      const ox = (vw - W * scale) / 2, oy = (vh - H * scale) / 2;
+      // phòng nằm gọn dưới thanh HUD trên cùng (ui.js đo hudInsetTop)
+      const top = this.hudInsetTop ? this.hudInsetTop + HUD_GAP : 0;
+      const scale = Math.min(vw / W, (vh - top - 10) / H);
+      const ox = (vw - W * scale) / 2, oy = top + (vh - top - H * scale) / 2;
       ctx.fillStyle = '#12141c'; ctx.fillRect(0, 0, vw, vh);
       ctx.save(); ctx.translate(ox, oy); ctx.scale(scale, scale);
       const plan = this.plan, t = this.time, type = PG.TYPES[this.gym.type].color;
+      // sàn và mặt tường lấy từ bộ gạch trong nhà theo hệ của gym; ảnh chưa nạp thì tô màu phẳng như cũ
+      const tiled = isIndoorSheetReady(), look = GYM_LOOKS[this.gym.type] || GYM_LOOKS.normal;
+      // trainer không mặc trùng thủ lĩnh
+      const leaderNpc = LEADER_NPCS[this.gym.id] || look.trainers[0], trainerNpcs = look.trainers.filter(id => id !== leaderNpc);
+      ctx.imageSmoothingEnabled = false;
+      if (tiled) fillIndoorPattern(ctx, INDOOR_ATLAS[look.floor], 0, 0, W, H);
 
       for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
         const c = this.grid[y][x], px = x * TS, py = y * TS;
-        ctx.fillStyle = plan.floor[(x + y) & 1];
-        ctx.fillRect(px, py, TS, TS);
+        if (!tiled) {
+          ctx.fillStyle = plan.floor[(x + y) & 1];
+          ctx.fillRect(px, py, TS, TS);
+        }
         switch (c) {
-          case '#':
+          case '#': {
+            // mặt trước của tường (ô dưới không phải tường) dùng nửa dưới mặt tường trong bộ gạch, nóc tường tô màu của gym
+            const below = y + 1 < ROWS ? this.grid[y + 1][x] : '#';
+            if (tiled && below !== '#') {
+              const [wallX, wallY, wallW, wallH] = INDOOR_ATLAS[look.wall];
+              fillIndoorPattern(ctx, [wallX, wallY + wallH / 2, wallW, wallH / 2], px, py, TS, TS);
+              ctx.fillStyle = plan.wall; ctx.fillRect(px, py, TS, 5);
+              break;
+            }
             ctx.fillStyle = plan.wall; ctx.fillRect(px, py, TS, TS);
             ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fillRect(px, py, TS, 4);
             ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.fillRect(px, py + TS - 5, TS, 5);
             break;
+          }
           case 'C': {
             const g2 = ctx.createLinearGradient(px, py, px + TS, py + TS);
             g2.addColorStop(0, '#dff4ff'); g2.addColorStop(1, '#a9dcf5');
@@ -570,10 +625,22 @@
             break;
           }
           case '_':
+            if (tiled) {
+              // thảm đỏ lối ra như trong nhà, thu nhỏ cho vừa ô cửa
+              const mat = INDOOR_ATLAS.doormat, fit = TS / (mat[2] * INDOOR_SCALE);
+              ctx.save(); ctx.translate(px, py + TS * 0.4); ctx.scale(fit, fit); drawIndoorRect(ctx, mat, 0, 0); ctx.restore();
+              break;
+            }
             ctx.fillStyle = type; ctx.fillRect(px + 2, py + 6, TS - 4, TS - 6);
             ctx.fillStyle = '#fff'; ctx.font = 'bold 10px system-ui'; ctx.textAlign = 'center'; ctx.fillText(PG.t('EXIT'), px + TS / 2, py + TS / 2 + 6);
             break;
-          case 'R': rock(ctx, px, py); break;
+          case 'R':
+            if (isTileSheetReady()) {
+              ctx.save(); ctx.translate(px + TS / 2, py + TS); ctx.scale(ROCK_SCALE, ROCK_SCALE);
+              drawSpriteAtFoot(ctx, CAVE_ROCK_SPRITES.rock[(x * 7 + y) % CAVE_ROCK_SPRITES.rock.length], 0, 0);
+              ctx.restore();
+            } else rock(ctx, px, py);
+            break;
           case 'M':
             ctx.fillStyle = '#444b5a'; roundRect(ctx, px + 4, py + 4, TS - 8, TS - 6, 5); ctx.fill();
             ctx.fillStyle = Math.sin(t * 6 + x) > 0 ? '#ffe04a' : '#6cf'; ctx.fillRect(px + 10, py + 12, 6, 6); ctx.fillRect(px + 22, py + 12, 6, 6);
@@ -641,14 +708,15 @@
         if (pp.kind === 'leader') {
           const ace = this.gym.team[this.gym.team.length - 1][0];
           PG.drawMon(ctx, ace, cx + 26, cy + 2, 44, false);
-          person(ctx, cx, cy, type, '#3a2a1f', true);
-          nameTag(ctx, cx, cy - 34, this.gym.leader, type);
+          drawNpc(ctx, leaderNpc, cx, cy);
+          nameTag(ctx, cx, cy - 40, this.gym.leader, type);
         } else if (pp.kind === 'guide') {
-          person(ctx, cx, cy, '#e9e9e9', '#555', false);
+          drawNpc(ctx, GUIDE_NPC, cx, cy);
         } else {
+          // trainer đã thua quay lưng đi, chưa đấu thì có dấu "!" trên đầu
           const beaten = this.prog.beaten.includes(pp.i);
-          person(ctx, cx, cy, beaten ? '#8a8f9c' : '#4a6fd8', '#2a2a2a', false);
-          if (!beaten) { ctx.fillStyle = '#e2524a'; ctx.font = '900 14px system-ui'; ctx.textAlign = 'center'; ctx.fillText('!', cx, cy - 26 + Math.sin(t * 6) * 2); }
+          drawNpc(ctx, trainerNpcs[pp.i % trainerNpcs.length], cx, cy, beaten ? 'up' : 'down');
+          if (!beaten) { ctx.fillStyle = '#e2524a'; ctx.font = '900 14px system-ui'; ctx.textAlign = 'center'; ctx.fillText('!', cx, cy - 30 + Math.sin(t * 6) * 2); }
         }
       }
 
@@ -757,18 +825,6 @@
     ctx.beginPath(); ctx.moveTo(px + 6 + o, py + 14); ctx.quadraticCurveTo(px + 12 + o, py + 10, px + 18 + o, py + 14); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(px + 20 - o, py + 28); ctx.quadraticCurveTo(px + 26 - o, py + 24, px + 32 - o, py + 28); ctx.stroke();
     ctx.lineWidth = 1;
-  }
-  // a simple top-down person
-  function person(ctx, x, y, coat, hair, leader) {
-    const s = leader ? 1.2 : 1;
-    ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
-    ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(0, 14, 10, 4, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#2b3a67'; ctx.fillRect(-6, 4, 5, 10); ctx.fillRect(1, 4, 5, 10);
-    ctx.fillStyle = coat; roundRect(ctx, -9, -8, 18, 14, 5); ctx.fill();
-    ctx.fillStyle = '#f6d2ad'; ctx.beginPath(); ctx.arc(0, -14, 7, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = hair; ctx.beginPath(); ctx.arc(0, -17, 7.5, Math.PI, 0); ctx.fill();
-    ctx.fillStyle = '#222'; ctx.fillRect(-3, -14, 1.6, 2.4); ctx.fillRect(1.5, -14, 1.6, 2.4);
-    ctx.restore();
   }
   function nameTag(ctx, x, y, text, col) {
     ctx.font = 'bold 11px system-ui'; ctx.textAlign = 'center';

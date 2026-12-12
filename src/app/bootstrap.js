@@ -313,11 +313,11 @@
       UI.showWorldHud(this);
     },
 
-    // Walk into a Poké Center or Poké Mart.
-    enterBuilding(kind) {
+    // Walk into a Poké Center, Poké Mart, the League lobby or a house (variant: kiểu nhà, xem interior.js).
+    enterBuilding(kind, variant) {
       PG.Audio.sfx('door');
       this.scene = 'interior';
-      this.interior = new PG.Interior(kind, this);
+      this.interior = new PG.Interior(kind, this, variant);
       PG.Input.clear();
       UI.showInteriorHud(this);
     },
@@ -742,8 +742,7 @@
       }
       const headline = result === 'win' ? PG.t('{round} won!', { round: T.roundName(round, t) }) : PG.t('Knocked out in the {round}', { round: T.roundName(round, t) });
       await UI.processXp(this, headline, prize);
-      this.world.player.immune = 2.5;
-      this.enterWorld();
+      this.enterBuilding('league');   // về lại sảnh Liên đoàn, bảng giải đấu mở sẵn
       this.save();
       UI.openLeague(this);
     },

@@ -692,6 +692,11 @@
       this.interiorGame = game;
       this.promptId = undefined;
       this.setInteriorPrompt(null);
+      // phòng vẽ bên dưới thanh trên cùng để không bị che (interior.draw dùng hudInsetTop); đo lại khi thanh đổi cỡ (xoay máy)
+      const hudTop = hud.querySelector('.hud-top'), interior = game.interior;
+      this.hudObserver?.disconnect();
+      this.hudObserver = new ResizeObserver(() => { interior.hudInsetTop = hudTop.getBoundingClientRect().bottom; });
+      this.hudObserver.observe(hudTop);
     },
 
     setInteriorPrompt(st) {
