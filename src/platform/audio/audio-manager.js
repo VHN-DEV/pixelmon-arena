@@ -118,6 +118,8 @@
     burn() { if (throttle('tick', 120)) return; noise(0.12, { filter: 'bandpass', freq: 1500, vol: 0.15 }); },
     faint() { tone(500, 0.7, { type: 'square', vol: 0.12, slide: 70 }); tone(250, 0.7, { type: 'triangle', vol: 0.12, slide: 40 }); },
     sendOut() { noise(0.2, { filter: 'highpass', freq: 3000, vol: 0.18 }); arp([67, 74], 0.07, { type: 'square', vol: 0.09 }); },
+    // tia đỏ thu Pokémon: tiếng tia rít trầm dần, rồi bóng đóng "tách" lúc Pokémon vào hẳn (khoảng 0,7 s, theo RECALL_T trong battle-engine.js)
+    recall() { tone(1500, 0.5, { type: 'sawtooth', vol: 0.05, slide: 260 }); noise(0.5, { filter: 'highpass', freq: 4000, sweep: 1200, vol: 0.1 }); tone(1200, 0.04, { type: 'square', vol: 0.1, at: 0.7 }); },
     // Pokémon shiny ra sân: tiếng lấp lánh
     shiny() { arp([91, 96, 100, 103], 0.06, { type: 'triangle', vol: 0.1 }); tone(midi(103), 0.4, { type: 'sine', vol: 0.08, at: 0.24 }); },
     throwBall() { noise(0.3, { filter: 'bandpass', freq: 600, sweep: 2000, vol: 0.2, q: 2 }); },

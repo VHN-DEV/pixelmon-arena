@@ -5,7 +5,6 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 import { readPng, writePng } from './png.mjs';
 import { findEntry, loadPokedex, toShowdownId } from './showdown-data.mjs';
-import { SHOWDOWN_SPECIES } from './roster-species.mjs';
 
 // PMD SpriteCollab (github.com/PMDCollab/SpriteCollab, CC BY-NC 4.0) ghim ở một commit, dùng chung cho mọi công cụ đọc tracker.json hay tải sheet.
 // Dời mốc ghim thì sheet có thể đổi (import-sprite-variants.mjs so từng byte với sprite thường game dùng): chạy lại tools/roster-census.mjs và các import-*, rồi xem lại ảnh.
@@ -73,15 +72,20 @@ export async function downloadSpriteSheets(node, keys) {
 }
 
 // Loài lấy sheet thường trên SpriteCollab thay cho tools/pbranked-source: pbranked dùng Gyarados đỏ (bản shiny) làm Gyarados thường,
-// game lấy bản xanh để bản đỏ thành shiny như trong phim. Loài pbranked không có (SHOWDOWN_SPECIES, roster-species.mjs) cũng lấy ở đó.
+// game lấy bản xanh để bản đỏ thành shiny như trong phim. Loài pbranked không có (SHOWDOWN_SPECIES) cũng lấy ở đó.
 const SPRITECOLLAB_NORMAL_SPRITES = ['Gyarados'];
 
+// Loài pbranked không có: import-pbranked.mjs lấy chỉ số, hệ, chiêu từ dữ liệu Showdown (tên như Pokédex Showdown -> số dex),
+// sheet sprite tải từ SpriteCollab (speciesSpriteDir)
+export const SHOWDOWN_SPECIES = { Kyogre: 382, Groudon: 383, Charmander: 4, Chikorita: 152, Cyndaquil: 155, Totodile: 158,
+  Bayleef: 153, Quilava: 156, Croconaw: 159 };
+
 let pokedex;
-// Thư mục sheet sprite thường của một loài (name: tên loài trong game; dex: thư mục của nó trong pbranked).
+// Thư mục sheet sprite thường của một loài (name: tên loài như Pokédex Showdown; dex: thư mục của nó trong pbranked).
 // Loài lấy sheet SpriteCollab thì tải về máy lần đầu (SPRITECOLLAB_CACHE_DIR); null nếu SpriteCollab chưa có đủ sheet
 // (loài đó đứng trên bản đồ bằng ảnh động Gen 5, tools/import-pokemon-portraits.mjs).
 export async function speciesSpriteDir(root, name, dex) {
-  if (!SPRITECOLLAB_NORMAL_SPRITES.includes(name) && !SHOWDOWN_SPECIES.includes(name)) return path.join(root, 'tools/pbranked-source/assets/sprites', dex);
+  if (!SPRITECOLLAB_NORMAL_SPRITES.includes(name) && !(name in SHOWDOWN_SPECIES)) return path.join(root, 'tools/pbranked-source/assets/sprites', dex);
   const entry = findEntry(pokedex ||= loadPokedex(), name);
   assert.ok(entry, `${name}: not in the Showdown data`);
   const tracker = await loadTracker(), keys = findTrackerKeys(tracker, entry), node = findTrackerNode(tracker, keys);

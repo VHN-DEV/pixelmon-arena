@@ -1298,7 +1298,7 @@ import {
       if (!tr || f.hidden || f.summon) return;
       f.hidden = true;
       this.recalls.push({ species: f.mon.species, mon: f.mon, x: f.x, y: f.y, flipK: f.flipK, tr, t: 0, fainted: f.mon.fainted, tilt: f.mon.fainted ? f.fallDir * FAINT_TILT : 0 });
-      PG.Audio.sfx('sendOut');
+      PG.Audio.sfx('recall');
     }
 
     // Several things can faint at once (e.g. both Pokémon in the same instant), so follow-up actions
@@ -2802,6 +2802,7 @@ import {
         let step = 0, lean = 0;
         if (sinceThrow < THROW_WINDUP_T) { step = 1; lean = -0.12; }
         else if (sinceThrow < THROW_T) { step = 2; lean = 0.18; }
+        else if (this.recalls.some(r => r.tr === tr)) { step = 1; lean = 0.06; }   // giơ bóng ra phía trước khi thu Pokémon về
         const frame = (tr.side === 'player' ? 0 : 3) + step;
         ctx.fillStyle = 'rgba(0,0,0,0.3)';
         ctx.beginPath(); ctx.ellipse(tr.x, tr.y - 2, 9 * S, 3.5 * S, 0, 0, Math.PI * 2); ctx.fill();
@@ -2839,7 +2840,9 @@ import {
         // bóng vừa chạm đất mở ra, lơ lửng chỗ Pokémon bung ra
         if (f.openBallT > 0) this.drawBall(ctx, { x: f.x, y: f.y, open: true });
       }
-      for (const r of this.recalls) this.drawRecall(ctx, r, hand(r.tr));
+      // thu về: bóng giơ thẳng tay ra trước ngực, không che mặt trainer
+      const holdOut = (tr) => [tr.x + (tr.side === 'player' ? 40 : -40), tr.y - 36];
+      for (const r of this.recalls) this.drawRecall(ctx, r, holdOut(r.tr));
     }
 
     // Thu Pokémon về như trong phim: bóng hé mở bắn tia đỏ ngoằn ngoèo như tia chớp thẳng tới Pokémon,
@@ -2860,9 +2863,11 @@ import {
         tc.width = tc.height = 200;
         // Pokémon đã ngã thì giữ nguyên tư thế gục (nằm nghiêng: xoay quanh chân, thấp hơn tâm hình 32 px) khi bị kéo về
         if (r.tilt) { g.translate(100, 142); g.rotate(r.tilt); g.translate(-100, -142); }
+        // phủ đỏ lên hình xám sáng: vẫn còn sáng tối, đường viền nên nhận ra Pokémon, không thành một mảng đỏ đặc
+        g.filter = `grayscale(${redness}) brightness(${1 + 0.4 * redness})`;
         PG.drawBattleMon(g, r.species, 100, 110, 104, r.flipK < 0, r.mon, r.fainted);
-        g.setTransform(1, 0, 0, 1, 0, 0);
-        g.globalCompositeOperation = 'source-atop'; g.fillStyle = `rgba(255,48,48,${redness})`; g.fillRect(0, 0, 200, 200);
+        g.filter = 'none'; g.setTransform(1, 0, 0, 1, 0, 0);
+        g.globalCompositeOperation = 'source-atop'; g.fillStyle = `rgba(255,40,40,${0.65 * redness})`; g.fillRect(0, 0, 200, 200);
         const pulse = 0.5 + 0.5 * Math.sin(r.t * 40);
         ctx.save();
         ctx.shadowColor = '#ff2020'; ctx.shadowBlur = 24 * redness;

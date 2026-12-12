@@ -13,7 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { BASE_FORM_KEY, FEMALE_KEY, SHINY_KEY, findTrackerKeys, findTrackerNode, hasFullSheets, loadTracker } from './pmd-sprites.mjs';
-import { findGeneration, showdownSpriteName } from './showdown-data.mjs';
+import { findGeneration } from './showdown-data.mjs';
 
 const ROOT = process.cwd();
 const SHOWDOWN_DATA = process.argv[2] || 'D:/Projects/pokemon/vendor/pokemon-showdown/dist/data';
@@ -84,6 +84,12 @@ function findShinyKeys(keys) {
   // con cái là đường 4 khoá <dex>/0000/0000/0002 (findTrackerKeys); dạng có tên chỉ 2 khoá, khoá dạng có thể cũng là 0002
   if (keys.length === 4) return [keys[0], BASE_FORM_KEY, SHINY_KEY, FEMALE_KEY];
   return [...keys, SHINY_KEY];
+}
+
+// Tên ảnh trong kho sprite Showdown: "charizard-megax", "vivillon-icysnow"
+function showdownSpriteName(entry) {
+  const base = toShowdownId(entry.baseSpecies || entry.name);
+  return entry.forme ? `${base}-${toShowdownId(entry.forme)}` : base;
 }
 
 function hasStillSprite(entry) {

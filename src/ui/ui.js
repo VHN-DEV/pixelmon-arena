@@ -170,25 +170,13 @@
     return first;
   }
   // Điều kiện phụ của một nhánh tiến hoá: [ký hiệu, tên đầy đủ cho title]
-  function evolutionConditions({ friendship, moveType, time, gender, atkVsDef, natures, extra }) {
+  function evolutionConditions({ friendship, time, gender }) {
     return [
       friendship && ['♥', PG.t('Friendship')],
-      moveType && [typeIcon(moveType), PG.t('Knows a {type}-type move', { type: TYPES[moveType].name })],
       time && (time === 'day' ? ['☀️', PG.t('Day')] : ['🌙', PG.t('Night')]),
       gender && (gender === 'male' ? ['♂', PG.t('Male')] : ['♀', PG.t('Female')]),
-      atkVsDef !== undefined && ATTACK_VS_DEFENSE[atkVsDef],
-      natures && ['☯', PG.t('Nature: {natures}', { natures: natures.map(id => PG.NATURES[id].name).join(', ') })],
-      extra && ['+◓', PG.t('Appears too, with a free party slot and a Poké Ball')],
     ].filter(Boolean);
   }
-  // Tyrogue: dấu của Tấn công - Phòng thủ -> [ký hiệu, tên đầy đủ]
-  const ATTACK_VS_DEFENSE = {
-    1: ['Atk&gt;Def', PG.t('Attack higher than Defense')],
-    '-1': ['Atk&lt;Def', PG.t('Attack lower than Defense')],
-    0: ['Atk=Def', PG.t('Attack equal to Defense')],
-  };
-  // bóng chứa con đi kèm khi tiến hoá (Shedinja), lấy từ túi
-  const EXTRA_EVOLUTION_BALL = 'poke_ball';
   const STAT_NAMES = { hp: 'HP', atk: PG.t('Attack'), def: PG.t('Defense'), spAtk: PG.t('Sp. Atk'), spDef: PG.t('Sp. Def'), spd: PG.t('Speed') };
   // tầm của chiêu theo cách nó chạy trong battle-engine.js, ghi bằng chữ vì khoảng cách px không có nghĩa với người chơi
   const MOVE_REACH = { melee: PG.t('Short'), dash: PG.t('Charge'), projectile: PG.t('Long'), strike: PG.t('Long'), area: PG.t('Around'), buff: PG.t('Self'), heal: PG.t('Self'), protect: PG.t('Self'), weather: PG.t('Whole field'), debuff: PG.t('Foe'), none: '—' };
@@ -2056,10 +2044,8 @@
         }
         // Tiến hoá theo cấp là bắt buộc, không hỏi; lặp để đi hết dòng nhiều bước khi lên nhiều cấp một lúc
         for (let evolution; (evolution = mon.levelEvolution(PG.timeOfDay(game.time).period));) {
-          const extra = this.makeExtraEvolution(mon);
           await this.message(PG.t('What? {name} is evolving!', { name: mon.name }), mon.species);
           await this.evolveMon(game, mon, evolution.into);
-          if (extra) await this.receiveExtraEvolution(game, extra);
         }
       }
       game.save();
@@ -2121,20 +2107,6 @@
           <div class="row center"><button class="btn primary" data-enter>OK <kbd>Enter</kbd></button></div>`);
         box.querySelector('button').onclick = () => { this.closeModal(); res(); };
       });
-    },
-
-    // Nhánh đi kèm (Nincada thành Ninjask thì có thêm Shedinja): con mới giống hệt mon lúc trước khi tiến hoá, như game gốc; null nếu không có
-    makeExtraEvolution(mon) {
-      const extra = mon.data.evolutions.find(rule => rule.extra);
-      return extra ? new PG.Pokemon(extra.into, mon.level, { ivs: { ...mon.ivs }, evs: { ...mon.evs }, nature: mon.nature, moves: mon.moves, shiny: mon.shiny, ball: EXTRA_EVOLUTION_BALL }) : null;
-    },
-
-    // Con đi kèm vào đội trong một quả Poké Ball lấy từ túi; đội đầy hay hết Poké Ball thì không có nó
-    async receiveExtraEvolution(game, mon) {
-      if (game.state.party.length >= CONFIG.PARTY_SIZE || !game.ballCount(EXTRA_EVOLUTION_BALL)) return;
-      game.state.balls[EXTRA_EVOLUTION_BALL]--;
-      game.receivePokemon(mon);
-      await this.message(PG.t('{species} appeared in a Poké Ball!', { species: mon.data.name }), mon.species);
     },
 
     async evolveMon(game, mon, into) {

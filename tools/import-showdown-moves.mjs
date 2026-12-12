@@ -176,8 +176,6 @@ const prevo = {};
 for (const [id, rules] of Object.entries(PG.EVOLUTIONS)) for (const rule of rules) prevo[rule.into] = id;
 const isAttack = (id) => (MOVES[id] || added[id]).power > 0;
 const SWIM_LEVEL = 10;   // Swim còn chở người chơi qua nước (world.js): loài hệ Nước học ở cấp 10, trừ khi dạng trước đã học
-// Loài chỉ học theo cấp chiêu game chưa chạy được: Abra chỉ có Teleport, cho nó Confusion (Kadabra học lúc tiến hoá) để có chiêu đánh
-const LEVEL_UP_FALLBACK = { abra: 'confusion' };
 
 const learnsets = {};
 for (const [id, s] of Object.entries(SPECIES)) {
@@ -197,7 +195,6 @@ for (const [id, s] of Object.entries(SPECIES)) {
   }
   const list = [...levelOf].map(([move, level]) => [level, move]);
   if (s.types.includes('water') && !(prevo[id] && SPECIES[prevo[id]].types.includes('water'))) list.push([SWIM_LEVEL, 'swim']);
-  if (!list.length && LEVEL_UP_FALLBACK[id]) list.push([1, LEVEL_UP_FALLBACK[id]]);
   list.sort((a, b) => a[0] - b[0]);
   assert.ok(list.length, `${id}: no usable level-up moves`);
   // Pokémon mới gặp ở cấp thấp phải có chiêu: chiêu đầu tiên học từ cấp 1, và có chiêu gây sát thương từ cấp 1 (trừ loài như Magikarp chỉ có Splash)

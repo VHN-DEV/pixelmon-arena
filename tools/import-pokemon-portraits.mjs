@@ -17,7 +17,6 @@ import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
 import sharp from 'sharp';
 import { readPng, writePng } from './png.mjs';
-import { findEntry, loadPokedex, showdownSpriteName } from './showdown-data.mjs';
 
 const ROOT = process.cwd();
 const SOURCE_DIR = process.argv[2] || 'D:/Projects/pokemon/assets/sprites';
@@ -53,14 +52,10 @@ const MIN_FRAME_MS = 20, DEFAULT_FRAME_MS = 100;
 // độ nén WebP không mất chi tiết (0–6): cao nhất cho file nhỏ nhất, chỉ chậm lúc chạy công cụ
 const WEBP_EFFORT = 6;
 
-// Tên file theo kiểu Showdown: loài lấy từ Pokédex Showdown (mrmime-galar, toxtricity-lowkey; spriteNames); dạng Mega đoán từ id:
-// dạng giữ gạch nối (charizard-megax), tên ghép thì viết liền (mrmime, ironhands).
-function findSourceFile(id, { folder, suffix }, roots = [SOURCE_DIR], extension = '.png') {
-  const names = [spriteNames[id], id.replace(/_/g, '-'), id.replace(/_/g, '')].filter(Boolean);
-  return roots.flatMap(root => names.map(name => path.join(root, folder, name + suffix + extension))).find(file => fs.existsSync(file));
-}
+// Tên file theo kiểu Showdown: dạng vùng miền giữ gạch nối (arcanine-hisui), tên ghép thì viết liền (mrmime, ironhands).
 function sourceFile(id, { folder, suffix }, roots = [SOURCE_DIR], extension = '.png') {
-  const found = findSourceFile(id, { folder, suffix }, roots, extension);
+  const candidates = roots.flatMap(root => [id.replace(/_/g, '-'), id.replace(/_/g, '')].map(name => path.join(root, folder, name + suffix + extension)));
+  const found = candidates.find(file => fs.existsSync(file));
   assert.ok(found, `${id}${suffix}: no ${extension} image in ${folder} of ${roots.join(', ')}`);
   return found;
 }
@@ -139,8 +134,6 @@ globalThis.window = globalThis;
 globalThis.PG = {};
 await import(pathToFileURL(path.join(ROOT, 'src/data/pokemon/roster.js')).href);
 const mapPortraitIds = Object.keys(PG.SPECIES).filter(id => !PG.SPECIES[id].sprite);
-const Pokedex = loadPokedex();
-const spriteNames = Object.fromEntries(Object.entries(PG.SPECIES).map(([id, species]) => [id, showdownSpriteName(findEntry(Pokedex, species.name))]));
 const ids = [...subdirs(SPECIES_DIR), ...mapPortraitIds, ...subdirs(MEGA_DIR)];
 for (const id of ids) {
   await writePortraits(id, NORMAL_SOURCE, id);
@@ -149,9 +142,7 @@ let variantCount = 0;
 for (const dir of [VARIANTS_DIR, MEGA_DIR]) for (const id of subdirs(dir)) for (const variant of subdirs(path.join(dir, id))) {
   // biến thể mới chưa khai báo: báo lỗi để thêm vào VARIANT_SOURCES, thay vì lặng lẽ thiếu ảnh
   assert.ok(VARIANT_SOURCES[variant], `${id}: unknown variant ${variant}, add it to VARIANT_SOURCES`);
-  // Gen 5 chưa vẽ con cái khác ở loài có dáng cái riêng từ đời sau (Eevee đuôi khác từ Gen 8): lấy ảnh không hậu tố -f
-  const source = findSourceFile(id, VARIANT_SOURCES[variant]) ? VARIANT_SOURCES[variant] : { ...VARIANT_SOURCES[variant], suffix: '' };
-  await writePortraits(id, source, `${id}-${variant}`);
+  await writePortraits(id, VARIANT_SOURCES[variant], `${id}-${variant}`);
   variantCount++;
 }
 for (const id of mapPortraitIds) for (const [suffix, source] of Object.entries(MAP_PORTRAIT_SOURCES)) {
