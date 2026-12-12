@@ -1,5 +1,10 @@
 // Real-time arena battle. Both sides move freely; moves have hitboxes you can dodge.
 // After each move a fighter is "tired" for MOVE_COOLDOWN_BASE * (1 + TIREDNESS_FACTOR * missingHp%).
+import {
+  HELD_ITEM_TICK_SECONDS, GEM_POWER, WEATHER_ROCK_DURATION, findStatMultiplier, findPowerMultiplier, findCritMultiplier,
+  findEffectiveness, findTickHpRatio, shouldEndure, findCooldownMultiplier,
+} from './held-item-rules.js';
+
 (function () {
   const { CONFIG, MOVES } = PG;
   const ARENA_W = PG.ARENA.W, ARENA_H = PG.ARENA.H;
@@ -86,7 +91,6 @@
   const randomSleepTime = (rng) => SLEEP_MIN_SECONDS + rng() * (SLEEP_MAX_SECONDS - SLEEP_MIN_SECONDS);
   const randomConfuseTime = (rng) => CONFUSE_MIN_SECONDS + rng() * (CONFUSE_MAX_SECONDS - CONFUSE_MIN_SECONDS);
   const CRIT_CHANCE = 1 / 20, CRIT_MULT = 1.5;   // chí mạng (pbranked): 1 trong 20 đòn, mạnh gấp rưỡi
-  const TYPE_ITEM_BOOST = 1.2;   // vật phẩm cầm tăng sức một hệ (Charcoal, Mystic Water...): +20% như bản gốc
   // Chống kéo dài trận (pbranked): mỗi con hồi máu 2 lần mỗi trận, tăng chỉ số 2 lần mỗi lần ra sân;
   // tự đổi Pokémon cách nhau 10 giây và con vừa ra phải ở sân ít nhất 4 giây
   const HEAL_USES_PER_BATTLE = 2;
@@ -379,17 +383,22 @@
       this.protectT = 0;                   // còn được Protect che bao lâu
       this.protectUses = 0; this.protectReadyAt = 0;   // số lần Protect trong lượt ra sân này; battle.time dùng lại được
       this.enteredAt = 0;   // battle.time lúc ra sân (bringIn ghi lại), để tính thời gian tối thiểu ở sân
+      this.itemTickT = HELD_ITEM_TICK_SECONDS;      // tới lần Leftovers / Black Sludge / Flame Orb... kế tiếp
+      this.choiceMove = null;                       // Choice Band/Specs/Scarf: chiêu đầu tiên dùng trong lượt ra sân này, chỉ được dùng chiêu đó
+      this.repeatMove = null; this.repeatCount = 0; // Metronome: chiêu vừa dùng và số lần dùng liền
     }
-    // món cầm có speedMultiplier (Power Weight, Macho Brace: ×0,5) nhân Tốc độ như game gốc
     get speed() {
-      const held = this.mon.heldItem;
       return (150 + this.mon.spd * 1.1) * stageMult(this.stages.spd) * (this.brawler ? CONFIG.BRAWLER_SPEED : 1) * (this.terrain || 1)
-        * (this.charge ? 0.6 : 1) * (this.mon.status === 'paralysis' ? PARALYSIS_SPEED : 1) * ((held && held.speedMultiplier) || 1);
+        * (this.charge ? 0.6 : 1) * (this.mon.status === 'paralysis' ? PARALYSIS_SPEED : 1) * this.heldStat('spd');
     }
-    get atk() { return this.mon.atk * stageMult(this.stages.atk); }
-    get def() { return this.mon.def * stageMult(this.stages.def); }
-    get spAtk() { return this.mon.spAtk * stageMult(this.stages.spAtk); }
-    get spDef() { return this.mon.spDef * stageMult(this.stages.spDef); }
+    get atk() { return this.mon.atk * stageMult(this.stages.atk) * this.heldStat('atk'); }
+    get def() { return this.mon.def * stageMult(this.stages.def) * this.heldStat('def'); }
+    get spAtk() { return this.mon.spAtk * stageMult(this.stages.spAtk) * this.heldStat('spAtk'); }
+    get spDef() { return this.mon.spDef * stageMult(this.stages.spDef) * this.heldStat('spDef'); }
+    // Pokémon cầm món: loài gốc (món riêng của loài) và còn tiến hoá được không (Eviolite), cho held-item-rules.js
+    get holder() { return { species: this.mon.baseSpecies, canEvolve: Boolean(this.mon.data.evolves) }; }
+    // món cầm nhân chỉ số (Choice Band, Assault Vest, Eviolite, Light Ball, Power Weight...)
+    heldStat(stat) { return findStatMultiplier(this.mon.heldItem, stat, this.holder); }
   }
 
   class Battle {
@@ -737,11 +746,32 @@
 
     // Chiêu hồi máu đã dùng đủ số lần của trận, chiêu tăng chỉ số đã dùng đủ số lần của lượt ra sân này, hay Protect chưa chờ xong
     moveLocked(f, id) {
+      if (this.heldItemLock(f, id)) return true;
       const kind = MOVES[id].kind;
       if (kind === 'heal') return (this.healUses.get(f.mon.uid) || 0) >= HEAL_USES_PER_BATTLE;
       if (kind === 'buff') return f.buffUses >= BUFF_USES_PER_STINT;
       if (kind === 'protect') return this.time < f.protectReadyAt;
       return false;
+    }
+
+    // Món cầm cấm chiêu này không: Choice Band/Specs/Scarf chỉ cho dùng chiêu đầu tiên của lượt ra sân, Assault Vest cấm chiêu không gây sát thương.
+    // Trả về tên món để báo cho người chơi, không cấm thì null.
+    heldItemLock(f, id) {
+      const held = f.mon.heldItem;
+      if (!held) return null;
+      if (held.choiceLock && f.choiceMove && f.choiceMove !== id) return held.name;
+      if (held.noStatusMoves && !MOVES[id].power) return held.name;
+      return null;
+    }
+
+    // Món cầm vừa có tác dụng: tên món hiện trên đầu Pokémon. consume: món dùng một lần (Focus Sash, Gem, Weakness Policy...)
+    // thì mất luôn như quả mọng.
+    showHeldItem(f, consume = false) {
+      const item = f.mon.heldItem;
+      this.floatText(f.x, f.y - 84, item.name, '#ffd27f');
+      if (!consume) return;
+      this.log(PG.t('{name} used up its {item}!', { name: f.mon.name, item: item.name }));
+      f.mon.item = null;
     }
 
     // Morning Sun, Synthesis, Moonlight hồi theo giờ và thời tiết (TIME_HEALS); chiêu hồi máu khác luôn như nhau
@@ -774,7 +804,7 @@
       const pp = this.ppOf(f.mon), struggling = this.outOfPP(f.mon, f);
       if (struggling) id = 'struggle';
       else if (pp[id] <= 0 || this.moveLocked(f, id)) {
-        if (f === this.player) this.floatText(f.x, f.y - 50, pp[id] <= 0 ? PG.t('No PP left!') : PG.t('Used up!'), '#ff8080');
+        if (f === this.player) this.floatText(f.x, f.y - 50, pp[id] <= 0 ? PG.t('No PP left!') : this.heldItemLock(f, id) || PG.t('Used up!'), '#ff8080');
         return false;
       }
       // tê liệt: đôi khi cứng người, chiêu không ra (không mất PP) và đứng khựng một chút
@@ -787,12 +817,19 @@
       // lú lẫn: đòn tấn công có thể quay sang đánh chính mình (không mất PP)
       if (f.confusedT > 0 && MOVES[id].power > 0 && this.rng() < CONFUSE_SELF_HIT_CHANCE) { this.hurtItself(f, MOVES[id]); return true; }
       if (!struggling) pp[id]--;
+      const held = f.mon.heldItem;
+      if (held && held.choiceLock && !struggling && !f.choiceMove) f.choiceMove = id;
+      f.repeatCount = f.repeatMove === id ? f.repeatCount + 1 : 1;
+      f.repeatMove = id;
       let mv = MOVES[id];
       this.trainerCall(f, mv.name);
       const ang = Math.atan2(target.y - f.y, target.x - f.x);
       f.facing = ang;
       f.castT = 0.22; f.castAng = ang;
-      f.cdMax = f.cd = moveCooldown(f.mon, mv) * (1 + 0.35 * charge);
+      // chỉ tung số ngẫu nhiên khi cầm Quick Claw, để trận không có món này giữ nguyên chuỗi ngẫu nhiên
+      const cooldownMultiplier = findCooldownMultiplier(held, held && held.quickClawChance ? this.rng() : 1);
+      if (held && held.quickClawChance && cooldownMultiplier < 1) this.showHeldItem(f);
+      f.cdMax = f.cd = moveCooldown(f.mon, mv) * (1 + 0.35 * charge) * cooldownMultiplier;
       if (charge > 0.15 && mv.power > 0) {
         // a charged move: up to +60% power, bigger hitboxes
         mv = Object.assign({}, mv, {
@@ -875,7 +912,7 @@
         case 'debuff': {
           // đổi một hay nhiều chỉ số cùng lúc (Dragon Dance: Attack và Speed; Shell Smash tăng ba, giảm hai)
           if (mv.kind === 'buff') f.buffUses++;
-          this.changeStages(mv.kind === 'buff' ? f : target, mv.boosts);
+          this.changeStages(mv.kind === 'buff' ? f : target, mv.boosts, mv.kind === 'debuff');
           break;
         }
         case 'heal': {
@@ -886,7 +923,7 @@
           break;
         }
         case 'weather':
-          this.setWeather(mv.weather);
+          this.setWeather(mv.weather, f);
           break;
         case 'protect': {
           f.protectT = PROTECT_SECONDS;
@@ -904,10 +941,14 @@
     hit(attacker, target, mv, scale = 1) {
       if (target.mon.fainted || target.summon) return;
       const fullHit = scale >= 0.5;   // đòn trọn vẹn (không phải đạn bay xa đã yếu đi): số sát thương chữ to
+      const hitShare = Math.min(1, scale);   // phần của đòn trọn vẹn (đạn chia nhỏ, bay xa): Life Orb làm mất máu theo phần này
       // dodge roll: invulnerable
       if (target.roll) { this.floatText(target.x, target.y - 60, PG.t('Dodged!'), '#bfe6ff'); return; }
       // Protect chặn hết, kể cả chiêu chỉ gây trạng thái
       if (target.protectT > 0) { this.floatText(target.x, target.y - 60, PG.t('Protected!'), '#9fe8a8'); return; }
+      const held = attacker.mon.heldItem, targetHeld = target.mon.heldItem;
+      // Bright Powder, Lax Incense: thỉnh thoảng đòn trượt khỏi Pokémon cầm nó (bản gốc: giảm độ chính xác của đối thủ)
+      if (targetHeld && targetHeld.evasion && this.rng() < targetHeld.evasion) { this.floatText(target.x, target.y - 60, PG.t('Missed!'), '#bfe6ff'); return; }
       // chiêu chỉ gây trạng thái: không gây sát thương
       if (!mv.power) {
         if (statusWouldLand(mv, target)) this.inflictStatus(target, mv.status.kind, mv.status.toxic);
@@ -925,24 +966,36 @@
       target.combo = 0; target.comboT = 0;
       scale *= 1 + Math.min(0.4, 0.06 * (attacker.combo - 1));
       scale *= this.suddenDeath;   // phần tư cuối của trận có giới hạn giờ: đòn mạnh dần
-      const crit = this.rng() < CRIT_CHANCE * (mv.critRatio || 1);
+      const crit = this.rng() < CRIT_CHANCE * (mv.critRatio || 1) * findCritMultiplier(held, attacker.holder);
       if (crit) scale *= CRIT_MULT;
-      const held = attacker.mon.item && PG.ITEMS[attacker.mon.item];
-      if (held && held.boostType === mv.type) scale *= TYPE_ITEM_BOOST;
+      // món của bên trúng đòn đổi hệ số khắc hệ (Air Balloon, Iron Ball, Ring Target); món của bên đánh tăng sức đòn
+      const eff = findEffectiveness(targetHeld, mv.type, target.mon.types, PG.effectiveness);
+      scale *= findPowerMultiplier(held, mv, attacker.holder, eff, attacker.repeatCount);
+      // Gem: đòn đầu tiên đúng hệ mạnh hơn rồi viên đá vỡ
+      if (held && held.gemType === mv.type && eff !== 0) { scale *= GEM_POWER; this.showHeldItem(attacker, true); }
       if (this.weather) {
-        scale *= WEATHER_RULES[this.weather.kind].power[mv.type] || 1;
+        // Utility Umbrella: mưa / nắng không đổi sức đòn của Pokémon cầm nó, cũng không đổi sức đòn đánh vào nó
+        const sheltered = [held, targetHeld].some(item => item && item.ignoresWeather);
+        if (!sheltered) scale *= WEATHER_RULES[this.weather.kind].power[mv.type] || 1;
         if (this.weather.kind === 'sand' && mv.special && target.mon.types.includes('rock')) scale /= SAND_ROCK_SPDEF;
       }
       const period = this.opts.tod && this.opts.tod.period;
       if (TIME_TYPES[period] && TIME_TYPES[period].includes(mv.type)) scale *= TIME_TYPE_BOOST;
-      const eff = PG.effectiveness(mv.type, target.mon.types);
       const stab = attacker.mon.types.includes(mv.type) ? 1.5 : 1;
       const L = attacker.mon.level;
       // như bản gốc: chiêu Vật lý lấy Attack đánh vào Defense, chiêu Đặc biệt lấy Sp. Atk đánh vào Sp. Def
       const statRatio = mv.special ? attacker.spAtk / target.spDef : attacker.atk / target.def;
       const base = (((2 * L) / 5 + 2) * mv.power * statRatio) / 50 + 2;
-      const dmg = eff === 0 ? 0 : Math.max(1, Math.round(base * stab * eff * scale * (0.85 + this.rng() * 0.15)));
+      let dmg = eff === 0 ? 0 : Math.max(1, Math.round(base * stab * eff * scale * (0.85 + this.rng() * 0.15)));
+      // Focus Sash (máu đầy) / Focus Band (đôi khi): trụ lại với 1 máu
+      const endureRoll = targetHeld && targetHeld.endure && targetHeld.endure.chance ? this.rng() : 1;
+      if (shouldEndure(targetHeld, target.mon.hp, target.mon.maxHp, dmg, endureRoll)) {
+        dmg = target.mon.hp - 1;
+        this.showHeldItem(target, Boolean(targetHeld.endure.fullHp));
+      }
       target.mon.hp = Math.max(0, target.mon.hp - dmg);
+      // Air Balloon vỡ khi trúng một đòn gây sát thương
+      if (dmg > 0 && targetHeld && targetHeld.airBalloon) this.showHeldItem(target, true);
       target.flash = 0.2;
       // special meter: dealing and taking damage both charge it
       this.gainMeter(attacker, 2 + (dmg / target.mon.maxHp) * 55);
@@ -977,22 +1030,95 @@
         if (attacker.mon.fainted) this.onFaint(attacker);
       }
       if (mv.drain && dmg > 0) {
-        const heal = Math.max(1, Math.round(dmg * mv.drain));
+        // Big Root: chiêu hút máu hồi nhiều hơn
+        const heal = Math.max(1, Math.round(dmg * mv.drain * ((held && held.drainBoost) || 1)));
         attacker.mon.hp = Math.min(attacker.mon.maxHp, attacker.mon.hp + heal);
         this.floatText(attacker.x, attacker.y - 35, '+' + heal, '#7fdc7f');
       }
+      // Covert Cloak: không dính trạng thái kèm theo đòn
+      const cloaked = Boolean(targetHeld && targetHeld.blocksSecondary);
       if (dmg > 0 && target.mon.status === 'freeze' && mv.type === 'fire') this.thaw(target);
-      else if (dmg > 0 && mv.status && this.rng() < mv.status.chance) this.inflictStatus(target, mv.status.kind, mv.status.toxic);
+      else if (dmg > 0 && mv.status && !cloaked && this.rng() < mv.status.chance) this.inflictStatus(target, mv.status.kind, mv.status.toxic);
       if (dmg > 0) this.sideEffects(attacker, target, mv, guarded);
+      if (dmg > 0) this.heldItemsAfterHit(attacker, target, mv, { dmg, eff, contact, hitShare });
       if (target.mon.fainted) this.onFaint(target);
+    }
+
+    // Món cầm có tác dụng sau một đòn gây sát thương. hitInfo: { dmg, eff (hệ số khắc hệ), contact (đòn tiếp xúc), hitShare (phần của đòn trọn vẹn) }
+    heldItemsAfterHit(attacker, target, mv, hitInfo) {
+      const held = attacker.mon.heldItem, targetHeld = target.mon.heldItem;
+      const attackerMon = attacker.mon, padded = Boolean(held && held.noContactEffects);
+      // Shell Bell: hồi một phần sát thương gây ra
+      if (held && held.damageHeal && !attackerMon.fainted && attackerMon.hp < attackerMon.maxHp) {
+        const healed = Math.min(attackerMon.maxHp - attackerMon.hp, Math.max(1, Math.floor(hitInfo.dmg * held.damageHeal)));
+        attackerMon.hp += healed;
+        this.floatText(attacker.x, attacker.y - 35, '+' + healed, '#7fdc7f');
+      }
+      // Life Orb: mất 1/10 máu tối đa sau mỗi đòn (đạn chia nhỏ thì mất theo phần của viên đó)
+      if (held && held.hitRecoil && !attackerMon.fainted) this.loseHeldItemHp(attacker, Math.max(1, Math.floor(attackerMon.maxHp * held.hitRecoil * hitInfo.hitShare)));
+      if (!targetHeld) return;
+      // Rocky Helmet: đòn tiếp xúc làm bên đánh mất 1/6 máu tối đa, trừ khi bên đánh mang Protective Pads
+      if (hitInfo.contact && targetHeld.contactDamage && !padded && !attackerMon.fainted) {
+        this.showHeldItem(target);
+        this.loseHeldItemHp(attacker, Math.max(1, Math.floor(attackerMon.maxHp * targetHeld.contactDamage)));
+      }
+      // Sticky Barb: bám sang Pokémon tiếp xúc đang không cầm gì
+      if (hitInfo.contact && targetHeld.sticky && !padded && !attackerMon.item && !attackerMon.fainted) {
+        attackerMon.item = target.mon.item;
+        target.mon.item = null;
+        this.floatText(attacker.x, attacker.y - 84, targetHeld.name, '#ffd27f');
+      }
+      if (target.mon.fainted) return;
+      // Weakness Policy: trúng đòn khắc hệ thì tăng mạnh chỉ số tấn công (dùng một lần)
+      if (targetHeld.superEffectiveBoosts && hitInfo.eff > 1) {
+        this.showHeldItem(target, true);
+        this.changeStages(target, targetHeld.superEffectiveBoosts);
+        return;
+      }
+      // Absorb Bulb, Cell Battery, Luminous Moss, Snowball: trúng đòn đúng hệ thì tăng một chỉ số (dùng một lần)
+      if (targetHeld.hitByType && targetHeld.hitByType.type === mv.type) {
+        this.showHeldItem(target, true);
+        this.changeStages(target, targetHeld.hitByType.boosts);
+      }
+    }
+
+    // Mất máu vì món cầm (Life Orb, Rocky Helmet, Sticky Barb, Black Sludge): số đỏ trên đầu, gục thì xử lý như bị hạ
+    loseHeldItemHp(f, amount) {
+      f.mon.hp = Math.max(0, f.mon.hp - amount);
+      this.floatText(f.x, f.y - 35, `-${amount}`, '#ff8080');
+      if (f.mon.fainted) this.onFaint(f);
+    }
+
+    // Mỗi HELD_ITEM_TICK_SECONDS giây trên sân: Leftovers, Black Sludge hồi máu, Sticky Barb làm mất máu, Flame Orb / Toxic Orb gây trạng thái
+    updateHeldItem(f, dt) {
+      const held = f.mon.heldItem;
+      if (!held || !(held.tick || held.statusOrb) || f.mon.fainted || f.summon || this.state !== 'fight') return;
+      f.itemTickT -= dt;
+      if (f.itemTickT > 0) return;
+      f.itemTickT = HELD_ITEM_TICK_SECONDS;
+      if (held.statusOrb && !f.mon.status) {
+        this.showHeldItem(f);
+        this.inflictStatus(f, held.statusOrb.kind, held.statusOrb.toxic);
+      }
+      const ratio = findTickHpRatio(held, f.mon.types);
+      const amount = Math.max(1, Math.floor(f.mon.maxHp * Math.abs(ratio)));
+      if (ratio < 0) { this.loseHeldItemHp(f, amount); return; }
+      if (!ratio || f.mon.hp >= f.mon.maxHp) return;
+      const healed = Math.min(amount, f.mon.maxHp - f.mon.hp);
+      f.mon.hp += healed;
+      this.floatText(f.x, f.y - 30, `+${healed}`, '#7fdc7f');
     }
 
     // Hiệu ứng phụ của đòn trúng (dữ liệu Showdown): làm khựng, đổi chỉ số đối thủ, đổi chỉ số mình.
     // Đỡ (Guard) thì không bị khựng, như đỡ cũng không bị choáng vì đòn tiếp xúc.
+    // Covert Cloak chặn hiệu ứng phụ vào Pokémon cầm nó; King's Rock, Razor Fang cho đòn không sẵn cơ hội làm khựng 10% cơ hội.
     sideEffects(attacker, target, mv, guarded) {
       const targetUp = !target.mon.fainted;
-      if (targetUp && mv.flinch && !guarded && this.rng() < mv.flinch) this.flinch(target);
-      if (targetUp && mv.foeStats && this.rng() < mv.foeStats.chance) this.changeStages(target, mv.foeStats.boosts);
+      const held = attacker.mon.heldItem, targetHeld = target.mon.heldItem;
+      const cloaked = Boolean(targetHeld && targetHeld.blocksSecondary);
+      const flinchChance = mv.flinch || (held && held.flinchChance) || 0;
+      if (targetUp && !cloaked && flinchChance && !guarded && this.rng() < flinchChance) this.flinch(target);
+      if (targetUp && !cloaked && mv.foeStats && this.rng() < mv.foeStats.chance) this.changeStages(target, mv.foeStats.boosts, true);
       if (!attacker.mon.fainted && mv.selfStats && this.rng() < mv.selfStats.chance) this.changeStages(attacker, mv.selfStats.boosts);
     }
 
@@ -1002,13 +1128,34 @@
       this.floatText(f.x, f.y - 60, PG.t('Flinched!'), '#ffd27f');
     }
 
-    // mỗi chỉ số trong ±4 bậc; chữ xanh khi có chỉ số tăng, đỏ khi chỉ giảm
-    changeStages(who, boosts) {
+    // mỗi chỉ số trong ±4 bậc; chữ xanh khi có chỉ số tăng, đỏ khi chỉ giảm. fromFoe: đối thủ gây ra (chiêu giảm chỉ số, hiệu ứng phụ)
+    changeStages(who, boosts, fromFoe = false) {
+      const held = who.mon.heldItem;
+      // Clear Amulet: đối thủ không hạ được chỉ số
+      if (fromFoe && held && held.blocksDrops) {
+        const kept = Object.entries(boosts).filter(([, stages]) => stages > 0);
+        if (kept.length < Object.keys(boosts).length) this.showHeldItem(who);
+        if (!kept.length) return;
+        boosts = Object.fromEntries(kept);
+      }
       const label = Object.entries(boosts).map(([stat, stages]) => {
         who.stages[stat] = Math.max(-4, Math.min(4, who.stages[stat] + stages));
         return `${stat.toUpperCase()} ${stages > 0 ? '↑' : '↓'}`;
       }).join(' ');
       this.floatText(who.x, who.y - 30, label, Object.values(boosts).some(stages => stages > 0) ? '#7fdc7f' : '#ff8080');
+      // White Herb: chỉ số bị hạ trở lại như cũ (dùng một lần)
+      if (held && held.restoresDrops && Object.values(who.stages).some(stage => stage < 0)) {
+        for (const stat of Object.keys(who.stages)) who.stages[stat] = Math.max(0, who.stages[stat]);
+        this.showHeldItem(who, true);
+      }
+      // Mirror Herb: đối thủ tăng chỉ số thì Pokémon cầm nó tăng theo (dùng một lần)
+      const raised = Object.entries(boosts).filter(([, stages]) => stages > 0);
+      const rival = this.opponentOf(who);
+      const rivalHeld = rival && rival.mon.heldItem;
+      if (raised.length && rivalHeld && rivalHeld.copiesBoosts && !rival.mon.fainted && !rival.summon) {
+        this.showHeldItem(rival, true);
+        this.changeStages(rival, Object.fromEntries(raised));
+      }
     }
 
     onFaint(f) {
@@ -1364,6 +1511,7 @@
         f.comboT = Math.max(0, f.comboT - dt); if (f.comboT <= 0) f.combo = 0;
         this.updateStatus(f, dt);
         this.eatBerry(f);
+        this.updateHeldItem(f, dt);
         if (f.roll && !f.mon.fainted) {
           f.x += f.roll.vx * dt; f.y += f.roll.vy * dt; f.roll.t -= dt;
           this.fx.ghosts.push({ species: f.mon.species, mon: f.mon, x: f.x, y: f.y, flip: f.flipK < 0, t: 0.18, max: 0.18 });
@@ -1438,8 +1586,10 @@
       this.updateWeather(dt);
     }
 
-    setWeather(kind) {
-      this.weather = { kind, t: WEATHER_SECONDS, tickT: WEATHER_TICK_SECONDS };
+    // setter: Pokémon gọi thời tiết; cầm đá đúng loại (Damp Rock cho mưa, Heat Rock cho nắng...) thì thời tiết kéo dài hơn
+    setWeather(kind, setter) {
+      const hasRock = Boolean(setter && setter.mon.heldItem && setter.mon.heldItem.weatherRock === kind);
+      this.weather = { kind, t: WEATHER_SECONDS * (hasRock ? WEATHER_ROCK_DURATION : 1), tickT: WEATHER_TICK_SECONDS };
       const rule = WEATHER_RULES[kind];
       this.floatText(ARENA_W / 2, ARENA_H / 2 - 40, rule.label, rule.color, 'big');
     }
@@ -1455,7 +1605,9 @@
       if (weather.tickT > 0) return;
       weather.tickT = WEATHER_TICK_SECONDS;
       for (const f of [this.player, this.enemy]) {
+        // Safety Goggles: không mất máu vì bão cát, mưa đá
         if (f.mon.fainted || f.summon || rule.chipImmune.some(type => f.mon.types.includes(type))) continue;
+        if (f.mon.heldItem && f.mon.heldItem.weatherChipImmune) continue;
         const damage = Math.max(1, Math.floor(f.mon.maxHp * WEATHER_CHIP_RATIO));
         f.mon.hp = Math.max(0, f.mon.hp - damage);
         this.floatText(f.x + (Math.random() - 0.5) * 16, f.y - 30, `-${damage} ${rule.icon}`, rule.color);
@@ -1779,6 +1931,7 @@
         const victim = z.side === 'player' ? this.enemy : this.player;
         if (!victim || victim.mon.fainted || victim.dash) continue;
         if (victim.mon.types.includes(z.kind)) continue; // Poison / Fire types shrug it off
+        if (victim.mon.heldItem && victim.mon.heldItem.hazardImmune) continue;   // Heavy-Duty Boots: không dính vùng nguy hiểm
         if (z.kind === 'electric' && victim.mon.types.includes('ground')) continue;   // hệ Đất không bị điện giật
         if (z.pool ? !insidePool(z.pool, victim.x, victim.y) : Math.hypot(victim.x - z.x, victim.y - z.y) > z.r + RADIUS * 0.4) continue;
         const dmg = Math.max(1, Math.round(victim.mon.maxHp * z.pct));
