@@ -1,7 +1,7 @@
 // Builds the Pokémon roster from the pbranked download (tools/pbranked-source/: only the files this tool and bake-pbranked-arenas.mjs read)
 // plus SHOWDOWN_SPECIES, which pbranked lacks: their stats and types come from the Showdown data in D:\Projects\pokemon:
-//   - src/data/pokemon/roster.js         PG.SPECIES: stats, types, habitats, evolutions, sprite metadata
-//     (bảng học chiêu và đĩa TM do tools/import-showdown-moves.mjs sinh ra: chạy lại công cụ đó sau khi thêm loài)
+//   - src/data/pokemon/roster.js         PG.SPECIES: stats, types, habitats, sprite metadata
+//     (tiến hoá do tools/import-evolution-data.mjs sinh ra; bảng học chiêu và đĩa TM do tools/import-showdown-moves.mjs sinh ra: chạy lại công cụ đó sau khi thêm loài)
 //   - public/assets/sprites/pokemon/<id>/ one animated strip per action (idle, walk, attack, shoot, charge, hurt)
 //     and icon.png (still, for the UI); faint.png only for species pbranked has a Faint animation for
 // Run from the project root: node tools/import-pbranked.mjs [showdown-data-dir]
@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import { exportSheets, speciesSpriteDir, SHOWDOWN_SPECIES } from './pmd-sprites.mjs';
-import { loadPokedex, findEntry, findFemaleRatio, isLegendary } from './showdown-data.mjs';
+import { loadPokedex, findEntry, findFemaleRatio, isLegendary, findEvolutionTargets } from './showdown-data.mjs';
 
 const ROOT = process.cwd();
 const SRC = path.join(ROOT, 'tools/pbranked-source');
@@ -22,17 +22,6 @@ const slug = (name) => name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^
 
 // Huyền thoại chỉ gặp ở một nơi, ở vùng cấp cao: Kyogre ngoài biển (khi bơi), Groudon trên núi đá
 const LEGEND_SPAWN = { kyogre: { habitat: ['ocean'], minLv: 50 }, groudon: { habitat: ['rock'], minLv: 50 } };
-// pbranked has no evolution data: lines where both ends are in the roster (by id).
-// [into, level] tiến hoá khi lên cấp; [into, 'item_id'] chỉ tiến hoá bằng vật phẩm đó (như trong phim: Pikachu cần Thunder Stone).
-const EVOLVES = {
-  bulbasaur: ['venusaur', 32], charmander: ['charizard', 36], squirtle: ['blastoise', 36], pikachu: ['raichu', 'thunder_stone'], machoke: ['machamp', 40],
-  graveler: ['golem', 36], magneton: ['magnezone', 40], onix: ['steelix', 40], rhydon: ['rhyperior', 48],
-  scyther: ['scizor', 40], electabuzz: ['electivire', 45], magikarp: ['gyarados', 20], dragonair: ['dragonite', 55],
-  sneasel: ['weavile', 40], ursaring: ['ursaluna', 45], piloswine: ['mamoswine', 40], lairon: ['aggron', 42],
-  feebas: ['milotic', 30], bisharp: ['kingambit', 52], duraludon: ['archaludon', 45],
-  chikorita: ['bayleef', 16], bayleef: ['meganium', 32], cyndaquil: ['quilava', 14], quilava: ['typhlosion', 36],
-  totodile: ['croconaw', 18], croconaw: ['feraligatr', 30],
-};
 // Where each type spawns wild (biomes from world.js; 'ocean' = while swimming).
 const HABITAT = {
   normal: ['grass'], fire: ['rock', 'sand'], water: ['water', 'ocean'], grass: ['grass', 'forest'], electric: ['grass', 'rock'],
@@ -62,6 +51,9 @@ function showdownEntry(name) {
 const roster = [...JSON.parse(fs.readFileSync(path.join(SRC, 'roster.json'), 'utf8')), ...Object.keys(SHOWDOWN_SPECIES).map(showdownEntry)];
 const ids = roster.map(x => slug(x.name));
 assert.equal(new Set(ids).size, ids.length, 'duplicate species ids');
+// Loài tiến hoá được thành loài khác trong game (nhánh và điều kiện: tools/import-evolution-data.mjs -> evolution-data.js)
+const gameEntries = new Set(roster.map(x => findEntry(Pokedex, x.name)));
+const evolvesInGame = (entry) => findEvolutionTargets(Pokedex, entry, (target) => gameEntries.has(target)).length > 0;
 
 fs.rmSync(OUT_SPRITES, { recursive: true, force: true });
 const lines = [];
@@ -70,16 +62,15 @@ roster.forEach((x, i) => {
 
   const sprite = exportSheets(speciesSpriteDir(ROOT, id, x.dex), path.join(OUT_SPRITES, id), id);
 
-  const evo = EVOLVES[id], entry = findEntry(Pokedex, x.name), legendary = isLegendary(Pokedex, entry);
+  const entry = findEntry(Pokedex, x.name), legendary = isLegendary(Pokedex, entry), evo = evolvesInGame(entry);
   const sp = {
     dex: x.num, name: x.name, types: x.types,
     // đủ 6 chỉ số như bản gốc; trong game khoá spd là Tốc độ (s.spe), Sp. Def của nguồn (s.spd) thành spDef
     base: { hp: s.hp, atk: s.atk, def: s.def, spAtk: s.spa, spDef: s.spd, spd: s.spe },
     exp: Math.round(bst * (legendary ? 0.5 : evo ? 0.22 : 0.42)),
-    ...(evo && { evolves: typeof evo[1] === 'string' ? { item: evo[1], into: evo[0] } : { level: evo[1], into: evo[0] } }),
     ...(femaleRatioOf(id, entry) !== 0.5 && { female: femaleRatioOf(id, entry) }),
     habitat: LEGEND_SPAWN[id] ? LEGEND_SPAWN[id].habitat : [...new Set(x.types.flatMap(t => HABITAT[t]))],
-    minLv: LEGEND_SPAWN[id] ? LEGEND_SPAWN[id].minLv : legendary ? 40 : wildLevel(bst, !!evo),
+    minLv: LEGEND_SPAWN[id] ? LEGEND_SPAWN[id].minLv : legendary ? 40 : wildLevel(bst, evo),
     ...(legendary ? { legendary: true } : bst >= 570 && { rare: true }),
     sprite,
   };
@@ -90,6 +81,7 @@ fs.writeFileSync(OUT_DATA, `// Generated by tools/import-pbranked.mjs from tools
 // sprite.<action>: [frameW, frameH, frame durations in 1/60 s] of a one-row strip facing down-left;
 // sprite.vis: visible height and sprite.cy: offset of its middle from the frame centre (sheet pixels, idle).
 // female: tỉ lệ cái (null: không có giới tính); không có trường này là nửa đực nửa cái.
+// Tiến hoá: src/data/pokemon/evolution-data.js (tools/import-evolution-data.mjs).
 // Bảng học chiêu và đĩa TM không nằm ở đây: src/data/pokemon/showdown-moves.js (tools/import-showdown-moves.mjs).
 window.PG = window.PG || {};
 
@@ -100,7 +92,6 @@ ${lines.join('\n')}
 
 // ---------------------------------------------------------------- self-check
 const SPECIES = Object.fromEntries(ids.map(id => [id, true]));
-for (const [from, [into]] of Object.entries(EVOLVES)) assert.ok(SPECIES[from] && SPECIES[into], `evolution ${from} -> ${into}`);
 for (const id of Object.keys(FEMALE_RATIO_OVERRIDES)) assert.ok(SPECIES[id], `gender override: unknown species ${id}`);
 // Every species named in hand-written data (teams, starters, rivals) must exist.
 const refFiles = ['src/data/base/game-data.js', 'src/data/regions/johto.js', 'src/data/gyms/johto-gyms.js', 'src/features/gyms/gym-system.js', 'src/features/world/interior.js'];

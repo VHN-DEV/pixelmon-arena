@@ -151,7 +151,7 @@ import {
       const own = battle.player.mon;
       return own.baseSpecies === mon.baseSpecies && own.gender && mon.gender && own.gender !== mon.gender ? 8 : 1;
     },
-    moon_ball: (battle, mon) => (mon.data.evolves && mon.data.evolves.item === 'moon_stone' ? 4 : 1),
+    moon_ball: (battle, mon) => ((mon.data.evolutions || []).some((evolution) => evolution.item === 'moon_stone') ? 4 : 1),
     dive_ball: (battle) => (battle.opts.arena === 'ocean' ? 3.5 : 1),
     dream_ball: (battle, mon) => (mon.status === 'sleep' ? 4 : 1),
     beast_ball: (battle, mon) => (PG.ULTRA_BEASTS.includes(mon.species) ? 5 : 0.1),

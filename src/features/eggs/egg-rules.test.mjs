@@ -64,7 +64,8 @@ test('a Day Care egg hatches into the first form of the mother line', () => {
 
 test('Mystery Eggs hold first forms only, never legendaries', () => {
   const species = {
-    bulbasaur: { evolves: { level: 32, into: 'venusaur' } }, venusaur: {}, mewtwo: { legendary: true }, onix: {},
+    bulbasaur: { evolutions: [{ into: 'venusaur', level: 30 }] }, venusaur: {}, mewtwo: { legendary: true }, onix: {},
+    scyther: { evolutions: [{ into: 'scizor', item: 'metal_coat' }, { into: 'kleavor', item: 'black_augurite' }] }, scizor: {}, kleavor: {},
   };
-  assert.deepEqual(listMysteryEggSpecies(species), ['bulbasaur', 'onix']);
+  assert.deepEqual(listMysteryEggSpecies(species), ['bulbasaur', 'onix', 'scyther']);
 });

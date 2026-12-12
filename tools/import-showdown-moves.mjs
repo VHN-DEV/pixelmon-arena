@@ -21,7 +21,7 @@ const { Learnsets } = require(path.join(SHOWDOWN_DATA, 'learnsets.js'));
 // Nạp dữ liệu game như trình duyệt (chỉ cần window.PG; PG.t trả lại chữ tiếng Anh gốc)
 globalThis.window = globalThis;
 globalThis.PG = { t: (text) => text };
-for (const f of ['src/data/base/game-data.js', 'src/data/pokemon/roster.js', 'src/data/regions/johto.js', 'src/data/pokemon/learnsets.js']) {
+for (const f of ['src/data/base/game-data.js', 'src/data/pokemon/roster.js', 'src/data/pokemon/evolution-data.js', 'src/data/regions/johto.js', 'src/data/pokemon/learnsets.js']) {
   await import('file:///' + path.join(ROOT, f).replace(/\\/g, '/'));
 }
 const { MOVES, SPECIES } = PG;
@@ -173,7 +173,7 @@ for (const [sid, id] of Object.entries(ourId)) {
 
 // ---------------------------------------------------------------- bảng học chiêu
 const prevo = {};
-for (const [id, s] of Object.entries(SPECIES)) if (s.evolves) prevo[s.evolves.into] = id;
+for (const [id, rules] of Object.entries(PG.EVOLUTIONS)) for (const rule of rules) prevo[rule.into] = id;
 const isAttack = (id) => (MOVES[id] || added[id]).power > 0;
 const SWIM_LEVEL = 10;   // Swim còn chở người chơi qua nước (world.js): loài hệ Nước học ở cấp 10, trừ khi dạng trước đã học
 

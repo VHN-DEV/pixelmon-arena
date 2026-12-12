@@ -4,7 +4,7 @@ import {
   STAT_KEYS, MAX_EV_PER_STAT, MAX_EV_TOTAL, createEvs, countEvs, addEffort, calculateEffortYield, calculateStat, calculateHp,
   calculateIvPercent, findWildLevelBand, findWildLevelRange, rollWildLevel, WILD_LEVEL_SPREAD,
   readFriendship, addFriendship, findCareWaitMs, MAX_FRIENDSHIP, FRIENDSHIP_GAINS, CARE_COOLDOWN_MS,
-  changeEffort, boostEffortYield,
+  changeEffort, boostEffortYield, findEvolution, EVOLVE_FRIENDSHIP,
 } from './growth-rules.js';
 
 const zeroEvs = () => createEvs();
@@ -118,4 +118,26 @@ test('petting and playing wait for their cooldown', () => {
   assert.equal(findCareWaitMs('pet', 1000, 1000), CARE_COOLDOWN_MS.pet);
   assert.equal(findCareWaitMs('play', 1000, 1000 + CARE_COOLDOWN_MS.play), 0);
   assert.equal(findCareWaitMs('play', 1000, 1000 + CARE_COOLDOWN_MS.play - 5), 5);
+});
+
+test('an evolution branch needs its item, level, friendship, time of day and gender', () => {
+  const scyther = [{ into: 'scizor', item: 'metal_coat' }, { into: 'kleavor', item: 'black_augurite' }];
+  const mon = { level: 5, friendship: 0, gender: 'male' };
+  assert.equal(findEvolution(scyther, mon, null), null);
+  assert.equal(findEvolution(scyther, mon, 'black_augurite').into, 'kleavor');
+  assert.equal(findEvolution(scyther, mon, 'fire_stone'), null);
+  assert.equal(findEvolution(undefined, mon, null), null);
+
+  const kirlia = [{ into: 'gardevoir', level: 30 }, { into: 'gallade', item: 'dawn_stone', gender: 'male' }];
+  assert.equal(findEvolution(kirlia, { level: 29 }, null), null);
+  assert.equal(findEvolution(kirlia, { level: 30 }, null).into, 'gardevoir');
+  assert.equal(findEvolution(kirlia, { level: 5, gender: 'female' }, 'dawn_stone'), null);
+  assert.equal(findEvolution(kirlia, { level: 5, gender: 'male' }, 'dawn_stone').into, 'gallade');
+
+  const eevee = [{ into: 'espeon', friendship: true, time: 'day' }, { into: 'umbreon', friendship: true, time: 'night' }];
+  const friend = { level: 5, friendship: EVOLVE_FRIENDSHIP };
+  assert.equal(findEvolution(eevee, { ...friend, friendship: EVOLVE_FRIENDSHIP - 0.1 }, null, 'day'), null);
+  assert.equal(findEvolution(eevee, friend, null, 'day').into, 'espeon');
+  assert.equal(findEvolution(eevee, friend, null, 'night').into, 'umbreon');
+  assert.equal(findEvolution(eevee, friend, null, 'dusk'), null);
 });

@@ -680,6 +680,9 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
 .pd-evo-step { display: flex; flex-direction: column; align-items: center; min-width: 52px; text-align: center; }
 .pd-evo-step span { font-size: 22px; color: #ffcb05; }
 .pd-evo-step .item-icon.large { width: 40px; height: 40px; }
+/* loài nhiều nhánh tiến hoá (Scyther: Scizor hay Kleavor): mỗi nhánh một hàng, thẳng cột với nhau */
+.pd-evo-branches { display: grid; grid-template-columns: max-content auto; align-items: center; gap: 8px 6px; }
+.pd-evo-branches > .pd-evo-line { justify-content: flex-start; }
 
 /* bảng chiêu theo cấp: dùng lại kiểu .pd-move, chiêu chưa tới cấp thì mờ */
 .pd-learn h3 small { margin-left: 6px; color: var(--muted); font-size: 11px; text-transform: none; letter-spacing: 0; }

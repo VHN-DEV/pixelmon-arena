@@ -56,7 +56,7 @@ export function sanitizeBattleMon(raw, tables) {
 // Cùng cách game tính chiêu học được (fullLearnset trong pokemon.js).
 function findLearnableMoves(species, speciesId, level) {
   const evolvedFrom = {};
-  for (const [id, entry] of Object.entries(species)) if (entry.evolves) evolvedFrom[entry.evolves.into] = id;
+  for (const [id, entry] of Object.entries(species)) for (const evolution of entry.evolutions || []) evolvedFrom[evolution.into] = id;
   const chain = [];
   for (let id = speciesId; id; id = evolvedFrom[id]) chain.unshift(id);
   const moves = [];

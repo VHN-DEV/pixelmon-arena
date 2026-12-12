@@ -1,7 +1,7 @@
 // Pokemon instances: stats, experience, levelling, move learning, evolution.
 import {
   STAT_KEYS, MAX_IV, MAX_LEVEL, MAX_EV_TOTAL, createEvs, countEvs, addEffort, changeEffort, boostEffortYield, calculateEffortYield, calculateStat, calculateHp,
-  calculateIvPercent, MAX_FRIENDSHIP, FRIENDSHIP_GAINS, readFriendship, addFriendship, findCareWaitMs, readCareTimes,
+  calculateIvPercent, MAX_FRIENDSHIP, FRIENDSHIP_GAINS, readFriendship, addFriendship, findCareWaitMs, readCareTimes, findEvolution,
 } from './growth-rules.js';
 
 (function () {
@@ -9,9 +9,9 @@ import {
   // Giá đá Mega ở Poké Mart: đắt như món hiếm, vì tiến hoá Mega tăng mạnh chỉ số suốt phần còn lại của trận
   const MEGA_STONE_PRICE = 10000;
 
-  // roster.js chỉ cho biết loài tiến hoá thành loài nào; điều kiện (tự tiến hoá ở Lv 30 / 55, hay cần vật phẩm)
-  // lấy từ evolution-data.js (tools/import-evolution-data.mjs)
-  for (const [id, rule] of Object.entries(PG.EVOLUTION_RULES)) SPECIES[id].evolves = { into: SPECIES[id].evolves.into, ...rule };
+  // Các nhánh tiến hoá (evolution-data.js, tools/import-evolution-data.mjs): evolutions là mọi nhánh { into, ...điều kiện };
+  // evolves là nhánh đầu, đủ cho chỗ chỉ cần biết loài có tiến hoá không và cấp tự tiến hoá
+  for (const [id, evolutions] of Object.entries(PG.EVOLUTIONS)) Object.assign(SPECIES[id], { evolutions, evolves: evolutions[0] });
 
   // Dạng Mega (mega-forms.js) thành loài trong SPECIES để mọi chỗ tra theo id (chỉ số, hệ, sprite, chân dung) dùng như loài thường,
   // nhưng không liệt kê được (enumerable: false) để không lọt vào Pokédex, Pokémon hoang dã hay giải đấu. Đá Mega là món cầm, bán ở Poké Mart.
@@ -20,7 +20,7 @@ import {
   const FIRST_MEGA = {};
   for (const [id, form] of Object.entries(PG.MEGA_FORMS)) {
     const from = SPECIES[form.megaFrom];
-    Object.defineProperty(SPECIES, id, { value: { ...from, ...form, evolves: undefined }, enumerable: false });
+    Object.defineProperty(SPECIES, id, { value: { ...from, ...form, evolves: undefined, evolutions: undefined }, enumerable: false });
     if (form.shinySprite) PG.SPRITE_VARIANTS[id] = { shiny: form.shinySprite };
     if (form.primal) {
       ITEMS[form.stone] = { name: form.stoneName, pocket: 'mega', price: MEGA_STONE_PRICE, hold: true, primal: id,
@@ -44,7 +44,7 @@ import {
   // species -> the species it evolved from (for inheriting learnsets)
   const PREVO = {};
   for (const [id, s] of Object.entries(SPECIES)) {
-    if (s.evolves) PREVO[s.evolves.into] = id;
+    for (const evolution of s.evolutions || []) PREVO[evolution.into] = id;
   }
 
   // Learnset including every pre-evolution's moves, so an evolved Pokemon keeps learning its line's moves.
@@ -272,7 +272,7 @@ import {
 
     // Adds XP and returns a list of events: {type:'level', level}, {type:'learn', move}.
     // 'learn' events for a full moveset must be resolved by the player (replace or discard).
-    // Tiến hoá theo cấp kiểm tra riêng bằng canEvolveByLevel sau khi lên cấp.
+    // Tiến hoá theo cấp kiểm tra riêng bằng levelEvolution sau khi lên cấp.
     gainXp(amount) {
       const events = [];
       if (this.level >= MAX_LEVEL) return events;
@@ -288,12 +288,16 @@ import {
       return events;
     }
 
-    // Tiến hoá theo cấp là bắt buộc: tới cấp là tiến hoá. Loài cần vật phẩm (evolves.item) không tự tiến hoá,
-    // vẫn lên cấp bình thường tới khi người chơi dùng vật phẩm đó.
-    // Cầm Everstone thì không tự tiến hoá như game gốc.
-    canEvolveByLevel() {
-      const evolution = this.data.evolves;
-      return !!(evolution && evolution.level && this.level >= evolution.level && this.item !== 'everstone');
+    // Nhánh tự tiến hoá lúc lên cấp (tới cấp, đủ thân thiết...), null nếu chưa tới; tiến hoá theo cấp là bắt buộc.
+    // period: giờ trong ngày (PG.timeOfDay). Nhánh cần vật phẩm không tự tiến hoá, vẫn lên cấp bình thường tới khi
+    // người chơi dùng vật phẩm đó (itemEvolution). Cầm Everstone thì không tự tiến hoá như game gốc.
+    levelEvolution(period) {
+      return this.item === 'everstone' ? null : findEvolution(this.data.evolutions, this, null, period);
+    }
+
+    // Nhánh tiến hoá khi dùng vật phẩm itemId từ túi, null nếu vật phẩm đó không làm con này tiến hoá
+    itemEvolution(itemId) {
+      return findEvolution(this.data.evolutions, this, itemId);
     }
 
     // Returns true if learned directly; false if the moveset is full (caller must ask the player).
@@ -328,10 +332,9 @@ import {
       this.moves[index] = moveId;
     }
 
-    // Evolves and returns moves the new form offers right away: its evolution moves (level 0) and its moves for exactly this level,
+    // Evolves into the species id into (one of its evolution branches) and returns moves the new form offers right away: its evolution moves (level 0) and its moves for exactly this level,
     // như game gốc. Chiêu cấp thấp hơn của dạng mới (Gyarados có cả chục chiêu cấp 1–16) không hỏi từng cái, vẫn học lại được ở màn Moves.
-    evolve() {
-      const into = this.data.evolves.into;
+    evolve(into) {
       const hpLost = this.maxHp - this.hp;
       // chiêu dạng cũ đã mở tới cấp này thì không hỏi lại (bảng chiêu thật của dạng mới lặp lại gần hết, vẫn học lại được ở màn Moves)
       const unlocked = new Set(fullLearnset(this.species).filter(([lv]) => lv <= this.level).map(([, m]) => m));

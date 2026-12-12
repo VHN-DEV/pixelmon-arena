@@ -1,19 +1,22 @@
-// Dạng tiến hoá và điều kiện tiến hoá của các loài trong game -> src/data/pokemon/evolution-data.js:
+// Dạng tiến hoá và các cách tiến hoá của các loài trong game -> src/data/pokemon/evolution-data.js:
 //   - PG.EVOLUTION_STAGES: dạng thật của loài (1, 2, 3; 0 là loài không thuộc dòng tiến hoá nào), quyết định cấp gặp ngoài tự nhiên
 //     (features/pokemon/growth-rules.js, findWildLevelBand)
-//   - PG.EVOLUTION_RULES: điều kiện của mỗi bước tiến hoá có trong game (roster.js cho biết tiến hoá thành loài nào):
+//   - PG.EVOLUTIONS: loài -> mọi nhánh tiến hoá của nó thành loài có trong game, mỗi nhánh { into, ...điều kiện }:
 //     { level } tự tiến hoá khi tới cấp đó: dạng 1 ở Lv 30, dạng 2 ở Lv 55;
-//     { item } chỉ tiến hoá khi dùng vật phẩm đó từ túi (đá tiến hoá, món trao đổi; trao đổi không cần món gì thì Linking Cord).
-// Nguồn: prevo/evos/evoType/evoItem trong dữ liệu Showdown của D:\Projects\pokemon (vendor/pokemon-showdown/dist/data/pokedex.js),
-// khớp loài theo tên như tools/import-egg-groups.mjs. Thêm loài mới vào game thì chạy lại công cụ này.
+//     { item } chỉ tiến hoá khi dùng vật phẩm đó từ túi (đá tiến hoá, món trao đổi; trao đổi không cần món gì thì Linking Cord);
+//     { friendship } tự tiến hoá khi lên cấp lúc đủ thân thiết (growth-rules.js, EVOLVE_FRIENDSHIP);
+//     thêm { time: 'day' | 'night' } nếu nhánh không dùng vật phẩm chỉ xảy ra vào giờ đó,
+//     và { gender: 'male' | 'female' } nếu chỉ một giới tiến hoá theo nhánh này (Gallade, Froslass).
+// Nguồn: evos/evoType/evoItem/evoCondition trong dữ liệu Showdown của D:\Projects\pokemon (vendor/pokemon-showdown/dist/data/pokedex.js);
+// loài đích tìm như tools/showdown-data.mjs (bỏ qua dạng giữa game chưa có, dạng vùng miền chỉ từ dạng cùng vùng).
+// Thêm loài mới vào game thì chạy lại công cụ này. Gặp cách tiến hoá chưa hiểu, hay hai nhánh cùng điều kiện, thì công cụ dừng.
 // Chạy từ thư mục gốc: node tools/import-evolution-data.mjs [thư-mục-data-showdown]
 import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
+import { loadPokedex, findEntry, findEvolutionTargets } from './showdown-data.mjs';
 
 const ROOT = process.cwd();
-const SHOWDOWN_DATA = process.argv[2] || 'D:/Projects/pokemon/vendor/pokemon-showdown/dist/data';
 const OUT_DATA = path.join(ROOT, 'src/data/pokemon/evolution-data.js');
 // cấp tự tiến hoá theo dạng của loài trước khi tiến hoá
 const EVOLVE_LEVEL_BY_STAGE = { 1: 30, 2: 55 };
@@ -22,10 +25,13 @@ const LINKING_CORD = 'linking_cord';
 // lên cấp kèm điều kiện đặc biệt (Kingambit)
 const LEVEL_EVO_TYPES = new Set([undefined, 'levelMove', 'levelExtra', 'other']);
 // tiến hoá khi cầm món đồ rồi lên cấp (Weavile): trong game này dùng thẳng món đó từ túi
-const ITEM_EVO_TYPES = new Set(['useItem', 'levelHold']);
+const ITEM_EVO_TYPES = new Set(['useItem', 'levelHold', 'trade']);
+const FRIENDSHIP_EVO_TYPE = 'levelFriendship';
+// điều kiện giờ của Showdown -> giờ trong ngày của game (PG.timeOfDay period)
+const TIME_CONDITIONS = { 'during the day': 'day', 'at night': 'night' };
+const GENDERS = { M: 'male', F: 'female' };
 
-const require = createRequire(import.meta.url);
-const { Pokedex } = require(path.join(SHOWDOWN_DATA, 'pokedex.js'));
+const Pokedex = loadPokedex(process.argv[2]);
 
 // Các loài và vật phẩm trong game: nạp file dữ liệu như trình duyệt (chỉ cần window.PG)
 globalThis.window = globalThis;
@@ -33,61 +39,75 @@ globalThis.window = globalThis;
 globalThis.PG = { t: (text) => text };
 for (const f of ['src/data/base/game-data.js', 'src/data/regions/johto.js', 'src/data/pokemon/roster.js']) await import('file:///' + path.join(ROOT, f).replace(/\\/g, '/'));
 
-const entryByName = new Map(Object.values(Pokedex).map((entry) => [entry.name, entry]));
 // bỏ dấu nháy trước để "King's Rock" thành kings_rock như id trong game-data.js
 const toItemId = (name) => name.toLowerCase().replace(/'/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
 
-// Dạng vùng miền trong game ghi "Raichu (Alola)", Showdown ghi "Raichu-Alola"
-function findEntry(name) {
-  const entry = entryByName.get(name) || entryByName.get(name.replace(/ \((.+)\)$/, '-$1'));
+function findSpeciesEntry(name) {
+  const entry = findEntry(Pokedex, name);
   assert.ok(entry, `${name}: not in the Showdown Pokédex`);
   return entry;
 }
+const entries = Object.fromEntries(Object.entries(PG.SPECIES).map(([id, species]) => [id, findSpeciesEntry(species.name)]));
+const idOfEntry = new Map(Object.entries(entries).map(([id, entry]) => [entry, id]));
 
 // Đếm ngược về dạng đầu theo prevo; loài không có prevo lẫn evos là loài không tiến hoá (0)
 function findStage(entry) {
   if (!entry.prevo && !(entry.evos && entry.evos.length)) return 0;
   let stage = 1;
-  for (let prevo = entry.prevo; prevo; prevo = findEntry(prevo).prevo) stage++;
+  for (let prevo = entry.prevo; prevo; prevo = findSpeciesEntry(prevo).prevo) stage++;
   return stage;
 }
 
-function findRule(fromId, intoId, stages) {
-  const into = findEntry(PG.SPECIES[intoId].name);
-  if (LEVEL_EVO_TYPES.has(into.evoType)) {
-    const level = EVOLVE_LEVEL_BY_STAGE[stages[fromId]];
-    assert.ok(level, `${fromId} -> ${intoId}: no evolve level for stage ${stages[fromId]}`);
-    return { level };
+function findRule(fromId, into, stages) {
+  const rule = { into: idOfEntry.get(into) };
+  if (ITEM_EVO_TYPES.has(into.evoType)) {
+    rule.item = into.evoItem ? toItemId(into.evoItem) : LINKING_CORD;
+    assert.ok(PG.ITEMS[rule.item] && PG.ITEMS[rule.item].evolution, `${fromId} -> ${rule.into}: add the evolution item ${rule.item} to game-data.js`);
+  } else if (into.evoType === FRIENDSHIP_EVO_TYPE) {
+    rule.friendship = true;
+  } else if (LEVEL_EVO_TYPES.has(into.evoType)) {
+    rule.level = EVOLVE_LEVEL_BY_STAGE[stages[fromId]];
+    assert.ok(rule.level, `${fromId} -> ${rule.into}: no evolve level for stage ${stages[fromId]}`);
+  } else {
+    throw new Error(`${fromId} -> ${rule.into}: no rule for Showdown evoType "${into.evoType}"`);
   }
-  if (ITEM_EVO_TYPES.has(into.evoType) || into.evoType === 'trade') {
-    const item = into.evoItem ? toItemId(into.evoItem) : LINKING_CORD;
-    assert.ok(PG.ITEMS[item] && PG.ITEMS[item].evolution, `${fromId} -> ${intoId}: add the evolution item ${item} to game-data.js`);
-    return { item };
-  }
-  throw new Error(`${fromId} -> ${intoId}: no rule for Showdown evoType "${into.evoType}"`);
+  // vật phẩm dùng từ túi lúc nào cũng được, nên chỉ nhánh tự tiến hoá mới đợi đúng giờ
+  const time = TIME_CONDITIONS[into.evoCondition];
+  if (time && !rule.item) rule.time = time;
+  // chỉ ghi giới tính khi loài trước có cả đực lẫn cái (Nidorina luôn là cái nên lên Nidoqueen không cần ghi)
+  // roster.js không ghi female khi nửa nửa; null là không có giới tính
+  const femaleRatio = 'female' in PG.SPECIES[fromId] ? PG.SPECIES[fromId].female : 0.5;
+  if (GENDERS[into.gender] && femaleRatio > 0 && femaleRatio < 1) rule.gender = GENDERS[into.gender];
+  return rule;
 }
 
 const stages = {};
-for (const [id, species] of Object.entries(PG.SPECIES)) stages[id] = findStage(findEntry(species.name));
-const rules = {};
-for (const [id, species] of Object.entries(PG.SPECIES)) {
-  if (species.evolves) rules[id] = findRule(id, species.evolves.into, stages);
+for (const [id, entry] of Object.entries(entries)) stages[id] = findStage(entry);
+const evolutions = {};
+for (const [id, entry] of Object.entries(entries)) {
+  const rules = findEvolutionTargets(Pokedex, entry, (target) => idOfEntry.has(target)).map((into) => findRule(id, into, stages));
+  if (!rules.length) continue;
+  // hai nhánh cùng điều kiện thì game không biết chọn nhánh nào (Tyrogue, Wurmple...): cần thêm điều kiện riêng cho loài đó
+  const conditions = rules.map(({ into, ...condition }) => JSON.stringify(condition));
+  assert.equal(new Set(conditions).size, conditions.length, `${id}: two evolutions with the same condition ${conditions}`);
+  evolutions[id] = rules;
 }
 
 const stageLines = Object.entries(stages).map(([id, stage]) => `  ${id}: ${stage},`);
-const ruleLines = Object.entries(rules).map(([id, rule]) => `  ${id}: ${JSON.stringify(rule)},`);
+const evolutionLines = Object.entries(evolutions).map(([id, rules]) => `  ${id}: ${JSON.stringify(rules)},`);
 fs.writeFileSync(OUT_DATA, `// Generated by tools/import-evolution-data.mjs from the Showdown Pokédex: edit the tool, not this file.
 // EVOLUTION_STAGES: dạng tiến hoá thật của loài (1, 2, 3); 0 là loài không thuộc dòng tiến hoá nào.
-// EVOLUTION_RULES: điều kiện tiến hoá của loài (roster.js cho biết tiến hoá thành loài nào):
-//   { level } tự tiến hoá khi tới cấp đó; { item } chỉ tiến hoá khi dùng vật phẩm đó từ túi.
+// EVOLUTIONS: loài -> mọi nhánh tiến hoá { into, ...điều kiện } (pokemon.js gắn vào SPECIES[id].evolutions):
+//   { level } tự tiến hoá khi tới cấp đó; { item } chỉ tiến hoá khi dùng vật phẩm đó từ túi;
+//   { friendship } tự tiến hoá khi lên cấp lúc đủ thân thiết; time: chỉ vào giờ đó; gender: chỉ giới đó.
 window.PG = window.PG || {};
 
 PG.EVOLUTION_STAGES = {
 ${stageLines.join('\n')}
 };
 
-PG.EVOLUTION_RULES = {
-${ruleLines.join('\n')}
+PG.EVOLUTIONS = {
+${evolutionLines.join('\n')}
 };
 `);
-console.log(`${stageLines.length} stages, ${ruleLines.length} evolution rules -> ${path.relative(ROOT, OUT_DATA)}`);
+console.log(`${stageLines.length} stages, ${evolutionLines.length} species that evolve -> ${path.relative(ROOT, OUT_DATA)}`);

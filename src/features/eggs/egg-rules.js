@@ -108,6 +108,6 @@ export function findBaseSpecies(speciesId, prevoOf) {
 
 // Loài có thể nằm trong Mystery Egg: dạng đầu tiên của dòng tiến hoá và không phải huyền thoại
 export function listMysteryEggSpecies(species) {
-  const evolvedForms = new Set(Object.values(species).filter((entry) => entry.evolves).map((entry) => entry.evolves.into));
+  const evolvedForms = new Set(Object.values(species).flatMap((entry) => (entry.evolutions || []).map((evolution) => evolution.into)));
   return Object.keys(species).filter((id) => !species[id].legendary && !evolvedForms.has(id));
 }

@@ -34,7 +34,7 @@ import {
   // loài -> loài nó tiến hoá từ, để trứng nhà trẻ nở ra dạng đầu của dòng mẹ
   const prevoOf = {};
   for (const [id, species] of Object.entries(SPECIES)) {
-    if (species.evolves) prevoOf[species.evolves.into] = id;
+    for (const evolution of species.evolutions || []) prevoOf[evolution.into] = id;
   }
   const mysteryEggSpecies = listMysteryEggSpecies(SPECIES);
 

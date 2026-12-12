@@ -155,14 +155,20 @@
   }
 
   // ---------- trang chi tiết Pokémon ----------
-  // Cả dòng tiến hoá chứa loài này, từ dạng đầu tới dạng cuối (mỗi loài chỉ tiến hoá thành một loài)
-  function evolutionLine(speciesId) {
-    const previous = id => Object.keys(SPECIES).find(other => SPECIES[other].evolves && SPECIES[other].evolves.into === id);
+  // Dạng đầu của họ tiến hoá chứa loài này: đi ngược lên loài có nhánh tiến hoá thành nó
+  function evolutionRoot(speciesId) {
+    const previous = id => Object.keys(SPECIES).find(other => (SPECIES[other].evolutions || []).some(evolution => evolution.into === id));
     let first = speciesId;
     while (previous(first)) first = previous(first);
-    const line = [first];
-    while (SPECIES[line[line.length - 1]].evolves) line.push(SPECIES[line[line.length - 1]].evolves.into);
-    return line;
+    return first;
+  }
+  // Điều kiện phụ của một nhánh tiến hoá: [ký hiệu, tên đầy đủ cho title]
+  function evolutionConditions({ friendship, time, gender }) {
+    return [
+      friendship && ['♥', PG.t('Friendship')],
+      time && (time === 'day' ? ['☀️', PG.t('Day')] : ['🌙', PG.t('Night')]),
+      gender && (gender === 'male' ? ['♂', PG.t('Male')] : ['♀', PG.t('Female')]),
+    ].filter(Boolean);
   }
   const STAT_NAMES = { hp: 'HP', atk: PG.t('Attack'), def: PG.t('Defense'), spAtk: PG.t('Sp. Atk'), spDef: PG.t('Sp. Def'), spd: PG.t('Speed') };
   // tầm của chiêu theo cách nó chạy trong battle-engine.js, ghi bằng chữ vì khoảng cách px không có nghĩa với người chơi
@@ -347,7 +353,7 @@
     if (effect.healHp || effect.healRatio) return !mon.fainted && mon.hp < mon.maxHp;
     if (item.reviveRatio) return mon.fainted;
     if (effect.cures) return effect.cures.includes(mon.status);
-    if (item.evolution) return !!mon.data.evolves && mon.data.evolves.item === id;
+    if (item.evolution) return !!mon.itemEvolution(id);
     if (item.effort) return mon.canTrainEffort(item.effort.stat, item.effort.amount);
     if (item.mint) return mon.nature !== item.mint;
     if (item.ivTraining) return mon.canHyperTrain();
@@ -988,14 +994,31 @@
       </div>`;
       // loài chưa gặp lần nào thì hiện bóng đen và ???, như Pokédex (dòng tiến hoá, bảng chiêu theo loài gốc khi đang Mega)
       const known = id => id === mon.baseSpecies || s.seen.includes(id) || s.caught.includes(id);
-      const line = evolutionLine(mon.baseSpecies);
-      const evolutionHtml = line.length < 2 ? `<p class="muted small">${PG.t('This Pokémon does not evolve.')}</p>` : line.map((id, i) => `
-        ${i ? (({ item, level }) => item
-          ? `<div class="pd-evo-step item" title="${PG.t('Use a {item}', { item: ITEMS[item].name })}">${itemIcon(item, 'large')}<small>${ITEMS[item].name}</small></div>`
-          : `<div class="pd-evo-step"><span>➜</span><small>Lv ${level}</small></div>`)(SPECIES[line[i - 1]].evolves) : ''}
+      // bước tiến hoá: vật phẩm cần dùng hoặc cấp, kèm ký hiệu điều kiện phụ (title ghi đủ chữ)
+      const evolutionStep = (evolution) => {
+        const { item, level } = evolution;
+        const conditions = evolutionConditions(evolution);
+        const label = first => [first, ...conditions.map(([mark]) => mark)].filter(Boolean).join(' ');
+        const title = first => [first, ...conditions.map(([, name]) => name)].filter(Boolean).join(' · ');
+        return item
+          ? `<div class="pd-evo-step item" title="${title(PG.t('Use a {item}', { item: ITEMS[item].name }))}">${itemIcon(item, 'large')}<small>${label(ITEMS[item].name)}</small></div>`
+          : `<div class="pd-evo-step" title="${title(level && `Lv ${level}`)}"><span>➜</span><small>${label(level && `Lv ${level}`)}</small></div>`;
+      };
+      const evolutionStage = id => `
         <div class="pd-evo-stage ${id === mon.baseSpecies ? 'on' : ''} ${known(id) ? '' : 'unknown'}">
           ${portraitImg(id)}<b>${known(id) ? SPECIES[id].name : '???'}</b><small>#${String(SPECIES[id].dex).padStart(3, '0')}</small>
-        </div>`).join('');
+        </div>`;
+      // cả họ tiến hoá từ dạng đầu: dòng một nhánh nằm trên một hàng; loài nhiều nhánh xếp mỗi nhánh một hàng,
+      // bước tiến hoá chung một cột để các loài sau thẳng hàng
+      const evolutionTree = (id) => {
+        const evolutions = SPECIES[id].evolutions || [];
+        return evolutionStage(id) + (evolutions.length > 1
+          ? `<div class="pd-evo-branches">${evolutions.map(evolution => `${evolutionStep(evolution)}<div class="pd-evo-line">${evolutionTree(evolution.into)}</div>`).join('')}</div>`
+          : evolutions.map(evolution => evolutionStep(evolution) + evolutionTree(evolution.into)).join(''));
+      };
+      const evolutionRootId = evolutionRoot(mon.baseSpecies);
+      const evolutionHtml = SPECIES[evolutionRootId].evolutions ? evolutionTree(evolutionRootId)
+        : `<p class="muted small">${PG.t('This Pokémon does not evolve.')}</p>`;
       // mọi chiêu học theo cấp của cả dòng tiến hoá, mỗi chiêu lấy cấp sớm nhất
       const learnset = [];
       for (const [level, id] of [...PG.fullLearnset(mon.baseSpecies)].sort((a, b) => a[0] - b[0])) {
@@ -1237,9 +1260,10 @@
       if (item.evolution) {
         // chọn "Not now" thì giữ lại viên đá
         this.closeModal();
-        if (!(await this.confirmEvolve(mon, mon.data.evolves.into))) return;
+        const { into } = mon.itemEvolution(id);
+        if (!(await this.confirmEvolve(mon, into))) return;
         s.items[id]--;
-        await this.evolveMon(game, mon);
+        await this.evolveMon(game, mon, into);
         return;
       }
       if (item.ivTraining === 'one') {
@@ -1996,9 +2020,9 @@
           else if (ev.type === 'learn') await this.offerMove(mon, ev.move);
         }
         // Tiến hoá theo cấp là bắt buộc, không hỏi; lặp để đi hết dòng nhiều bước khi lên nhiều cấp một lúc
-        while (mon.canEvolveByLevel()) {
+        for (let evolution; (evolution = mon.levelEvolution(PG.timeOfDay(game.time).period));) {
           await this.message(PG.t('What? {name} is evolving!', { name: mon.name }), mon.species);
-          await this.evolveMon(game, mon);
+          await this.evolveMon(game, mon, evolution.into);
         }
       }
       game.save();
@@ -2062,9 +2086,9 @@
       });
     },
 
-    async evolveMon(game, mon) {
+    async evolveMon(game, mon, into) {
       const before = mon.name;
-      const offers = mon.evolve();
+      const offers = mon.evolve(into);
       game.state.stats.evolutions++;
       await this.message(PG.t('Congratulations! {name} evolved into {species}!', { name: before, species: SPECIES[mon.species].name }), mon.species);
       for (const m of offers) await this.offerMove(mon, m);

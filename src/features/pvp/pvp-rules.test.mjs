@@ -4,7 +4,7 @@ import { sanitizeProfile, sanitizeCommand, sanitizePlayerName, sanitizeOrder } f
 
 const tables = {
   species: {
-    pichu: { name: 'Pichu', learnset: [[1, 'thunder_shock']], evolves: { into: 'pikachu' } },
+    pichu: { name: 'Pichu', learnset: [[1, 'thunder_shock']], evolutions: [{ into: 'pikachu' }] },
     pikachu: { name: 'Pikachu', learnset: [[1, 'spark'], [10, 'quick_attack'], [40, 'thunder']], tms: ['surf'] },
     venusaur_mega: { name: 'Mega Venusaur', megaFrom: 'venusaur' },
   },
