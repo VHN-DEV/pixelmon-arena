@@ -418,6 +418,24 @@
     return `<img src="${PG.portraitUrl(speciesId, mon)}" alt="" ${attrs} onerror="this.onerror=null; this.src='${PG.spriteUrl(speciesId, mon)}'">`;
   }
 
+  // Ô Pokémon gọn của PC Storage và tab Party trong Menu: ảnh, tên, cấp, IV, hệ, máu; chạm vào là mở trang chi tiết (data-uid).
+  // badge: số thứ tự trong đội (không có thì bỏ); highlight: viền vàng; số tròn góc dưới trái là số chiêu mới học được
+  function pokemonTile(m, badge, highlight) {
+    const hp = m.hp / m.maxHp, newMoves = m.learnableMoves().length;
+    return `<button class="pc-card ${highlight ? 'in' : ''} ${m.fainted ? 'fainted' : ''}" data-act="info" data-uid="${m.uid}" aria-label="${escapeHtml(m.name)}">
+      <span class="pc-art">
+        ${portraitImg(m.species, m)}
+        ${badge ? `<span class="pc-badge">${badge}</span>` : ''}
+        ${m.item ? `<span class="pc-item" title="${ITEMS[m.item].name}">${itemIcon(m.item)}</span>` : ''}
+        ${m.shiny ? `<span class="pc-shiny" title="Shiny">${SHINY_STAR}</span>` : ''}
+        ${newMoves ? `<span class="dot-new pc-new" title="${PG.t('Change moves')}">${newMoves}</span>` : ''}
+      </span>
+      <b class="pc-name"><span>${escapeHtml(m.name)}</span>${nameMarks(m)}</b>
+      <small class="pc-meta"><span>Lv ${m.level}</span><span>IV ${PG.ivPercent(m.ivs)}%</span></small>
+      <span class="pc-foot">${m.types.map(typeDot).join('')}<span class="bar"><span style="width:${hp * 100}%;background:${hpColor(hp)}"></span></span></span>
+    </button>`;
+  }
+
   function monCard(mon, extra = '') {
     const hp = mon.hp / mon.maxHp;
     return `<div class="mon-card ${mon.fainted ? 'fainted' : ''}">
@@ -658,12 +676,12 @@
       hud.innerHTML = `
         <div class="hud-top has-map">
           <div class="area-pill" id="hud-area"></div>
+          <div class="hud-status">
+            <span id="hud-money"></span>
+            <span id="hud-balls"></span>
+            <span id="hud-badges"></span>
+          </div>
           <div class="hud-right">
-            <div class="hud-status">
-              <span id="hud-money"></span>
-              <span id="hud-balls"></span>
-              <span id="hud-badges"></span>
-            </div>
             ${game.state.items.bicycle ? `<button class="btn hud-icon" id="hud-bike" title="Bicycle (C)">${itemIcon('bicycle')}</button>` : ''}
             <button class="btn hud-icon" id="hud-map" title="Town Map (M)">${itemIcon('town_map')}</button>
             <button class="btn menu-btn" id="hud-menu" aria-label="${PG.t('Menu')}"><i class="pb"></i><span>${PG.t('Menu')}</span></button>
@@ -693,11 +711,11 @@
       hud.innerHTML = `
         <div class="hud-top">
           <div class="area-pill"><span class="area-ico">${uiIcon('home')}</span><span><b>${game.interior.L.title}</b><small>${PG.t('Walk to the mat to leave')}</small></span></div>
+          <div class="hud-status">
+            <span id="hud-money"></span>
+            <span id="hud-balls"></span>
+          </div>
           <div class="hud-right">
-            <div class="hud-status">
-              <span id="hud-money"></span>
-              <span id="hud-balls"></span>
-            </div>
             <button class="btn hud-icon" id="hud-leave" title="${PG.t('Leave the building')}">${itemIcon('escape_rope')} ${PG.t('Leave')}</button>
             <button class="btn menu-btn" id="hud-menu" aria-label="${PG.t('Menu')}"><i class="pb"></i><span>${PG.t('Menu')}</span></button>
           </div>
@@ -900,16 +918,8 @@
     // ---------- menu: party, bag, badges ----------
     openMenu(game) {
       const s = game.state;
-      const candies = s.items.rare_candy || 0, shares = s.items.exp_share || 0;
-      const partyHtml = s.party.map((m, i) => `<div class="card-link" data-act="info" data-i="${i}" title="${PG.t('View summary')}">${monCard(m, `
-        <div class="moves">${m.moves.map(moveLine).join('')}</div>
-        <div class="row">
-          ${i > 0 ? `<button class="btn sm" data-act="lead" data-i="${i}">${PG.t('Make lead')}</button>` : `<span class="pill gold">${PG.t('Lead')}</span>`}
-          <button class="btn sm" data-act="moves" data-i="${i}">${PG.t('Moves')}${m.learnableMoves().length ? ` <span class="dot-new">${m.learnableMoves().length}</span>` : ''}</button>
-          ${m.item ? `<button class="btn sm" data-act="take" data-i="${i}">${PG.t('Take {item}', { item: `${itemIcon(m.item)} ${ITEMS[m.item].name}` })}</button>`
-            : shares ? `<button class="btn sm" data-act="give" data-i="${i}">${PG.t('Give {item}', { item: `${itemIcon('exp_share')} Exp. Share` })}</button>` : ''}
-          ${candies && m.level < 100 ? `<button class="btn sm" data-act="candy" data-i="${i}">${PG.t('Use {item} ({count})', { item: `${itemIcon('rare_candy')} Rare Candy`, count: candies })}</button>` : ''}
-        </div>`)}</div>`).join('');
+      // thẻ gọn chia lưới như PC; chỉ số, chiêu, đổi dẫn đầu, vật phẩm, kẹo nằm trong trang chi tiết khi chạm vào
+      const partyHtml = s.party.map((m, i) => pokemonTile(m, i + 1, i === 0)).join('');
       // chỉ hiện món đang có, xếp theo ngăn túi
       const bag = Object.entries(PG.POCKETS).map(([pocket, title]) => {
         const rows = Object.entries(ITEMS).filter(([id, it]) => it.pocket === pocket && ownedCount(s, id)).map(([id, it]) =>
@@ -934,15 +944,17 @@
             <span><b>${s.caught.length}/${Object.keys(SPECIES).length}</b><small>${PG.t('Caught')}</small></span>
             <span><b>${s.party.length + s.box.length}</b><small>${PG.t('Owned')}</small></span>
           </div>
-          <button class="btn sm" data-act="card">${menuIcon('appearance')} ${PG.t('Trainer Card')}</button>
-          <button class="btn sm" data-act="dex">${menuIcon('pokedex')} Pokédex</button>
-          <button class="btn sm" data-act="eggs">${menuIcon('day-care')} ${PG.t('Eggs')}</button>
-          ${PG.CloudSave.isConfigured ? `<button class="btn sm" data-act="trade">${menuIcon('friends')} ${PG.t('Trade')}</button>` : ''}
+          <div class="tc-actions">
+            <button class="btn" data-act="card">${menuIcon('appearance')}<span>${PG.t('Trainer Card')}</span></button>
+            <button class="btn" data-act="dex">${menuIcon('pokedex')}<span>Pokédex</span></button>
+            <button class="btn" data-act="eggs">${menuIcon('day-care')}<span>${PG.t('Eggs')}</span></button>
+            ${PG.CloudSave.isConfigured ? `<button class="btn" data-act="trade">${menuIcon('friends')}<span>${PG.t('Trade')}</span></button>` : ''}
+          </div>
         </div>
         <div class="tabs">${tabs.map(([k, ic, l]) => `<button class="${k === tab ? 'on' : ''}" data-act="tab" data-tab="${k}">${ic} ${l}</button>`).join('')}</div>
         <section class="tab-panel" ${tab === 'party' ? '' : 'hidden'}>
           <p class="muted small">${PG.t("Party {count}/{max} · tap a Pokémon for its summary · swap with your Box at any Poké Center's PC", { count: s.party.length, max: CONFIG.PARTY_SIZE })}</p>
-          <div class="list">${partyHtml}</div>
+          <div class="pc-grid">${partyHtml}</div>
         </section>
         <section class="tab-panel" ${tab === 'bag' ? '' : 'hidden'}>${bag}</section>
         <section class="tab-panel" ${tab === 'badges' ? '' : 'hidden'}><div class="badge-grid">${badgesHtml}</div>
@@ -963,11 +975,10 @@
         </section>`, { cls: 'wide' });
       bindVolumeSliders(box);
       if (tab === 'options') this.refreshOfflinePanel();
-      box.onclick = async (ev) => {
+      box.onclick = (ev) => {
         const b = ev.target.closest('[data-act]');
         if (!b) return;
-        const i = +b.dataset.i;
-        const m = s.party[i];
+        const m = s.party.find(mon => mon.uid === b.dataset.uid);
         switch (b.dataset.act) {
           case 'close': this.closeModal(); return;
           case 'tab': this.menuTab = b.dataset.tab; this.openMenu(game); return;
@@ -984,11 +995,6 @@
           case 'trade': this.openTrade(game, () => this.openMenu(game)); return;
           case 'offline-download': this.startOfflineDownload(); return;
           case 'info': this.openSummary(game, m, () => this.openMenu(game)); return;
-          case 'moves': this.openMoves(game, m, () => this.openMenu(game)); return;
-          case 'lead': [s.party[0], s.party[i]] = [s.party[i], s.party[0]]; break;
-          case 'give': this.giveItem(game, m, 'exp_share'); break;
-          case 'take': this.takeItem(game, m); break;
-          case 'candy': await this.useItem(game, 'rare_candy', m); break;
           case 'use-item': this.openItemTarget(game, b.dataset.id, Boolean(b.dataset.give)); return;
           case 'title': this.closeModal(); game.save(); game.showTitle(); return;
           case 'save': game.save(); this.toast(PG.t('Game saved.')); return;
@@ -1448,18 +1454,7 @@
       }).join('');
       const card = (m) => {
         const inParty = s.party.indexOf(m);
-        const hp = m.hp / m.maxHp;
-        return `<button class="pc-card ${inParty >= 0 ? 'in' : ''}" data-act="info" data-uid="${m.uid}" aria-label="${escapeHtml(m.name)}">
-          <span class="pc-art">
-            ${portraitImg(m.species, m)}
-            ${inParty >= 0 ? `<span class="pc-badge">${inParty + 1}</span>` : ''}
-            ${m.item ? `<span class="pc-item" title="${ITEMS[m.item].name}">${itemIcon(m.item)}</span>` : ''}
-            ${m.shiny ? `<span class="pc-shiny" title="Shiny">${SHINY_STAR}</span>` : ''}
-          </span>
-          <b class="pc-name"><span>${escapeHtml(m.name)}</span>${nameMarks(m)}</b>
-          <small class="pc-meta"><span>Lv ${m.level}</span><span>IV ${PG.ivPercent(m.ivs)}%</span></small>
-          <span class="pc-foot">${m.types.map(typeDot).join('')}<span class="bar"><span style="width:${hp * 100}%;background:${hpColor(hp)}"></span></span></span>
-        </button>`;
+        return pokemonTile(m, inParty >= 0 ? inParty + 1 : 0, inParty >= 0);
       };
       const sortLabels = { party: PG.t('Party first'), level: PG.t('Level'), dex: PG.t('Dex #'), name: PG.t('Name') };
       const box = this.modal(tradeView(tradeHead(PG.t('PC Storage'), { closeAct: 'close' }), `
@@ -1498,7 +1493,8 @@
       const tmType = this.martTmType || (s.party[0] ? s.party[0].types[0] : 'normal');
       const box = this.modal(`
         <div class="modal-head"><h2>Poké Mart</h2><button class="btn" data-act="close" aria-label="${PG.t('Close')}">${uiIcon('close')}</button></div>
-        <p>${PG.t('Wallet:')} <span class="pill gold">₽ ${s.money.toLocaleString()}</span> <small class="muted">${PG.t('Earn money by winning battles and catching Pokémon.')}</small></p>
+        <div class="mart-wallet"><span>${PG.t('Wallet:')}</span><b>₽ ${s.money.toLocaleString()}</b></div>
+        <p class="muted small">${PG.t('Earn money by winning battles and catching Pokémon.')}</p>
         <div class="tabs mart-pockets">${Object.entries(PG.POCKETS).map(([key, title]) =>
           `<button class="${key === pocket ? 'on' : ''}" data-act="pocket" data-pocket="${key}" title="${title}" aria-label="${title}">${itemIcon(POCKET_ICONS[key])}</button>`).join('')}</div>
         <h3>${PG.POCKETS[pocket]}</h3>
@@ -1615,7 +1611,7 @@
         </div>
         <div class="dex-progress"><i style="width:${(st.caught / st.total) * 100}%"></i><i class="seen" style="width:${((st.seen - st.caught) / st.total) * 100}%"></i>
           <span>${PG.t('{percent}% complete', { percent: Math.round((st.caught / st.total) * 100) })}</span></div>
-        <div class="seg dex-filter">${[['all', PG.t('All')], ['caught', PG.t('Caught')], ['seen', PG.t('Seen')], ['missing', PG.t('Missing')], ['kanto', 'Kanto'], ['johto', 'Johto'], ['legendary', `★ ${PG.t('Legendary')}`]]
+        <div class="dex-filter">${[['all', PG.t('All')], ['caught', PG.t('Caught')], ['seen', PG.t('Seen')], ['missing', PG.t('Missing')], ['kanto', 'Kanto'], ['johto', 'Johto'], ['legendary', `★ ${PG.t('Legendary')}`]]
           .map(([k, l]) => `<button class="${k === filter ? 'on' : ''}" data-act="filter" data-f="${k}">${l}</button>`).join('')}</div>
         <div class="dex-grid">${shown.map(([id, sp]) => {
           const caught = s.caught.includes(id), seen = s.seen.includes(id), shiny = shinyOwned.has(id), stone = megaStone.get(id);
@@ -1842,7 +1838,9 @@
         if (f.lastMove && r.callouts[key] !== f.lastMove) {
           r.callouts[key] = f.lastMove;
           const callout = card.querySelector('.bh-callout');
-          callout.textContent = `${f.lastMove.name}!`;
+          const moveType = TYPES[f.lastMove.type] ? f.lastMove.type : 'normal';
+          callout.style.setProperty('--c', TYPES[moveType].color);
+          callout.innerHTML = `${typeIcon(moveType)}${escapeHtml(f.lastMove.name)}!`;
           callout.classList.remove('show'); void callout.offsetWidth; callout.classList.add('show');
         }
         card.querySelector('.cdbar').style.width = (f.cd > 0 ? (1 - f.cd / f.cdMax) : 1) * 100 + '%';

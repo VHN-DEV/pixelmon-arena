@@ -82,13 +82,13 @@ kbd { font: 600 10px ui-monospace, monospace; background: rgba(0,0,0,0.35); bord
 /* ---------- world HUD ---------- */
 /* --hud-h: mọi ô trên thanh trên cao bằng nhau; --hud-gap: khoảng cách giữa các ô và tới bản đồ nhỏ */
 #hud { position: fixed; inset: 0; z-index: 5; pointer-events: none; --hud-h: 42px; --hud-gap: 8px; }
-/* ô nơi chốn bên trái, cụm trạng thái + nút bên phải; ngoài thế giới (has-map) bản đồ nhỏ nằm ngay dưới cụm nút, thẳng mép phải */
+/* ô nơi chốn bên trái, ô tiền / bóng / huy hiệu và cụm nút bên phải; ngoài thế giới (has-map) bản đồ nhỏ nằm ngay dưới, thẳng mép phải */
 .hud-top {
-  position: absolute; top: 0; left: 0; right: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-areas: "area right"; align-items: start; gap: var(--hud-gap);
+  position: absolute; top: 0; left: 0; right: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-areas: "area status right"; align-items: start; gap: var(--hud-gap);
   padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 10px max(12px, env(safe-area-inset-left));
 }
-.hud-top.has-map { grid-template-areas: "area right" ". map"; }
+.hud-top.has-map { grid-template-areas: "area status right" ". map map"; }
 .hud-top > * { pointer-events: auto; }
 .area-pill b { font-size: 14px; }
 .area-pill small { font-size: 11px; color: var(--accent); }
@@ -278,11 +278,14 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
 .bh-card .hpfill { background-image: linear-gradient(180deg, rgba(255,255,255,0.35), rgba(255,255,255,0) 60%) !important; background-blend-mode: overlay; }
 .bh-card .bar.cd, .bh-card .bar.meter, .bh-card .bar.xp { height: 7px; }
 .cdbar { background: #9ec5ff !important; }
-/* tên chiêu vừa tung: viên thuốc trắng viền mực ngay dưới thẻ bên đó, bật ra rồi mờ dần */
-.bh-callout { position: absolute; top: calc(100% + 8px); left: 0; padding: 4px 14px 5px; border-radius: 999px; pointer-events: none;
-  background: #fff; border: 3px solid var(--ink); box-shadow: 0 3px 0 rgba(0,0,0,0.35);
-  color: var(--ink); font: italic 900 18px/1 system-ui, sans-serif; white-space: nowrap; opacity: 0; transform-origin: left center; }
-.bh-card.enemy .bh-callout { left: auto; right: 0; transform-origin: right center; }
+/* tên chiêu vừa tung: nhãn màu hệ chiêu (--c, ui.js) có ký hiệu hệ, chữ trắng viền mực như tên trên thẻ; ngay dưới thẻ bên đó, bật ra rồi mờ dần */
+.bh-callout { position: absolute; top: calc(100% + 8px); left: 0; display: flex; align-items: center; gap: 6px; padding: 4px 12px 4px 6px;
+  border-radius: 10px; pointer-events: none; background: linear-gradient(180deg, color-mix(in srgb, var(--c, #a8a878) 80%, #fff), var(--c, #a8a878));
+  border: 2px solid var(--ink); box-shadow: 0 3px 0 rgba(0,0,0,0.35);
+  color: #fff; font: italic 900 17px/1 var(--font-title); letter-spacing: 0.03em; text-shadow: var(--outline-thin);
+  white-space: nowrap; opacity: 0; transform-origin: left center; }
+.bh-callout .type-ico { width: 18px; height: 18px; filter: drop-shadow(0 1px 0 var(--ink)); }
+.bh-card.enemy .bh-callout { left: auto; right: 0; flex-direction: row-reverse; padding: 4px 6px 4px 12px; transform-origin: right center; }
 .bh-callout.show { animation: callout-pop 1.6s ease-out forwards; }
 @keyframes callout-pop { 0% { opacity: 0; transform: scale(0.6); } 10% { opacity: 1; transform: scale(1.08); } 18% { transform: scale(1); } 80% { opacity: 1; } 100% { opacity: 0; } }
 .cdbar.ready { background: #fff !important; }
@@ -509,9 +512,10 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
 @media (max-width: 480px) {
   #hud { --hud-h: 38px; --hud-gap: 6px; }
   .hud-top { padding-left: max(8px, env(safe-area-inset-left)); padding-right: max(8px, env(safe-area-inset-right)); }
-  /* hàng nút chiếm gần hết bề ngang nên lên hàng trên; ô nơi chốn xuống hàng dưới bên trái, cùng hàng với bản đồ nhỏ bên phải */
-  .hud-top { grid-template-areas: "right right" "area area"; }
-  .hud-top.has-map { grid-template-areas: "right right" "area map"; }
+  /* màn dọc: lưới 2×2 thẳng mép: ô nơi chốn | cụm nút ở hàng trên, ô tiền / bóng / huy hiệu | bản đồ nhỏ ở hàng dưới */
+  .hud-top { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "area right" "status ."; }
+  .hud-top.has-map { grid-template-areas: "area right" "status map"; }
+  .hud-status { justify-self: start; max-width: 100%; }
   .hud-right .btn { font-size: 13px; }
   /* màn hẹp: Menu chỉ còn Poké Ball vuông như các nút khác để cả hàng (thêm xe đạp, tiền 7 chữ số) vẫn vừa bề ngang 320px */
   .menu-btn { width: var(--hud-h); padding: 0; }
@@ -734,7 +738,9 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
   .team-ball::after { display: none; }
   .bh-owner { font-size: 12px; }
   .bh-timer { min-width: 46px; padding: 3px 7px 4px; border-radius: 8px; font-size: 18px; }
-  .bh-callout { top: calc(100% + 5px); padding: 3px 9px 4px; border-width: 2px; font-size: 12px; }
+  .bh-callout { top: calc(100% + 5px); gap: 4px; padding: 3px 9px 3px 5px; font-size: 13px; }
+  .bh-card.enemy .bh-callout { padding: 3px 5px 3px 9px; }
+  .bh-callout .type-ico { width: 14px; height: 14px; }
 }
 
 /* ---------- building interiors ---------- */
@@ -756,7 +762,18 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
 .dex-progress i { display: block; height: 100%; background: linear-gradient(90deg, #ffcb05, #ffe680); }
 .dex-progress i.seen { background: rgba(255,255,255,0.18); }
 .dex-progress span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; text-shadow: 0 1px 2px #000; }
-.dex-filter { margin-bottom: 8px; flex-wrap: wrap; }
+/* lọc Pokédex: thanh chọn đỏ như Trainer Card, bảy nút chia đều một hàng; màn hẹp thành hai hàng 4 + 3 nút, hàng nào cũng trải đủ bề ngang (lưới 12 cột) */
+.dex-filter { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; padding: 4px; margin-bottom: 12px;
+  border-radius: 12px; background: #11141f; border: 2px solid #2b3148; }
+.dex-filter button { font: inherit; font-weight: 700; font-size: 14px; color: #c9d1e6; background: none; border: 0; border-radius: 8px;
+  height: 36px; padding: 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.dex-filter button.on { color: #fff; background: linear-gradient(180deg, #ff5c64, #d82a35);
+  box-shadow: inset 0 -3px 0 rgba(0,0,0,0.25), 0 3px 0 #6e1420; text-shadow: 0 2px 0 rgba(0,0,0,0.3); }
+@media (max-width: 760px) {
+  .dex-filter { grid-auto-flow: row; grid-template-columns: repeat(12, minmax(0, 1fr)); row-gap: 6px; }
+  .dex-filter button { grid-column: span 3; }
+  .dex-filter button:nth-child(n + 5) { grid-column: span 4; }
+}
 .dex-card.legend { box-shadow: inset 0 0 0 2px rgba(255,215,106,0.55); }
 @media (max-width: 640px) { .dex-stats { grid-template-columns: repeat(2, 1fr); } }
 
@@ -834,6 +851,8 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
 @media (pointer: coarse) {
   * { scrollbar-width: none !important; }
   *::-webkit-scrollbar { display: none; }
+  /* nút nhỏ và thanh chọn cao tối thiểu 36px cho vừa đầu ngón tay */
+  .btn.sm, .tcard-toggle button, .tabs button { min-height: 36px; }
 }
 .modal-head { position: sticky; top: 0; z-index: 3; margin: 0 -20px 12px; padding: 16px 20px 12px;
   background: linear-gradient(180deg, #1b2136 75%, rgba(27,33,54,0)); }
@@ -905,7 +924,7 @@ img[src*="/sprites/pokemon/"] { image-rendering: pixelated; }
   border-radius: 10px; background: rgba(255,255,255,0.08); }
 .area-ico .ui-ico { width: 20px; height: 20px; }
 .area-ico .ribbon-ico { height: 26px; }
-.hud-status { display: flex; align-items: center; height: var(--hud-h); overflow: hidden; }
+.hud-status { grid-area: status; display: flex; align-items: center; height: var(--hud-h); overflow: hidden; }
 .hud-status span { display: flex; align-items: center; gap: 2px; height: 100%; padding: 0 12px; font-size: 13px; font-weight: 700; white-space: nowrap; }
 .hud-status span + span { border-left: 1px solid var(--line); }
 #hud-money { color: #ffe27a; }
@@ -936,12 +955,19 @@ img[src*="/sprites/pokemon/"] { image-rendering: pixelated; }
 @keyframes toast-in { from { transform: translateY(-10px) scale(0.96); opacity: 0; } }
 
 /* ---------- trainer menu ---------- */
-.trainer-card { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 18px; margin-bottom: 12px;
+/* thẻ đầu menu: avatar + bốn chỉ số ở hàng trên, các nút chia đều bề ngang ở hàng dưới, mọi cỡ màn hình */
+.trainer-card { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "ava stats" "actions actions";
+  align-items: center; gap: 12px 16px; padding: 14px; border-radius: 18px; margin-bottom: 12px;
   background: linear-gradient(120deg, #3a1e2a, #23294a 55%, #1d3350); border: 1px solid rgba(255,255,255,0.1); }
-.tc-ava { flex: none; line-height: 0; }
+.tc-ava { grid-area: ava; line-height: 0; }
 .tc-ava .avatar { --size: 64px; }
-.tc-stats { flex: 1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-.tc-stats span { display: flex; flex-direction: column; }
+.tc-stats { grid-area: stats; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 12px; }
+.tc-stats span { display: flex; flex-direction: column; min-width: 0; }
+.tc-stats b, .tc-stats small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tc-actions { grid-area: actions; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+.tc-actions .btn { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; height: 44px; padding: 0 10px; white-space: nowrap; }
+.tc-actions .btn > span { overflow: hidden; text-overflow: ellipsis; }
+.tc-actions .btn > img { flex: none; margin: 0; }
 .tc-stats b { font-size: 16px; }
 .tc-stats small { font-size: 11px; color: var(--muted); }
 
@@ -1155,16 +1181,22 @@ img[src*="/sprites/pokemon/"] { image-rendering: pixelated; }
 .shop-item { border-radius: 18px; align-items: flex-start; flex-wrap: wrap; }
 .shop-icon { width: 52px; height: 52px; font-size: 32px; border-radius: 16px; background: rgba(255,255,255,0.06); }
 .shop-buy { flex-direction: row; flex-wrap: wrap; width: 100%; padding-left: 64px; }
+/* ví ở đầu Mart: một hàng phẳng, nhãn trái số tiền phải; lời nhắc kiếm tiền xuống dòng mờ bên dưới */
+.mart-wallet { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border-radius: 14px;
+  background: rgba(255,255,255,0.05); border: 1px solid var(--line); font-weight: 700; white-space: nowrap; }
+.mart-wallet b { color: #ffe27a; font-size: 18px; }
 
 @media (max-width: 640px) {
   .logo { font-size: 36px; }
-  .tc-stats { grid-template-columns: repeat(2, 1fr); }
-  /* thẻ đầu menu: avatar + chỉ số chiếm dòng trên, các nút xuống dòng dưới chia đều (chen chung một dòng thì tràn ra ngoài) */
-  .trainer-card { flex-wrap: wrap; row-gap: 10px; }
-  .tc-stats { flex-basis: 60%; }
-  .trainer-card > .btn { flex: 1 1 0; align-self: stretch; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 6px 4px; font-size: 12px; line-height: 1.2; }
-  /* icon ảnh (sổ, radar) và icon svg (trao đổi) vốn khác cỡ: ép cùng 20px để ba nút cao bằng nhau */
-  .trainer-card > .btn > :first-child { width: 20px; height: 20px; margin: 0; }
+  /* màn hẹp: chỉ số 2×2 cạnh avatar, nút 2×2 để chữ không bị cắt; số nút lẻ thì nút cuối trải cả hàng */
+  .tc-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tc-actions { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tc-actions > :last-child:nth-child(odd) { grid-column: span 2; }
+  /* chữ nhỏ hơn, lề gọn để "Trainer Card" đủ chỗ trên máy 360px */
+  .trainer-card { padding: 12px; }
+  .tc-actions .btn { gap: 4px; padding: 0 6px; font-size: 14px; }
+  /* ảnh icon 32px có viền trong suốt: cho lấn vào lề để chữ thêm chỗ */
+  .tc-actions .btn > img { margin: 0 -4px; }
   /* bốn tab chia đều bề ngang hẹp: biểu tượng trên, chữ dưới ở mọi tab (trước đây chỉ vài tab rớt dòng nên lệch nhau) */
   .tabs button { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 2px; font-size: 12px; }
   .tabs button > :first-child { width: 20px; height: 20px; margin: 0; }
@@ -1180,7 +1212,10 @@ img[src*="/sprites/pokemon/"] { image-rendering: pixelated; }
 .map-canvas:active { cursor: grabbing; }
 .map-tools { position: absolute; right: 10px; top: 10px; display: flex; flex-direction: column; gap: 6px; }
 .map-tools .btn { width: 38px; height: 38px; padding: 0; font-size: 18px; border-radius: 12px; }
-.map-hint { position: absolute; left: 10px; bottom: 10px; font-size: 11px; color: #c9d1e6; background: rgba(14,18,32,0.75); padding: 4px 10px; border-radius: 999px; pointer-events: none; }
+/* gợi ý cách dùng tự mờ đi sau vài giây để không che tên địa điểm */
+.map-hint { position: absolute; left: 10px; bottom: 10px; font-size: 11px; color: #c9d1e6; background: rgba(14,18,32,0.75); padding: 4px 10px; border-radius: 999px; pointer-events: none;
+  animation: map-hint-out 0.6s 5s forwards; }
+@keyframes map-hint-out { to { opacity: 0; } }
 .map-side { width: 250px; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
 .map-legend { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; font-size: 11px; color: var(--muted); background: rgba(255,255,255,0.04); border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; }
 .map-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }

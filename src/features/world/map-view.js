@@ -90,7 +90,7 @@
               <button class="btn" data-act="zout" title="${PG.t('Zoom out')}">−</button>
               <button class="btn" data-act="me" title="${PG.t('Center on you')}">⌖</button>
             </div>
-            <div class="map-hint">${PG.t('Drag to move · scroll or +/− to zoom')}</div>
+            <div class="map-hint">${matchMedia('(pointer: coarse)').matches ? PG.t('Drag to move · pinch or +/− to zoom') : PG.t('Drag to move · scroll or +/− to zoom')}</div>
           </div>
           <div class="map-side">
             <div class="map-legend">
@@ -151,8 +151,9 @@
           ctx.font = '700 12px system-ui, sans-serif';
           const w = ctx.measureText(p.name).width + 12;
           ctx.fillStyle = 'rgba(14,18,32,0.85)';
-          ctx.beginPath(); ctx.roundRect(x - w / 2, y + r + 3, w, 17, 8); ctx.fill();
-          ctx.fillStyle = '#fff'; ctx.fillText(p.name, x, y + r + 12);
+          // tên đặt trên dấu: dưới dấu là chính thị trấn, nơi mũi tên người chơi hay đứng
+          ctx.beginPath(); ctx.roundRect(x - w / 2, y - r - 20, w, 17, 8); ctx.fill();
+          ctx.fillStyle = '#fff'; ctx.fillText(p.name, x, y - r - 11);
         }
 
         // you: pulsing ring + direction arrow

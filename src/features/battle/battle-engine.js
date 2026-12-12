@@ -891,7 +891,7 @@ import {
         this.fx.chargeBurst(f, mv, charge);
         this.fx.shake(3 + charge * 5);
       }
-      f.lastMove = { name: mv.name };   // giao diện hiện thành nhãn dưới thẻ bên này (ui.js); mỗi lần tung là một vật mới
+      f.lastMove = { name: mv.name, type: mv.type };   // giao diện hiện thành nhãn màu hệ dưới thẻ bên này (ui.js); mỗi lần tung là một vật mới
       this.fx.cast(f, target, mv, ang);
       PG.Audio.sfx('move', mv);
 
