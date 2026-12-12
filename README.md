@@ -184,7 +184,7 @@ npm run apk
 
 File cài đặt: `android/app/build/outputs/apk/debug/app-debug.apk`. Mọi file game nằm sẵn trong APK nên web có sập thì app vẫn chơi được.
 
-Icon app và màn hình chờ lúc mở app là quả Poké Ball pixel của logo trên nền xanh navy, tạo bằng `node tools/make-app-icon.mjs` (ghi đè các file `mipmap-*/ic_launcher*` và `drawable-*/splash_logo.png` trong `android/app/src/main/res`; nền màn hình chờ vẽ ở `drawable/splash.xml`); đổi màu hay cỡ bóng thì sửa hằng số đầu file rồi chạy lại.
+Icon app là quả Poké Ball pixel của logo trên nền xanh navy, tạo bằng `node tools/make-app-icon.mjs` (ghi đè các file `mipmap-*/ic_launcher*` trong `android/app/src/main/res`); đổi màu hay cỡ bóng thì sửa hằng số đầu file rồi chạy lại. Màn hình chờ lúc mở app là logo PIXELMON ARENA của màn hình tiêu đề trên nền navy (`drawable/splash.xml`); ảnh logo `drawable-*/splash_logo.png` chụp bằng `node tools/make-splash-logo.mjs`, dùng Chromium của playwright-core trong `D:\Projects\pokemon` (hoặc đường dẫn khác truyền vào), nên đổi logo trên màn hình tiêu đề thì chạy lại script này.
 
 Đăng nhập Google trong app (để lưu cloud, gỡ app cài lại vẫn còn bản lưu) cần làm một lần:
 
