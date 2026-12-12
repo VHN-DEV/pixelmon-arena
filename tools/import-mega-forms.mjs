@@ -13,7 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { ACTIONS, OPTIONAL_ACTIONS, exportSheets, SPRITECOLLAB_CACHE_DIR as CACHE_DIR, downloadSpriteCollab as download } from './pmd-sprites.mjs';
+import { ACTIONS, SHINY_KEY, exportSheets, downloadSpriteSheets, hasFullSheets, loadTracker } from './pmd-sprites.mjs';
 import { readPng, writePng } from './png.mjs';
 
 const ROOT = process.cwd();
@@ -25,9 +25,6 @@ const ICON_SHEET = path.join(ROOT, 'tools/item-icons-source/showdown-itemicons-s
 const SHEET_CELL = 24;
 const SHEET_COLUMNS = 16;
 const ICON_SIZE = 30;
-const ANIM_NAMES = [...new Set(Object.values({ ...ACTIONS, ...OPTIONAL_ACTIONS }).flat())];
-// nhánh con của một dạng trên SpriteCollab chứa bản shiny
-const SHINY_KEY = '0001';
 
 const require = createRequire(import.meta.url);
 const { Items } = require(path.join(SHOWDOWN_DATA, 'items.js'));
@@ -43,15 +40,9 @@ const speciesIdByName = Object.fromEntries(Object.entries(PG.SPECIES).map(([id, 
 const slug = (name) => name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
 const showdownId = (name) => name.toLowerCase().replace(/[^a-z0-9]/g, '');
 
-// Nút SpriteCollab có đủ sheet cho mọi hành động bắt buộc không (mỗi hành động cần ít nhất một anim trong danh sách của nó)
-const hasAllActions = (node) => !!node && Object.values(ACTIONS).every(names => names.some(name => name in node.sprite_files));
-
-// Tải AnimData.xml và các sheet game dùng của một nút về cùng một thư mục, cắt thành dải vào outDir; trả về metadata sprite
+// Tải AnimData.xml và các sheet game dùng của một nút SpriteCollab, cắt thành dải vào outDir; trả về metadata sprite
 async function exportNode(node, keys, outDir, label) {
-  const dir = ['sprite', ...keys].join('/');
-  await download(dir + '/AnimData.xml');
-  for (const name of ANIM_NAMES) if (name in node.sprite_files) await download(`${dir}/${name}-Anim.png`);
-  return exportSheets(path.join(CACHE_DIR, dir), outDir, label);
+  return exportSheets(await downloadSpriteSheets(node, keys), outDir, label);
 }
 
 // Icon 30×30 của ô cellIndex trên sheet icon Showdown, thêm viền trong suốt cho bằng cỡ icon PokeAPI
@@ -68,7 +59,7 @@ function writeStoneIcon(sheet, id, cellIndex) {
   writePng(path.join(OUT_ICONS, id + '.png'), ICON_SIZE, ICON_SIZE, icon);
 }
 
-const tracker = JSON.parse(fs.readFileSync(await download('tracker.json'), 'utf8'));
+const tracker = await loadTracker();
 const sheet = readPng(ICON_SHEET);
 fs.rmSync(OUT_SPRITES, { recursive: true, force: true });
 const lines = [], skipped = [];
@@ -85,12 +76,12 @@ for (const item of Object.values(Items)) {
     const formName = mega.forme.replace(/-/g, '_');
     const species = tracker[String(mega.num).padStart(4, '0')];
     const [formKey, node] = Object.entries(species.subgroups).find(([, sub]) => sub.name === formName) || [];
-    if (!hasAllActions(node)) { skipped.push(megaName); continue; }
+    if (!hasFullSheets(node)) { skipped.push(megaName); continue; }
     const id = `${from}_${showdownId(mega.forme)}`;
     const keys = [String(mega.num).padStart(4, '0'), formKey];
     const sprite = await exportNode(node, keys, path.join(OUT_SPRITES, id), id);
     const shinyNode = node.subgroups[SHINY_KEY];
-    const shinySprite = hasAllActions(shinyNode) ? await exportNode(shinyNode, [...keys, SHINY_KEY], path.join(OUT_SPRITES, id, 'shiny'), id + ' shiny') : null;
+    const shinySprite = hasFullSheets(shinyNode) ? await exportNode(shinyNode, [...keys, SHINY_KEY], path.join(OUT_SPRITES, id, 'shiny'), id + ' shiny') : null;
     const stone = slug(item.name);
     writeStoneIcon(sheet, stone, item.spritenum);
     const s = mega.baseStats;

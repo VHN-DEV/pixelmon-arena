@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import assert from 'node:assert/strict';
-import { ACTIONS, OPTIONAL_ACTIONS, exportSheets, speciesSpriteDir, SHOWDOWN_SPECIES, SPRITECOLLAB_CACHE_DIR as CACHE_DIR, downloadSpriteCollab as download } from './pmd-sprites.mjs';
+import { ACTIONS, exportSheets, speciesSpriteDir, SHOWDOWN_SPECIES, downloadSpriteCollab as download, downloadSpriteSheets, loadTracker } from './pmd-sprites.mjs';
 import { readPng, writePng } from './png.mjs';
 
 const ROOT = process.cwd();
@@ -18,7 +18,6 @@ const OUT_SPRITES = path.join(ROOT, 'public/assets/sprites/pokemon-variants');
 const OUT_DATA = path.join(ROOT, 'src/data/pokemon/sprite-variants.js');
 // biến thể -> đường dẫn con tính từ dạng (form) của loài trên SpriteCollab
 const VARIANTS = { female: ['0000', '0002'], shiny: ['0001'], 'female-shiny': ['0001', '0002'] };
-const ANIM_NAMES = [...new Set(Object.values({ ...ACTIONS, ...OPTIONAL_ACTIONS }).flat())];
 // Loài mà SpriteCollab không có bản vẽ game dùng (Charizard của pbranked là bản vẽ cũ, Wailord là bản phóng to riêng,
 // Pyroar là bản vẽ lại v2 của pbranked) hoặc không có bản shiny (Simipour, Carracosta, Brute Bonnet, Iron Jugulis):
 // bản shiny đổi màu từ sheet thường, chỉnh tay theo sprite shiny Gen 5. palette: màu thường -> màu shiny, phải có đủ mọi màu của sheet;
@@ -81,14 +80,6 @@ const RECOLOURED_SHINY = {
 const FLAME_RADIUS = 2;
 const RECOLOUR_DIR = path.join(os.tmpdir(), 'pixelmon-recoloured');
 
-// Tải AnimData.xml và các sheet game dùng của một nút trên SpriteCollab về cùng một thư mục; trả về thư mục đó
-async function downloadSprite(node, keys) {
-  const dir = ['sprite', ...keys].join('/');
-  await download(dir + '/AnimData.xml');
-  for (const name of ANIM_NAMES) if (name in node.sprite_files) await download(`${dir}/${name}-Anim.png`);
-  return path.join(CACHE_DIR, dir);
-}
-
 // Màu (hex) sau khi xoay sắc độ HSL thêm `by` độ và nhân độ bão hoà với `saturation`;
 // màu có sắc độ ngoài khoảng from hoặc bão hoà dưới minSaturation (xám, trắng, đen) giữ nguyên
 function shiftHue(colour, { from: [lo, hi], by, minSaturation, saturation }) {
@@ -141,7 +132,7 @@ function recolourSheets(srcDir, outDir, { palette, hueShift, flameCore, flameCol
 const roster = [...JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/pbranked-source/roster.json'), 'utf8')),
   ...Object.entries(SHOWDOWN_SPECIES).map(([name, num]) => ({ name, dex: String(num).padStart(4, '0') }))];
 const slug = (name) => name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
-const tracker = JSON.parse(fs.readFileSync(await download('tracker.json'), 'utf8'));
+const tracker = await loadTracker();
 const child = (node, keys) => keys.reduce((n, k) => n && n.subgroups && n.subgroups[k], node);
 const hasSprite = (node) => node && node.sprite_files && 'Idle' in node.sprite_files;
 
@@ -150,7 +141,7 @@ const found = {}, skipped = [];
 for (const x of roster) {
   const id = slug(x.name), dex = x.dex.slice(0, 4), species = tracker[dex];
   if (RECOLOURED_SHINY[id]) {
-    const sheets = recolourSheets(speciesSpriteDir(ROOT, id, x.dex), path.join(RECOLOUR_DIR, id, 'shiny'), RECOLOURED_SHINY[id]);
+    const sheets = recolourSheets(await speciesSpriteDir(ROOT, x.name, x.dex), path.join(RECOLOUR_DIR, id, 'shiny'), RECOLOURED_SHINY[id]);
     found[id] = { shiny: exportSheets(sheets, path.join(OUT_SPRITES, id, 'shiny'), `${id} shiny`) };
     continue;
   }
@@ -158,7 +149,7 @@ for (const x of roster) {
     Object.keys(species.subgroups || {}).some(form => hasSprite(child(species, [form, ...keys]))));
   if (!wanted.length) continue;
   // dạng (form) trên SpriteCollab có bản thường giống hệt sprite thường của loài này
-  const ourDir = speciesSpriteDir(ROOT, id, x.dex), sheet = ACTIONS.idle.map(name => `${name}-Anim.png`).find(file => fs.existsSync(path.join(ourDir, file)));
+  const ourDir = await speciesSpriteDir(ROOT, x.name, x.dex), sheet = ACTIONS.idle.map(name => `${name}-Anim.png`).find(file => fs.existsSync(path.join(ourDir, file)));
   if (!sheet) { skipped.push(`${id}: its sprite has no ${ACTIONS.idle.join('/')}-Anim.png to compare`); continue; }
   const ours = fs.readFileSync(path.join(ourDir, sheet));
   let form = null;
@@ -172,7 +163,7 @@ for (const x of roster) {
   for (const [variant, keys] of wanted) {
     const node = child(species, [form, ...keys]);
     if (!hasSprite(node)) continue;
-    const sprite = exportSheets(await downloadSprite(node, [dex, form, ...keys]), path.join(OUT_SPRITES, id, variant), `${id} ${variant}`);
+    const sprite = exportSheets(await downloadSpriteSheets(node, [dex, form, ...keys]), path.join(OUT_SPRITES, id, variant), `${id} ${variant}`);
     (found[id] ||= {})[variant] = sprite;
   }
 }

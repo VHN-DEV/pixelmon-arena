@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import { readPng, writePng } from './png.mjs';
+import { findEntry, loadPokedex, toShowdownId } from './showdown-data.mjs';
 
 // PMD SpriteCollab (github.com/PMDCollab/SpriteCollab, CC BY-NC 4.0) ghim ở một commit, dùng chung cho mọi công cụ đọc tracker.json hay tải sheet.
 // Dời mốc ghim thì sheet có thể đổi (import-sprite-variants.mjs so từng byte với sprite thường game dùng): chạy lại tools/roster-census.mjs và các import-*, rồi xem lại ảnh.
@@ -24,30 +25,79 @@ export async function downloadSpriteCollab(relPath) {
   return file;
 }
 
-// Loài lấy sprite thường từ chỗ khác thay cho tools/pbranked-source: pbranked dùng Gyarados đỏ (bản shiny) làm Gyarados thường,
-// game lấy bản xanh của SpriteCollab (cùng commit với import-sprite-variants.mjs) để bản đỏ thành shiny như trong phim.
-// Loài pbranked không có (SHOWDOWN_SPECIES) cũng lấy sheet SpriteCollab cùng commit đó.
-const SPRITE_OVERRIDES = {
-  gyarados: 'tools/sprite-overrides/gyarados', kyogre: 'tools/sprite-overrides/kyogre', groudon: 'tools/sprite-overrides/groudon',
-  charmander: 'tools/sprite-overrides/charmander', chikorita: 'tools/sprite-overrides/chikorita',
-  cyndaquil: 'tools/sprite-overrides/cyndaquil', totodile: 'tools/sprite-overrides/totodile',
-  bayleef: 'tools/sprite-overrides/bayleef', quilava: 'tools/sprite-overrides/quilava', croconaw: 'tools/sprite-overrides/croconaw',
-};
+// tracker.json của SpriteCollab: khoá là số dex 4 chữ số; nút loài giữ sheet của dạng gốc, nhánh con 0000 là dạng gốc
+// (trong đó 0000 bản thường, 0001 bản shiny; con cái là nhánh 0002 của từng bản), các nhánh khác là dạng có tên (Alola, Mega_X...)
+const TRACKER_DEX_DIGITS = 4;
+export const BASE_FORM_KEY = '0000', SHINY_KEY = '0001', FEMALE_KEY = '0002';
+// dạng con cái của Showdown ghi "-F" (Meowstic-F, Indeedee-F)
+const FEMALE_FORME = 'f';
+
+let trackerCache;
+export async function loadTracker() {
+  return trackerCache ||= JSON.parse(fs.readFileSync(await downloadSpriteCollab('tracker.json'), 'utf8'));
+}
+
+// Đường nhánh (các khoá) của một mục Pokédex Showdown trong tracker.json: loài theo số dex, dạng theo tên nhánh con
+// (bỏ dấu, không phân biệt hoa thường); null nếu SpriteCollab không có
+export function findTrackerKeys(tracker, entry) {
+  const dex = String(entry.num).padStart(TRACKER_DEX_DIGITS, '0');
+  if (!tracker[dex]) return null;
+  if (!entry.forme) return [dex];
+  const wanted = toShowdownId(entry.forme);
+  if (wanted === FEMALE_FORME) return [dex, BASE_FORM_KEY, BASE_FORM_KEY, FEMALE_KEY];
+  const named = Object.entries(tracker[dex].subgroups || {}).filter(([, form]) => form.name);
+  // tên SpriteCollab có khi dài hơn (Pikachu-Original là "Original_Cap"), nên khớp đúng tên trước rồi mới khớp phần đầu
+  const match = named.find(([, form]) => toShowdownId(form.name) === wanted)
+    || named.find(([, form]) => toShowdownId(form.name).startsWith(wanted) || wanted.startsWith(toShowdownId(form.name)));
+  return match ? [dex, match[0]] : null;
+}
+
+// Nút của một đường nhánh; null nếu không có
+export function findTrackerNode(tracker, keys) {
+  return (keys && keys.slice(1).reduce((node, key) => node?.subgroups?.[key], tracker[keys[0]])) || null;
+}
+
+// Đủ sheet cho mọi hành động game vẽ (mỗi hành động có ít nhất một tên anim trong ACTIONS)
+export function hasFullSheets(node) {
+  const anims = Object.keys(node?.sprite_files || {});
+  return Object.values(ACTIONS).every(names => names.some(name => anims.includes(name)));
+}
+
+// Tải AnimData.xml và các sheet game dùng của một nút về cùng một thư mục; trả về thư mục đó
+export async function downloadSpriteSheets(node, keys) {
+  const dir = ['sprite', ...keys].join('/');
+  await downloadSpriteCollab(dir + '/AnimData.xml');
+  for (const name of ANIM_NAMES) if (name in node.sprite_files) await downloadSpriteCollab(`${dir}/${name}-Anim.png`);
+  return path.join(SPRITECOLLAB_CACHE_DIR, dir);
+}
+
+// Loài lấy sheet thường trên SpriteCollab thay cho tools/pbranked-source: pbranked dùng Gyarados đỏ (bản shiny) làm Gyarados thường,
+// game lấy bản xanh để bản đỏ thành shiny như trong phim. Loài pbranked không có (SHOWDOWN_SPECIES) cũng lấy ở đó.
+const SPRITECOLLAB_NORMAL_SPRITES = ['Gyarados'];
 
 // Loài pbranked không có: import-pbranked.mjs lấy chỉ số, hệ, chiêu từ dữ liệu Showdown (tên như Pokédex Showdown -> số dex),
-// sheet sprite ở tools/sprite-overrides/<id> như trên
+// sheet sprite tải từ SpriteCollab (speciesSpriteDir)
 export const SHOWDOWN_SPECIES = { Kyogre: 382, Groudon: 383, Charmander: 4, Chikorita: 152, Cyndaquil: 155, Totodile: 158,
   Bayleef: 153, Quilava: 156, Croconaw: 159 };
 
-// Thư mục sheet sprite thường của một loài (dex: thư mục của nó trong pbranked)
-export function speciesSpriteDir(root, id, dex) {
-  return path.join(root, SPRITE_OVERRIDES[id] || path.join('tools/pbranked-source/assets/sprites', dex));
+let pokedex;
+// Thư mục sheet sprite thường của một loài (name: tên loài như Pokédex Showdown; dex: thư mục của nó trong pbranked).
+// Loài lấy sheet SpriteCollab thì tải về máy lần đầu (SPRITECOLLAB_CACHE_DIR), báo lỗi nếu SpriteCollab chưa có đủ sheet.
+export async function speciesSpriteDir(root, name, dex) {
+  if (!SPRITECOLLAB_NORMAL_SPRITES.includes(name) && !(name in SHOWDOWN_SPECIES)) return path.join(root, 'tools/pbranked-source/assets/sprites', dex);
+  const entry = findEntry(pokedex ||= loadPokedex(), name);
+  assert.ok(entry, `${name}: not in the Showdown data`);
+  const tracker = await loadTracker(), keys = findTrackerKeys(tracker, entry), node = findTrackerNode(tracker, keys);
+  assert.ok(hasFullSheets(node), `${name}: SpriteCollab has no full PMD sheets for it`);
+  return downloadSpriteSheets(node, keys);
 }
 
 // Sheets exported per species, with the pbranked animations to use, first available wins.
 export const ACTIONS = { idle: ['Idle', 'Walk'], walk: ['Walk'], attack: ['Attack'], shoot: ['Shoot', 'Attack'], charge: ['Charge', 'Shoot', 'Attack'], hurt: ['Hurt'] };
 // Sheets only some species have; the game falls back when one is missing (no Faint: held Hurt frame and a tilt, as pbranked does).
 export const OPTIONAL_ACTIONS = { faint: ['Faint'] };
+// Tên anim SpriteCollab cần tải cho mọi hành động trên
+const ANIM_NAMES = [...new Set(Object.values({ ...ACTIONS, ...OPTIONAL_ACTIONS }).flat())];
 
 // Bounding box of the opaque pixels in one frame, in frame coordinates; null if the frame is empty.
 function bbox(png, fx, fy, fw, fh) {

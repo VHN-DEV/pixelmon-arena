@@ -12,7 +12,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import { ACTIONS, downloadSpriteCollab } from './pmd-sprites.mjs';
+import { BASE_FORM_KEY, FEMALE_KEY, SHINY_KEY, findTrackerKeys, findTrackerNode, hasFullSheets, loadTracker } from './pmd-sprites.mjs';
 import { findGeneration } from './showdown-data.mjs';
 
 const ROOT = process.cwd();
@@ -20,14 +20,6 @@ const SHOWDOWN_DATA = process.argv[2] || 'D:/Projects/pokemon/vendor/pokemon-sho
 const SHOWDOWN_SPRITES = process.argv[3] || 'D:/Projects/pokemon/assets/sprites';
 // ảnh động Gen 5 của loài Showdown chưa có (đa số từ Gen 6) nằm ở kho PokéAPI cạnh đó, như tools/import-pokemon-portraits.mjs
 const ANIMATED_ROOTS = [SHOWDOWN_SPRITES, path.join(SHOWDOWN_SPRITES, '..', 'pokeapi')];
-// số dex có 4 chữ số là khoá của tracker.json trên SpriteCollab
-const TRACKER_DEX_DIGITS = 4;
-// nhánh con trong tracker: 0001 là bản shiny của một dạng; con cái nằm ở 0000/0002 của loài gốc
-const SHINY_KEY = '0001';
-const BASE_FORM_KEY = '0000';
-const FEMALE_KEY = '0002';
-// dạng con cái của Showdown ghi "-F" (Meowstic-F, Indeedee-F)
-const FEMALE_FORME = 'f';
 // không phải Pokémon chính thức: CAP, MissingNo (số dex 0 hay âm) và Pokéstar (phim trong game)
 const UNOFFICIAL_TAG = 'Pokestar';
 const REGIONAL_FORME = /^(Alola|Galar|Hisui|Paldea)/;
@@ -85,24 +77,13 @@ function listOfficialEntries() {
   return entries;
 }
 
-// Nút của một mục trong tracker.json của SpriteCollab: loài theo số dex, dạng theo tên nhánh con (bỏ dấu, không phân biệt hoa thường)
-function findTrackerNode(tracker, entry) {
-  const speciesNode = tracker[String(entry.num).padStart(TRACKER_DEX_DIGITS, '0')];
-  if (!speciesNode || !entry.forme) return speciesNode || null;
-  const forms = speciesNode.subgroups || {};
-  const wanted = toShowdownId(entry.forme);
-  if (wanted === FEMALE_FORME) return forms[BASE_FORM_KEY]?.subgroups?.[FEMALE_KEY] || null;
-  const named = Object.values(forms).filter(form => form.name);
-  // tên SpriteCollab có khi dài hơn (Pikachu-Original là "Original_Cap"), nên khớp đúng tên trước rồi mới khớp phần đầu
-  return named.find(form => toShowdownId(form.name) === wanted)
-    || named.find(form => toShowdownId(form.name).startsWith(wanted) || wanted.startsWith(toShowdownId(form.name)))
-    || null;
-}
-
-// Đủ sheet cho mọi hành động game vẽ (mỗi hành động có ít nhất một tên anim trong ACTIONS của pmd-sprites.mjs)
-function hasFullSheets(node) {
-  const anims = Object.keys(node?.sprite_files || {});
-  return Object.values(ACTIONS).every(names => names.some(name => anims.includes(name)));
+// Đường nhánh bản shiny cạnh bản thường: dạng gốc ở 0000/0001, con cái ở 0000/0001/0002, dạng có tên ở <dạng>/0001
+function findShinyKeys(keys) {
+  if (!keys) return null;
+  if (keys.length === 1) return [keys[0], BASE_FORM_KEY, SHINY_KEY];
+  // con cái là đường 4 khoá <dex>/0000/0000/0002 (findTrackerKeys); dạng có tên chỉ 2 khoá, khoá dạng có thể cũng là 0002
+  if (keys.length === 4) return [keys[0], BASE_FORM_KEY, SHINY_KEY, FEMALE_KEY];
+  return [...keys, SHINY_KEY];
 }
 
 // Tên ảnh trong kho sprite Showdown: "charizard-megax", "vivillon-icysnow"
@@ -136,20 +117,20 @@ function findMissingLineMembers() {
   return [...missing].sort((a, b) => Pokedex[a].num - Pokedex[b].num);
 }
 
-const tracker = JSON.parse(fs.readFileSync(await downloadSpriteCollab('tracker.json'), 'utf8'));
+const tracker = await loadTracker();
 const rows = Object.fromEntries(GROUPS.map(group => [group, { total: 0, inGame: 0, pmdSheets: 0, pmdShiny: 0, gen5Still: 0, gen5Animated: 0, gifOnMap: 0 }]));
 const newSpeciesWithoutSheets = [];
 const withoutMapAnimation = [];
 for (const { id, entry } of listOfficialEntries()) {
   const group = findGroup(entry);
   const row = rows[group];
-  const node = findTrackerNode(tracker, entry);
+  const keys = findTrackerKeys(tracker, entry), node = findTrackerNode(tracker, keys);
   const inGame = gameIds.has(id);
   const fullSheets = hasFullSheets(node);
   row.total++;
   if (inGame) row.inGame++;
   if (fullSheets) row.pmdSheets++;
-  if (hasFullSheets(node?.subgroups?.[SHINY_KEY])) row.pmdShiny++;
+  if (hasFullSheets(findTrackerNode(tracker, findShinyKeys(keys)))) row.pmdShiny++;
   const animated = hasAnimatedSprite(entry);
   if (hasStillSprite(entry)) row.gen5Still++;
   if (animated) row.gen5Animated++;
