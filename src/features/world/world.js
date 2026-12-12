@@ -7,6 +7,7 @@ import {
 import { BLOCKED, DOORS, HOME_SPAWN_OFFSET, TILE, buildRegion, hash2 } from './region-builder.js';
 import { REGION_BLUEPRINTS } from './region-blueprints.js';
 import { findRegionSpawnWeight } from './spawn-weights.js';
+import { TRAINER_HEIGHT_M, findMapHeightRatio } from '../pokemon/size-rules.js';
 
 (function () {
   const { CONFIG, SPECIES } = PG;
@@ -22,6 +23,13 @@ import { findRegionSpawnWeight } from './spawn-weights.js';
   PG.VIEW = { d25: false };
   try { PG.VIEW.d25 = localStorage.getItem('pg-view2') === '2.5d'; } catch (e) { /* storage blocked: default view */ }
   const CHUNK = 12;           // 2.5D view: the flat ground is cached in CHUNK x CHUNK tile canvases
+  // Cỡ Pokémon trên map: nhân vật người (cao TRAINER_HEIGHT_M) hiện ra cao khoảng TRAINER_VISIBLE_PX (trung vị các sheet trainer)
+  const TRAINER_VISIBLE_PX = 25;
+  const ROAMER_FOOT_Y = 9;              // chân Pokémon hoang dã đứng ở r.y + 9, trên bóng (r.y + 8)
+  const ROAMER_SHADOW_PER_HEIGHT = 0.45; // bề ngang bóng theo chiều cao hiện ra
+  // Pokémon chở người bơi: cao 1-1.4 lần người (con nhỏ vẫn chở được, con khổng lồ không nuốt mất người);
+  // người ngồi với mép cắt chân cao hơn giữa con chở SWIMMER_SADDLE lần chiều cao của nó
+  const MIN_SWIMMER_RATIO = 1, MAX_SWIMMER_RATIO = 1.4, SWIMMER_SADDLE = 0.3;
   const TILE_COLOR = {
     [TILE.WATER]: '#3a7bd5', [TILE.SAND]: '#e8d8a0', [TILE.GRASS]: '#7cc860', [TILE.TALL]: '#4fa04a',
     [TILE.TREE]: '#2f7a3a', [TILE.ROCK]: '#a89a84', [TILE.BOULDER]: '#a89a84', [TILE.PATH]: '#d9c08c',
@@ -803,9 +811,10 @@ import { findRegionSpawnWeight } from './spawn-weights.js';
         ctx.beginPath(); ctx.ellipse(x, y + 10, 14 + k * 18, 5 + k * 6, 0, 0, Math.PI * 2); ctx.stroke();
       }
       ctx.globalAlpha = 1; ctx.lineWidth = 1;
-      if (this.swimmer) PG.drawMon(ctx, this.swimmer, x, y + 4 + bob, 46, p.dir === 'right');
+      const mountH = TRAINER_VISIBLE_PX * Math.min(MAX_SWIMMER_RATIO, Math.max(MIN_SWIMMER_RATIO, this.swimmer ? mapHeightRatio(this.swimmer) : 0));
+      if (this.swimmer) PG.drawMon(ctx, this.swimmer, x, y + 4 + bob, monSizeForHeight(this.swimmer, mountH), p.dir === 'right');
       ctx.save();
-      ctx.translate(0, -12 + bob);
+      ctx.translate(0, -2 - mountH * SWIMMER_SADDLE + bob); // mép cắt chân (y + 6) ngồi trên lưng con chở (giữa ở y + 4)
       ctx.beginPath(); ctx.rect(x - 20, y - 40, 40, 46); ctx.clip(); // hide the legs
       this.drawPlayer(ctx, time);
       ctx.restore();
@@ -931,21 +940,25 @@ import { findRegionSpawnWeight } from './spawn-weights.js';
     drawRoamer(ctx, r, time) {
       const moving = Math.abs(r.vx) + Math.abs(r.vy) > 1;
       const hop = moving ? -Math.abs(Math.sin(r.bob * 1.6)) * 5 : Math.sin(r.bob) * 1.2;
+      // to nhỏ theo chiều cao thật của loài so với người; chân đứng trên bóng
+      const h = TRAINER_VISIBLE_PX * mapHeightRatio(r.mon.species), mid = r.y + ROAMER_FOOT_Y - h / 2;
+      const shadowW = h * ROAMER_SHADOW_PER_HEIGHT;
       ctx.fillStyle = 'rgba(0,0,0,0.25)';
-      ctx.beginPath(); ctx.ellipse(r.x, r.y + 8, 13 + hop * 0.4, 4.5, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(r.x, r.y + 8, shadowW + hop * 0.4, shadowW * 0.35, 0, 0, Math.PI * 2); ctx.fill();
       if (r.mon.data.legendary) {
         // a legendary sighting glows and sparkles so it stands out
         const pulse = 0.5 + 0.5 * Math.sin(time * 4);
-        const g = ctx.createRadialGradient(r.x, r.y - 6, 4, r.x, r.y - 6, 40);
+        const g = ctx.createRadialGradient(r.x, mid, 4, r.x, mid, 40);
         g.addColorStop(0, `rgba(255,220,120,${0.45 + pulse * 0.25})`); g.addColorStop(1, 'rgba(255,220,120,0)');
-        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(r.x, r.y - 6, 40, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(r.x, mid, 40, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = '#fff6c2';
         for (let i = 0; i < 3; i++) {
-          const a = time * 2 + i * 2.1, sx = r.x + Math.cos(a) * 24, sy = r.y - 10 + Math.sin(a * 1.3) * 18;
+          const a = time * 2 + i * 2.1, sx = r.x + Math.cos(a) * 24, sy = mid - 4 + Math.sin(a * 1.3) * 18;
           ctx.fillRect(sx - 1, sy - 4, 2, 8); ctx.fillRect(sx - 4, sy - 1, 8, 2);
         }
       }
-      PG.drawMon(ctx, r.mon.species, r.x, r.y - 6 + hop, 56, r.vx > 0, moving ? 'walk' : 'idle', undefined, r.mon);
+      const anim = moving ? 'walk' : 'idle';
+      PG.drawMon(ctx, r.mon.species, r.x, mid + hop, monSizeForHeight(r.mon.species, h, anim, r.mon), r.vx > 0, anim, undefined, r.mon);
       const tx = Math.floor(r.x / T), ty = Math.floor((r.y + 8) / T);
       if (this.tile(tx, ty) === TILE.TALL) this.drawTallGrass(ctx, tx * T, ty * T);
       // level pill
@@ -958,7 +971,7 @@ import { findRegionSpawnWeight } from './spawn-weights.js';
       ctx.fillText(label, r.x, r.y + 26);
       // "!" when the player is close
       if (Math.hypot(r.x - this.player.x, r.y - this.player.y) < 110) {
-        const by = r.y - 46 + Math.sin(time * 6) * 2;
+        const by = r.y + ROAMER_FOOT_Y - h - 16 + Math.sin(time * 6) * 2; // ngay trên đầu
         ctx.fillStyle = '#fff'; ctx.strokeStyle = '#333'; ctx.lineWidth = 1.5;
         roundRect(ctx, r.x - 7, by - 9, 14, 16, 5); ctx.fill(); ctx.stroke();
         ctx.fillStyle = '#e03a3a'; ctx.font = 'bold 12px system-ui, sans-serif';
@@ -1042,6 +1055,20 @@ import { findRegionSpawnWeight } from './spawn-weights.js';
     }
   }
 
+  // PG.drawMon: Pokémon điển hình cao bằng size / MON_TYPICAL_SIZE lần sheet, con khổng lồ cao tối đa MON_GIANT_CAP * size
+  const MON_TYPICAL_SIZE = 50, MON_GIANT_CAP = 1.3;
+
+  // Tỉ lệ chiều cao trên map so với người, theo chiều cao thật của loài
+  function mapHeightRatio(speciesId) {
+    return findMapHeightRatio(PG.SPECIES_HEIGHT_M[speciesId] ?? TRAINER_HEIGHT_M);
+  }
+
+  // size truyền cho PG.drawMon để Pokémon hiện ra cao đúng heightPx (đảo ngược công thức k trong PG.drawMon)
+  function monSizeForHeight(speciesId, heightPx, anim = 'idle', mon) {
+    const vis = PG.spriteForAnim(speciesId, anim, mon).sprite.vis;
+    return heightPx * Math.max(MON_TYPICAL_SIZE / vis, 1 / MON_GIANT_CAP);
+  }
+
   // Seconds one play of an animation lasts (durations are in 1/60 s).
   PG.monAnimLength = (speciesId, anim, mon) => PG.spriteForAnim(speciesId, anim, mon).sprite[anim][2].reduce((a, b) => a + b, 0) / 60;
 
@@ -1058,7 +1085,7 @@ import { findRegionSpawnWeight } from './spawn-weights.js';
       let tick = t == null ? Math.floor(performance.now() * 0.06) % total : Math.min(total - 1, Math.floor(t * 60)), f = 0;
       while (tick >= durs[f]) tick -= durs[f++];
       // a typical Pokemon fills about half of size; giants (Wailord...) are capped
-      const k = Math.min(size / 50, size * 1.3 / spr.vis);
+      const k = Math.min(size / MON_TYPICAL_SIZE, size * MON_GIANT_CAP / spr.vis);
       ctx.save();
       ctx.imageSmoothingEnabled = false;
       ctx.translate(x, y - spr.cy * k);
