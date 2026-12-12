@@ -5,6 +5,7 @@
   const $ = (sel) => document.querySelector(sel);
   const ITEM_ICON_BASE = `${import.meta.env.BASE_URL}assets/items/`;
   const LONG_PRESS_MS = 450;   // giữ ô Pokémon lâu chừng này thì mở trang chi tiết thay vì gọi ra / thu về
+  const BADGES_PER_BOX = 8;    // số huy hiệu trong một hộp trên Thẻ HLV, như hộp 8 huy hiệu của mỗi vùng trong game
   // icon 32×32 viền đậm cho các mục của Menu (tools/import-ui-icons.mjs, lấy từ menu của PokéCatch Online);
   // bag.png và options.png vẽ riêng cho game theo cùng phong cách vì PokéCatch không có
   const MENU_ICON_BASE = `${import.meta.env.BASE_URL}assets/icons/menu/`;
@@ -905,10 +906,17 @@
       const head = (title, count) => `<hr class="tcard-sep"><h3 class="tcard-head">${title}${count ? `<span>${count}</span>` : ''}</h3>`;
       // Mã huấn luyện viên lấy từ thời điểm tạo hồ sơ: cố định theo bản lưu mà không phải lưu thêm trường nào
       const trainerId = String(r.startedAt % 10000).padStart(4, '0');
+      // Huy hiệu mọi vùng (Kanto 8, Johto 16), mỗi hộp 8 ô như hộp huy hiệu trong game; mã gym không trùng giữa các vùng
+      const allGyms = Object.values(PG.REGIONS).flatMap(region => region.gyms);
+      const badgeBoxes = [];
+      for (const region of Object.values(PG.REGIONS)) {
+        for (let start = 0; start < region.gyms.length; start += BADGES_PER_BOX) badgeBoxes.push(region.gyms.slice(start, start + BADGES_PER_BOX));
+      }
+      const badgeSlot = (g) => `<span class="${s.badges.includes(g.id) ? 'got' : ''}" title="${s.badges.includes(g.id) ? g.badge : '???'}"><i>${badgeIcon(g)}</i></span>`;
       const front = `
         <div class="tcard-front">
           <div class="tcard-left">
-            <div class="tcard-hero">
+            <div class="tcard-hero region-${PG.currentRegion}">
               ${art ? `<img class="tcard-art" src="${art}" alt="">` : s.trainer ? `<span class="tcard-trainer"><img src="${PG.trainerUrl(s.trainer)}" alt=""></span>` : ''}
               ${lead ? portraitImg(lead.species, lead, 'class="tcard-partner"') : ''}
             </div>
@@ -929,10 +937,10 @@
         </div>
         ${head(PG.t('Party'), `${s.party.length} / ${CONFIG.PARTY_SIZE}`)}
         <div class="tcard-party">${Array.from({ length: CONFIG.PARTY_SIZE }, (_, i) => s.party[i]
-          ? `<span title="${escapeHtml(s.party[i].name)}">${portraitImg(s.party[i].species, s.party[i])}</span>`
+          ? `<span title="${escapeHtml(s.party[i].name)}">${portraitImg(s.party[i].species, s.party[i])}<small>${s.party[i].level}</small></span>`
           : '<span class="empty"></span>').join('')}</div>
-        ${head(PG.t('{region} badges', { region: PG.region().name }), `${regionBadges(s)} / ${PG.gyms().length}`)}
-        <div class="tcard-badges">${PG.gyms().map(g => `<span class="${s.badges.includes(g.id) ? 'got' : ''}" title="${s.badges.includes(g.id) ? g.badge : '???'}"><i>${badgeIcon(g)}</i></span>`).join('')}</div>`;
+        ${head(PG.t('Badges'), `${allGyms.filter(g => s.badges.includes(g.id)).length} / ${allGyms.length}`)}
+        ${badgeBoxes.map(gyms => `<div class="tcard-badges">${gyms.map(badgeSlot).join('')}</div>`).join('')}`;
       const backSide = `
         <h3 class="tcard-head">${PG.t('Pokédex by region')}</h3>
         ${r.regions.map(rg => `<div class="tcard-region"><span><b>${rg.name}</b><b>${rg.caught} / ${rg.total}</b></span>

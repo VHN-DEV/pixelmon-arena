@@ -1030,8 +1030,11 @@ img[src*="/sprites/pokemon/"] { image-rendering: pixelated; }
   color: var(--tcard-red); background: #1b2033; border: 2px solid #2b3148; box-shadow: 0 3px 0 #0b0e17; }
 .tcard-close .ui-ico { width: 24px; height: 24px; }
 /* Poké Ball dạng bóng tối mờ phía sau, luôn nằm trọn trong khung (contain) để không bị cắt mép */
-.tcard-hero, .tcard-party > span, .pc-slot, .pc-art { background: rgba(255,255,255,0.05) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' stroke='%23fff' stroke-opacity='0.06' stroke-width='4'%3E%3Ccircle cx='50' cy='50' r='46' fill='%23000' fill-opacity='0.14'/%3E%3Cpath d='M4 50H36M64 50H96'/%3E%3Ccircle cx='50' cy='50' r='14' fill='%23000' fill-opacity='0.12'/%3E%3C/svg%3E") center / contain no-repeat; }
-.tcard-hero { padding: 12px; background-origin: content-box; }
+.tcard-party > span, .pc-slot, .pc-art { background: rgba(255,255,255,0.05) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' stroke='%23fff' stroke-opacity='0.06' stroke-width='4'%3E%3Ccircle cx='50' cy='50' r='46' fill='%23000' fill-opacity='0.14'/%3E%3Cpath d='M4 50H36M64 50H96'/%3E%3Ccircle cx='50' cy='50' r='14' fill='%23000' fill-opacity='0.12'/%3E%3C/svg%3E") center / contain no-repeat; }
+/* nền ô nhân vật là phòng lab của giáo sư vùng đang ở (ảnh của màn mở đầu), tối dần ở đáy cho nhân vật nổi lên */
+.tcard-hero { image-rendering: pixelated;
+  background: linear-gradient(180deg, transparent 55%, rgba(6,9,20,0.5)), url(/assets/ui/intro-lab.png) center bottom / cover no-repeat #1d2436; }
+.tcard-hero.region-2 { background-image: linear-gradient(180deg, transparent 55%, rgba(6,9,20,0.5)), url(/assets/ui/intro-lab-johto.png); }
 .tcard-party > span { background-size: 86%; }
 .tcard-front { display: grid; grid-template-columns: 220px 1fr; gap: 18px; }
 .tcard-left { min-width: 0; }
@@ -1073,6 +1076,9 @@ img[src*="/sprites/pokemon/"] { image-rendering: pixelated; }
   border-radius: 12px; }
 .tcard-party > span.empty { background: rgba(255,255,255,0.025); border-color: transparent; }
 .tcard-party img { width: 80%; height: 80%; object-fit: contain; image-rendering: pixelated; }
+/* cấp của Pokémon nằm ở đáy ô, viền tối để đọc được trên mọi màu sprite */
+.tcard-party small { position: absolute; left: 0; right: 0; bottom: 2px; text-align: center; font-family: var(--font-title); font-size: 15px; line-height: 1;
+  color: #fff; text-shadow: 1px 1px 0 #0b0e17, -1px -1px 0 #0b0e17, 1px -1px 0 #0b0e17, -1px 1px 0 #0b0e17; }
 /* huy hiệu xếp ô thoi so le hai hàng như hộp huy hiệu trong game */
 .tcard-badges { display: flex; justify-content: center; padding: 18px 10px 62px; border-radius: 14px; background: rgba(255,255,255,0.04); }
 .tcard-badges > span { width: 58px; height: 58px; margin: 0 8px; flex: none; display: grid; place-items: center; transform: rotate(45deg);
@@ -1082,6 +1088,7 @@ img[src*="/sprites/pokemon/"] { image-rendering: pixelated; }
 .tcard-badges .badge-ico { width: 36px; height: 36px; image-rendering: pixelated; }
 .tcard-badges > span:not(.got) > i { opacity: 0; }
 .tcard-badges > span.got { border-color: rgba(255,216,74,0.45); background: rgba(255,216,74,0.08); }
+.tcard-badges + .tcard-badges { margin-top: 10px; }
 .tcard-region { margin-bottom: 8px; }
 .tcard-region > span:first-child { display: flex; justify-content: space-between; font-size: 18px; }
 .tcard-region .bar { display: block; height: 12px; border-radius: 6px; margin: 10px 0 2px; background: #2b3148; }
@@ -1110,28 +1117,29 @@ img[src*="/sprites/pokemon/"] { image-rendering: pixelated; }
   .tcard-modal .modal-head .tcard-toggle { order: 2; flex-basis: 100%; }
   .tcard-modal .modal-head .tcard-toggle button { flex: 1; }
   .tcard-toggle button { font-size: 15px; padding: 5px 10px; }
-  /* mặt trước vẫn hai cột như thẻ của PokéCatch: ô nhân vật hẹp bên trái, thông tin thu gọn bên phải */
-  .tcard-front { grid-template-columns: 104px 1fr; gap: 10px; }
-  /* cỡ ảnh chia chẵn để pixel đều: hình HLV 80px phóng đúng 2 lần, chân dung Pokémon 144px thu đúng một nửa */
-  .tcard-hero { height: 170px; padding: 6px; border-radius: 14px 14px 14px 30px; }
-  .tcard-art { bottom: 4px; width: 160px; transform: translateX(-60%); }
-  .tcard-trainer { left: 2px; bottom: 8px; width: 96px; }
-  .tcard-partner { right: -2px; bottom: 2px; width: 72px; height: 72px; }
-  .tcard-partner-name { font-size: 13px; gap: 4px; }
-  .tcard-info { gap: 8px; }
-  .tcard-name { gap: 6px; }
-  .tcard-name .avatar { --size: 38px; }
-  .tcard-name b { font-size: 24px; }
-  .tcard-name small { font-size: 13px; margin-bottom: 3px; }
-  .tcard-edit { width: 32px; height: 32px; }
-  .tcard-facts { gap: 6px; }
-  .tcard-facts > span, .tcard-dex { padding: 6px 10px; border-radius: 12px; }
-  .tcard-facts small { font-size: 12px; }
-  .tcard-facts b { font-size: 15px; }
-  .tcard-dex { gap: 8px; }
-  .tcard-ring { width: 50px; height: 50px; font-size: 14px; }
-  .tcard-dex > span > b { font-size: 15px; }
-  .tcard-dex small { font-size: 11px; }
+  /* điện thoại dọc: một cột như thẻ mẫu, ô nhân vật trải đủ ngang thành cảnh nền, thông tin xếp bên dưới */
+  .tcard-front { grid-template-columns: 1fr; gap: 12px; }
+  /* cỡ ảnh chia chẵn để pixel đều: hình HLV 80px phóng đúng 2 lần, chân dung Pokémon 144px thu đúng một nửa.
+     Nhân vật đứng trên sàn lab (cách đáy 7%) chứ không chạm mép; bạn đồng hành đứng sát chân bên phải HLV */
+  .tcard-hero { height: auto; aspect-ratio: 3 / 2; border-radius: 14px 14px 14px 30px; }
+  .tcard-art { bottom: 7%; width: 160px; transform: translateX(-60%); }
+  .tcard-trainer { left: 50%; bottom: 7%; width: 96px; transform: translateX(-60%); }
+  .tcard-partner { left: calc(50% + 12px); right: auto; bottom: 6%; width: 72px; height: 72px; }
+  .tcard-partner-name { justify-content: center; font-size: 15px; }
+  .tcard-info { gap: 10px; }
+  .tcard-name { gap: 10px; }
+  .tcard-name .avatar { --size: 52px; }
+  .tcard-name b { font-size: 32px; }
+  .tcard-name small { font-size: 16px; margin-bottom: 4px; }
+  .tcard-edit { width: 40px; height: 40px; }
+  .tcard-facts > span, .tcard-dex { padding: 8px 12px; border-radius: 12px; }
+  .tcard-facts small { font-size: 13px; }
+  .tcard-facts b { font-size: 17px; }
+  .tcard-dex { gap: 12px; }
+  .tcard-ring { width: 56px; height: 56px; font-size: 15px; }
+  .tcard-dex > span > b { font-size: 17px; }
+  .tcard-dex small { font-size: 13px; }
+  .tcard-party small { font-size: 12px; }
   .tcard-grid { grid-template-columns: 1fr; }
   /* 8 huy hiệu phải vừa bề ngang điện thoại 360px: ô nhỏ hơn, các ô so le chồng nửa lên nhau */
   .tcard-badges { padding: 16px 6px 46px; }
@@ -1139,11 +1147,10 @@ img[src*="/sprites/pokemon/"] { image-rendering: pixelated; }
   .tcard-badges > span:nth-child(even) { margin-top: 27px; margin-bottom: -27px; }
   .tcard-badges .badge-ico { width: 26px; height: 26px; }
 }
-/* điện thoại hẹp (~360px): bớt lề hai bên và ô nhân vật để cột thông tin rộng như trên máy 390px, tên và chữ không bị cắt hay rớt dòng */
+/* điện thoại hẹp (~360px): bớt lề hai bên để thẻ rộng như trên máy 390px, tên và chữ không bị cắt hay rớt dòng */
 @media (max-width: 380px) {
   .tcard-modal { padding-left: 12px; padding-right: 12px; }
   .tcard-modal .modal-head { margin-left: -12px; margin-right: -12px; padding-left: 14px; padding-right: 14px; }
-  .tcard-front { grid-template-columns: 92px 1fr; gap: 8px; }
 }
 /* lớp tối cũ chồng lên nền đặc của modal: giữ nguyên màu nhưng hết trong suốt khi dính ở trên lúc cuộn */
 .tabs { display: flex; gap: 4px; background: linear-gradient(rgba(0,0,0,0.25), rgba(0,0,0,0.25)), #1b2136; border-radius: 14px; padding: 4px; margin-bottom: 12px; position: sticky; top: 66px; z-index: 2; }
