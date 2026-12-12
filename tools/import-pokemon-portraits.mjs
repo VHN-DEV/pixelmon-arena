@@ -8,10 +8,13 @@
 // đa số từ Gen 6, thì lấy bản cùng phong cách trong assets/pokeapi), đổi thành lưới khung <name>.webp (mỗi khung khác nhau một ô,
 // nén không mất chi tiết, chừng 1/5 dung lượng GIF) kèm <name>.json { w, h, cols, frames: [[ô, ms], ...] } là thứ tự khung và
 // thời lượng từng khung; rendering/battle/battle-sprites.js vẽ lại từ đó.
+// Loài không có sheet PMD (roster.js không có sprite) đứng trên bản đồ bằng chính ảnh động này, nên có thêm bản shiny và ảnh
+// quay lưng <name>-back.webp + .json (gen5ani-back) cho bản thường lẫn shiny.
 // Chạy từ thư mục gốc (chạy lại mỗi khi thêm loài hoặc biến thể): node tools/import-pokemon-portraits.mjs [thư-mục-sprites]
 import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
+import { pathToFileURL } from 'node:url';
 import sharp from 'sharp';
 import { readPng, writePng } from './png.mjs';
 
@@ -31,6 +34,11 @@ const OUTPUT_DIR = path.join(ROOT, 'public/assets/portraits');
 const ANIMATED_ROOTS = [SOURCE_DIR, path.join(SOURCE_DIR, '..', 'pokeapi')];
 // thư mục ảnh động đặt tên như ảnh tĩnh, thêm "ani": gen5 -> gen5ani, gen5-shiny -> gen5ani-shiny
 const animated = ({ folder, suffix }) => ({ folder: folder.replace('gen5', 'gen5ani'), suffix });
+// ảnh động quay lưng: gen5ani -> gen5ani-back, gen5ani-shiny -> gen5ani-back-shiny
+const backOf = ({ folder, suffix }) => ({ folder: folder.replace('gen5ani', 'gen5ani-back'), suffix });
+// ngoại hình của loài không có sheet PMD: hậu tố tên file -> nguồn
+// shortcut: chưa làm dáng con cái (Frillish, Jellicent cái) cho các loài này; thêm vào đây khi game có loài như vậy
+const MAP_PORTRAIT_SOURCES = { '': NORMAL_SOURCE, '-shiny': VARIANT_SOURCES.shiny };
 // khung chân dung trên HUD rộng 72 px CSS, gấp đôi cho màn hình mật độ điểm ảnh 2x
 const PORTRAIT_SIZE = 144;
 // chừa 4% mỗi cạnh để hình không chạm viền khung
@@ -121,7 +129,12 @@ function portrait(image) {
 fs.rmSync(OUTPUT_DIR, { recursive: true, force: true });
 fs.mkdirSync(OUTPUT_DIR, { recursive: true });
 const subdirs = dir => fs.existsSync(dir) ? fs.readdirSync(dir, { withFileTypes: true }).filter(entry => entry.isDirectory()).map(entry => entry.name) : [];
-const ids = [...subdirs(SPECIES_DIR), ...subdirs(MEGA_DIR)];
+// loài không có sheet PMD: đọc roster.js như trình duyệt (chỉ cần window.PG)
+globalThis.window = globalThis;
+globalThis.PG = {};
+await import(pathToFileURL(path.join(ROOT, 'src/data/pokemon/roster.js')).href);
+const mapPortraitIds = Object.keys(PG.SPECIES).filter(id => !PG.SPECIES[id].sprite);
+const ids = [...subdirs(SPECIES_DIR), ...mapPortraitIds, ...subdirs(MEGA_DIR)];
 for (const id of ids) {
   await writePortraits(id, NORMAL_SOURCE, id);
 }
@@ -132,4 +145,8 @@ for (const dir of [VARIANTS_DIR, MEGA_DIR]) for (const id of subdirs(dir)) for (
   await writePortraits(id, VARIANT_SOURCES[variant], `${id}-${variant}`);
   variantCount++;
 }
-console.log(`${ids.length} portraits + ${variantCount} variants (png + webp + json) -> ${path.relative(ROOT, OUTPUT_DIR)}`);
+for (const id of mapPortraitIds) for (const [suffix, source] of Object.entries(MAP_PORTRAIT_SOURCES)) {
+  if (suffix) await writePortraits(id, source, id + suffix);
+  await writeAnimation(sourceFile(id, backOf(animated(source)), ANIMATED_ROOTS, '.gif'), path.join(OUTPUT_DIR, id + suffix + '-back'));
+}
+console.log(`${ids.length} portraits + ${variantCount} variants (png + webp + json), ${mapPortraitIds.length} species drawn on the map from them (+ shiny, back) -> ${path.relative(ROOT, OUTPUT_DIR)}`);

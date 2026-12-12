@@ -149,7 +149,10 @@ for (const x of roster) {
     Object.keys(species.subgroups || {}).some(form => hasSprite(child(species, [form, ...keys]))));
   if (!wanted.length) continue;
   // dạng (form) trên SpriteCollab có bản thường giống hệt sprite thường của loài này
-  const ourDir = await speciesSpriteDir(ROOT, x.name, x.dex), sheet = ACTIONS.idle.map(name => `${name}-Anim.png`).find(file => fs.existsSync(path.join(ourDir, file)));
+  const ourDir = await speciesSpriteDir(ROOT, x.name, x.dex);
+  // loài không có sheet PMD: bản shiny lấy ảnh Gen 5 (tools/import-pokemon-portraits.mjs), không có sheet biến thể
+  if (!ourDir) continue;
+  const sheet = ACTIONS.idle.map(name => `${name}-Anim.png`).find(file => fs.existsSync(path.join(ourDir, file)));
   if (!sheet) { skipped.push(`${id}: its sprite has no ${ACTIONS.idle.join('/')}-Anim.png to compare`); continue; }
   const ours = fs.readFileSync(path.join(ourDir, sheet));
   let form = null;

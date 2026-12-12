@@ -428,10 +428,13 @@ import {
     return variant ? `${VARIANT_SPRITE_BASE}${speciesId}/${variant}/` : `${LOCAL_SPRITE_BASE}${speciesId}/`;
   }
 
+  // Loài không có sheet PMD (roster.js không có sprite) chỉ có ảnh Gen 5 thường và shiny (tools/import-pokemon-portraits.mjs)
+  const GEN5_ONLY_VARIANTS = { shiny: true };
+
   // Biến thể ngoại hình (sprite-variants.js) của con mon khi mang hình loài speciesId; null: sprite thường.
   // Ưu tiên cái-shiny, rồi dáng cái, rồi màu shiny. Nhận cả loài khác loài của mon để màn tiến hoá vẽ đúng hình loài mới.
   function spriteVariant(speciesId, mon) {
-    const variants = PG.SPRITE_VARIANTS[speciesId];
+    const variants = PG.SPRITE_VARIANTS[speciesId] || (!SPECIES[speciesId].sprite && GEN5_ONLY_VARIANTS);
     if (!mon || !variants) return null;
     const female = mon.gender === 'female';
     return [female && mon.shiny && 'female-shiny', female && 'female', mon.shiny && 'shiny'].find(variant => variant && variants[variant]) || null;
@@ -440,13 +443,14 @@ import {
   // Biến thể ngoại hình để vẽ hành động anim của con mon mang hình loài speciesId, kèm metadata sprite của nó;
   // biến thể thiếu hành động đó (Raichu cái không có Faint) thì vẽ sprite thường
   function spriteForAnim(speciesId, anim, mon) {
-    const variant = spriteVariant(speciesId, mon), sprite = variant && PG.SPRITE_VARIANTS[speciesId][variant];
+    const variant = spriteVariant(speciesId, mon), sprite = variant && PG.SPRITE_VARIANTS[speciesId]?.[variant]; // loài chỉ có ảnh Gen 5: không có sheet biến thể
     return sprite && sprite[anim] ? { variant, sprite } : { variant: null, sprite: SPECIES[speciesId].sprite };
   }
 
   // Still icon for the UI (first idle frame). The animated sheets are drawn on the canvas by PG.drawMon.
   // mon (tuỳ chọn): con Pokémon cụ thể, để hiện đúng ngoại hình của nó
   function spriteUrl(speciesId, mon) {
+    if (!SPECIES[speciesId].sprite) return portraitUrl(speciesId, mon); // không có sheet PMD nên không có icon riêng
     return spriteDir(speciesId, spriteVariant(speciesId, mon)) + 'icon.png';
   }
 

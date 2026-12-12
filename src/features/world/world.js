@@ -1138,8 +1138,8 @@ import { TRAINER_HEIGHT_M, findMapHeightRatio } from '../pokemon/size-rules.js';
           ctx.fillRect(sx - 1, sy - 4, 2, 8); ctx.fillRect(sx - 4, sy - 1, 8, 2);
         }
       }
-      const anim = moving ? 'walk' : 'idle';
-      PG.drawMon(ctx, r.mon.species, r.x, mid + hop, monSizeForHeight(r.mon.species, h, anim, r.mon), r.vx > 0, anim, undefined, r.mon);
+      const anim = moving ? 'walk' : 'idle', back = moving && -r.vy > Math.abs(r.vx); // đi lên: quay lưng (nếu có ảnh)
+      PG.drawMon(ctx, r.mon.species, r.x, mid + hop, monSizeForHeight(r.mon.species, h, anim, r.mon), r.vx > 0, anim, undefined, r.mon, back);
       const tx = Math.floor(r.x / T), ty = Math.floor((r.y + 8) / T);
       if (this.tile(tx, ty) === TILE.TALL) this.drawTallGrass(ctx, tx * T, ty * T);
       // level pill
@@ -1239,8 +1239,9 @@ import { TRAINER_HEIGHT_M, findMapHeightRatio } from '../pokemon/size-rules.js';
     }
   }
 
-  // PG.drawMon: Pokémon điển hình cao bằng size / MON_TYPICAL_SIZE lần sheet, con khổng lồ cao tối đa MON_GIANT_CAP * size
-  const MON_TYPICAL_SIZE = 50, MON_GIANT_CAP = 1.3;
+  // PG.drawMon: Pokémon điển hình cao bằng size / MON_TYPICAL_SIZE lần sheet, con khổng lồ cao tối đa MON_GIANT_CAP * size;
+  // loài chưa có sheet PMD (vẽ bằng ảnh Gen 5) cao đúng MON_TYPICAL_FILL * size như Pokémon điển hình
+  const MON_TYPICAL_SIZE = 50, MON_GIANT_CAP = 1.3, MON_TYPICAL_FILL = 0.5;
 
   // Tỉ lệ chiều cao trên map so với người, theo chiều cao thật của loài
   function mapHeightRatio(speciesId) {
@@ -1249,8 +1250,9 @@ import { TRAINER_HEIGHT_M, findMapHeightRatio } from '../pokemon/size-rules.js';
 
   // size truyền cho PG.drawMon để Pokémon hiện ra cao đúng heightPx (đảo ngược công thức k trong PG.drawMon)
   function monSizeForHeight(speciesId, heightPx, anim = 'idle', mon) {
-    const vis = PG.spriteForAnim(speciesId, anim, mon).sprite.vis;
-    return heightPx * Math.max(MON_TYPICAL_SIZE / vis, 1 / MON_GIANT_CAP);
+    const sprite = PG.spriteForAnim(speciesId, anim, mon).sprite;
+    if (!sprite) return heightPx / MON_TYPICAL_FILL;
+    return heightPx * Math.max(MON_TYPICAL_SIZE / sprite.vis, 1 / MON_GIANT_CAP);
   }
 
   // Seconds one play of an animation lasts (durations are in 1/60 s).
@@ -1259,10 +1261,13 @@ import { TRAINER_HEIGHT_M, findMapHeightRatio } from '../pokemon/size-rules.js';
   // Draws an animated Pokemon centred at (x, y), facing left (flip: right), or a typed blob until its sheet loads.
   // anim: 'idle' | 'walk' loop; with t (seconds since it started) 'attack' | 'shoot' | 'charge' | 'hurt' | 'faint' play once (faint: only species whose sprite has it).
   // mon (tuỳ chọn): con Pokémon cụ thể, để vẽ đúng ngoại hình của nó (con cái khác con đực)
-  PG.drawMon = function (ctx, speciesId, x, y, size, flip, anim = 'idle', t, mon) {
+  // back (tuỳ chọn): đang đi lên; chỉ loài vẽ bằng ảnh Gen 5 mới có ảnh quay lưng
+  PG.drawMon = function (ctx, speciesId, x, y, size, flip, anim = 'idle', t, mon, back) {
     const { variant, sprite: spr } = PG.spriteForAnim(speciesId, anim, mon);
-    const s = PG.getSprite(speciesId, anim, variant);
-    if (!s.ok && anim !== 'idle') return PG.drawMon(ctx, speciesId, x, y, size, flip, 'idle', undefined, mon); // still loading: stand
+    // chưa có sheet PMD: ảnh động Gen 5 (battle-sprites.js), mọi hành động như nhau; ảnh đang tải thì vẽ vòng màu hệ ở dưới
+    if (!spr && PG.drawMapPortrait(ctx, speciesId, x, y, size * MON_TYPICAL_FILL, flip, back, mon)) return;
+    const s = spr ? PG.getSprite(speciesId, anim, variant) : {};
+    if (!s.ok && spr && anim !== 'idle') return PG.drawMon(ctx, speciesId, x, y, size, flip, 'idle', undefined, mon); // still loading: stand
     if (s.ok) {
       const [fw, fh, durs] = spr[anim];
       const total = durs.reduce((a, b) => a + b, 0);

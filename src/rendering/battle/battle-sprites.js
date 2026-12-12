@@ -49,9 +49,8 @@
     return PG.loadPortraitSheet(PG.portraitUrl(speciesId, mon).replace(/\.png$/, ''));
   };
 
-  // Tìm vùng đầu trên khung đầu (ảnh quay trái) theo khung bao các điểm ảnh có màu.
-  // Trả về { forward, up }: cách tâm ảnh về phía trước và cao hơn chân bao nhiêu điểm ảnh gốc (= đơn vị sân)
-  function findHead(sheet) {
+  // Khung bao các điểm ảnh có màu ở khung đầu: { left, right, top, bottom, pixels }; null nếu khung trống
+  function firstFrameBox(sheet) {
     const width = sheet.w, height = sheet.h;
     const canvas = document.createElement('canvas');
     canvas.width = width; canvas.height = height;
@@ -66,7 +65,15 @@
         top = Math.min(top, row); bottom = Math.max(bottom, row);
       }
     }
-    if (right < 0) return null;
+    return right < 0 ? null : { left, right, top, bottom, pixels };
+  }
+
+  // Tìm vùng đầu trên khung đầu (ảnh quay trái) theo khung bao các điểm ảnh có màu.
+  // Trả về { forward, up }: cách tâm ảnh về phía trước và cao hơn chân bao nhiêu điểm ảnh gốc (= đơn vị sân)
+  function findHead(sheet) {
+    const box = firstFrameBox(sheet);
+    if (!box) return null;
+    const { left, top, bottom, pixels } = box, width = sheet.w, height = sheet.h;
     const headRow = Math.round(top + (bottom - top) * HEAD_DROP);
     // mép trước của hàng đầu; hàng trống (giữa hai phần rời nhau) thì lấy mép khung bao
     let front = left;
@@ -96,6 +103,26 @@
     if (flip) ctx.scale(-1, 1);
     drawCell(ctx, sheet, still ? sheet.frames[0][0] : cellAt(sheet, performance.now()), -w / 2, -h, w, h);
     ctx.restore();
+  };
+
+  // Pokémon chưa có sheet PMD (SPECIES[id].sprite rỗng) trên bản đồ, gọi từ PG.drawMon: ảnh động Gen 5 thu phóng cho phần có hình
+  // cao heightPx, giữa phần có hình ở (x, y). Ảnh trước nhìn sang trái (flip: sang phải); back: ảnh quay lưng khi đi lên, gốc nhìn
+  // sang phải nên lật ngược lại. Trả về false khi ảnh chưa tải xong, để bên gọi vẽ tạm.
+  PG.drawMapPortrait = function (ctx, speciesId, x, y, heightPx, flip, back, mon) {
+    const sheet = PG.loadPortraitSheet(PG.portraitUrl(speciesId, mon).replace(/\.png$/, back ? '-back' : ''));
+    if (!sheet.ok) return false;
+    if (sheet.box === undefined) sheet.box = firstFrameBox(sheet);
+    if (!sheet.box) return true;
+    const { top, bottom } = sheet.box;
+    const k = heightPx / (bottom - top + 1), w = sheet.w * k, h = sheet.h * k;
+    const middle = (top + bottom + 1) / 2 - sheet.h / 2; // phần có hình lệch khỏi giữa ô bao nhiêu điểm ảnh gốc
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.translate(x, y - middle * k);
+    if (back ? !flip : flip) ctx.scale(-1, 1);
+    drawCell(ctx, sheet, cellAt(sheet, performance.now()), -w / 2, -h / 2, w, h);
+    ctx.restore();
+    return true;
   };
 
   // Ảnh động cho thẻ <img class="animated"> của giao diện (UI.markup.animatedPortraitImg): mỗi ô được vẽ ra một

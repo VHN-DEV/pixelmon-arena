@@ -17,7 +17,8 @@
 
   const pickRandom = (list) => list[Math.floor(Math.random() * list.length)];
   const isDemoMove = (id) => PG.MOVES[id] && PG.MOVES[id].power > 0 && DEMO_MOVE_KINDS.includes(PG.MOVES[id].kind);
-  const hasAnimation = (speciesId, anim) => !!PG.SPECIES[speciesId].sprite[anim];
+  // loài không có sheet PMD (vẽ bằng ảnh Gen 5) không có hành động nào: đứng yên
+  const hasAnimation = (speciesId, anim) => !!PG.SPECIES[speciesId].sprite?.[anim];
 
   // Ưu tiên chiêu Pokémon học được; không có thì lấy chiêu cùng hệ, cuối cùng là chiêu bất kỳ
   function pickDemoMove(speciesId) {

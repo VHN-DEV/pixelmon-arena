@@ -82,14 +82,14 @@ export const SHOWDOWN_SPECIES = { Kyogre: 382, Groudon: 383, Charmander: 4, Chik
 
 let pokedex;
 // Thư mục sheet sprite thường của một loài (name: tên loài như Pokédex Showdown; dex: thư mục của nó trong pbranked).
-// Loài lấy sheet SpriteCollab thì tải về máy lần đầu (SPRITECOLLAB_CACHE_DIR), báo lỗi nếu SpriteCollab chưa có đủ sheet.
+// Loài lấy sheet SpriteCollab thì tải về máy lần đầu (SPRITECOLLAB_CACHE_DIR); null nếu SpriteCollab chưa có đủ sheet
+// (loài đó đứng trên bản đồ bằng ảnh động Gen 5, tools/import-pokemon-portraits.mjs).
 export async function speciesSpriteDir(root, name, dex) {
   if (!SPRITECOLLAB_NORMAL_SPRITES.includes(name) && !(name in SHOWDOWN_SPECIES)) return path.join(root, 'tools/pbranked-source/assets/sprites', dex);
   const entry = findEntry(pokedex ||= loadPokedex(), name);
   assert.ok(entry, `${name}: not in the Showdown data`);
   const tracker = await loadTracker(), keys = findTrackerKeys(tracker, entry), node = findTrackerNode(tracker, keys);
-  assert.ok(hasFullSheets(node), `${name}: SpriteCollab has no full PMD sheets for it`);
-  return downloadSpriteSheets(node, keys);
+  return hasFullSheets(node) ? downloadSpriteSheets(node, keys) : null;
 }
 
 // Sheets exported per species, with the pbranked animations to use, first available wins.
