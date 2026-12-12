@@ -192,6 +192,35 @@
     '-1': ['Atk&lt;Def', PG.t('Attack lower than Defense')],
     0: ['Atk=Def', PG.t('Attack equal to Defense')],
   };
+  // Cả họ tiến hoá của lineSpecies (trang chi tiết Pokémon và Pokédex): lineSpecies sáng viền, loài chưa gặp (known(id) sai)
+  // hiện bóng đen và ???. Dòng một nhánh nằm trên một hàng; loài nhiều nhánh xếp mỗi nhánh một hàng, bước tiến hoá chung một cột
+  // để các loài sau thẳng hàng.
+  function evolutionLine(lineSpecies, known) {
+    // bước tiến hoá: vật phẩm cần dùng hoặc cấp, kèm ký hiệu điều kiện phụ (title ghi đủ chữ)
+    const evolutionStep = (evolution) => {
+      const { level } = evolution;
+      // nhánh dùng món nào trong nhiều món cũng được (kẹo của Milcery): hiện món đầu và số món còn lại, title ghi đủ tên
+      const items = evolution.items || (evolution.item ? [evolution.item] : []), item = items[0];
+      const conditions = evolutionConditions(evolution);
+      const label = first => [first, ...conditions.map(([mark]) => mark)].filter(Boolean).join(' ');
+      const title = first => [first, ...conditions.map(([, name]) => name)].filter(Boolean).join(' · ');
+      return item
+        ? `<div class="pd-evo-step item" title="${title(PG.t('Use a {item}', { item: items.map(id => ITEMS[id].name).join(' / ') }))}">${itemIcon(item, 'large')}<small>${label(ITEMS[item].name + (items.length > 1 ? ` +${items.length - 1}` : ''))}</small></div>`
+        : `<div class="pd-evo-step" title="${title(level && `Lv ${level}`)}"><span>➜</span><small>${label(level && `Lv ${level}`)}</small></div>`;
+    };
+    const evolutionStage = id => `
+      <div class="pd-evo-stage ${id === lineSpecies ? 'on' : ''} ${known(id) ? '' : 'unknown'}">
+        ${portraitImg(id)}<b>${known(id) ? SPECIES[id].name : '???'}</b><small>#${String(SPECIES[id].dex).padStart(3, '0')}</small>
+      </div>`;
+    const evolutionTree = (id) => {
+      const evolutions = SPECIES[id].evolutions || [];
+      return evolutionStage(id) + (evolutions.length > 1
+        ? `<div class="pd-evo-branches">${evolutions.map(evolution => `<div class="pd-evo-branch">${evolutionStep(evolution)}<div class="pd-evo-line">${evolutionTree(evolution.into)}</div></div>`).join('')}</div>`
+        : evolutions.map(evolution => evolutionStep(evolution) + evolutionTree(evolution.into)).join(''));
+    };
+    const rootId = evolutionRoot(lineSpecies);
+    return SPECIES[rootId].evolutions ? evolutionTree(rootId) : `<p class="muted small">${PG.t('This Pokémon does not evolve.')}</p>`;
+  }
   // bóng chứa con đi kèm khi tiến hoá (Shedinja), lấy từ túi
   const EXTRA_EVOLUTION_BALL = 'poke_ball';
   const STAT_NAMES = { hp: 'HP', atk: PG.t('Attack'), def: PG.t('Defense'), spAtk: PG.t('Sp. Atk'), spDef: PG.t('Sp. Def'), spd: PG.t('Speed') };
@@ -351,16 +380,6 @@
   function teamBalls(team, activeMon) {
     return team.map(mon => `<i class="team-ball ${mon.fainted ? 'fainted' : mon === activeMon ? 'active' : ''}"></i>`).join('');
   }
-
-  // Pokédex completion numbers (also shown on the board inside Poké Centers).
-  PG.dexStats = function (state) {
-    const all = Object.entries(SPECIES);
-    const legends = all.filter(([, sp]) => sp.legendary).map(([id]) => id);
-    return {
-      total: all.length, caught: state.caught.length, seen: state.seen.length,
-      legendTotal: legends.length, legendCaught: legends.filter(id => state.caught.includes(id)).length,
-    };
-  };
 
   // Số lượng đang có: bóng nằm trong state.balls, món khác trong state.items
   function ownedCount(state, id) {
@@ -1044,6 +1063,10 @@
               `<button class="${PG.calmCamera() === on ? 'on' : ''}" data-act="calm-camera" data-on="${on}" aria-pressed="${PG.calmCamera() === on}">${label}</button>`).join('')}</div>
           </div>
           ${this.offlinePanel()}
+          <div class="sound-panel credits-panel">
+            <span class="opt-label">${PG.t('Credits')}<small>${PG.t('Who made the pictures, data and fonts in this game')}</small></span>
+            <button class="btn" data-act="credits">${PG.t('View')}</button>
+          </div>
           <div class="help">${this.controlsHelp()}</div>
           <div class="row"><button class="btn" data-act="title">${uiIcon('home')} ${PG.t('Main menu')}</button><button class="btn" data-act="save">${itemIcon('journal')} ${PG.t('Save')}</button><button class="btn danger" data-act="reset">${PG.t('Reset game')}</button></div>
         </section>`, { cls: 'wide' });
@@ -1056,6 +1079,7 @@
         switch (b.dataset.act) {
           case 'close': this.closeModal(); return;
           case 'tab': this.menuTab = b.dataset.tab; this.openMenu(game); return;
+          case 'credits': this.openCredits(() => this.openMenu(game)); return;
           case 'sound': setSoundOn(b.dataset.on === 'true'); this.openMenu(game); return;
           case 'calm-camera': PG.setCalmCamera(b.dataset.on === 'true'); this.openMenu(game); return;
           case 'language':
@@ -1149,33 +1173,7 @@
       const lineSpecies = hasOwnLine ? mon.baseSpecies : SPECIES[mon.baseSpecies].formOf || mon.baseSpecies;
       // loài chưa gặp lần nào thì hiện bóng đen và ???, như Pokédex (dòng tiến hoá, bảng chiêu theo loài gốc khi đang Mega)
       const known = id => id === lineSpecies || s.seen.includes(id) || s.caught.includes(id);
-      // bước tiến hoá: vật phẩm cần dùng hoặc cấp, kèm ký hiệu điều kiện phụ (title ghi đủ chữ)
-      const evolutionStep = (evolution) => {
-        const { level } = evolution;
-        // nhánh dùng món nào trong nhiều món cũng được (kẹo của Milcery): hiện món đầu và số món còn lại, title ghi đủ tên
-        const items = evolution.items || (evolution.item ? [evolution.item] : []), item = items[0];
-        const conditions = evolutionConditions(evolution);
-        const label = first => [first, ...conditions.map(([mark]) => mark)].filter(Boolean).join(' ');
-        const title = first => [first, ...conditions.map(([, name]) => name)].filter(Boolean).join(' · ');
-        return item
-          ? `<div class="pd-evo-step item" title="${title(PG.t('Use a {item}', { item: items.map(id => ITEMS[id].name).join(' / ') }))}">${itemIcon(item, 'large')}<small>${label(ITEMS[item].name + (items.length > 1 ? ` +${items.length - 1}` : ''))}</small></div>`
-          : `<div class="pd-evo-step" title="${title(level && `Lv ${level}`)}"><span>➜</span><small>${label(level && `Lv ${level}`)}</small></div>`;
-      };
-      const evolutionStage = id => `
-        <div class="pd-evo-stage ${id === lineSpecies ? 'on' : ''} ${known(id) ? '' : 'unknown'}">
-          ${portraitImg(id)}<b>${known(id) ? SPECIES[id].name : '???'}</b><small>#${String(SPECIES[id].dex).padStart(3, '0')}</small>
-        </div>`;
-      // cả họ tiến hoá từ dạng đầu: dòng một nhánh nằm trên một hàng; loài nhiều nhánh xếp mỗi nhánh một hàng,
-      // bước tiến hoá chung một cột để các loài sau thẳng hàng
-      const evolutionTree = (id) => {
-        const evolutions = SPECIES[id].evolutions || [];
-        return evolutionStage(id) + (evolutions.length > 1
-          ? `<div class="pd-evo-branches">${evolutions.map(evolution => `${evolutionStep(evolution)}<div class="pd-evo-line">${evolutionTree(evolution.into)}</div>`).join('')}</div>`
-          : evolutions.map(evolution => evolutionStep(evolution) + evolutionTree(evolution.into)).join(''));
-      };
-      const evolutionRootId = evolutionRoot(lineSpecies);
-      const evolutionHtml = SPECIES[evolutionRootId].evolutions ? evolutionTree(evolutionRootId)
-        : `<p class="muted small">${PG.t('This Pokémon does not evolve.')}</p>`;
+      const evolutionHtml = evolutionLine(lineSpecies, known);
       // mọi chiêu học theo cấp của cả dòng tiến hoá, mỗi chiêu lấy cấp sớm nhất
       const learnset = [];
       for (const [level, id] of [...PG.fullLearnset(mon.baseSpecies)].sort((a, b) => a[0] - b[0])) {
@@ -1693,58 +1691,6 @@
         }
         game.save();
         this.openMoves(game, mon, back);
-      };
-    },
-
-    // ---------- Pokedex ----------
-    // Pokédex: completion stats plus a filterable grid of every species.
-    openDex(game, back, filter) {
-      const s = game.state;
-      filter = filter || this.dexFilter || 'all';
-      this.dexFilter = filter;
-      const list = Object.entries(SPECIES).sort((a, b) => a[1].dex - b[1].dex);
-      const st = PG.dexStats(s);
-      // Pokédex chỉ lưu theo loài: loài được đánh dấu shiny khi đang có ít nhất một con shiny trong đội hoặc PC
-      const shinyOwned = new Set([...s.party, ...s.box].filter(m => m.shiny).map(m => m.baseSpecies));
-      // loài -> đá Mega của dạng Mega có con hoá được (cầm đúng đá, hay thân thiết tối đa)
-      const megaStone = new Map([...s.party, ...s.box].filter(m => m.megaForm()).map(m => [m.baseSpecies, SPECIES[m.megaForm()].stone]));
-      const keep = {
-        all: () => true,
-        caught: (id) => s.caught.includes(id),
-        seen: (id) => s.seen.includes(id) && !s.caught.includes(id),
-        missing: (id) => !s.seen.includes(id),
-        legendary: (id, sp) => sp.legendary,
-        kanto: (id, sp) => sp.dex <= 151,
-        johto: (id, sp) => sp.dex > 151 && sp.dex <= 251,
-      }[filter];
-      const shown = list.filter(([id, sp]) => keep(id, sp));
-      const box = this.modal(`
-        <div class="modal-head"><h2>Pokédex</h2><button class="btn" data-act="close" aria-label="${PG.t('Close')}">${uiIcon('close')}</button></div>
-        <div class="dex-stats">
-          <div class="dex-stat big"><b>${st.caught}</b><span>${PG.t('/ {total} caught', { total: st.total })}</span></div>
-          <div class="dex-stat"><b>${st.seen}</b><span>${PG.t('seen')}</span></div>
-          <div class="dex-stat"><b>${st.total - st.seen}</b><span>${PG.t('never seen')}</span></div>
-          <div class="dex-stat gold"><b>${st.legendCaught}/${st.legendTotal}</b><span>${PG.t('legendaries')}</span></div>
-        </div>
-        <div class="dex-progress"><i style="width:${(st.caught / st.total) * 100}%"></i><i class="seen" style="width:${((st.seen - st.caught) / st.total) * 100}%"></i>
-          <span>${PG.t('{percent}% complete', { percent: Math.round((st.caught / st.total) * 100) })}</span></div>
-        <div class="dex-filter">${[['all', PG.t('All')], ['caught', PG.t('Caught')], ['seen', PG.t('Seen')], ['missing', PG.t('Missing')], ['kanto', 'Kanto'], ['johto', 'Johto'], ['legendary', `★ ${PG.t('Legendary')}`]]
-          .map(([k, l]) => `<button class="${k === filter ? 'on' : ''}" data-act="filter" data-f="${k}">${l}</button>`).join('')}</div>
-        <div class="dex-grid">${shown.map(([id, sp]) => {
-          const caught = s.caught.includes(id), seen = s.seen.includes(id), shiny = shinyOwned.has(id), stone = megaStone.get(id);
-          return `<div class="dex-card ${caught ? 'caught' : seen ? 'seen' : 'unknown'} ${sp.legendary ? 'legend' : ''}"${seen ? ` style="--c1:${TYPES[sp.types[0]].color}; --c2:${TYPES[sp.types[1] || sp.types[0]].color}"` : ''}>
-            <small>#${String(sp.dex).padStart(3, '0')}${sp.legendary ? ' ★' : ''}</small>
-            ${portraitImg(id, null, 'loading="lazy"')}
-            <b${seen ? ` title="${sp.name}"` : ''}>${seen ? sp.name : '???'}</b>
-            ${shiny || stone ? `<span class="dex-corner">${stone ? `<span title="${ITEMS[stone].name}">${itemIcon(stone)}</span>` : ''}${shiny ? `<span class="dex-shiny" title="Shiny">${SHINY_STAR}</span>` : ''}</span>` : ''}
-            ${seen ? `<span class="dex-types" title="${sp.types.map(t => TYPES[t].name).join(' / ')}">${sp.types.map(typeDot).join('')}</span>` : ''}
-          </div>`;
-        }).join('') || `<p class="muted">${PG.t('Nothing here yet.')}</p>`}</div>`, { cls: 'wide' });
-      box.onclick = (ev) => {
-        const b = ev.target.closest('[data-act]');
-        if (!b) return;
-        if (b.dataset.act === 'close') { this.closeModal(); if (back) back(); }
-        if (b.dataset.act === 'filter') this.openDex(game, back, b.dataset.f);
       };
     },
 
@@ -2408,7 +2354,7 @@
   document.addEventListener('pointerdown', (e) => { if (e.target.closest && e.target.closest('button')) PG.Audio.sfx('click'); }, true);
 
   // hàm dựng HTML dùng chung cho các màn nằm ở file riêng (ui/trade-ui.js)
-  UI.markup = { escapeHtml, portraitImg, animatedPortraitImg, itemIcon, nameMarks, typeBadge, uiIcon };
+  UI.markup = { escapeHtml, portraitImg, animatedPortraitImg, itemIcon, nameMarks, typeBadge, typeDot, uiIcon, evolutionLine, SHINY_STAR };
 
   PG.UI = UI;
 })();

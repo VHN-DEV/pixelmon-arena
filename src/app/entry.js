@@ -9,6 +9,7 @@ import "../i18n/i18n.js";
 // 1. Base game data
 import "../data/base/game-data.js";
 import "../data/base/form-items.js";
+import "../data/base/credits.js";
 
 // 2. Platform
 import "../platform/audio/audio-manager.js";
@@ -22,6 +23,7 @@ import "../data/pokemon/evolution-data.js";
 import "../data/pokemon/species-facts.js";
 import "../data/pokemon/sprite-variants.js";
 import "../data/pokemon/mega-forms.js";
+import "../data/pokemon/sprite-credits.js";
 import "../data/regions/johto.js";
 import "../data/pokemon/learnsets.js";
 // Mọi chiêu còn lại của Showdown và bảng học chiêu theo cấp (ghi đè bảng trong roster.js), nạp sau mọi chiêu chỉnh tay
@@ -74,6 +76,9 @@ import "../ui/intro-ui.js";
 import "../ui/egg-ui.js";
 // Thợ tỉa lông Furfrou ở Trung tâm Pokémon, dùng khung của màn trao đổi nên nạp sau trade-ui.js
 import "../ui/groomer-ui.js";
+// Pokédex và màn Ghi công, dùng khung của màn trao đổi nên nạp sau trade-ui.js
+import "../ui/dex-ui.js";
+import "../ui/credits-ui.js";
 import "../ui/pvp-ui.js";
 import "../ui/ranked-ui.js";
 import "../ui/offline-ui.js";

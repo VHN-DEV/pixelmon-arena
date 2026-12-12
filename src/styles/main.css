@@ -469,6 +469,10 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
 
 .dex-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; }
 .dex-card { position: relative; background: #262c3c; border-radius: 12px; padding: 6px; display: flex; flex-direction: column; align-items: center; text-align: center; isolation: isolate; }
+/* thẻ là nút mở trang loài; loài chưa thấy thì không bấm được */
+button.dex-card { font: inherit; color: inherit; min-width: 0; cursor: pointer; }
+button.dex-card:disabled { cursor: default; }
+button.dex-card:not(:disabled):hover { filter: brightness(1.12); }
 /* nền Poké Ball mờ sau hình như thẻ Pokédex trong game; z-index -1 trong thẻ (isolation) để nằm dưới ảnh */
 .dex-card::before { content: ''; position: absolute; top: 9px; left: 50%; width: 72px; height: 72px; margin-left: -36px; z-index: -1; opacity: 0.1; pointer-events: none;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' fill='none' stroke='%23fff' stroke-width='6'%3E%3Ccircle cx='50' cy='50' r='46'/%3E%3Cpath d='M4 50H35M65 50H96'/%3E%3Ccircle cx='50' cy='50' r='15'/%3E%3C/svg%3E") center / contain no-repeat; }
@@ -697,9 +701,33 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
 .pd-evo-step span { font-size: 22px; color: #ffcb05; }
 .pd-evo-step .item-icon.large { width: 40px; height: 40px; }
 .pd-evo-step small .type-ico { width: 12px; height: 12px; vertical-align: -2px; }
-/* loài nhiều nhánh tiến hoá (Scyther: Scizor hay Kleavor): mỗi nhánh một hàng, thẳng cột với nhau */
+/* loài nhiều nhánh tiến hoá (Scyther: Scizor hay Kleavor): mỗi nhánh một hàng, thẳng cột với nhau
+   (khung .pd-evo-branch chỉ dùng khi xếp dọc, ở đây bước và dòng của nhánh nằm thẳng trong lưới) */
 .pd-evo-branches { display: grid; grid-template-columns: max-content auto; align-items: center; gap: 8px 6px; }
-.pd-evo-branches > .pd-evo-line { justify-content: flex-start; }
+.pd-evo-branch { display: contents; }
+.pd-evo-branch > .pd-evo-line { justify-content: flex-start; }
+/* bảng hẹp (điện thoại dọc, nửa màn ngang): dòng ba loài nằm ngang không vừa, xuống hàng lộn xộn, nên xếp dọc như dòng thời gian:
+   mỗi loài một hàng (hình, tên, số), giữa hai hàng là mũi tên chỉ xuống ngay dưới hình kèm cấp hay vật phẩm; các nhánh thụt vào
+   dưới hình của loài gốc, có vạch dọc nối. Ngưỡng 440px là bề ngang dòng ba loài (3 ô 104px, 2 bước 52px và khoảng cách) */
+.pd-panel:has(> .pd-evo-line) { container: pd-evo / inline-size; }
+@container pd-evo (max-width: 440px) {
+  .pd-evo-line { flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: 4px; }
+  .pd-evo-line .pd-evo-stage { flex-direction: row; width: auto; gap: 12px; padding: 6px 14px 6px 8px; }
+  .pd-evo-line .pd-evo-stage img { width: 48px; height: 48px; }
+  .pd-evo-line .pd-evo-stage b { flex: 1; min-width: 0; text-align: left; font-size: 15px; white-space: nowrap; }
+  .pd-evo-line .pd-evo-stage small { font-size: 12px; }
+  /* mũi tên (18px) đặt giữa cột hình: lề ô 8px + nửa hình 24px - nửa mũi tên 9px = 23px */
+  .pd-evo-line .pd-evo-step { flex-direction: row; justify-content: flex-start; gap: 8px; min-height: 30px; padding-left: 23px; text-align: left; }
+  .pd-evo-line .pd-evo-step span, .pd-evo-line .pd-evo-step.item::before { flex: none; width: 18px; font-size: 18px; line-height: 1;
+    text-align: center; color: #ffcb05; transform: rotate(90deg); }
+  .pd-evo-line .pd-evo-step.item::before { content: '➜'; }
+  .pd-evo-line .pd-evo-step .item-icon.large { width: 28px; height: 28px; }
+  .pd-evo-line .pd-evo-step small { font-size: 13px; color: #c9d1e6; white-space: nowrap; }
+  /* vạch nối nằm dưới giữa hình loài gốc: lề ô 8px + nửa hình 24px - nửa vạch 1px = 31px */
+  .pd-evo-line .pd-evo-branches { display: flex; flex-direction: column; align-items: stretch; gap: 8px; margin-left: 31px; padding-left: 10px;
+    border-left: 2px solid rgba(255,255,255,0.14); }
+  .pd-evo-line .pd-evo-branch { display: flex; flex-direction: column; gap: 4px; }
+}
 
 /* bảng chiêu theo cấp: dùng lại kiểu .pd-move, chiêu chưa tới cấp thì mờ */
 .pd-learn h3 small { margin-left: 6px; color: var(--muted); font-size: 11px; text-transform: none; letter-spacing: 0; }
@@ -763,31 +791,18 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
 @keyframes pop-in { from { transform: translateX(-50%) scale(0.7); opacity: 0; } }
 
 /* ---------- Pokédex stats ---------- */
-.dex-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 8px; }
+.dex-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .dex-stat { background: #262c3c; border-radius: 12px; padding: 8px 10px; display: flex; flex-direction: column; }
-.dex-stat b { font-size: 20px; }
+.dex-stat b { font-size: 20px; white-space: nowrap; }
 .dex-stat span { font-size: 11px; color: var(--muted); }
 .dex-stat.big { background: linear-gradient(135deg, #3a2f0b, #262c3c); }
 .dex-stat.big b { color: var(--accent); font-size: 24px; }
 .dex-stat.gold b { color: #ffd76a; }
-.dex-progress { position: relative; height: 18px; border-radius: 9px; background: #1a1f2b; overflow: hidden; display: flex; margin-bottom: 8px; }
+.dex-progress { position: relative; height: 18px; border-radius: 9px; background: #1a1f2b; overflow: hidden; display: flex; }
 .dex-progress i { display: block; height: 100%; background: linear-gradient(90deg, #ffcb05, #ffe680); }
 .dex-progress i.seen { background: rgba(255,255,255,0.18); }
 .dex-progress span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; text-shadow: 0 1px 2px #000; }
-/* lọc Pokédex: thanh chọn đỏ như Trainer Card, bảy nút chia đều một hàng; màn hẹp thành hai hàng 4 + 3 nút, hàng nào cũng trải đủ bề ngang (lưới 12 cột) */
-.dex-filter { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; padding: 4px; margin-bottom: 12px;
-  border-radius: 12px; background: #11141f; border: 2px solid #2b3148; }
-.dex-filter button { font: inherit; font-weight: 700; font-size: 14px; color: #c9d1e6; background: none; border: 0; border-radius: 8px;
-  height: 36px; padding: 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
-.dex-filter button.on { color: #fff; background: linear-gradient(180deg, #ff5c64, #d82a35);
-  box-shadow: inset 0 -3px 0 rgba(0,0,0,0.25), 0 3px 0 #6e1420; text-shadow: 0 2px 0 rgba(0,0,0,0.3); }
-@media (max-width: 760px) {
-  .dex-filter { grid-auto-flow: row; grid-template-columns: repeat(12, minmax(0, 1fr)); row-gap: 6px; }
-  .dex-filter button { grid-column: span 3; }
-  .dex-filter button:nth-child(n + 5) { grid-column: span 4; }
-}
 .dex-card.legend { box-shadow: inset 0 0 0 2px rgba(255,215,106,0.55); }
-@media (max-width: 640px) { .dex-stats { grid-template-columns: repeat(2, 1fr); } }
 
 /* ---------- battle: PP ---------- */
 .mv-pp { flex: none; font-size: 10px; font-weight: 700; opacity: 0.85; }
@@ -1306,6 +1321,18 @@ img[src*="/sprites/pokemon/"] { image-rendering: pixelated; }
 /* một dòng tuỳ chọn: tên + mô tả nhỏ bên trái, công tắc tcard bên phải */
 .opt-label { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 14px; font-weight: 700; }
 .opt-label small { font-size: 11px; font-weight: 400; color: var(--muted); }
+
+/* ---------- màn Ghi công (ui/credits-ui.js): thẻ phẳng mỗi nguồn, tên hoạ sĩ thành một đoạn ---------- */
+.credit-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
+.credit-card { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 12px 14px; border-radius: 14px;
+  background: rgba(255,255,255,0.05); border: 2px solid rgba(255,255,255,0.06); }
+.credit-card small { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; }
+.credit-card b { font-size: 17px; }
+.credit-card span { font-size: 14px; }
+.credit-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 4px; }
+.credit-meta .pill { font-size: 12px; padding: 2px 8px; }
+.credit-url { color: #7cd1ff; font-size: 13px; overflow-wrap: anywhere; user-select: text; }
+.credit-artists { margin: 0 0 8px; line-height: 1.6; font-size: 14px; color: #c9d1e6; overflow-wrap: anywhere; }
 .region-tag { position: absolute; top: 6px; right: 8px; z-index: 1; font-size: 10px; font-weight: 800; padding: 1px 7px; border-radius: 999px; background: #3d7be0; color: #fff; }
 
 /* ---------- arena-fighter controls ---------- */

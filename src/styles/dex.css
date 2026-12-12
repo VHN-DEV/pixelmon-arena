@@ -1,0 +1,129 @@
+/* Pokédex (ui/dex-ui.js) theo kiểu Trainer Card. Khung, tiêu đề mục và nút gạt dùng chung với màn trao đổi và thẻ trainer
+   (.trade-*, .tcard-*); thẻ loài, ô số liệu và thanh hoàn thành ở main.css (.dex-card, .dex-stat, .dex-progress);
+   trang loài dùng lại thẻ và bảng của trang chi tiết Pokémon (.pd-*). File này thêm bố cục, ô tìm, thanh lọc và nút trang. */
+
+/* chiều cao cố định để đổi bộ lọc (danh sách ngắn hay dài) không làm khung co giãn, nhảy lên xuống; máy tính rộng hơn để thêm cột thẻ */
+.modal.dex-modal { width: min(100%, 1000px); height: min(100%, 900px); }
+/* màn dọc: cả thân màn cuộn; thẻ số liệu cuộn đi theo danh sách, còn thanh lọc (tìm, tình trạng, vùng) dính ở đầu màn như một
+   thanh công cụ, cùng nền với chân màn. --dex-pad là lề hai bên của thân màn (trade.css), thanh lọc tràn ra sát mép */
+.dex-modal .trade-body { --dex-pad: 20px; position: relative; padding: 0 var(--dex-pad); }
+@media (max-width: 560px) { .dex-modal .trade-body { --dex-pad: 16px; } }
+.dex-layout { display: flex; flex-direction: column; }
+.dex-controls { display: contents; }
+.dex-summary { margin: 14px 0 12px; }
+.dex-filters { position: sticky; top: 0; z-index: 2; display: flex; flex-direction: column; gap: 10px;
+  margin: 0 calc(-1 * var(--dex-pad)); padding: 12px var(--dex-pad);
+  background: #161b2b; border-top: 2px solid rgba(255,255,255,0.06); border-bottom: 2px solid rgba(255,255,255,0.06); }
+.dex-results { min-width: 0; padding-bottom: 16px; }
+.dex-results h3.tcard-head { margin: 14px 0 8px; }
+/* màn rộng (máy tính, điện thoại nằm ngang): bộ lọc thành cột trái, thân màn đứng yên, cột lọc và lưới thẻ cuộn riêng;
+   tiêu đề mục đứng yên trên lưới */
+@media (min-width: 720px) {
+  .dex-modal .trade-body { display: flex; flex-direction: column; overflow: hidden; padding-top: 14px; }
+  .dex-layout { flex: 1; min-height: 0; display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 20px; }
+  .dex-controls { display: flex; flex-direction: column; gap: 10px; min-width: 0; min-height: 0; overflow-y: auto;
+    padding-bottom: 16px; scrollbar-width: none; }
+  .dex-summary { margin: 0; }
+  .dex-filters { position: static; margin: 0; padding: 0; background: none; border: 0; }
+  .dex-results { display: flex; flex-direction: column; min-height: 0; padding-bottom: 0; }
+  .dex-results h3.tcard-head { flex: none; margin: 0 0 8px; }
+  .dex-scroll { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: 16px; scrollbar-width: thin; scrollbar-color: #3a4466 transparent; }
+}
+
+/* số liệu và thanh hoàn thành chung một thẻ phẳng, ba số chia cột bằng vạch mảnh */
+.dex-summary { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border-radius: 14px;
+  background: rgba(255,255,255,0.05); border: 2px solid rgba(255,255,255,0.06); }
+.dex-summary .dex-stats { gap: 12px; }
+.dex-summary .dex-stat { min-width: 0; padding: 0; gap: 2px; border: 0; border-radius: 0; background: none; }
+.dex-summary .dex-stat + .dex-stat { padding-left: 12px; border-left: 1px solid rgba(255,255,255,0.1); }
+.dex-summary .dex-stat b { font-size: 22px; }
+.dex-stat small { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; white-space: nowrap; }
+
+/* ô tìm và nút ★ chỉ hiện loài huyền thoại (bật / tắt, kết hợp với hàng tình trạng) */
+.dex-search-row { display: flex; gap: 8px; }
+.dex-search { width: 100%; font-size: 17px; padding: 8px 12px; }
+.dex-legend { flex: none; width: 46px; font-size: 22px; line-height: 1; color: #ffd76a; cursor: pointer;
+  border-radius: 12px; background: #11141f; border: 2px solid #2b3148; }
+.dex-legend.on, .dex-chips button.on { color: #fff; border-color: transparent; background: linear-gradient(180deg, #ff5c64, #d82a35);
+  box-shadow: inset 0 -3px 0 rgba(0,0,0,0.25); text-shadow: 0 2px 0 rgba(0,0,0,0.3); }
+
+/* tình trạng: nút gạt trải hết bề ngang, mỗi nút rộng theo chữ của nó rồi chia phần còn lại (như hàng sắp xếp của PC) */
+.dex-status { display: flex; width: 100%; }
+.dex-status button { flex: 1 1 auto; min-width: 0; padding: 6px 2px; font-size: 15px; letter-spacing: 0.02em; white-space: nowrap; }
+/* vùng: một hàng chip cuộn ngang (như thanh vùng trong Pokédex của Pokémon GO), tràn ra sát mép màn để thấy còn chip phía sau;
+   chip đều cao, bo vừa, chip đang chọn đỏ như nút gạt */
+.dex-chips { position: relative; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none;
+  margin: 0 calc(-1 * var(--dex-pad)); padding: 0 var(--dex-pad); }
+.dex-chips::-webkit-scrollbar { display: none; }
+.dex-chips button { flex: none; height: 36px; padding: 0 14px; border-radius: 10px; cursor: pointer; white-space: nowrap;
+  font: inherit; font-family: var(--font-title); font-size: 15px; letter-spacing: 0.04em; text-transform: uppercase;
+  color: #c9d1e6; background: #11141f; border: 2px solid #2b3148; }
+@media (min-width: 720px) {
+  .dex-chips { margin: 0; padding: 0; }
+}
+/* điện thoại nằm ngang: hàng chip cuộn trong cột lọc, mờ dần ở mép phải thay vì bị cắt ngang chữ; lề phải để chip cuối ra khỏi chỗ mờ */
+@media (min-width: 720px) and (max-height: 500px) {
+  .dex-chips { padding-right: 24px; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent);
+    mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent); }
+}
+/* cột lọc của máy tính đủ cao: mười vùng xếp lưới hai cột đều nhau, khỏi phải cuộn ngang */
+@media (min-width: 720px) and (min-height: 501px) {
+  .dex-chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: visible; }
+}
+/* màn hẹp nhất (320px): chữ nút tình trạng và nhãn số liệu nhỏ thêm một bậc cho "Chưa thấy", "Huyền thoại" vừa ô */
+@media (max-width: 360px) {
+  .dex-status button { font-size: 13px; letter-spacing: 0; }
+  .dex-summary .dex-stats { gap: 8px; }
+  .dex-summary .dex-stat + .dex-stat { padding-left: 8px; }
+  .dex-stat small { font-size: 10px; letter-spacing: 0; }
+}
+
+/* điện thoại nằm ngang: tiêu đề và chân màn gọn lại để thấy được nhiều thẻ hơn, cột lọc vừa chiều cao màn không phải cuộn;
+   trang loài và màn Ghi công cũng gọn tiêu đề, hình lớn của trang loài nhỏ lại để thấy được dòng tiến hoá bên cạnh */
+@media (max-height: 500px) and (min-width: 700px) {
+  :is(.dex-modal, .dex-entry, .credits-modal).tcard-modal .modal-head { padding: 6px 20px; }
+  :is(.dex-modal, .dex-entry, .credits-modal).tcard-modal .modal-head h2 { font-size: 24px; }
+  :is(.dex-modal, .dex-entry, .credits-modal) .tcard-close { width: 36px; height: 36px; }
+  .dex-modal .trade-body { padding-top: 10px; }
+  .dex-modal .trade-foot { padding: 4px 20px; }
+  .dex-modal .dex-pager .btn { height: 34px; }
+  .dex-controls, .dex-filters { gap: 8px; }
+  .dex-summary { padding: 8px 12px; gap: 6px; }
+  .dex-summary .dex-stat b { font-size: 18px; }
+  .dex-progress { height: 14px; }
+  .dex-progress span { font-size: 10px; }
+  .dex-search { padding: 5px 12px; }
+  .dex-legend { width: 40px; }
+  .dex-entry .pd-art { min-height: 104px; }
+  .dex-entry .pd-art img { width: 96px; height: 96px; }
+  .dex-entry .pd-card { gap: 6px; padding: 12px 14px 10px; }
+}
+
+/* nút trang ở chân màn: ‹ Trang 2 / 4 › */
+.dex-pager { display: flex; align-items: center; justify-content: center; gap: 16px; width: 100%; }
+.dex-pager .btn { width: 48px; height: 40px; padding: 0; font-size: 22px; }
+.dex-pager span { min-width: 110px; text-align: center; font-size: 16px; white-space: nowrap; }
+
+/* trang loài: Poké Ball ở góc thẻ khi đã bắt (như dấu đã bắt của Pokédex trong game), nhãn vàng huyền thoại / thần thoại cạnh
+   nhãn hệ, chân thẻ là các ô thông tin chia đều bằng vạch mảnh */
+.dex-caught { position: absolute; top: 12px; right: 12px; width: 36px; height: 36px; display: grid; place-items: center;
+  border-radius: 50%; background: rgba(0,0,0,0.25); border: 1.5px solid rgba(255,255,255,0.5); }
+.dex-caught .item-icon { width: 28px; height: 28px; }
+.pd-card .dex-rarity { padding: 2px 10px; border-radius: 999px; font-size: 11px; font-weight: 900; text-transform: uppercase; white-space: nowrap;
+  color: #3d2c00; text-shadow: none; background: linear-gradient(180deg, #ffe27a, #e0a800);
+  border: 2px solid rgba(255,255,255,0.75); box-shadow: 0 2px 0 rgba(0,0,0,0.25); }
+.dex-facts { width: 100%; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin-top: 4px; padding-top: 10px;
+  border-top: 1px solid rgba(255,255,255,0.25); }
+.dex-facts div { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; }
+.dex-facts div + div { border-left: 1px solid rgba(255,255,255,0.2); }
+.dex-facts small { font-size: 10px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.85; white-space: nowrap; }
+.dex-facts b { font-size: 16px; white-space: nowrap; }
+
+/* các dạng, Mega và ngoại hình xếp lưới ô bằng nhau; tên dài cắt bằng "…", đủ tên ở title. Tên dạng và Mega dài
+   ("Raichu (Alola)", "Mega Charizard X") nên ô rộng hơn, ít nhất hai cột; ngoại hình tên ngắn (chữ Unown) xếp ô nhỏ */
+.pd-count { margin-left: 8px; color: var(--muted); font-size: 13px; }
+.dex-forms { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
+.dex-forms.named { grid-template-columns: repeat(auto-fill, minmax(min(140px, calc(50% - 4px)), 1fr)); }
+.dex-forms .pd-evo-stage { width: auto; min-width: 0; }
+.dex-forms .pd-evo-stage b { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dex-forms .pd-evo-stage small { min-height: 1.2em; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
