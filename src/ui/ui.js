@@ -177,7 +177,7 @@
     return [
       friendship && ['♥', PG.t('Friendship')],
       moveType && [typeIcon(moveType), PG.t('Knows a {type}-type move', { type: TYPES[moveType].name })],
-      time && (time === 'day' ? ['☀️', PG.t('Day')] : ['🌙', PG.t('Night')]),
+      time && ({ day: ['☀️', PG.t('Day')], dusk: ['🌇', PG.t('Dusk')] }[time] || ['🌙', PG.t('Night')]),
       gender && (gender === 'male' ? ['♂', PG.t('Male')] : ['♀', PG.t('Female')]),
       atkVsDef !== undefined && ATTACK_VS_DEFENSE[atkVsDef],
       natures && ['☯', PG.t('Nature: {natures}', { natures: natures.map(id => PG.NATURES[id].name).join(', ') })],
@@ -1333,11 +1333,11 @@
         return;
       }
       if (item.evolution) {
-        // chọn "Not now" thì giữ lại viên đá
+        // chọn "Not now" thì giữ lại viên đá; đồ quan trọng (cuộn bí kíp của Kubfu) dùng xong vẫn còn
         this.closeModal();
         const { into } = mon.itemEvolution(id);
         if (!(await this.confirmEvolve(mon, into))) return;
-        s.items[id]--;
+        if (!item.key) s.items[id]--;
         await this.evolveMon(game, mon, into);
         return;
       }

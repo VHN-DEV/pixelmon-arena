@@ -209,7 +209,8 @@ import {
       const mother = daycare.parents.find((mon) => mon.gender === 'female');
       const hasDestinyKnot = daycare.parents.some((mon) => mon.item === 'destiny_knot');
       const ivs = createEggIvs(daycare.parents.map((mon) => mon.ivs), Math.random, hasDestinyKnot ? DESTINY_KNOT_IV_COUNT : INHERITED_IV_COUNT);
-      const egg = { species: findBaseSpecies(mother.species, prevoOf), ivs };
+      // mẹ là dạng chọn lúc sinh ra (Gourgeist nhỏ, Meowstic cái): trứng của loài gốc, con nở ra tự chọn dạng của nó
+      const egg = { species: findBaseSpecies(SPECIES[mother.species].formOf || mother.species, prevoOf), ivs };
       const everstoneParents = daycare.parents.filter((mon) => mon.item === 'everstone');
       if (everstoneParents.length) egg.nature = everstoneParents[Math.floor(Math.random() * everstoneParents.length)].nature;
       state.eggs.push(egg);

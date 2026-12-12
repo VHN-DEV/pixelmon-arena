@@ -132,6 +132,18 @@ export function findEvolution(rules, mon, item, period) {
     && (!rule.moveType || mon.moveTypes.includes(rule.moveType))) || null;
 }
 
+// Dạng của Pokémon vừa sinh ra (bắt gặp, nở, tặng) hay vừa tiến hoá thành loài species (roster.js), null là giữ loài đó:
+// con cái của loài có dạng cái riêng mang dạng cái (Meowstic, Indeedee); loài có dạng ngẫu nhiên (birthForms: cỡ Pumpkaboo,
+// Maushold bốn con) chọn theo roll, số trong [0, 1).
+export function findBirthForm(species, gender, roll) {
+  if (gender === 'female' && species.femaleForm) return species.femaleForm;
+  for (const [form, chance] of species.birthForms || []) {
+    roll -= chance;
+    if (roll < 0) return form;
+  }
+  return null;
+}
+
 // random: hàm trả số trong [0, 1) như Math.random
 export function rollWildLevel(zoneLevel, band, random) {
   const range = findWildLevelRange(zoneLevel, band);

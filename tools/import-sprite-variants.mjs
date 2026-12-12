@@ -21,6 +21,9 @@ const OUT_SPRITES = path.join(ROOT, 'public/assets/sprites/pokemon-variants');
 const OUT_DATA = path.join(ROOT, 'src/data/pokemon/sprite-variants.js');
 // biến thể -> đường dẫn con tính từ dạng (form) của loài trên SpriteCollab
 const VARIANTS = { female: ['0000', '0002'], shiny: ['0001'], 'female-shiny': ['0001', '0002'] };
+// dạng cái riêng (Meowstic-F, import-pbranked.mjs femaleForm): sheet thường là sheet cái của loài gốc, bản shiny là sheet cái shiny
+// (<dex>/0000/0001/0002); loài gốc không còn biến thể cái vì con cái mang dạng đó
+const FEMALE_FORME = 'F', FEMALE_SHINY_KEYS = ['0000', ...VARIANTS['female-shiny']], FEMALE_VARIANTS = new Set(['female', 'female-shiny']);
 // Loài mà SpriteCollab không có bản vẽ game dùng (Charizard của pbranked là bản vẽ cũ, Wailord là bản phóng to riêng,
 // Pyroar là bản vẽ lại v2 của pbranked) hoặc không có bản shiny (Simipour, Carracosta, Brute Bonnet, Iron Jugulis):
 // bản shiny đổi màu từ sheet thường, chỉnh tay theo sprite shiny Gen 5. palette: màu thường -> màu shiny, phải có đủ mọi màu của sheet;
@@ -139,6 +142,7 @@ const slug = (name) => name.normalize('NFD').replace(/[\u0300-\u036f’']/g, '')
 const tracker = await loadTracker();
 const child = (node, keys) => keys.reduce((n, k) => n && n.subgroups && n.subgroups[k], node);
 const hasSprite = (node) => node && node.sprite_files && 'Idle' in node.sprite_files;
+const femaleFormBases = new Set(roster.map(x => findEntry(Pokedex, x.name)).filter(e => e.forme === FEMALE_FORME).map(e => e.baseSpecies));
 
 fs.rmSync(OUT_SPRITES, { recursive: true, force: true });
 const found = {}, skipped = [];
@@ -149,7 +153,13 @@ for (const x of roster) {
     found[id] = { shiny: exportSheets(sheets, path.join(OUT_SPRITES, id, 'shiny'), `${id} shiny`, true) };
     continue;
   }
-  const wanted = Object.entries(VARIANTS).filter(([, keys]) => species &&
+  const entry = findEntry(Pokedex, x.name);
+  if (entry.forme === FEMALE_FORME) {
+    const node = child(species, FEMALE_SHINY_KEYS);
+    if (hasSprite(node)) found[id] = { shiny: exportSheets(await downloadSpriteSheets(node, [dex, ...FEMALE_SHINY_KEYS]), path.join(OUT_SPRITES, id, 'shiny'), `${id} shiny`, true) };
+    continue;
+  }
+  const wanted = Object.entries(VARIANTS).filter(([variant, keys]) => species && !(FEMALE_VARIANTS.has(variant) && femaleFormBases.has(entry.name)) &&
     Object.keys(species.subgroups || {}).some(form => hasSprite(child(species, [form, ...keys]))));
   if (!wanted.length) continue;
   // dạng (form) trên SpriteCollab có bản thường giống hệt sprite thường của loài này

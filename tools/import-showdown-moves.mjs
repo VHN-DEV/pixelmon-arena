@@ -180,9 +180,11 @@ const SWIM_LEVEL = 10;   // Swim còn chở người chơi qua nước (world.js
 // Ditto chỉ có Transform, Smeargle chỉ có Sketch: tạm một đòn Thường yếu cho tới khi game có hai chiêu đó
 const LEVEL_UP_FALLBACK = { abra: 'confusion', ditto: 'pound', smeargle: 'tackle' };
 
+// dạng chọn lúc sinh ra mà Showdown không có bảng chiêu riêng (Pumpkaboo nhỏ, Maushold bốn con) học như loài gốc (roster.js formOf)
+const learnsetEntryOf = (id) => Learnsets[showdownId(id)]?.learnset ? Learnsets[showdownId(id)] : Learnsets[showdownId(SPECIES[id].formOf || id)];
 const learnsets = {};
 for (const [id, s] of Object.entries(SPECIES)) {
-  const entry = Learnsets[showdownId(id)];
+  const entry = learnsetEntryOf(id);
   assert.ok(entry && entry.learnset, `${id}: no Showdown learnset`);
   // đời game mới nhất có bảng chiêu theo cấp của loài này ("9L36": Gen 9, cấp 36; cấp 0 là chiêu học lúc tiến hoá)
   let gen = 0;
@@ -218,7 +220,7 @@ const tmMoves = [...tmSet].sort();
 const tmIndex = new Map(tmMoves.map((move, i) => [move, i]));
 const tms = {};
 for (const id of Object.keys(SPECIES)) {
-  const list = Object.entries(Learnsets[showdownId(id)].learnset)
+  const list = Object.entries(learnsetEntryOf(id).learnset)
     .filter(([sid, sources]) => tmIndex.has(ourId[sid]) && sources.some(src => /^\dM$/.test(src)))
     .map(([sid]) => tmIndex.get(ourId[sid]));
   tms[id] = [...new Set(list)].sort((a, b) => a - b);

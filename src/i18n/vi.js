@@ -225,7 +225,7 @@ export default {
   'Delete your save and start over?': 'Xóa bản lưu và chơi lại từ đầu?',
   'no effect': 'không ảnh hưởng',
   'This Pokémon does not evolve.': 'Pokémon này không tiến hóa.',
-  'Use a {item}': 'Dùng một viên {item}',
+  'Use a {item}': 'Dùng {item}',
   'Stats': 'Chỉ số',
   'Total': 'Tổng',
   'Nature: {nature} ({effect})': 'Tính cách: {nature} ({effect})',

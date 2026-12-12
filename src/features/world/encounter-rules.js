@@ -5,6 +5,7 @@
 //   - thời tiết: hệ và đặc tính ưa thời tiết đó ra nhiều hơn, vài hệ trốn đi khi trời xấu;
 //   - vùng: loài cùng đời với vùng hay gặp hơn (spawn-weights.js);
 //   - độ hiếm: huyền thoại, loài mạnh hiếm gặp; Mythical không gặp ngoài tự nhiên.
+// Dạng chọn lúc sinh ra (Meowstic cái, cỡ Pumpkaboo) không có dòng riêng: loài gốc ra rồi con đó tự mang dạng của nó.
 // Cấp vùng chỉ lọc loài (minLv, khoảng cấp theo dạng tiến hoá), không đổi tỉ lệ. Đặc điểm của loài (habitat, activity, aquatic, likes)
 // do tools/import-pbranked.mjs sinh trong roster.js. World.pickWildSpecies (world.js) gọi findEncounterTable rồi rollEncounter.
 import { findRegionSpawnWeight } from './spawn-weights.js';
@@ -104,7 +105,7 @@ export function findEncounterTable(species, place, levelBandOf, heights) {
   const slot = findTimeSlot(place.hour);
   const rows = [];
   for (const [id, s] of Object.entries(species)) {
-    if (s.mythical || (s.minLv || 1) > place.zoneLevel) continue;
+    if (s.mythical || s.formOf || (s.minLv || 1) > place.zoneLevel) continue;
     if (!s.legendary && !findWildLevelRange(place.zoneLevel, levelBandOf(id))) continue;
     const weight = findPlaceWeight(s, env, place.terrain, heights[id] || 0)
       * (s.legendary ? LEGENDARY_WEIGHT : s.rare ? RARE_WEIGHT : 1)

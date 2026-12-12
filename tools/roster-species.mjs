@@ -109,4 +109,19 @@ export const SHOWDOWN_SPECIES = [
   'Dudunsparce', 'Iron Treads', 'Frigibax', 'Arctibax', 'Baxcalibur', 'Gimmighoul', 'Gholdengo', 'Wo-Chien', 'Chien-Pao',
   'Ting-Lu', 'Chi-Yu', 'Koraidon', 'Miraidon', 'Walking Wake', 'Iron Leaves', 'Poltchageist', 'Sinistcha', 'Okidogi',
   'Munkidori', 'Fezandipiti', 'Gouging Fire', 'Raging Bolt', 'Iron Boulder', 'Iron Crown', 'Terapagos', 'Pecharunt',
+  // GĐ 4: dạng vùng miền còn thiếu (gặp ngoài tự nhiên như loài riêng; dạng vùng chỉ tiến hoá từ dạng cùng vùng, showdown-data.mjs)
+  'Rattata (Alola)', 'Raticate (Alola)', 'Diglett (Alola)', 'Dugtrio (Alola)', 'Meowth (Alola)', 'Persian (Alola)', 'Meowth (Galar)',
+  'Geodude (Alola)', 'Graveler (Alola)', 'Golem (Alola)', 'Ponyta (Galar)', 'Rapidash (Galar)', 'Slowpoke (Galar)', 'Slowbro (Galar)',
+  'Slowking (Galar)', 'Farfetch’d (Galar)', 'Grimer (Alola)', 'Muk (Alola)', 'Voltorb (Hisui)', 'Electrode (Hisui)', 'Marowak (Alola)',
+  'Tauros (Paldea-Combat)', 'Tauros (Paldea-Blaze)', 'Tauros (Paldea-Aqua)', 'Wooper (Paldea)', 'Qwilfish (Hisui)', 'Corsola (Galar)',
+  'Lilligant (Hisui)', 'Darumaka (Galar)', 'Darmanitan (Galar)', 'Yamask (Galar)', 'Zorua (Hisui)', 'Zoroark (Hisui)', 'Stunfisk (Galar)',
+  'Avalugg (Hisui)', 'Basculin (White-Striped)',
+  // GĐ 4: dạng chọn lúc sinh ra (FEMALE_FORME, BIRTH_FORMES trong import-pbranked.mjs), không gặp như loài riêng
+  'Meowstic (F)', 'Indeedee (F)', 'Basculegion (F)', 'Oinkologne (F)',
+  'Pumpkaboo (Small)', 'Pumpkaboo (Large)', 'Pumpkaboo (Super)', 'Gourgeist (Small)', 'Gourgeist (Large)', 'Gourgeist (Super)',
+  'Basculin (Blue-Striped)', 'Tatsugiri (Droopy)', 'Tatsugiri (Stretchy)', 'Squawkabilly (Blue)', 'Squawkabilly (Yellow)',
+  'Squawkabilly (White)', 'Sinistea (Antique)', 'Polteageist (Antique)', 'Poltchageist (Artisan)', 'Sinistcha (Masterpiece)',
+  'Maushold (Four)', 'Dudunsparce (Three-Segment)',
+  // GĐ 4: nhánh tiến hoá còn thiếu (import-evolution-data.mjs): Kubfu đọc Scroll of Waters, Rockruff tiến hoá lúc hoàng hôn
+  'Urshifu (Rapid-Strike)', 'Lycanroc (Dusk)',
 ];

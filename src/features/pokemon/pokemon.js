@@ -2,6 +2,7 @@
 import {
   STAT_KEYS, MAX_IV, MAX_LEVEL, MAX_EV_TOTAL, createEvs, countEvs, addEffort, changeEffort, boostEffortYield, calculateEffortYield, calculateStat, calculateHp,
   calculateIvPercent, MAX_FRIENDSHIP, FRIENDSHIP_GAINS, readFriendship, addFriendship, findCareWaitMs, readCareTimes, findEvolution,
+  findBirthForm,
 } from './growth-rules.js';
 
 (function () {
@@ -45,6 +46,16 @@ import {
   const PREVO = {};
   for (const [id, s] of Object.entries(SPECIES)) {
     for (const evolution of s.evolutions || []) PREVO[evolution.into] = id;
+  }
+  // dạng chọn lúc sinh ra không có nhánh riêng (Maushold bốn con): tiến hoá từ loài trước của loài gốc
+  for (const [id, s] of Object.entries(SPECIES)) if (s.formOf && !PREVO[id] && PREVO[s.formOf]) PREVO[id] = PREVO[s.formOf];
+
+  // Số cố định của từng con trong [0, 1) theo key (uid + loài): như số mã hoá của bản gốc quyết định Maushold bốn con,
+  // cùng một con xem trước hay tiến hoá thật đều ra cùng dạng
+  function individualRoll(key) {
+    let hash = 2166136261;
+    for (let i = 0; i < key.length; i++) hash = Math.imul(hash ^ key.charCodeAt(i), 16777619);
+    return (hash >>> 0) / 2 ** 32;
   }
 
   // Learnset including every pre-evolution's moves, so an evolved Pokemon keeps learning its line's moves.
@@ -161,6 +172,8 @@ import {
       this.careAt = readCareTimes(opts.careAt);
       this.nature = NATURES[opts.nature] ? opts.nature : pickRandomNature();
       this.gender = GENDERS.includes(opts.gender) ? opts.gender : rollGender(speciesId);   // save cũ: tung một lần như IV
+      // con mới sinh ra (chưa có uid: bắt gặp, nở, tặng) mang dạng của nó: con cái Meowstic, cỡ Pumpkaboo...
+      if (!opts.uid) this.species = findBirthForm(SPECIES[speciesId], this.gender, Math.random()) || speciesId;
       this.shiny = typeof opts.shiny === 'boolean' ? opts.shiny : Math.random() < SHINY_CHANCE;
       this.status = STATUSES.includes(opts.status) ? opts.status : null;
       // quả bóng đã bắt nó (catch-ui.js ghi lúc bắt được): thả Pokémon về tự nhiên thì người chơi nhận lại quả bóng này
@@ -170,7 +183,7 @@ import {
       } else {
         const known = [];
         // theo cấp học, kể cả chiêu của dạng trước tiến hoá: chiêu học gần nhất nằm cuối
-        for (const [lv, m] of fullLearnset(speciesId).sort((a, b) => a[0] - b[0])) {
+        for (const [lv, m] of fullLearnset(this.species).sort((a, b) => a[0] - b[0])) {
           if (lv <= level && !known.includes(m)) known.push(m);
         }
         this.moves = pickStartingMoves(known);
@@ -294,12 +307,20 @@ import {
     // period: giờ trong ngày (PG.timeOfDay). Nhánh cần vật phẩm không tự tiến hoá, vẫn lên cấp bình thường tới khi
     // người chơi dùng vật phẩm đó (itemEvolution). Cầm Everstone thì không tự tiến hoá như game gốc.
     levelEvolution(period) {
-      return this.item === 'everstone' ? null : findEvolution(this.data.evolutions, this, null, period);
+      return this.item === 'everstone' ? null : this.withEvolvedForm(findEvolution(this.data.evolutions, this, null, period));
     }
 
     // Nhánh tiến hoá khi dùng vật phẩm itemId từ túi, null nếu vật phẩm đó không làm con này tiến hoá
     itemEvolution(itemId) {
-      return findEvolution(this.data.evolutions, this, itemId);
+      return this.withEvolvedForm(findEvolution(this.data.evolutions, this, itemId));
+    }
+
+    // Nhánh rule với into là loài con này thật sự thành: tiến hoá thành loài có dạng chọn lúc sinh ra thì chọn dạng theo số cố định
+    // của con này (Tandemaus thành Maushold bốn con 1%); dạng tiến hoá từ dạng (Pumpkaboo nhỏ thành Gourgeist nhỏ) giữ nguyên
+    withEvolvedForm(rule) {
+      if (!rule || this.data.birthForms || this.data.formOf) return rule;
+      const form = findBirthForm(SPECIES[rule.into], this.gender, individualRoll(this.uid + rule.into));
+      return form ? { ...rule, into: form } : rule;
     }
 
     // Returns true if learned directly; false if the moveset is full (caller must ask the player).
@@ -410,8 +431,9 @@ import {
     }
 
     static fromJSON(o) {
-      // save cũ chưa có shiny thì giữ màu thường, không tung lại
-      return new Pokemon(o.species, o.level, { shiny: false, ...o });
+      // save cũ chưa có shiny thì giữ màu thường, không tung lại; Meowstic cái của save cũ thành dạng cái (cùng chỉ số, có bảng chiêu riêng)
+      const species = (o.gender === 'female' && SPECIES[o.species]?.femaleForm) || o.species;
+      return new Pokemon(species, o.level, { shiny: false, ...o });
     }
   }
 

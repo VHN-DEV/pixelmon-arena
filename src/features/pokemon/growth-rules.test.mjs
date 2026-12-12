@@ -4,7 +4,7 @@ import {
   STAT_KEYS, MAX_EV_PER_STAT, MAX_EV_TOTAL, createEvs, countEvs, addEffort, calculateEffortYield, calculateStat, calculateHp,
   calculateIvPercent, findWildLevelBand, findWildLevelRange, rollWildLevel, WILD_LEVEL_SPREAD,
   readFriendship, addFriendship, findCareWaitMs, MAX_FRIENDSHIP, FRIENDSHIP_GAINS, CARE_COOLDOWN_MS,
-  changeEffort, boostEffortYield, findEvolution, EVOLVE_FRIENDSHIP,
+  changeEffort, boostEffortYield, findEvolution, EVOLVE_FRIENDSHIP, findBirthForm,
 } from './growth-rules.js';
 
 const zeroEvs = () => createEvs();
@@ -157,4 +157,16 @@ test('an evolution branch needs its item, level, friendship, time of day and gen
   // Shedinja không thay Ninjask
   const nincada = [{ into: 'ninjask', level: 30 }, { into: 'shedinja', level: 30, extra: true }];
   assert.equal(findEvolution(nincada, { level: 30 }, null).into, 'ninjask');
+});
+
+test('a newborn female takes the female form, other forms follow their chances, the rest stay the base species', () => {
+  const meowstic = { femaleForm: 'meowstic_f' };
+  assert.equal(findBirthForm(meowstic, 'female', 0.99), 'meowstic_f');
+  assert.equal(findBirthForm(meowstic, 'male', 0), null);
+  const pumpkaboo = { birthForms: [['pumpkaboo_small', 0.3], ['pumpkaboo_large', 0.2], ['pumpkaboo_super', 0.1]] };
+  assert.equal(findBirthForm(pumpkaboo, null, 0), 'pumpkaboo_small');
+  assert.equal(findBirthForm(pumpkaboo, null, 0.35), 'pumpkaboo_large');
+  assert.equal(findBirthForm(pumpkaboo, null, 0.55), 'pumpkaboo_super');
+  assert.equal(findBirthForm(pumpkaboo, null, 0.61), null);
+  assert.equal(findBirthForm({}, 'female', 0), null);
 });

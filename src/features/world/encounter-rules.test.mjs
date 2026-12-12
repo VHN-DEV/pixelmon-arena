@@ -15,6 +15,7 @@ const SPECIES = {
   volcanion: { types: ['fire', 'water'], habitat: ['rock', 'sand', 'water', 'ocean'], gen: 6, legendary: true, mythical: true },
   moltres: { types: ['fire', 'flying'], habitat: ['rock', 'sand', 'grass', 'forest'], gen: 1, legendary: true },
   onix: { types: ['rock', 'ground'], habitat: ['rock', 'sand'], gen: 1, minLv: 10 },
+  rattata_small: { types: ['normal'], habitat: ['grass'], gen: 1, formOf: 'rattata' },
 };
 const HEIGHTS = { onix: 8.8, rattata: 0.3 };
 const anyLevel = () => [1, 100];
@@ -54,8 +55,9 @@ test('harsh places keep out what cannot survive there', () => {
   assert.equal(table({ biome: 'water' }).magikarp, undefined, 'fish never walk on land');
 });
 
-test('mythicals never appear in the wild, and level gates stay', () => {
+test('mythicals and forms picked at birth have no row of their own, and level gates stay', () => {
   assert.equal(table({ biome: 'volcano' }).volcanion, undefined);
+  assert.equal(table({}).rattata_small, undefined);
   assert.equal(table({ biome: 'rock', zoneLevel: 5 }).onix, undefined);
   assert.ok(table({ biome: 'rock', zoneLevel: 10 }).onix > 0);
 });

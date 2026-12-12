@@ -68,7 +68,14 @@ function sourceFile(id, { folder, suffix }, roots = [SOURCE_DIR], extension = '.
 // ảnh tĩnh đã cắt <name>.png và bản động <name>.webp + <name>.json
 async function writePortraits(id, source, name) {
   writePng(path.join(OUTPUT_DIR, name + '.png'), PORTRAIT_SIZE, PORTRAIT_SIZE, portrait(readPng(sourceFile(id, source))));
-  await writeAnimation(sourceFile(id, animated(source), ANIMATED_ROOTS, '.gif'), path.join(OUTPUT_DIR, name));
+  await writeAnimation(animationFile(id, source), path.join(OUTPUT_DIR, name));
+}
+
+// GIF động của nguồn source (back: ảnh quay lưng); dạng chưa có bản động nào (Squawkabilly xanh, Poltchageist Artisan) thì dùng ảnh tĩnh
+// làm hoạt ảnh một khung: đứng yên trong trận, nhún khi đi trên bản đồ
+function animationFile(id, source, back = false) {
+  const gif = findSourceFile(id, back ? backOf(animated(source)) : animated(source), ANIMATED_ROOTS, '.gif');
+  return gif || sourceFile(id, back ? { ...source, folder: source.folder.replace('gen5', 'gen5-back') } : source);
 }
 
 // GIF -> lưới khung WebP: khung trùng nhau (hoạt ảnh đi tới rồi lùi lại) dùng chung một ô, khung liền nhau giống nhau thì gộp thời lượng
@@ -156,6 +163,6 @@ for (const dir of [VARIANTS_DIR, MEGA_DIR]) for (const id of subdirs(dir)) for (
 }
 for (const id of mapPortraitIds) for (const [suffix, source] of Object.entries(MAP_PORTRAIT_SOURCES)) {
   if (suffix) await writePortraits(id, source, id + suffix);
-  await writeAnimation(sourceFile(id, backOf(animated(source)), ANIMATED_ROOTS, '.gif'), path.join(OUTPUT_DIR, id + suffix + '-back'));
+  await writeAnimation(animationFile(id, source, true), path.join(OUTPUT_DIR, id + suffix + '-back'));
 }
 console.log(`${ids.length} portraits + ${variantCount} variants (png + webp + json), ${mapPortraitIds.length} species drawn on the map from them (+ shiny, back) -> ${path.relative(ROOT, OUTPUT_DIR)}`);

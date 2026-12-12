@@ -511,9 +511,9 @@ PG.ITEMS = {
     desc: PG.t('A cube that gathers Zygarde Cells and Cores and changes Zygarde\'s form.') },
   meteorite: { name: 'Meteorite', pocket: 'key', price: 5000, key: true, forms: ["Deoxys-Attack","Deoxys-Defense","Deoxys-Speed"],
     desc: PG.t('A meteorite that changes Deoxys between its Normal, Attack, Defense and Speed Formes.') },
-  scroll_of_darkness: { name: 'Scroll of Darkness', pocket: 'key', price: 5000, key: true, forms: ["Urshifu"],
+  scroll_of_darkness: { name: 'Scroll of Darkness', pocket: 'key', price: 5000, key: true, use: true, evolution: true, forms: ["Urshifu"],
     desc: PG.t('A scroll from the Tower of Darkness. Kubfu that reads it evolves into Single Strike Urshifu.') },
-  scroll_of_waters: { name: 'Scroll of Waters', pocket: 'key', price: 5000, key: true, forms: ["Urshifu-Rapid-Strike"],
+  scroll_of_waters: { name: 'Scroll of Waters', pocket: 'key', price: 5000, key: true, use: true, evolution: true, forms: ["Urshifu-Rapid-Strike"],
     desc: PG.t('A scroll from the Tower of Waters. Kubfu that reads it evolves into Rapid Strike Urshifu.') },
   // vật liệu: Bisharp cần ba Leader's Crest để thành Kingambit, Gimmighoul cần 999 xu để thành Gholdengo (evolution-data.js đang coi là tiến hoá theo cấp)
   leaders_crest: { name: "Leader's Crest", pocket: 'items', price: 1000, desc: PG.t('A crest carried by a Bisharp that leads a pack. Bisharp evolves into Kingambit after defeating leaders that carry it.') },
