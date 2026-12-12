@@ -956,7 +956,7 @@
       const front = `
         <div class="tcard-front">
           <div class="tcard-left">
-            <div class="tcard-hero region-${PG.currentRegion}">
+            <div class="tcard-hero region-${PG.currentRegion} ${lead ? 'with-partner' : ''}">
               ${art ? `<img class="tcard-art" src="${art}" alt="">` : s.trainer ? `<span class="tcard-trainer"><img src="${PG.trainerUrl(s.trainer)}" alt=""></span>` : ''}
               ${lead ? portraitImg(lead.species, lead, 'class="tcard-partner"') : ''}
             </div>

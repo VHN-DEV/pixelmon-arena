@@ -1099,12 +1099,14 @@ img[src*="/sprites/pokemon/"] { image-rendering: pixelated; }
 /* ô nhân vật cùng kiểu góc với khung avatar: góc dưới-trái bo lớn */
 .tcard-hero { position: relative; height: 248px; overflow: hidden; border: 2px solid rgba(255,255,255,0.08); border-radius: 18px 18px 18px 48px; }
 /* sheet trainer gồm 12 frame xếp ngang (phải, trái, xuống, lên × 3): ảnh rộng 12 lần khung, dịch nửa ảnh để lộ frame 6 = đứng nhìn xuống */
-.tcard-trainer { position: absolute; left: 10px; bottom: 12px; width: 150px; overflow: hidden; line-height: 0; }
+.tcard-trainer { position: absolute; left: 50%; bottom: 12px; width: 150px; transform: translateX(-50%); overflow: hidden; line-height: 0; }
 .tcard-trainer img { width: 1200%; transform: translateX(-50%); image-rendering: pixelated; }
-/* hình toàn thân 80x80 phóng đúng 3 lần cho pixel đều; lệch sang trái để chừa chỗ cho Pokémon bạn đồng hành */
-.tcard-art { position: absolute; left: 50%; bottom: 2px; width: 240px; transform: translateX(-62%); image-rendering: pixelated; }
+/* hình toàn thân 80x80 phóng đúng 3 lần cho pixel đều; không có Pokémon thì HLV đứng giữa cảnh */
+.tcard-art { position: absolute; left: 50%; bottom: 2px; width: 240px; transform: translateX(-50%); image-rendering: pixelated; }
+/* có bạn đồng hành: HLV lùi sang trái, Pokémon đứng sát bên phải, cả cặp nằm giữa cảnh (hình HLV chiếm chừng ô 19–60 của ảnh 80px) */
+.tcard-hero.with-partner :is(.tcard-art, .tcard-trainer) { transform: translateX(calc(-50% - 38px)); }
 /* đáy đặt sao cho chân Pokémon ngang chân HLV (ảnh chân dung thường chừa 5/144 khoảng trống dưới chân) */
-.tcard-partner { position: absolute; right: 2px; bottom: 2px; width: 104px; height: 104px; object-fit: contain; image-rendering: pixelated; }
+.tcard-partner { position: absolute; left: calc(50% + 6px); bottom: 2px; width: 104px; height: 104px; object-fit: contain; image-rendering: pixelated; }
 .tcard-partner-name { display: flex; align-items: center; gap: 6px; margin-top: 8px; color: #c9d1e6; font-size: 16px; min-width: 0; }
 .tcard-partner-name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tcard-info { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
@@ -1207,9 +1209,10 @@ img[src*="/sprites/pokemon/"] { image-rendering: pixelated; }
   /* cỡ ảnh chia chẵn để pixel đều: hình HLV 80px phóng đúng 2 lần, chân dung Pokémon 144px thu đúng một nửa.
      Nhân vật đứng trên sàn lab (cách đáy 7%) chứ không chạm mép; bạn đồng hành đứng sát chân bên phải HLV */
   .tcard-hero { height: auto; aspect-ratio: 3 / 2; border-radius: 14px 14px 14px 30px; }
-  .tcard-art { bottom: 7%; width: 160px; transform: translateX(-60%); }
-  .tcard-trainer { left: 50%; bottom: 7%; width: 96px; transform: translateX(-60%); }
-  .tcard-partner { left: calc(50% + 12px); right: auto; bottom: 6%; width: 72px; height: 72px; }
+  .tcard-art { bottom: 7%; width: 160px; }
+  .tcard-trainer { bottom: 7%; width: 96px; }
+  .tcard-hero.with-partner :is(.tcard-art, .tcard-trainer) { transform: translateX(calc(-50% - 26px)); }
+  .tcard-partner { left: calc(50% + 4px); bottom: 6%; width: 72px; height: 72px; }
   .tcard-partner-name { justify-content: center; font-size: 15px; }
   .tcard-info { gap: 10px; }
   .tcard-name { gap: 10px; }
