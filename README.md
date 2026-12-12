@@ -184,6 +184,8 @@ npm run apk
 
 File cài đặt: `android/app/build/outputs/apk/debug/app-debug.apk`. Mọi file game nằm sẵn trong APK nên web có sập thì app vẫn chơi được.
 
+Icon app là quả Poké Ball pixel của logo trên nền xanh navy, tạo bằng `node tools/make-app-icon.mjs` (ghi đè các file `mipmap-*` trong `android/app/src/main/res`); đổi màu hay cỡ bóng thì sửa hằng số đầu file rồi chạy lại.
+
 Đăng nhập Google trong app (để lưu cloud, gỡ app cài lại vẫn còn bản lưu) cần làm một lần:
 
 1. Firebase console > Project settings > General > Add app > Android: package `com.vhnam.pixelmon`, kèm SHA-1 của khoá ký APK. Xem SHA-1 bằng `cd android && .\gradlew signingReport` (dòng SHA1 của variant debug).
