@@ -6,6 +6,8 @@
   const RANKED_BATTLE_NAME = PG.t('Ranked Battle');
   // ở lại phòng thêm chút sau trận PvP để máy đối thủ (có thể chậm hơn vài bước) nhận đủ lệnh và tự kết thúc trận
   const PVP_END_WAIT_MS = 3000;
+  // bản đồ nhỏ rộng chừng này phần cạnh ngắn màn hình, kẹp giữa hai cỡ (px CSS)
+  const MINIMAP_SHORT_SIDE_SHARE = 0.34, MINIMAP_MIN_WIDTH = 110, MINIMAP_MAX_WIDTH = 210;
 
   const canvas = document.getElementById('game');
   const ctx = canvas.getContext('2d');
@@ -899,12 +901,21 @@
       vg.addColorStop(1, 'rgba(0,0,0,0.28)');
       ctx.fillStyle = vg;
       ctx.fillRect(0, 0, vw, vh);
-      if (this.scene === 'world') {
-        // keep the minimap a sensible size whatever the map dimensions
-        // tầng hang nhỏ hơn bản đồ vùng nhiều: phóng to cho bằng khung bản đồ nhỏ thay vì giới hạn số px mỗi ô
-        const frame = (vw < 600 ? 130 : 210) / this.world.W;
-        const scale = this.world.cave ? frame : Math.min(vw < 600 ? 0.8 : 1.3, frame);
-        this.world.drawMinimap(ctx, vw - this.world.W * scale - 12, 64, scale, this.state.badges);
+      const minimap = document.getElementById('hud-minimap');
+      if (this.scene === 'world' && minimap) {
+        // bản đồ nhỏ là canvas trong HUD (CSS xếp nó ngay dưới cụm nút); rộng theo cạnh ngắn màn hình để máy dọc lẫn ngang đều vừa,
+        // bản đồ vùng hay tầng hang đều lấp đầy bề rộng đó
+        const width = Math.min(MINIMAP_MAX_WIDTH, Math.max(MINIMAP_MIN_WIDTH, Math.min(vw, vh) * MINIMAP_SHORT_SIDE_SHARE));
+        const scale = width / this.world.W, height = this.world.H * scale;
+        const backingWidth = Math.round(width * dpr), backingHeight = Math.round(height * dpr);
+        if (minimap.width !== backingWidth || minimap.height !== backingHeight) {
+          minimap.width = backingWidth; minimap.height = backingHeight;
+          minimap.style.width = width + 'px'; minimap.style.height = height + 'px';
+        }
+        const mctx = minimap.getContext('2d');
+        mctx.setTransform(backingWidth / width, 0, 0, backingHeight / height, 0, 0);
+        mctx.clearRect(0, 0, width, height);
+        this.world.drawMinimap(mctx, 0, 0, scale, this.state.badges);
       }
     },
   };

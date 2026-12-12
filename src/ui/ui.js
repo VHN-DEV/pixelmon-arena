@@ -40,8 +40,8 @@
     sun: { icon: '🔆', label: PG.t('Harsh sun') }, rain: { icon: '🌧️', label: PG.t('Rain') }, storm: { icon: '⛈️', label: PG.t('Storm') },
     snow: { icon: '🌨️', label: PG.t('Snow') }, sandstorm: { icon: '🌪️', label: PG.t('Sandstorm') }, fog: { icon: '🌫️', label: PG.t('Fog') },
   };
-  // Bảng tên nơi chốn (announceArea): chờ ở nơi mới chừng này rồi mới hiện, hiện chừng này lâu, mờ dần chừng này
-  const AREA_BANNER_DELAY_MS = 900, AREA_BANNER_MS = 2400, AREA_BANNER_FADE_MS = 450;
+  // Báo nơi chốn mới (announceArea): chờ ở nơi mới chừng này rồi ô nơi chốn mới sáng lên, sáng chừng này lâu
+  const AREA_BANNER_DELAY_MS = 900, AREA_BANNER_MS = 2400;
   // huy hiệu gym chính thức có ảnh (tools/import-ui-icons.mjs); huy hiệu game tự đặt dùng ký hiệu hệ của gym
   const BADGE_ART = new Set(['boulder', 'cascade', 'thunder', 'rainbow', 'soul', 'marsh', 'volcano', 'earth',
     'zephyr', 'hive', 'plain', 'fog', 'storm', 'mineral', 'glacier', 'rising']);
@@ -656,7 +656,7 @@
       const hud = $('#hud');
       hud.classList.remove('hidden');
       hud.innerHTML = `
-        <div class="hud-top">
+        <div class="hud-top has-map">
           <div class="area-pill" id="hud-area"></div>
           <div class="hud-right">
             <div class="hud-status">
@@ -666,8 +666,9 @@
             </div>
             ${game.state.items.bicycle ? `<button class="btn hud-icon" id="hud-bike" title="Bicycle (C)">${itemIcon('bicycle')}</button>` : ''}
             <button class="btn hud-icon" id="hud-map" title="Town Map (M)">${itemIcon('town_map')}</button>
-            <button class="btn menu-btn" id="hud-menu"><i class="pb"></i>${PG.t('Menu')}</button>
+            <button class="btn menu-btn" id="hud-menu" aria-label="${PG.t('Menu')}"><i class="pb"></i><span>${PG.t('Menu')}</span></button>
           </div>
+          <canvas class="hud-minimap" id="hud-minimap"></canvas>
         </div>
         <div class="party-bar" id="party-bar"></div>`;
       $('#hud-menu').onclick = () => this.openMenu(game);
@@ -691,12 +692,14 @@
       hud.classList.remove('hidden');
       hud.innerHTML = `
         <div class="hud-top">
-          <div class="area-pill"><b>${game.interior.L.title}</b><small>${PG.t('Walk to the mat to leave')}</small></div>
+          <div class="area-pill"><span class="area-ico">${uiIcon('home')}</span><span><b>${game.interior.L.title}</b><small>${PG.t('Walk to the mat to leave')}</small></span></div>
           <div class="hud-right">
-            <span class="pill" id="hud-money"></span>
-            <span class="pill" id="hud-balls"></span>
+            <div class="hud-status">
+              <span id="hud-money"></span>
+              <span id="hud-balls"></span>
+            </div>
             <button class="btn hud-icon" id="hud-leave" title="${PG.t('Leave the building')}">${itemIcon('escape_rope')} ${PG.t('Leave')}</button>
-            <button class="btn" id="hud-menu">${PG.t('Menu')}</button>
+            <button class="btn menu-btn" id="hud-menu" aria-label="${PG.t('Menu')}"><i class="pb"></i><span>${PG.t('Menu')}</span></button>
           </div>
         </div>
         <button class="btn primary interact-btn hidden" id="interact-btn"></button>`;
@@ -783,7 +786,7 @@
       const areaName = p.swimming ? PG.t('Open Water') : area.name;
       const areaHtml = `<span class="area-ico">${icon}</span><span><b>${areaName}</b><small>${sky}</small></span>`;
       if ($('#hud-area').dataset.k !== areaHtml) { $('#hud-area').dataset.k = areaHtml; $('#hud-area').innerHTML = areaHtml; }
-      this.announceArea(areaName, `<span class="area-ico">${icon}</span><span><b>${areaName}</b><small>${parts[0]}</small></span>`);
+      this.announceArea(areaName);
       const balls = game.state.balls;
       $('#hud-balls').innerHTML = `${itemIcon('poke_ball')} ${game.totalBalls()}`;
       $('#hud-balls').title = PG.BALL_IDS.map(id => `${ITEMS[id].name}: ${balls[id] || 0}`).join('\n');
@@ -793,19 +796,19 @@
       if ($('#hud-bike')) $('#hud-bike').classList.toggle('on', !!game.world.player.biking);
     },
 
-    // Bảng tên nơi chốn hiện lên giữa màn hình một lúc khi tới thị trấn, vùng hay tầng hang mới, như biển tên trong game gốc.
-    // Phải ở nơi mới đủ AREA_BANNER_DELAY_MS để đi men ranh giới hai vùng không làm bảng nhấp nháy. Bảng nằm trong #hud
-    // nên đổi cảnh (vào nhà, vào trận) là bảng mất theo.
-    announceArea(name, html) {
+    // Tới thị trấn, vùng hay tầng hang mới thì ô nơi chốn góc trái nảy lên và sáng viền một lúc, như biển tên góc trái trong game gốc
+    // (bảng riêng giữa màn hình che mất nhà cửa). Phải ở nơi mới đủ AREA_BANNER_DELAY_MS để đi men ranh giới hai vùng không làm ô nhấp nháy.
+    announceArea(name) {
       const now = performance.now();
       if (name !== this.pendingArea) { this.pendingArea = name; this.pendingAreaSince = now; return; }
       if (name === this.shownArea || now - this.pendingAreaSince < AREA_BANNER_DELAY_MS) return;
       this.shownArea = name;
-      document.querySelectorAll('.area-banner').forEach(old => old.remove());
-      const banner = el('div', 'area-banner', html);
-      $('#hud').appendChild(banner);
-      setTimeout(() => banner.classList.add('out'), AREA_BANNER_MS);
-      setTimeout(() => banner.remove(), AREA_BANNER_MS + AREA_BANNER_FADE_MS);
+      const card = $('#hud-area');
+      card.classList.remove('announce');
+      void card.offsetWidth; // gỡ rồi gắn lại class để hiệu ứng chạy lại từ đầu
+      card.classList.add('announce');
+      clearTimeout(this.announceTimer);
+      this.announceTimer = setTimeout(() => card.classList.remove('announce'), AREA_BANNER_MS);
     },
 
     // ---------- trainer card: mặt trước (hồ sơ), mặt sau (số liệu), khung avatar ----------

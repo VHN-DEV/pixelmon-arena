@@ -1211,10 +1211,8 @@ import { TRAINER_HEIGHT_M, findMapHeightRatio } from '../pokemon/size-rules.js';
 
     drawMinimap(ctx, x, y, scale, badges) {
       const mw = this.W * scale, mh = this.H * scale;
+      // khung và bo góc do CSS của .hud-minimap lo
       ctx.save();
-      ctx.fillStyle = 'rgba(20,24,32,0.85)';
-      roundRect(ctx, x - 4, y - 4, mw + 8, mh + 8, 10); ctx.fill();
-      roundRect(ctx, x, y, mw, mh, 7); ctx.clip();
       ctx.imageSmoothingEnabled = false;
       ctx.drawImage(this.minimap, x, y, mw, mh);
       ctx.restore();
