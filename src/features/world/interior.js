@@ -6,7 +6,7 @@ import {
   COUNTER_HEIGHT, INDOOR_ATLAS, INDOOR_SCALE,
   drawIndoorCounter, drawIndoorRect, fillIndoorPattern, isIndoorSheetReady,
 } from './indoor-tiles.js';
-import { NPC_SCALE, createNpcPortrait, drawNpc, findNpcWalkFrame } from './npc-sprites.js';
+import { NPC_SCALE, createNpcPortrait, drawLyingNpc, drawNpc, findNpcWalkFrame } from './npc-sprites.js';
 import { findFacing } from './townsfolk.js';
 import { findTilePath } from './townsfolk-schedule.js';
 
@@ -33,7 +33,24 @@ import { findTilePath } from './townsfolk-schedule.js';
   const PERSON_CROWD_COST = 8;          // giá bước qua ô có người đang đứng: tìm đường vòng nếu được
   const PERSON_FOOT_Y = 22;             // chân NPC dưới điểm giữa thân (drawNpc với NPC_SCALE), dùng để vẽ theo chiều sâu
   const TALK_PROMPT_LIFT = 0.3;         // mũi tên gợi ý vẽ trên đầu người dân như trên một chỗ dùng
+  // Nhân viên sau quầy: thỉnh thoảng nhìn quanh (hay nhìn ra khách nhất), quay sang người chơi đứng gần
+  const STAFF_GLANCE_SECONDS = [3, 7];
+  const STAFF_GLANCES = ['down', 'down', 'left', 'right'];
+  const STAFF_NOTICE_TILES = 3.5;
+  // Chỗ nằm ngủ trên đồ đạc, tính theo ô từ góc trên-trái món đó: giữa người nằm, đầu quay về đâu (gối), và phần ảnh chăn
+  // (cột ảnh từ..tới trong khung atlas) vẽ đè lên người. Giường đôi nằm hai người; giường xanh gối bên phải, giường nâu bên trái.
+  const SLEEP_PLACES = {
+    bedBlue: { head: 'right', blanket: [0, 68], spots: [[2.3, 0.95], [2.3, 1.75]] },
+    bedBrown: { head: 'left', blanket: [28, 96], spots: [[0.7, 0.95], [0.7, 1.75]] },
+    sofaBlueLong: { head: 'left', spots: [[0.8, 1.12]] },
+    benchRed: { head: 'left', spots: [[0.75, 0.38]] },
+  };
+  const SLEEPING_BAG = { w: 48, h: 26, headShare: 0.4 };   // px; phần đầu túi để hở cho thấy mặt người ngủ
+  const SLEEPING_BAG_COLORS = [['#3f8f4f', '#5fb06c'], ['#c8642e', '#e38a4f'], ['#4a6fc0', '#6d90db'], ['#8a4fb0', '#a874cc']];
+  const LYING_HALF_LENGTH = 22;   // px: nửa chiều dài người nằm (khung 26 px x NPC_SCALE), để đặt chữ Zzz trên đầu
+  const SNORE_RISE = 22;          // px chữ z bay lên trước khi tan
   const randomBetween = ([min, max]) => min + Math.random() * (max - min);
+  const pickAny = (items) => items[Math.floor(Math.random() * items.length)];
   const isStanding = (roomPerson) => !roomPerson.path.length || roomPerson.wait > 0 || roomPerson.isTalking;
   // mỗi nhà một kiểu: sàn, thảm, giường
   const HOUSE_FLOORS = ['floorPlanks', 'floorParquet', 'floorWood'];
@@ -44,6 +61,7 @@ import { findTilePath } from './townsfolk-schedule.js';
   // staff: người sau quầy [x, y, NPC] (npc-sprites.js). floorDecor: thảm và hoa văn nằm dưới mọi thứ [tên, x, y].
   // wallDecor: treo trên tường. furniture: đồ đạc đứng trên sàn [tên, x, y] (góc trên-trái), vẽ theo chiều sâu.
   // onCounter: đồ đặt trên mặt quầy, vẽ ngay sau quầy. stations: chỗ dùng được.
+  // sleepingBags: chỗ trải túi ngủ [x, y] (giữa người nằm) cho khách ở trọ, ngoài chỗ nằm trên đồ đạc (SLEEP_PLACES).
   const LAYOUTS = {
     center: {
       title: PG.t('Poké Center'),
@@ -68,6 +86,8 @@ import { findTilePath } from './townsfolk-schedule.js';
         // nhà trẻ: gửi hai Pokémon để chúng đẻ trứng (ui/egg-ui.js)
         { id: 'daycare', x: 3, y: 5, label: PG.t('Day Care (leave Pokémon, get Eggs)'), icon: '🥚' },
       ],
+      // huấn luyện viên ở trọ (Thị trấn Liên đoàn, townsfolk.js) ngủ trên ghế băng và trong túi ngủ ở góc sảnh
+      sleepingBags: [[1.9, 8.4], [3.4, 8.4], [12.5, 8.5]],
     },
     mart: {
       title: PG.t('Poké Mart'),
@@ -107,7 +127,7 @@ import { findTilePath } from './townsfolk-schedule.js';
         { id: 'shop', x: 12.8, y: 5, label: PG.t('Shop (Poké Balls & items)'), icon: '🛒' },
       ],
     },
-    // Nhà dân: bếp, tủ lạnh, TV, kệ sách, giường; một người dân trong nhà kể một mẹo
+    // Nhà dân: bếp, tủ lạnh, TV, kệ sách, giường; ban đêm người nhà ngủ trên giường đôi và sofa
     house: {
       title: PG.t('House'),
       floorTiles: 'floorPlanks', wallTiles: 'wallHouse',
@@ -177,11 +197,21 @@ import { findTilePath } from './townsfolk-schedule.js';
       for (let y = WALL_BOTTOM; y < DOOR_CELL.y; y++) for (let x = 0; x < COLS; x++) {
         if (this.isOpenCell(x, y) && !isCovered(x, y)) this.standCells.push({ x, y });
       }
-      // người đã ở sẵn trong phòng lúc bước vào thì đứng đâu đó trong phòng; người vào sau đi vào từ cửa (updatePeople)
+      this.sleepSpots = this.findSleepSpots();
+      // người đã ở sẵn trong phòng lúc bước vào thì đứng đâu đó trong phòng, tới giờ ngủ thì đang nằm ngủ; người vào sau đi vào từ cửa
       this.roomPeople = new Map();
       for (const person of this.townsfolk ? this.townsfolk.findPeopleInside(this.building) : []) {
-        this.roomPeople.set(person, this.createRoomPerson(this.pickStandCell()));
+        const roomPerson = this.createRoomPerson(this.pickStandCell());
+        this.roomPeople.set(person, roomPerson);
+        if (this.isBedtimeFor(person)) {
+          roomPerson.sleepSpot = this.pickSleepSpot();
+          if (roomPerson.sleepSpot) this.fallAsleep(roomPerson);
+        }
       }
+      this.staff = this.L.staff.map(([x, y, npc]) => ({ x, y, npc, dir: 'down', timer: randomBetween(STAFF_GLANCE_SECONDS) }));
+      // giữa máy hồi máu: y tá quay sang máy trong lúc hồi máu
+      const healMachine = this.L.onCounter.find(([name]) => name === 'healMachine');
+      this.healMachineX = healMachine ? healMachine[1] + INDOOR_ATLAS.healMachine[2] / ATLAS_TILE / 2 : null;
       this.p = { x: 7.5 * TS, y: 8.6 * TS, dir: 'up', walk: 0, moving: false };
       this.time = 0;
       this.near = null;
@@ -222,6 +252,7 @@ import { findTilePath } from './townsfolk-schedule.js';
       // leaving through the door
       if (p.y > H - TS * 0.35) { game.enterWorld(); return; }
       this.updatePeople(dt);
+      this.updateStaff(dt);
 
       // chỗ dùng hoặc người dân gần nhất trong tầm với (máy PC và máy Pokédex đứng sát nhau)
       this.near = null;
@@ -234,7 +265,7 @@ import { findTilePath } from './townsfolk-schedule.js';
         const distance = Math.hypot(roomPerson.x - p.x, roomPerson.y - p.y);
         if (distance >= nearest) continue;
         nearest = distance;
-        this.near = { id: 'talk', person, roomPerson, x: roomPerson.x / TS, y: roomPerson.y / TS + TALK_PROMPT_LIFT, icon: 'talk', label: PG.t('Talk') };
+        this.near = { id: 'talk', person, roomPerson, x: roomPerson.x / TS, y: roomPerson.y / TS + (roomPerson.isAsleep ? 0 : TALK_PROMPT_LIFT), icon: 'talk', label: PG.t('Talk') };
       }
       PG.UI.setInteriorPrompt(this.near && this.healT <= 0 ? this.near : null);
       if (I.consume('interact') && this.near && this.cooldown <= 0) this.use(this.near, game);
@@ -256,13 +287,14 @@ import { findTilePath } from './townsfolk-schedule.js';
         case 'shop': game.openMart(); break;
         case 'league': game.openLeague(); break;
         case 'talk': {
-          // người dân dừng lại, quay sang nhìn người chơi trong lúc nói
+          // người dân dừng lại, quay sang nhìn người chơi trong lúc nói; người đang ngủ thì vẫn nằm, nói mớ
           const { person, roomPerson } = st;
-          roomPerson.dir = findFacing(this.p.x - roomPerson.x, this.p.y - roomPerson.y);
+          if (!roomPerson.isAsleep) roomPerson.dir = findFacing(this.p.x - roomPerson.x, this.p.y - roomPerson.y);
           roomPerson.isTalking = true;
           this.cooldown = 0.6;
           PG.UI.setInteriorPrompt(null);   // nút Nói chuyện không nằm chồng trên hộp thoại
-          PG.Dialogue.say([person.tip], person.name, createNpcPortrait(person.npc)).then(() => { roomPerson.isTalking = false; this.cooldown = 0.3; });
+          const lines = this.townsfolk.findLines(person, this.building, roomPerson.isAsleep);
+          PG.Dialogue.say(lines, person.name, createNpcPortrait(person.npc)).then(() => { roomPerson.isTalking = false; this.cooldown = 0.3; });
           break;
         }
         case 'portal': {
@@ -286,7 +318,7 @@ import { findTilePath } from './townsfolk-schedule.js';
     createRoomPerson(cell) {
       return {
         x: (cell.x + 0.5) * TS, y: (cell.y + 0.5) * TS, dir: 'down', path: [], walk: 0, wait: 0,
-        timer: randomBetween(PERSON_IDLE_SECONDS), isLeaving: false, isTalking: false,
+        timer: randomBetween(PERSON_IDLE_SECONDS), isLeaving: false, isTalking: false, sleepSpot: null, isAsleep: false,
       };
     }
 
@@ -305,17 +337,87 @@ import { findTilePath } from './townsfolk-schedule.js';
           continue;
         }
         if (roomPerson.isTalking) continue;
+        const isBedtime = this.isBedtimeFor(person);
+        if (roomPerson.isAsleep) {
+          if (!isBedtime) this.wakeUp(roomPerson);
+          continue;
+        }
         if (person.wantsOut && !roomPerson.isLeaving) {
           roomPerson.isLeaving = true;
           this.walkRoomPerson(roomPerson, DOOR_CELL);
+        }
+        // tới giờ ngủ thì đi tới bên giường (sofa, túi ngủ) còn trống; hết chỗ thì thức đi lại trong phòng
+        if (isBedtime && !roomPerson.sleepSpot && !roomPerson.isLeaving) {
+          roomPerson.sleepSpot = this.pickSleepSpot();
+          if (roomPerson.sleepSpot) this.walkRoomPerson(roomPerson, roomPerson.sleepSpot.approach);
         }
         if (roomPerson.path.length) this.stepRoomPerson(roomPerson, dt);
         else if (roomPerson.isLeaving) {
           this.roomPeople.delete(person);
           this.townsfolk.leaveBuilding(person);
-        } else {
+        } else if (roomPerson.sleepSpot) this.fallAsleep(roomPerson);
+        else {
           roomPerson.timer -= dt;
           if (roomPerson.timer <= 0) this.walkRoomPerson(roomPerson, this.pickStandCell());
+        }
+      }
+    }
+
+    // Người nhà (khách trọ ở Trung tâm) đang ở chỗ mình ở và đã tới giờ ngủ
+    isBedtimeFor(person) {
+      return person.inside === person.home && this.townsfolk.isSleepTime(person);
+    }
+
+    // Chỗ nằm ngủ trong phòng: trên giường, sofa, ghế băng (SLEEP_PLACES) và túi ngủ trải sàn (sleepingBags). x, y: giữa người nằm
+    // (ô phòng); approach: ô đứng gần nhất, đi tới đó rồi mới nằm lên; footY: vẽ ngay sau món đồ đó theo chiều sâu.
+    findSleepSpots() {
+      // theo thứ tự SLEEP_PLACES: ai đi ngủ trước thì được nằm giường
+      const onFurniture = Object.entries(SLEEP_PLACES).flatMap(([name, place]) => this.furniture.filter(([itemName]) => itemName === name).flatMap(([, furnitureX, furnitureY]) => {
+        const rect = INDOOR_ATLAS[name], footY = furnitureY * TS + rect[3] * INDOOR_SCALE + 1;
+        const blanket = place.blanket && {
+          rect: [rect[0] + place.blanket[0], rect[1], place.blanket[1] - place.blanket[0], rect[3]],
+          x: (furnitureX + place.blanket[0] / ATLAS_TILE) * TS, y: furnitureY * TS,
+        };
+        return place.spots.map(([x, y]) => ({ x: furnitureX + x, y: furnitureY + y, head: place.head, blanket, footY }));
+      }));
+      const bags = (this.L.sleepingBags || []).map(([x, y], i) => ({
+        x, y, head: 'left', bagColors: SLEEPING_BAG_COLORS[i % SLEEPING_BAG_COLORS.length], footY: y * TS + SLEEPING_BAG.h / 2,
+      }));
+      const distanceTo = (spot, cell) => Math.hypot(cell.x + 0.5 - spot.x, cell.y + 0.5 - spot.y);
+      return [...onFurniture, ...bags].map(spot => ({
+        ...spot, approach: this.standCells.reduce((best, cell) => (distanceTo(spot, cell) < distanceTo(spot, best) ? cell : best)),
+      }));
+    }
+
+    pickSleepSpot() {
+      const taken = new Set([...this.roomPeople.values()].map(roomPerson => roomPerson.sleepSpot));
+      return this.sleepSpots.find(spot => !taken.has(spot)) || null;
+    }
+
+    fallAsleep(roomPerson) {
+      const spot = roomPerson.sleepSpot;
+      Object.assign(roomPerson, { isAsleep: true, x: spot.x * TS, y: spot.y * TS, path: [], snorePhase: Math.random() });
+    }
+
+    // Sáng ra: dậy, đứng lên cạnh giường rồi đi lại như thường (hay ra cửa nếu tới giờ ra phố)
+    wakeUp(roomPerson) {
+      const cell = roomPerson.sleepSpot.approach;
+      Object.assign(roomPerson, {
+        isAsleep: false, sleepSpot: null, x: (cell.x + 0.5) * TS, y: (cell.y + 0.5) * TS, dir: 'down', timer: randomBetween(PERSON_IDLE_SECONDS),
+      });
+    }
+
+    // Nhân viên: y tá nhìn máy lúc đang hồi máu, ai cũng quay sang người chơi đứng gần, còn lại thì thỉnh thoảng nhìn quanh
+    updateStaff(dt) {
+      for (const member of this.staff) {
+        const dx = this.p.x - member.x * TS, dy = this.p.y - member.y * TS;
+        if (member.npc === 'nurseJoy' && this.healT > 0 && this.healMachineX !== null) member.dir = this.healMachineX < member.x ? 'left' : 'right';
+        else if (Math.hypot(dx, dy) < STAFF_NOTICE_TILES * TS) member.dir = findFacing(dx, dy);
+        else {
+          member.timer -= dt;
+          if (member.timer > 0) continue;
+          member.timer = randomBetween(STAFF_GLANCE_SECONDS);
+          member.dir = pickAny(STAFF_GLANCES);
         }
       }
     }
@@ -426,7 +528,7 @@ import { findTilePath } from './townsfolk-schedule.js';
 
       // người, quầy, đồ đạc và người chơi vẽ theo chiều sâu: chân càng thấp càng vẽ sau
       const pieces = [];
-      for (const [x, y, npc] of L.staff) pieces.push({ footY: y * TS + 22, draw: () => drawNpc(ctx, npc, x * TS, y * TS) });
+      for (const { x, y, npc, dir } of this.staff) pieces.push({ footY: y * TS + 22, draw: () => drawNpc(ctx, npc, x * TS, y * TS, dir) });
       for (const [x, y, width] of L.counters) {
         pieces.push({ footY: (y + COUNTER_DEPTH) * TS, draw: () => this.drawCounter(ctx, x, y, width, tiled, game) });
       }
@@ -437,6 +539,10 @@ import { findTilePath } from './townsfolk-schedule.js';
         }
       }
       for (const [person, roomPerson] of this.roomPeople) {
+        if (roomPerson.isAsleep) {
+          pieces.push({ footY: roomPerson.sleepSpot.footY, draw: () => this.drawSleeper(ctx, person.npc, roomPerson, tiled) });
+          continue;
+        }
         const isStepping = roomPerson.path.length > 0 && roomPerson.wait === 0 && !roomPerson.isTalking;
         const frame = isStepping ? findNpcWalkFrame(person.npc, roomPerson.walk) : undefined;
         pieces.push({ footY: roomPerson.y + PERSON_FOOT_Y, draw: () => drawNpc(ctx, person.npc, roomPerson.x, roomPerson.y, roomPerson.dir, NPC_SCALE, frame) });
@@ -460,6 +566,44 @@ import { findTilePath } from './townsfolk-schedule.js';
         ctx.fillStyle = '#ffcb05'; ctx.strokeStyle = '#5a4300'; ctx.lineWidth = 2;
         ctx.beginPath(); ctx.moveTo(s.x * TS, (s.y - 1.15) * TS + bob); ctx.lineTo(s.x * TS - 8, (s.y - 1.45) * TS + bob); ctx.lineTo(s.x * TS + 8, (s.y - 1.45) * TS + bob); ctx.closePath();
         ctx.fill(); ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // Người nằm ngủ: túi ngủ hoặc đồ đạc bên dưới, người nằm, chăn (hay nửa trên túi ngủ) đắp ngang người, chữ z bay lên trên đầu
+    drawSleeper(ctx, npc, roomPerson, tiled) {
+      const spot = roomPerson.sleepSpot, x = roomPerson.x, y = roomPerson.y, headSign = spot.head === 'left' ? -1 : 1;
+      const bag = SLEEPING_BAG, bagLeft = x - bag.w / 2, bagTop = y - bag.h / 2;
+      if (spot.bagColors) {
+        ctx.fillStyle = spot.bagColors[0];
+        roundRect(ctx, bagLeft, bagTop, bag.w, bag.h, 9); ctx.fill();
+        ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 2; ctx.stroke();
+      }
+      drawLyingNpc(ctx, npc, x, y, spot.head);
+      if (spot.bagColors) {
+        // nửa túi phía chân phủ lên người, chừa phần đầu
+        const coverWidth = bag.w * (1 - bag.headShare), coverLeft = headSign < 0 ? bagLeft + bag.w - coverWidth : bagLeft;
+        ctx.fillStyle = spot.bagColors[1];
+        roundRect(ctx, coverLeft, bagTop, coverWidth, bag.h, 9); ctx.fill();
+        ctx.strokeStyle = spot.bagColors[0]; ctx.lineWidth = 2; ctx.stroke();
+      } else if (spot.blanket && tiled) drawIndoorRect(ctx, spot.blanket.rect, spot.blanket.x, spot.blanket.y);
+      this.drawSnore(ctx, x + headSign * LYING_HALF_LENGTH * 0.6, y - bag.h / 2, roomPerson.snorePhase);
+    }
+
+    // Ba chữ z nối nhau bay lên rồi tan, mỗi người một nhịp
+    drawSnore(ctx, x, y, phase) {
+      ctx.save();
+      ctx.font = 'bold 13px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(30,40,70,0.8)';
+      ctx.fillStyle = '#ffffff';
+      for (let i = 0; i < 3; i++) {
+        const t = (this.time * 0.5 + phase + i / 3) % 1;
+        ctx.globalAlpha = Math.min(1, (1 - t) * 1.5);
+        const zx = x + Math.sin(t * Math.PI * 2) * 4 + t * 6, zy = y - t * SNORE_RISE;
+        ctx.strokeText('z', zx, zy);
+        ctx.fillText('z', zx, zy);
       }
       ctx.restore();
     }

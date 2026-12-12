@@ -5,9 +5,11 @@ import { hash2 } from './region-builder.js';
 // Mỗi người dậy ra phố và về nhà ở một giờ riêng (cố định như thói quen), để cả phố không cùng lúc ùa ra hay biến mất
 const WAKE_HOUR_EARLIEST = 6.5, WAKE_HOUR_SPREAD = 2.5;
 const HOME_HOUR_EARLIEST = 17.5, HOME_HOUR_SPREAD = 3.5;
+// Về nhà rồi mới đi ngủ (giờ ngủ sớm nhất sau giờ về nhà muộn nhất), mỗi người một giờ; ngủ tới giờ dậy ra phố
+const BED_HOUR_EARLIEST = 21.5, BED_HOUR_SPREAD = 2;
 // Mỗi ngày vài người ở nhà cả ngày, vài người đi vắng khỏi thị trấn (nhà bỏ trống), như dân làng Stardew Valley
 const REST_DAY_CHANCE = 0.15, AWAY_DAY_CHANCE = 0.1;
-const WAKE_SALT = 5, HOME_SALT = 9, DAY_SALT = 71;
+const WAKE_SALT = 5, HOME_SALT = 9, BED_SALT = 13, DAY_SALT = 71;
 // Lúc đang ra phố: dạo phố là chính, thỉnh thoảng ghé Mart, Trung tâm Pokémon hoặc về nhà một lát
 const ERRAND_WEIGHTS = [['stroll', 0.6], ['mart', 0.15], ['center', 0.15], ['home', 0.1]];
 const NEIGHBOUR_STEPS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -15,14 +17,21 @@ const MAX_PATH_NODES = 2000;   // thị trấn lớn nhất chỉ vài trăm ô;
 
 // Người dân có seed (số nguyên) muốn ở đâu vào ngày dayIndex, giờ hour (0-24):
 // 'home' trong nhà, 'out' ngoài phố, 'away' đi vắng khỏi thị trấn
+const findWakeHour = (seed) => WAKE_HOUR_EARLIEST + hash2(seed, 0, WAKE_SALT) * WAKE_HOUR_SPREAD;
+
 export function findResidentPlan(seed, dayIndex, hour) {
-  const wakeHour = WAKE_HOUR_EARLIEST + hash2(seed, 0, WAKE_SALT) * WAKE_HOUR_SPREAD;
+  const wakeHour = findWakeHour(seed);
   const homeHour = HOME_HOUR_EARLIEST + hash2(seed, 0, HOME_SALT) * HOME_HOUR_SPREAD;
   if (hour < wakeHour || hour >= homeHour) return 'home';
   const dayRoll = hash2(seed, dayIndex, DAY_SALT);
   if (dayRoll < REST_DAY_CHANCE) return 'home';
   if (dayRoll < REST_DAY_CHANCE + AWAY_DAY_CHANCE) return 'away';
   return 'out';
+}
+
+// Người dân có seed đang ngủ lúc hour (0-24) không: từ giờ đi ngủ tới giờ dậy, lúc đó findResidentPlan luôn là 'home'
+export function isBedtime(seed, hour) {
+  return hour >= BED_HOUR_EARLIEST + hash2(seed, 0, BED_SALT) * BED_HOUR_SPREAD || hour < findWakeHour(seed);
 }
 
 // Việc kế tiếp lúc ra phố theo roll trong [0, 1): 'stroll', 'mart', 'center' hoặc 'home'

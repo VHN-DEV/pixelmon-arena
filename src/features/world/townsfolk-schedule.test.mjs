@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { findResidentPlan, findTilePath, pickErrand } from './townsfolk-schedule.js';
+import { findResidentPlan, findTilePath, isBedtime, pickErrand } from './townsfolk-schedule.js';
 
 const SEEDS = Array.from({ length: 200 }, (_, i) => 1000 + i * 37);
 const DAYS = Array.from({ length: 30 }, (_, day) => day);
@@ -10,6 +10,18 @@ test('everyone is home at night and out of town only by day', () => {
     assert.equal(findResidentPlan(seed, day, 3), 'home');
     assert.equal(findResidentPlan(seed, day, 23), 'home');
   }
+});
+
+test('people sleep only at home, at night, and go to bed at different hours', () => {
+  const bedHours = new Set();
+  for (const seed of SEEDS) {
+    assert.ok(isBedtime(seed, 3) && !isBedtime(seed, 13), `seed ${seed}`);
+    for (let hour = 0; hour < 24; hour += 0.25) {
+      if (isBedtime(seed, hour)) for (const day of DAYS) assert.equal(findResidentPlan(seed, day, hour), 'home');
+    }
+    for (let hour = 12; hour < 24; hour += 0.25) if (isBedtime(seed, hour)) { bedHours.add(hour); break; }
+  }
+  assert.ok(bedHours.size >= 5, `only ${bedHours.size} different bedtimes`);
 });
 
 test('most people are out at midday, but some stay home or are away', () => {

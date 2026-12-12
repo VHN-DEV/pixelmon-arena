@@ -117,6 +117,8 @@
         this.state.trainer = d.trainer || null;
         this.state.playerName = typeof d.playerName === 'string' ? d.playerName : '';
         this.state.stats = { ...PG.TrainerCard.newStats(), ...d.stats, playTime: d.playTime || 0 };
+        // Đồng hồ trong game chạy cùng giờ chơi, nên mở lại game thì giờ trong ngày và lịch của người dân chạy tiếp thay vì quay về buổi sáng.
+        this.time = this.state.stats.playTime;
         this.state.frame = d.frame || 'rookie';
         // bậc rank cao nhất đã nhận thưởng mốc (giveRankRewards)
         this.state.rankRewardTier = Number.isInteger(d.rankRewardTier) && d.rankRewardTier >= 0 ? d.rankRewardTier : 0;

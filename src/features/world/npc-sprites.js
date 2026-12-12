@@ -104,3 +104,16 @@ export function drawNpc(ctx, id, x, y, dir = 'down', scale = NPC_SCALE, frame) {
   ctx.drawImage(image, sourceX, sourceY, sheet.frameW, sheet.frameH, -sheet.frameW / 2, 13 / sheet.scale - sheet.frameH, sheet.frameW, sheet.frameH);
   ctx.restore();
 }
+
+// Vẽ NPC id nằm ngủ: dáng đứng quay mặt ra xoay ngang, đầu về phía headSide ('left' | 'right'); (x, y) là giữa khung ảnh, không có bóng
+export function drawLyingNpc(ctx, id, x, y, headSide, scale = NPC_SCALE) {
+  const sheet = SHEETS[NPCS[id][0]], image = npcImage(NPCS[id][0]);
+  if (!image) return;
+  const [sourceX, sourceY] = findFrameOrigin(id, 'down', sheet.standFrame);
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(headSide === 'left' ? -Math.PI / 2 : Math.PI / 2);
+  ctx.scale(scale * sheet.scale, scale * sheet.scale);
+  ctx.drawImage(image, sourceX, sourceY, sheet.frameW, sheet.frameH, -sheet.frameW / 2, -sheet.frameH / 2, sheet.frameW, sheet.frameH);
+  ctx.restore();
+}

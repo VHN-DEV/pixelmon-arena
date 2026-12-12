@@ -4,11 +4,15 @@
 // Lịch sinh hoạt và tìm đường (logic thuần, có test) ở townsfolk-schedule.js.
 import { NPC_SCALE, createNpcPortrait, drawNpc, findNpcWalkFrame } from './npc-sprites.js';
 import { TILE } from './region-builder.js';
-import { findResidentPlan, findTilePath, pickErrand } from './townsfolk-schedule.js';
+import { findResidentPlan, findTilePath, isBedtime, pickErrand } from './townsfolk-schedule.js';
 
 const T = PG.CONFIG.TILE;
 const HOURS_PER_DAY = 24;
+const NOON_HOUR = 12, EVENING_HOUR = 17;   // câu chào buổi sáng, buổi chiều, buổi tối
 const PEOPLE_PER_HOUSE = 3;
+const TRAVELLERS_PER_TOWN = 4;       // thị trấn không có nhà dân (Liên đoàn): số huấn luyện viên ở trọ tại Trung tâm Pokémon
+const TRAVELLER_SEED_OFFSET = 5000;  // seed của họ khác hẳn seed dân các nhà (houseVariant dưới 1000) để giờ giấc không trùng
+const TIPS_PER_PERSON = 3;
 const HOUSEMATE_STEP = 7;            // người tiếp theo trong nhà lấy nhân vật cách người trước chừng này để không ai trùng mặt
 const ACTIVE_MARGIN = 14;            // người chơi cách mép thị trấn chừng này ô thì dân thị trấn đó mới có mặt
 const WALK_SPEED = 48;               // px/giây: thong thả, chậm hơn nhiều so với người chơi đi bộ (165)
@@ -37,7 +41,12 @@ const RESIDENTS = [
   ['gentleman', 'Sir Edmund'], ['baker', 'Baker Ben'], ['schoolKid', 'Sam'], ['sunHatGirl', 'Daisy'],
   ['bride', 'Emma'], ['groom', 'Liam'],
 ];
-// Lời người dân: mẹo về thế giới, mỗi người một câu cố định
+// Huấn luyện viên đến dự giải Liên đoàn
+const TRAVELLERS = [
+  ['blackBelt', 'Black Belt Ken'], ['beautyGirl', 'Bella'], ['hiker', 'Hiker Gus'], ['camperGirl', 'Ivy'],
+  ['rocker', 'Rex'], ['explorer', 'Nico'], ['rangerScout', 'Ranger Ava'], ['swimmerGirl', 'Marina'],
+];
+// Mẹo của người dân: mỗi người TIPS_PER_PERSON câu liền nhau trong danh sách, kể lần lượt
 const TIPS = [
   PG.t('Caves are pitch dark. A Fire- or Electric-type Pokémon in your party lights the way.'),
   PG.t('Rain brings Water-type Pokémon out, and snowfields are full of Ice types.'),
@@ -47,10 +56,52 @@ const TIPS = [
   PG.t('Leave two Pokémon at the Day Care in the Poké Center. Sometimes they find an Egg!'),
   PG.t('Gym trainers guard the way to their leader. Beat them first!'),
   PG.t('My Pokémon likes this sofa more than its Poké Ball.'),
+  PG.t('Electric-type Pokémon love thunderstorms.'),
+  PG.t('On sunny days, Fire- and Grass-type Pokémon are easier to find.'),
+  PG.t('In a sandstorm, Ground-, Rock- and Steel-type Pokémon come out to play.'),
+  PG.t("The weather changes a few times a day. If you don't like it, wait a while!"),
+  PG.t('A Dusk Ball works best at night or deep in a cave.'),
+  PG.t('Throw a Quick Ball right at the start of a battle.'),
+  PG.t('The longer a battle lasts, the better a Timer Ball works.'),
+  PG.t('A Net Ball is great for catching Water- and Bug-type Pokémon.'),
+  PG.t('Some Pokémon only evolve during the day, others only at night.'),
+  PG.t('Eggs keep warming up in real time, even while you are away.'),
+  PG.t('Too many Pokémon? Store them in the PC at the Poké Center.'),
+  PG.t('Lost? Open the Town Map to see where you are.'),
+  PG.t('I saw a Pokémon with odd colors once. It sparkled when it appeared!'),
 ];
+const TRAVELLER_TIPS = [
+  PG.t('I trained for months for this tournament. My Pokémon are ready!'),
+  PG.t('Everyone here dreams of becoming Champion. Me too!'),
+  PG.t('Heal your team at the counter before every match.'),
+  PG.t('A team with many different types is hard to beat.'),
+  PG.t('I lost in the first round last time. Not this time!'),
+  PG.t('Stock up on Potions before your match. You will need them.'),
+];
+// Câu mở đầu: theo thời tiết khi ở ngoài phố, trời quang thì chào theo giờ; trong nhà thì theo nơi đang ở
+const WEATHER_REMARKS = {
+  sun: [PG.t('Whew, the sun is blazing today!')],
+  rain: [PG.t('What a downpour! I forgot my umbrella.')],
+  storm: [PG.t('Did you hear that thunder? Stay safe out there!')],
+  snow: [PG.t('Brr! Look at all this snow!')],
+  sandstorm: [PG.t('Ugh, sand in my eyes again!')],
+  fog: [PG.t('I can barely see my own feet in this fog.')],
+};
+const GREETINGS = {
+  morning: [PG.t('Good morning! Lovely day for a walk.'), PG.t('Morning! I always take a stroll before breakfast.')],
+  afternoon: [PG.t('Good afternoon!'), PG.t('Phew, what a busy day.')],
+  evening: [PG.t('Good evening! I should head home soon.'), PG.t('The sky is so pretty at sunset.')],
+};
+const PLACE_REMARKS = {
+  home: [PG.t('Oh, a visitor! Make yourself at home.'), PG.t('Welcome! Sorry about the mess.')],
+  mart: [PG.t("Potions are on sale today. I'm stocking up!"), PG.t('I can never decide which Poké Ball to buy.')],
+  center: [PG.t('Nurse Joy healed my Pokémon in no time.'), PG.t('I love the quiet hum of the healing machine.')],
+};
+const SLEEP_TALK = [PG.t('Zzz… zzz…'), PG.t('Mmh… five more minutes…'), PG.t('Zzz… Pikachu, use Thunderbolt… zzz…'), PG.t('Zzz… so many Poké Balls… zzz…')];
 const TALK_PROMPT = { id: 'talk', icon: 'talk', label: PG.t('Talk') };
 
 const randomBetween = ([min, max]) => min + Math.random() * (max - min);
+const pickAny = (lines) => lines[Math.floor(Math.random() * lines.length)];
 const doorFront = (building) => ({ x: building.doorX, y: building.doorY + 1 });
 const isOnStreet = (person) => person.state === 'walking' || person.state === 'idle' || person.state === 'talking';
 // Hướng nhìn theo độ lệch (dx, dy): trục lệch nhiều hơn quyết định
@@ -59,7 +110,7 @@ export function findFacing(dx, dy) {
   return dy > 0 ? 'down' : 'up';
 }
 
-// person: { npc, name, tip, seed, home (toà nhà), state ('inside' | 'away' | 'walking' | 'idle' | 'talking'), inside (toà nhà đang ở),
+// person: { npc, name, tips, talks (số lần đã kể mẹo), seed, home (toà nhà), state ('inside' | 'away' | 'walking' | 'idle' | 'talking'), inside (toà nhà đang ở),
 // x, y (px, giữa thân như người chơi), dir, walk, path (các ô sắp bước), arrival (việc lúc tới nơi), timer, wait, wantsOut }
 export class Townsfolk {
   constructor(world) {
@@ -73,6 +124,7 @@ export class Townsfolk {
   // Gọi mỗi khung hình ngoài trời (World.update) và cả lúc người chơi ở trong nhà (bootstrap.js): phố vẫn sống khi không nhìn thấy
   update(dt, game) {
     const clock = PG.timeOfDay(game.time), player = this.world.player;
+    this.clock = clock;   // giờ lúc này cho câu chào và giờ ngủ (findRemark, isSleepTime)
     this.playerTile = game.scene === 'world' ? { x: Math.floor(player.x / T), y: Math.floor(player.y / T) } : null;
     this.syncTown(clock);
     for (const person of this.people) this.updatePerson(person, dt, game, this.findPlan(person, clock));
@@ -136,20 +188,28 @@ export class Townsfolk {
       }
       return RESIDENTS[start % RESIDENTS.length];   // thị trấn đông hơn số nhân vật thì đành trùng
     };
-    return this.buildings.filter(b => b.kind === 'house').flatMap(house => {
+    const createPerson = ([npc, name], seed, home, tips) => {
+      const person = {
+        npc, name, seed, home,
+        tips: Array.from({ length: TIPS_PER_PERSON }, (_, k) => tips[(seed * TIPS_PER_PERSON + k) % tips.length]),
+        talks: 0, inside: null, lastBuilding: null, state: 'idle', x: 0, y: 0, dir: 'down', walk: 0,
+        path: [], arrival: null, timer: 0, wait: 0, wantsOut: false,
+      };
+      this.placeByPlan(person, this.findPlan(person, clock));
+      return person;
+    };
+    const houses = this.buildings.filter(b => b.kind === 'house');
+    const center = this.buildings.find(b => b.kind === 'center');
+    // Thị trấn Liên đoàn không có nhà dân: huấn luyện viên đến dự giải ở trọ tại Trung tâm Pokémon, ban ngày ra phố như người dân
+    if (!houses.length && center) {
+      const start = this.world.houseVariant(center.doorX, center.doorY);
+      return Array.from({ length: TRAVELLERS_PER_TOWN }, (_, i) =>
+        createPerson(TRAVELLERS[(start + i) % TRAVELLERS.length], TRAVELLER_SEED_OFFSET + start + i, center, TRAVELLER_TIPS));
+    }
+    return houses.flatMap(house => {
       const variant = this.world.houseVariant(house.doorX, house.doorY);
-      return Array.from({ length: PEOPLE_PER_HOUSE }, (_, member) => {
-        const [npc, name] = pickResident(variant + member * HOUSEMATE_STEP);
-        const person = {
-          npc, name,
-          tip: TIPS[(variant + member) % TIPS.length],
-          seed: variant * PEOPLE_PER_HOUSE + member,
-          home: house, inside: null, lastBuilding: null, state: 'idle', x: 0, y: 0, dir: 'down', walk: 0,
-          path: [], arrival: null, timer: 0, wait: 0, wantsOut: false,
-        };
-        this.placeByPlan(person, this.findPlan(person, clock));
-        return person;
-      });
+      return Array.from({ length: PEOPLE_PER_HOUSE }, (_, member) =>
+        createPerson(pickResident(variant + member * HOUSEMATE_STEP), variant * PEOPLE_PER_HOUSE + member, house, TIPS));
     });
   }
 
@@ -367,7 +427,28 @@ export class Townsfolk {
     const resumeState = person.state, player = this.world.player;
     person.state = 'talking';
     person.dir = findFacing(player.x - person.x, player.y - person.y);
-    PG.Dialogue.say([person.tip], person.name, createNpcPortrait(person.npc)).then(() => { person.state = resumeState; });
+    PG.Dialogue.say(this.findLines(person, null), person.name, createNpcPortrait(person.npc)).then(() => { person.state = resumeState; });
+  }
+
+  // Lời khi người chơi bắt chuyện (building: toà nhà đang đứng trong, null là ngoài phố): đang ngủ thì nói mớ; thức thì một câu
+  // mở đầu rồi tới mẹo kế tiếp của người đó, nên lần sau nói khác lần trước
+  findLines(person, building, isAsleep = false) {
+    if (isAsleep) return [pickAny(SLEEP_TALK)];
+    const tip = person.tips[person.talks++ % person.tips.length];
+    return [this.findRemark(building), tip];
+  }
+
+  findRemark(building) {
+    if (building) return pickAny(PLACE_REMARKS[building.kind === 'house' ? 'home' : building.kind]);
+    const weatherRemarks = WEATHER_REMARKS[this.world.weather];
+    if (weatherRemarks) return pickAny(weatherRemarks);
+    const hour = this.clock.phase * HOURS_PER_DAY;
+    return pickAny(hour < NOON_HOUR ? GREETINGS.morning : hour < EVENING_HOUR ? GREETINGS.afternoon : GREETINGS.evening);
+  }
+
+  // Người này đã tới giờ ngủ chưa (interior.js cho người đang ở nhà lên giường, sáng ra thì dậy)
+  isSleepTime(person) {
+    return isBedtime(person.seed, this.clock.phase * HOURS_PER_DAY);
   }
 
   drawPerson(ctx, person) {
