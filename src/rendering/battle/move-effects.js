@@ -376,7 +376,7 @@
     earth_power: 'earthpower',
     feint: 'feint', brine: 'brine', ice_shard: 'iceshard', inferno: 'inferno', mud_shot: 'rock', smack_down: 'rock',
     overheat: 'overheat', bug_buzz: 'sound', uproar: 'sound', electro_ball: 'electroball', tri_attack: 'triattack', leaf_storm: 'leafstorm', magical_leaf: 'leaf',
-    flash_cannon: 'flashcannon', draco_meteor: 'meteor',
+    flash_cannon: 'flashcannon', draco_meteor: 'meteor', seed_bomb: 'seedbomb',
     rock_throw: 'rock', stone_edge: 'stoneedge', ancient_power: 'rock', bone_club: 'rock', bonemerang: 'rock', mud_slap: 'rock',
     gust: 'wind', icy_wind: 'wind', fairy_wind: 'wind', poison_sting: 'needle', twineedle: 'needle',
   };
@@ -1197,6 +1197,21 @@
         fx.light(geometry.x, geometry.y, 24, [255, 170, 220], 0.5);
       },
     },
+    // Seed Bomb: hạt giống vỏ nâu cứng xoay tròn, mầm xanh nhú ra, vụn lá rơi dọc đường; trúng thì nổ tung (impact)
+    seedbomb: {
+      body(ctx, pr, geometry) {
+        const r = geometry.size * 0.75;
+        ctx.save(); ctx.translate(geometry.x, geometry.y); ctx.rotate(pr.age * 0.3 + pr.seed);
+        ctx.fillStyle = '#3a2410'; ctx.beginPath(); ctx.ellipse(0, 0, r + 0.6, r * 0.8 + 0.6, 0, 0, TAU); ctx.fill();
+        ctx.fillStyle = '#8a5a2a'; ctx.beginPath(); ctx.ellipse(0, 0, r, r * 0.8, 0, 0, TAU); ctx.fill();
+        ctx.fillStyle = '#c89a5a'; ctx.beginPath(); ctx.ellipse(-r * 0.3, -r * 0.3, r * 0.35, r * 0.25, 0, 0, TAU); ctx.fill();
+        ctx.fillStyle = '#5ac83a'; ctx.beginPath(); ctx.ellipse(r * 0.9, 0, r * 0.5, r * 0.22, 0, 0, TAU); ctx.fill();
+        ctx.restore();
+      },
+      trail(fx, pr, geometry) {
+        if (pr.age % 3 === 0) fx.add({ x: geometry.x, y: geometry.y, vx: random.range(-0.4, 0.4), vy: random.range(-0.2, 0.4), life: random.int(10, 16), size: 1, stops: PALETTES.leaf, shape: 'px', add: false });
+      },
+    },
     // Water Gun: tia nước mảnh bắn thẳng, giọt nước rơi lả tả dọc đường
     watergun: {
       body(ctx, pr, geometry, fx) {
@@ -1287,6 +1302,7 @@
     zen_headbutt: 'zenheadbutt', stomp: 'stomp', rapid_spin: 'rapidspin', dragon_tail: 'dragontail', iron_head: 'ironhead',
     endeavor: 'endeavor', covet: 'covet', flame_charge: 'flamecharge', double_hit: 'doublehit', retaliate: 'retaliate', heavy_slam: 'heavyslam',
     pluck: 'pluck', rock_smash: 'rocksmash', leaf_blade: 'leafblade', bind: 'bind', u_turn: 'uturn',
+    gyro_ball: 'gyroball', fury_attack: 'furyattack', wrap: 'bind', false_swipe: 'slash', x_scissor: 'xscissor', nuzzle: 'nuzzle',
   };
   // mảnh bạc của Flash Cannon
   const STEEL_STOPS = ramp([[0, '#ffffff', 1], [0.5, '#c8d0dc', 1], [1, '#7a8496', 0]]);
@@ -1298,6 +1314,58 @@
   const BERRY_STOPS = ramp([[0, '#ff6a96', 1], [0.8, '#c02a5a', 1], [1, '#601030', 0]]);
   // thời gian (tick) thân quấn của Bind siết quanh mục tiêu
   const BIND_LIFE = 24;
+  // Gyro Ball: thời gian (tick) bánh răng xoay trên mục tiêu, số răng, bán kính (pixel sprite)
+  const GYRO_BALL_LIFE = 18, GEAR_TEETH = 8, GEAR_RADIUS = 13;
+  // Drill Peck: mũi khoan dài và bán kính đáy (pixel sprite), vẽ tối đa bao nhiêu tick (thôi vẽ khi hết lao)
+  const DRILL_LENGTH = 18, DRILL_RADIUS = 7, DRILL_LIFE = 30;
+  // lửa xanh trắng của Brave Bird
+  const BRAVE_BIRD_STOPS = ramp([[0, '#bfe6ff', 0.9], [0.4, '#6ab4ff', 0.8], [1, '#1a3a9a', 0]]);
+  // Hyper Voice / Disarming Voice: số vòng sóng âm, cách nhau bao nhiêu tick; thời gian tim bay của Disarming Voice
+  const VOICE_WAVES = 4, VOICE_WAVE_GAP = 6, VOICE_HEART_LIFE = 30;
+  // Sky Attack: chim ánh sáng chờ ở độ cao này (pixel sprite) rồi bổ nhào trong phần cuối thời gian chờ
+  const SKY_ATTACK_HEIGHT = 90, SKY_ATTACK_DIVE_START = 0.6;
+
+  // bánh răng thép của Gyro Ball: vành có răng xoay, mặt sáng, đốm loá và lỗ trục đứng yên
+  function drawGear(ctx, x, y, radius, rotation, alpha) {
+    ctx.save(); ctx.globalAlpha = alpha; ctx.translate(x, y);
+    ctx.save(); ctx.rotate(rotation); ctx.fillStyle = '#5a6272';
+    for (let k = 0; k < GEAR_TEETH; k++) {
+      ctx.save(); ctx.rotate((k * TAU) / GEAR_TEETH); ctx.fillRect(radius - 1, -2.5, 5, 5); ctx.restore();
+    }
+    ctx.beginPath(); ctx.arc(0, 0, radius, 0, TAU); ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = '#c8d0dc'; ctx.beginPath(); ctx.arc(0, 0, radius - 2, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(-radius * 0.35, -radius * 0.35, radius * 0.25, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#3a4050'; ctx.beginPath(); ctx.arc(0, 0, radius * 0.3, 0, TAU); ctx.fill();
+    ctx.restore();
+  }
+
+  // mũi khoan của Drill Peck: nón xanh nhạt chĩa theo hướng lao, sọc trắng chéo chạy về mũi như đang xoáy
+  function drawDrill(ctx, x, y, angle, age, alpha) {
+    ctx.save(); ctx.globalAlpha = alpha; ctx.translate(x, y); ctx.rotate(angle);
+    ctx.beginPath(); ctx.moveTo(DRILL_LENGTH, 0); ctx.lineTo(0, -DRILL_RADIUS); ctx.lineTo(0, DRILL_RADIUS); ctx.closePath();
+    ctx.fillStyle = '#bfe4ff'; ctx.fill();
+    ctx.strokeStyle = '#3a7ac8'; ctx.lineWidth = 1; ctx.stroke();
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.2;
+    for (let k = 0; k < 3; k++) {
+      const along = ((k / 3 + age * 0.15) % 1) * DRILL_LENGTH * 0.8, half = DRILL_RADIUS * (1 - along / DRILL_LENGTH);
+      ctx.beginPath(); ctx.moveTo(along, -half); ctx.lineTo(along + 3, half * 0.8); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // chim ánh sáng của Sky Attack đang chúc mỏ xuống: hai cánh dang, đuôi phía trên
+  function drawSkyBird(ctx, x, y, size) {
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(x, y + size);
+    ctx.lineTo(x + size * 2.2, y - size * 0.8);
+    ctx.lineTo(x + size * 0.4, y - size * 0.2);
+    ctx.lineTo(x, y - size * 1.2);
+    ctx.lineTo(x - size * 0.4, y - size * 0.2);
+    ctx.lineTo(x - size * 2.2, y - size * 0.8);
+    ctx.closePath(); ctx.fill();
+  }
   // màu [răng, lợi] của hàm răng theo chiêu
   const FANG_COLORS = {
     fire_fang: ['#ffd890', 'rgba(120,30,10,0.9)'], ice_fang: ['#e8f8ff', 'rgba(40,90,140,0.9)'], thunder_fang: ['#fff6b0', 'rgba(110,90,10,0.9)'],
@@ -1309,10 +1377,11 @@
     giga_impact: 'gigaimpact', fake_out: 'fakeout', last_resort: 'lastresort',
     body_slam: 'heavy', headbutt: 'heavy', take_down: 'takedown', double_edge: 'doubleedge', rollout: 'heavy', megahorn: 'heavy',
     submission: 'heavy', cross_chop: 'heavy',
+    drill_peck: 'drillpeck', wood_hammer: 'woodhammer', dragon_rush: 'dragonrush', brave_bird: 'bravebird', power_whip: 'powerwhip',
   };
   const STRIKE_LOOK = {
     thunder: 'thunder', zap_cannon: 'thunder', sludge_bomb: 'sludge', dig: 'dig', psychic: 'psychic', future_sight: 'psychic',
-    rock_slide: 'rockslide', night_shade: 'nightshade', sacred_fire: 'fireblast', fire_blast: 'fireblast',
+    rock_slide: 'rockslide', night_shade: 'nightshade', sacred_fire: 'fireblast', fire_blast: 'fireblast', sky_attack: 'skyattack',
   };
   const STAT_RGB = { atk: [255, 122, 69], def: [90, 169, 255], spd: [123, 224, 123] };
 
@@ -2208,6 +2277,61 @@
           });
           this.add({ x, y, life: 9, size: 8, size1: 1, stops: PALETTES.white, shape: 'star', rot: random.range(0, 1) });
           break;
+        case 'gyroball': {
+          // bánh răng thép xoay tít ép vào mục tiêu, tia lửa bắn ra từ chỗ cọ xát
+          this.visual('top', GYRO_BALL_LIFE, (ctx, age) => {
+            const alpha = age < GYRO_BALL_LIFE - 5 ? 1 : (GYRO_BALL_LIFE - age) / 5;
+            drawGear(ctx, x, y, GEAR_RADIUS, age * 0.5, alpha);
+          });
+          this.run(GYRO_BALL_LIFE, (i) => {
+            if (i % 2) return;
+            const angle = random.range(0, TAU);
+            this.add({ x: x + Math.cos(angle) * GEAR_RADIUS, y: y + Math.sin(angle) * GEAR_RADIUS, vx: -Math.sin(angle) * 2.5, vy: Math.cos(angle) * 2.5, drag: 0.1, life: random.int(6, 10), size: 1.4, stops: PALETTES.spark, shape: 'streak', stretch: 2, glow: 1.5 });
+          });
+          break;
+        }
+        case 'furyattack':
+          // sừng đâm liên tiếp ba nhát vào những chỗ khác nhau trên mục tiêu
+          this.run(9, (i) => {
+            if (i % 3) return;
+            const hitX = x + random.range(-6, 6), hitY = y + random.range(-6, 6);
+            this.add({ x: hitX, y: hitY, life: 7, size: 6, size1: 1, stops: PALETTES.white, shape: 'star', rot: ang });
+            this.add({ x: hitX - Math.cos(ang) * 10, y: hitY - Math.sin(ang) * 10, vx: Math.cos(ang) * 3, vy: Math.sin(ang) * 3, life: 5, size: 2, stops: PALETTES.white, shape: 'streak', stretch: 4 });
+            this.shake(2);
+          });
+          break;
+        case 'xscissor': {
+          // hai nhát chém xanh sâu bọ bắt chéo thành chữ X, nhát thứ hai trễ một chút
+          for (const [tilt, delay] of [[ang + 0.8, 0], [ang - 0.8, 3]]) {
+            const x0 = x - Math.cos(tilt) * 16, y0 = y - Math.sin(tilt) * 16;
+            this.visual('top', 14 + delay, (ctx, age) => {
+              const local = age - delay;
+              if (local < 0) return;
+              const grow = Math.min(1, (local + 1) / 3), alpha = local < 5 ? 1 : 1 - (local - 5) / 9;
+              const x1 = x0 + Math.cos(tilt) * 32 * grow, y1 = y0 + Math.sin(tilt) * 32 * grow;
+              ctx.save(); ctx.lineCap = 'round';
+              for (const [width, color] of [[5, `rgba(150,210,40,${0.6 * alpha})`], [1.6, `rgba(240,255,200,${alpha})`]]) {
+                ctx.strokeStyle = color; ctx.lineWidth = width; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+              }
+              ctx.restore();
+            });
+          }
+          this.add({ x, y, life: 10, size: 9, size1: 1, stops: PALETTES.white, shape: 'star', rot: ang });
+          this.add({ x, y, life: 14, size: 3, size1: 20, stops: PALETTES.bug, shape: 'ring', width: 2, squash: 1 });
+          if (connected && this.marks) for (const tilt of [ang + 0.8, ang - 0.8]) this.marks.claw(x, (hy + 22) / SPRITE_SCALE, tilt, 14);
+          break;
+        }
+        case 'nuzzle':
+          // cọ má mang điện: đốm vàng lập loè sát mục tiêu, tia điện nhỏ toả ra, ánh hồng của má
+          this.run(12, (i) => {
+            if (i % 3) return;
+            const sparkX = x + random.range(-6, 6), sparkY = y + random.range(-5, 5);
+            this.add({ x: sparkX, y: sparkY, life: 8, size: 3, size1: 0.5, stops: PALETTES.elec, shape: 'glow' });
+            this.fork(sparkX, sparkY, random.range(0, TAU), random.range(6, 10), 3, { life: 4 });
+          });
+          this.add({ x, y, life: 12, size: 2, size1: 8, stops: typeRamp([255, 120, 140]), shape: 'glow' });
+          this.light(x, y, 22, [255, 230, 90], 0.5, 10);
+          break;
         case 'kiss':
           for (let i = 0; i < 5; i++) this.add({ x: x + random.range(-6, 6), y: y + random.range(-6, 6), vy: -random.range(0.3, 0.8), life: random.int(16, 26), size: random.range(2, 3.5), size1: 0, stops: PALETTES.fairy, shape: 'star', rot: random.range(0, 3), glow: 1.5 });
           this.add({ x, y, life: 12, size: 3, size1: 12, stops: PALETTES.fairy, shape: 'glow' });
@@ -2251,7 +2375,7 @@
         } else if (look === 'water') {
           for (let i = 0; i < 2; i++) this.add({ x: p.x + random.range(-6, 6), y: p.y, z: 2, vx: Math.cos(a) * random.range(0.5, 1.5), vy: Math.sin(a) * random.range(0.5, 1.5), vz: random.range(1, 2.5), grav: 0.18, life: random.int(14, 24), size: random.range(1, 2), stops: PALETTES.water, shape: 'px', glow: 1.5 });
           this.add({ x: c.x, y: c.y + 6, vx: Math.cos(a) * 0.6, vy: Math.sin(a) * 0.6, life: 12, size: 3, size1: 6, stops: PALETTES.foam, shape: 'pxball', add: false });
-        } else if (look === 'dragon') {
+        } else if (look === 'dragon' || look === 'dragonrush') {
           this.add({ x: c.x + random.range(-8, 8), y: c.y + random.range(-8, 8), vx: Math.cos(a), vy: Math.sin(a) - 0.2, life: random.int(12, 18), size: 2.5, size1: 6, stops: PALETTES.dragon, shape: 'pxpuff', add: false });
           this.light(c.x, c.y, 30, [150, 100, 255], 0.5);
         } else if (look === 'shade') {
@@ -2311,6 +2435,32 @@
           // tàn sáng đủ màu các hệ bay theo sau
           const colors = Object.values(TYPE_RGB), color = colors[random.int(0, colors.length - 1)];
           this.add({ x: c.x + random.range(-8, 8), y: c.y + random.range(-8, 8), vx: Math.cos(a) * 1.5, vy: Math.sin(a) * 1.5, drag: 0.08, life: random.int(12, 18), size: 2.5, size1: 0, stops: typeRamp(color), shape: 'star', rot: random.range(0, 3), glow: 1.5 });
+        } else if (look === 'drillpeck') {
+          // mỏ xoay như mũi khoan: mũi khoan bám trước thân suốt lúc lao (vẽ một lần cho mỗi cú lao), hai vệt gió xoắn quanh thân
+          if (!f.dash.drillShown) {
+            f.dash.drillShown = true;
+            const dash = f.dash;
+            this.visual('top', DRILL_LIFE, (ctx, age) => {
+              if (f.dash !== dash) return;
+              const body = getBodyCenter(f), heading = Math.atan2(dash.vy, dash.vx);
+              drawDrill(ctx, body.x + Math.cos(heading) * 8, body.y + Math.sin(heading) * 8, heading, age, 1);
+            });
+          }
+          for (const offset of [0, Math.PI]) {
+            const spin = tick * 0.9 + offset;
+            this.add({ x: c.x + Math.cos(spin) * 9, y: c.y + Math.sin(spin) * 6, vx: Math.cos(back) * 2, vy: Math.sin(back) * 2, drag: 0.1, life: random.int(6, 9), size: 1.4, stops: PALETTES.wind, shape: 'streak', stretch: 2.5 });
+          }
+        } else if (look === 'woodhammer') {
+          // thân hoá gỗ lao tới: lá xanh và vụn gỗ bay ngược ra sau, bụi dưới chân
+          this.add({ x: c.x + random.range(-8, 8), y: c.y + random.range(-8, 8), vx: Math.cos(a) * 1.5, vy: Math.sin(a) * 1.5, life: random.int(12, 18), size: 1.8, stops: tick % 2 ? PALETTES.leaf : PALETTES.wood, shape: 'shard', rot: random.range(0, TAU), vrot: 0.2, add: false });
+          this.dustAt(p.x, p.y, 1, 1.1);
+        } else if (look === 'bravebird') {
+          // lửa xanh trắng trùm kín thân như con chim bốc cháy
+          for (let i = 0; i < 2; i++) this.add({ x: c.x + random.range(-10, 10), y: c.y + random.range(-10, 8), vx: Math.cos(a) * 1.2, vy: Math.sin(a) * 1.2 - 0.3, life: random.int(8, 12), size: 3, size1: 0.5, stops: BRAVE_BIRD_STOPS, shape: 'glow' });
+          this.light(c.x, c.y, 30, [140, 200, 255], 0.35);
+        } else if (look === 'powerwhip' && tick % 2 === 0) {
+          // lá xanh văng theo dây roi đang vung
+          this.add({ x: c.x + random.range(-8, 8), y: c.y + random.range(-8, 8), vx: Math.cos(a) * 1.5, vy: Math.sin(a) * 1.5, drag: 0.05, life: random.int(14, 20), size: 2, stops: PALETTES.leaf, shape: 'shard', rot: random.range(0, TAU), vrot: 0.25, add: false });
         } else if (look === 'heavy' && tick % 2 === 0) {
           this.add({ x: c.x + random.range(-6, 6), y: c.y + random.range(-6, 6), vx: Math.cos(a) * 2, vy: Math.sin(a) * 2, drag: 0.1, life: random.int(6, 10), size: 1.6, stops: typeRamp(getTypeRgb(mv.type)), shape: 'streak', stretch: 2.5, glow: 1 });
         }
@@ -2462,6 +2612,70 @@
         this.add({ x: c.x, y: c.y, life: 16, size: 4, size1: 34, stops: PALETTES.star, shape: 'ring', width: 3, squash: 1 });
         this.light(c.x, c.y, 34, [255, 240, 180], 0.5, 8);
         this.shake(10);
+      } else if (look === 'drillpeck') {
+        // mũi khoan xoáy đâm vào mục tiêu: vòng gió và vụn gió văng ra phía trước
+        this.add({ x: c.x, y: c.y, life: 12, size: 3, size1: 18, stops: PALETTES.wind, shape: 'ring', width: 2, squash: 1 });
+        for (let i = 0; i < 8; i++) {
+          const angle = forward + random.range(-1.2, 1.2), speed = random.range(2, 4);
+          this.add({ x: c.x, y: c.y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, drag: 0.12, life: random.int(6, 10), size: 1.4, stops: PALETTES.wind, shape: 'streak', stretch: 3 });
+        }
+        this.shake(6);
+      } else if (look === 'woodhammer') {
+        // búa gỗ nện xuống: vụn gỗ và lá văng tung, vòng xanh trên sàn, sàn lõm nứt
+        this.add({ x: c.x, y: c.y, life: 12, size: 12, size1: 1, stops: PALETTES.white, shape: 'star', rot: random.range(0, 1) });
+        this.add({ x: p.x, y: p.y, life: 20, size: 4, size1: 40, stops: PALETTES.leaf, shape: 'ring', layer: 'ground', width: 3 });
+        for (let i = 0; i < 12; i++) {
+          const angle = random.range(0, TAU), speed = random.range(1.2, 3);
+          this.add({ x: c.x, y: c.y, z: 3, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed * 0.6, vz: random.range(1, 2.5), grav: 0.2, bounce: 0.3, life: random.int(20, 30), size: random.range(1.5, 2.5), stops: i % 3 ? PALETTES.wood : PALETTES.leaf, shape: 'shard', rot: random.range(0, TAU), vrot: random.range(-0.3, 0.3), add: false });
+        }
+        this.dustAt(p.x, p.y, 8, 1.4);
+        if (this.marks) {
+          this.marks.crater(p.x, p.y, 6);
+          for (let k = 0; k < 4; k++) this.marks.crack(p.x, p.y, random.range(6, 10), random.range(0, TAU));
+        }
+        this.shake(12);
+      } else if (look === 'dragonrush') {
+        // rồng lao sầm vào: vòng tím lan rộng, mảnh năng lượng rồng văng tứ phía, sàn lõm
+        this.add({ x: c.x, y: c.y, life: 16, size: 4, size1: 38, stops: PALETTES.dragon, shape: 'ring', width: 3, squash: 1 });
+        for (let i = 0; i < 10; i++) {
+          const angle = random.range(0, TAU), speed = random.range(2, 4);
+          this.add({ x: c.x, y: c.y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed * 0.7, drag: 0.08, life: random.int(12, 20), size: random.range(1.5, 2.5), stops: PALETTES.dragon, shape: 'shard', rot: angle, vrot: 0.2, glow: 1.5 });
+        }
+        this.dustAt(p.x, p.y, 8, 1.4);
+        if (this.marks) this.marks.crater(p.x, p.y, 6);
+        this.light(c.x, c.y, 34, [150, 100, 255], 0.55, 10);
+        this.shake(12);
+      } else if (look === 'bravebird') {
+        // chim lửa xanh đâm sầm: nổ xanh trắng, lông vũ trắng bay lả tả, tia giật ngược về người ra chiêu
+        this.blast(c.x, c.y, 10, [140, 200, 255], 1);
+        for (let i = 0; i < 10; i++) {
+          const angle = random.range(0, TAU), speed = random.range(0.8, 2);
+          this.add({ x: c.x, y: c.y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed - 0.5, drag: 0.04, life: random.int(28, 40), size: 2, stops: PALETTES.white, shape: 'shard', rot: random.range(0, TAU), vrot: random.range(-0.15, 0.15), add: false, turb: 0.2 });
+        }
+        const self = getBodyCenter(f);
+        for (let i = 0; i < 6; i++) {
+          const angle = forward + Math.PI + random.range(-0.8, 0.8), speed = random.range(1.5, 3);
+          this.add({ x: self.x, y: self.y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, drag: 0.12, life: random.int(8, 12), size: 1.6, stops: BRAVE_BIRD_STOPS, shape: 'streak', stretch: 2.5 });
+        }
+        this.light(c.x, c.y, 44, [140, 200, 255], 0.7, 10);
+        this.shake(12);
+      } else if (look === 'powerwhip') {
+        // dây roi xanh dày quất một vòng cung qua mục tiêu, lá văng
+        const swingStart = forward - Math.PI * 0.75;
+        this.visual('top', 14, (ctx, age) => {
+          const grow = Math.min(1, (age + 1) / 4), alpha = age < 8 ? 1 : 1 - (age - 8) / 6;
+          ctx.save(); ctx.lineCap = 'round';
+          for (const [width, color] of [[5, `rgba(40,120,30,${alpha})`], [3, `rgba(110,200,60,${alpha})`], [1, `rgba(220,255,180,${alpha})`]]) {
+            ctx.strokeStyle = color; ctx.lineWidth = width;
+            ctx.beginPath(); ctx.arc(c.x, c.y, 16, swingStart, swingStart + Math.PI * 1.5 * grow); ctx.stroke();
+          }
+          ctx.restore();
+        });
+        for (let i = 0; i < 8; i++) {
+          const angle = random.range(0, TAU), speed = random.range(1, 2.5);
+          this.add({ x: c.x, y: c.y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, drag: 0.06, life: random.int(16, 24), size: 2, stops: PALETTES.leaf, shape: 'shard', rot: angle, vrot: 0.2, add: false });
+        }
+        this.shake(8);
       }
     },
 
@@ -2619,6 +2833,26 @@
           });
           break;
         }
+        case 'hyper_voice': case 'disarming_voice': {
+          // vòng sóng âm nối nhau lan ra từ người hét (Disarming Voice: hồng, trái tim bay toả ra)
+          const fairy = mv.id === 'disarming_voice', stops = fairy ? PALETTES.fairy : PALETTES.white;
+          this.run(VOICE_WAVES * VOICE_WAVE_GAP, (i) => {
+            if (i % VOICE_WAVE_GAP) return;
+            this.add({ x: c.x, y: c.y, life: 18, size: 6, size1: Rr, stops, shape: 'ring', width: 2.5, squash: 1 });
+            if (!fairy) this.shake(3);
+          });
+          if (fairy) {
+            const hearts = Array.from({ length: 8 }, (_, k) => ({ angle: (k * TAU) / 8 + random.range(-0.2, 0.2), size: random.range(1.6, 2.4) }));
+            this.visual('top', VOICE_HEART_LIFE, (ctx, age) => {
+              const k = age / VOICE_HEART_LIFE, reach = Rr * 0.9 * Math.sqrt(k);
+              ctx.globalAlpha = 1 - k * k;
+              for (const heart of hearts) drawHeart(ctx, c.x + Math.cos(heart.angle) * reach, c.y + Math.sin(heart.angle) * reach * 0.6, heart.size, '#ff6fa8');
+              ctx.globalAlpha = 1;
+            });
+          }
+          this.light(c.x, c.y, Rr * 0.8, fairy ? [255, 170, 220] : [255, 255, 255], 0.35, 16);
+          break;
+        }
         case 'petal_dance':
           this.run(36, (i) => {
             for (let k = 0; k < 2; k++) {
@@ -2762,6 +2996,10 @@
             this.light(x, fy, 30 * s.big, [255, 130, 40], 0.7);
             break;
           }
+          case 'skyattack':   // ánh sáng tụ lại trên cao, nơi chim sẽ bổ nhào xuống
+            this.add({ x: x + random.range(-6, 6), y: y - SKY_ATTACK_HEIGHT + random.range(-6, 6), vx: random.range(-0.3, 0.3), vy: random.range(-0.3, 0.3), life: random.int(10, 16), size: 2 * s.big, size1: 0.5, stops: PALETTES.star, shape: 'glow' });
+            this.light(x, y - SKY_ATTACK_HEIGHT, 30, [255, 240, 180], 0.6 * k);
+            break;
           case 'generic': {
             // năng lượng của hệ dồn vào điểm sẽ giáng đòn
             const a = random.range(0, TAU), d = r * random.range(0.7, 1.1);
@@ -2814,6 +3052,18 @@
             if (this.marks) this.marks.crater(rx, ry, rk.size * 0.5);
           }
           this.shake(10);
+          break;
+        case 'skyattack':
+          // bổ nhào trúng đất: chớp vàng trắng, vòng gió rộng, lông vũ bay lả tả, sàn lõm
+          this.hitAt('wind', x, y - 6, 1.2 * b);
+          this.blast(x, y, 8, [255, 230, 150], b);
+          this.add({ x, y, life: 22, size: 6, size1: r * 1.2, stops: PALETTES.wind, shape: 'ring', layer: 'ground', width: 3 });
+          for (let i = 0; i < 10; i++) {
+            const angle = random.range(0, TAU), speed = random.range(0.8, 2);
+            this.add({ x, y: y - 6, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed - 0.6, drag: 0.04, life: random.int(28, 40), size: 2, stops: PALETTES.white, shape: 'shard', rot: random.range(0, TAU), vrot: random.range(-0.15, 0.15), add: false, turb: 0.2 });
+          }
+          if (this.marks) this.marks.crater(x, y, 7 * b);
+          this.shake(11);
           break;
         case 'nightshade':
           this.run(20, () => this.add({ x: x + random.range(-r, r) * 0.4, y: y + random.range(-4, 4), vy: -random.range(1, 2.2), life: random.int(18, 28), size: 4, size1: 8, stops: PALETTES.ghost, shape: 'pxpuff', add: false }));
@@ -2914,6 +3164,15 @@
           });
           break;
         }
+        case 'seed_bomb':
+          // hạt nổ tung: chớp xanh, vụn vỏ nâu và lá văng ra, đất dưới chân bị xới
+          this.blast(c.x, c.y, 8, [120, 200, 60], 0.8);
+          for (let i = 0; i < 8; i++) {
+            const angle = random.range(0, TAU), speed = random.range(1.2, 2.6);
+            this.add({ x: c.x, y: c.y, z: 2, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed * 0.6, vz: random.range(0.8, 2), grav: 0.2, bounce: 0.3, life: random.int(18, 28), size: random.range(1.2, 2), stops: i % 2 ? PALETTES.wood : PALETTES.leaf, shape: 'shard', rot: random.range(0, TAU), vrot: random.range(-0.3, 0.3), add: false });
+          }
+          if (this.marks) this.marks.dirt(feet.x, feet.y, 10);
+          break;
         case 'flash_cannon':
           // mảnh bạc vỡ bắn tung quanh mục tiêu
           for (let i = 0; i < 10; i++) {
@@ -3014,6 +3273,11 @@
         const ox = s.ox / SPRITE_SCALE, oy = s.oy / SPRITE_SCALE, px = ox + (x - ox) * k, py = oy + (y - oy) * k - Math.sin(Math.PI * k) * 70;
         drawGlow(ctx, px, py, 16, [190, 90, 230], 0.45);
         drawOrb(ctx, px, py, 6 * s.big, 'sludge', [190, 90, 230]);
+      } else if (s.look === 'skyattack') {
+        // chim bọc ánh sáng lơ lửng trên cao, tới phần cuối mới bổ nhào xuống điểm giáng đòn
+        const dive = Math.max(0, (k - SKY_ATTACK_DIVE_START) / (1 - SKY_ATTACK_DIVE_START)), birdY = y - SKY_ATTACK_HEIGHT * (1 - dive * dive);
+        drawGlow(ctx, x, birdY, 18 * s.big, [255, 230, 150], 0.6);
+        drawSkyBird(ctx, x, birdY, 6 * s.big);
       } else if (s.look === 'rockslide') {
         for (const rk of s.rocks) {
           const kk = clamp((k - rk.lag) / (1 - rk.lag), 0, 1);
