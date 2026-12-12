@@ -18,7 +18,7 @@ import { follower } from '../world/follower.js';
 (function () {
   const { SPECIES } = PG;
   const TS = 40, COLS = 15, ROWS = 12;
-  // gym tối: quanh người chơi sáng rõ trong DARK_CLEAR_RADIUS, tối dần tới DARK_LIGHT_RADIUS; quanh Pokémon đi theo một vòng nhỏ hơn
+  // gym tối: quanh người chơi sáng rõ trong DARK_CLEAR_RADIUS, tối dần tới DARK_LIGHT_RADIUS; quanh Pokémon hệ Lửa, Điện đi theo một vòng nhỏ hơn
   const DARK_CLEAR_RADIUS = 40, DARK_LIGHT_RADIUS = 120, FOLLOWER_CLEAR_RADIUS = 18, FOLLOWER_LIGHT_RADIUS = 60;
   const W = COLS * TS, H = ROWS * TS;
   const R = 12; // player collision radius
@@ -751,7 +751,7 @@ import { follower } from '../world/follower.js';
         ctx.fill(); ctx.stroke();
       }
       if (this.flash > 0) { ctx.fillStyle = `rgba(255,255,255,${this.flash * 0.8})`; ctx.fillRect(0, 0, W, H); }
-      // dark gyms: only a small circle around you is visible, and a smaller one around the Pokémon walking with you
+      // dark gyms: only a small circle around you is visible, and a smaller one around a Fire- or Electric-type Pokémon walking with you
       if (plan.puzzle === 'dark') {
         const dark = this.darkCanvas || (this.darkCanvas = Object.assign(document.createElement('canvas'), { width: W, height: H }));
         const d = dark.getContext('2d');
@@ -759,7 +759,7 @@ import { follower } from '../world/follower.js';
         d.fillStyle = 'rgba(6,4,14,0.97)'; d.fillRect(0, 0, W, H);
         d.globalCompositeOperation = 'destination-out';
         const lights = [[p.x, p.y, DARK_CLEAR_RADIUS, DARK_LIGHT_RADIUS]];
-        if (follower.isVisible(this.drawProxy)) lights.push([follower.x, follower.y, FOLLOWER_CLEAR_RADIUS, FOLLOWER_LIGHT_RADIUS]);
+        if (follower.isVisible(this.drawProxy) && game.world.lightBearer([follower.mon])) lights.push([follower.x, follower.y, FOLLOWER_CLEAR_RADIUS, FOLLOWER_LIGHT_RADIUS]);
         for (const [x, y, clear, reach] of lights) {
           const g = d.createRadialGradient(x, y, clear, x, y, reach);
           g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)');
