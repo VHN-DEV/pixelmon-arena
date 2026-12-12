@@ -119,9 +119,23 @@
   function menuIcon(name) {
     return `<img class="item-icon inline menu-icon" src="${MENU_ICON_BASE}${name}.png" alt="">`;
   }
-  // Mặt trainer trong khung avatar (mặc định là khung đang đeo); khung vẽ bằng CSS theo class frame-<id>, cỡ đặt bằng --size
+  // Mặt trainer trong khung avatar (mặc định là khung đang đeo); khung vẽ bằng CSS theo class frame-<id>, cỡ đặt bằng --size.
+  // Khung pixel (frame.pixel) vẽ bằng .tr-face; CSS riêng của khung nằm ở public/assets/frames/, chỉ tải khi khung hiện ra lần đầu.
   function trainerAvatar(s, frame = PG.TrainerCard.equipped(s)) {
-    return `<span class="avatar frame-${frame.id}" title="${PG.t('{frame} frame', { frame: frame.name })}">${s.trainer ? `<img class="avatar-face" src="${PG.trainerUrl(s.trainer, true)}" alt="">` : ''}</span>`;
+    const faceImage = (url) => (s.trainer ? `<img class="avatar-face" src="${url}" alt="">` : '');
+    const title = PG.t('{frame} frame', { frame: frame.name });
+    if (frame.pixel) {
+      loadPixelFrameCss(frame.pixel);
+      return `<span class="avatar tr-face" data-frame="${frame.pixel}" title="${title}">${faceImage(PG.trainerClearFaceUrl(s.trainer))}<i class="fr"></i></span>`;
+    }
+    return `<span class="avatar frame-${frame.id}" title="${title}">${faceImage(PG.trainerUrl(s.trainer, true))}</span>`;
+  }
+  const PIXEL_FRAME_CSS_BASE = `${import.meta.env.BASE_URL}assets/frames/`;
+  const loadedPixelFrames = new Set();
+  function loadPixelFrameCss(pixelId) {
+    if (loadedPixelFrames.has(pixelId)) return;
+    loadedPixelFrames.add(pixelId);
+    document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: `${PIXEL_FRAME_CSS_BASE}${pixelId}.css` }));
   }
 
   function el(tag, cls, html) {
@@ -991,7 +1005,7 @@
           ${stat(itemIcon('thunder_stone'), PG.t('Evolutions'), r.evolutions)}
         </div>`;
       // chia khung theo nhóm thành thẻ để danh sách không dài phải cuộn nhiều
-      const frameGroups = [['battle', PG.t('Battles')], ['rank', PG.t('Ranked')], ['collection', PG.t('Collection')]];
+      const frameGroups = [['battle', PG.t('Battles')], ['rank', PG.t('Ranked')], ['collection', PG.t('Collection')], ['species', 'Pokémon']];
       const framesSide = `
         <div class="tcard-toggle frame-groups">${frameGroups.map(([k, l]) => `<button class="${k === shownGroup ? 'on' : ''}" data-act="group" data-group="${k}">${l}</button>`).join('')}</div>
         <p class="muted small">${PG.t('Unlocked {count} / {total} · tap an unlocked frame to wear it', { count: frames.filter(f => f.unlocked).length, total: frames.length })}</p>

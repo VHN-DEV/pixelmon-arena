@@ -1004,7 +1004,7 @@ img[src*="/sprites/pokemon/"] { image-rendering: pixelated; }
   align-items: center; gap: 12px 16px; padding: 14px; border-radius: 18px; margin-bottom: 12px;
   background: linear-gradient(120deg, #3a1e2a, #23294a 55%, #1d3350); border: 1px solid rgba(255,255,255,0.1); }
 .tc-ava { grid-area: ava; line-height: 0; }
-.tc-ava .avatar { --size: 64px; }
+.tc-ava .avatar { --size: 64px; --s: 64; }
 .tc-stats { grid-area: stats; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 12px; }
 .tc-stats span { display: flex; flex-direction: column; min-width: 0; }
 .tc-stats b, .tc-stats small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1018,7 +1018,7 @@ img[src*="/sprites/pokemon/"] { image-rendering: pixelated; }
 /* ---------- trainer card + khung avatar ---------- */
 /* Khung avatar vẽ bằng CSS kiểu thẻ Pokémon: ô vuông bo góc, góc dưới-trái bo nhiều hơn ba góc kia.
    Mọi kích thước tính theo --size để khung to nhỏ chỗ nào cũng giữ đúng tỉ lệ; màu viền đặt bằng --frame-a/--frame-b. */
-.avatar { --size: 56px; --frame-a: #7a84a3; --frame-b: #3a4158;
+.avatar { --size: 56px; --s: 56; --frame-a: #7a84a3; --frame-b: #3a4158;
   --border: calc(var(--size) * 0.09); --corner: calc(var(--size) * 0.14); --corner-big: calc(var(--size) * 0.38);
   position: relative; display: inline-block; flex: none; width: var(--size); height: var(--size); padding: var(--border);
   border-radius: var(--corner) var(--corner) var(--corner) var(--corner-big);
@@ -1027,6 +1027,11 @@ img[src*="/sprites/pokemon/"] { image-rendering: pixelated; }
 .avatar-face { display: block; width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; background: #2a3048;
   border-radius: calc(var(--corner) - var(--border)) calc(var(--corner) - var(--border)) calc(var(--corner) - var(--border)) calc(var(--corner-big) - var(--border));
   box-shadow: 0 0 0 2px rgba(0,0,0,0.4); }
+/* Khung pixel (.avatar.tr-face, CSS ở src/styles/pixel-frames.css và public/assets/frames/): .tr-face tự đặt cỡ, viền và nền theo --s,
+   nên bỏ phần đệm và kiểu hiển thị của .avatar; mặt trainer nằm trong viền, dưới lớp vạch quét và lớp viền .fr */
+.avatar.tr-face { padding: 0; display: inline-block; }
+.tr-face > .avatar-face { position: absolute; left: calc(var(--fp) * 3); top: calc(var(--fp) * 3); width: calc(100% - var(--fp) * 6); height: calc(100% - var(--fp) * 6);
+  background: none; box-shadow: none; border-radius: var(--rad); }
 .avatar.frame-bronze_victor { --frame-a: #f0b27a; --frame-b: #8a4a22; }
 .avatar.frame-silver_victor { --frame-a: #f4f7fb; --frame-b: #8792a3; }
 .avatar.frame-gold_victor { --frame-a: #ffe680; --frame-b: #c98a00; }
@@ -1104,7 +1109,7 @@ img[src*="/sprites/pokemon/"] { image-rendering: pixelated; }
 .tcard-partner-name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tcard-info { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .tcard-name { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.tcard-name .avatar { --size: 72px; }
+.tcard-name .avatar { --size: 72px; --s: 72; }
 .tcard-name b { font-family: var(--font-title); font-size: 42px; line-height: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tcard-name small { font-family: var(--font-title); font-size: 20px; color: #e6eaf5; margin-left: -4px; align-self: flex-end; margin-bottom: 6px; }
 .tcard-edit { width: 44px; height: 44px; padding: 0; flex: none; border-radius: 10px; display: grid; place-items: center; cursor: pointer;
@@ -1174,7 +1179,7 @@ img[src*="/sprites/pokemon/"] { image-rendering: pixelated; }
 .frame-row:disabled { cursor: default; }
 .frame-row:not(:disabled):hover { background: rgba(255,255,255,0.09); }
 .frame-row.worn { border-color: var(--accent); }
-.frame-row .avatar { --size: 76px; }
+.frame-row .avatar { --size: 76px; --s: 76; }
 .frame-row.locked .avatar { filter: grayscale(1) brightness(0.6); }
 .frame-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .frame-info b { font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1195,7 +1200,7 @@ img[src*="/sprites/pokemon/"] { image-rendering: pixelated; }
   .tcard-toggle button { font-size: 15px; padding: 5px 10px; }
   .frame-groups button { font-size: 13px; letter-spacing: 0.04em; padding: 6px 4px; }
   .frame-row { gap: 10px; padding: 6px 10px; }
-  .frame-row .avatar { --size: 60px; }
+  .frame-row .avatar { --size: 60px; --s: 60; }
   .frame-info b { font-size: 15px; }
   /* điện thoại dọc: một cột như thẻ mẫu, ô nhân vật trải đủ ngang thành cảnh nền, thông tin xếp bên dưới */
   .tcard-front { grid-template-columns: 1fr; gap: 12px; }
@@ -1208,7 +1213,7 @@ img[src*="/sprites/pokemon/"] { image-rendering: pixelated; }
   .tcard-partner-name { justify-content: center; font-size: 15px; }
   .tcard-info { gap: 10px; }
   .tcard-name { gap: 10px; }
-  .tcard-name .avatar { --size: 52px; }
+  .tcard-name .avatar { --size: 52px; --s: 52; }
   .tcard-name b { font-size: 32px; }
   .tcard-name small { font-size: 16px; margin-bottom: 4px; }
   .tcard-edit { width: 40px; height: 40px; }
@@ -1245,6 +1250,8 @@ img[src*="/sprites/pokemon/"] { image-rendering: pixelated; }
 @media (max-width: 380px) {
   .tcard-modal { padding-left: 12px; padding-right: 12px; }
   .tcard-modal .modal-head { margin-left: -12px; margin-right: -12px; padding-left: 14px; padding-right: 14px; }
+  /* bốn thẻ khung (Trận đấu, Đấu hạng, Bộ sưu tập, Pokémon) vừa một hàng tới máy 320px */
+  .frame-groups button { font-size: 11px; letter-spacing: 0; padding: 6px 2px; }
 }
 /* điện thoại 320px: vẫn hai cột, bớt lề và chữ nhỏ lại cho nhãn dài nhất ("Chức vô địch League") vừa một dòng */
 @media (max-width: 340px) {
@@ -1461,7 +1468,7 @@ img[src*="/sprites/pokemon/"] { image-rendering: pixelated; }
 .title-btn .pb::after { width: 10px; height: 10px; }
 .title-icon { width: 40px; text-align: center; font-size: 28px; flex: none; }
 .title-card { cursor: pointer; background: rgba(12,16,30,0.78); animation-delay: 0.16s; }
-.title-card .avatar { --size: 64px; }
+.title-card .avatar { --size: 64px; --s: 64; }
 .title-card-info { min-width: 0; }
 .title-card-info b { font-size: 18px; }
 .title-card-info small { display: block; color: var(--muted); font-size: 13px; }
@@ -1504,7 +1511,7 @@ button.title-google:hover, button.title-google:focus-visible { border-color: rgb
   .title-logo, .title-foot { grid-column: 1 / -1; justify-self: center; }
   .title-btn { grid-column: 1; }
   .title-card, .title-google { grid-column: 2; }
-  .title-card .avatar { --size: 48px; }
+  .title-card .avatar { --size: 48px; --s: 48; }
   .title-card-info b, .title-card-info small { line-height: 1.15; }
   .title-team { margin-top: 2px; }
   .title-team img { width: 26px; height: 26px; }

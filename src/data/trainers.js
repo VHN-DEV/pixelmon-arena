@@ -80,3 +80,5 @@ PG.trainerFor = (name, exclude) => {
 // Hình toàn thân cho thẻ HLV, null nếu trainer không có (thẻ dùng lại frame overworld)
 PG.trainerArt = (key) => PG.TRAINERS.find(t => t.key === key)?.art ? `${import.meta.env.BASE_URL}assets/sprites/trainers/${key}_art.png` : null;
 PG.trainerUrl = (key, face) => `${import.meta.env.BASE_URL}assets/sprites/trainers/${key}${face ? '_face' : ''}.png`;
+// Mặt trainer không nền (tools/make-clear-trainer-faces.mjs), cho khung avatar pixel vốn đã có nền riêng
+PG.trainerClearFaceUrl = (key) => `${import.meta.env.BASE_URL}assets/sprites/trainers/${key}_face_clear.png`;

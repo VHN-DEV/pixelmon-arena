@@ -15,6 +15,97 @@
     goal: (r) => [r.rankTier, PG.Ranked.tiers.findIndex(tier => tier.ball === ball)],
   });
 
+  // Loài hoá Mega được (dạng Nguyên thuỷ không tính), cho khung Mega
+  const MEGA_CAPABLE_SPECIES = new Set(Object.values(PG.MEGA_FORMS).filter(form => !form.primal).map(form => form.megaFrom));
+  // Pokémon baby (Pichu, Togepi...), cho khung Nhà trẻ
+  const BABY_SPECIES = ['pichu', 'cleffa', 'igglybuff', 'togepi', 'tyrogue', 'smoochum', 'elekid', 'magby', 'azurill', 'wynaut',
+    'budew', 'chingling', 'bonsly', 'mime_jr', 'happiny', 'munchlax', 'riolu', 'mantyke', 'toxel'];
+  const BABIES_NEEDED = 10;
+  const WORMADAM_FORMS = ['wormadam', 'wormadam_sandy', 'wormadam_trash'];
+  const GENESECT_FORMS = ['genesect', 'genesect_douse', 'genesect_shock', 'genesect_burn', 'genesect_chill'];
+  // Huy hiệu của mọi vùng (Kanto 8, Johto 16)
+  const ALL_BADGES = Object.values(PG.REGIONS).reduce((sum, region) => sum + region.gyms.length, 0);
+  const KANTO = 1;
+  const JOHTO = 2;
+  // Gym của Giovanni (trùm Team Rocket) là gym Viridian
+  const GIOVANNI_GYM = 'viridian';
+
+  // Số hệ có trong game (18), cho khung Cầu vồng
+  const TYPE_COUNT = new Set(Object.values(SPECIES).flatMap(species => species.types)).size;
+
+  // "A, B và C" theo tên loài trong game
+  const speciesList = (ids) => {
+    const names = ids.map(id => SPECIES[id].name);
+    if (names.length === 1) return names[0];
+    return PG.t('{list} and {last}', { list: names.slice(0, -1).join(', '), last: names[names.length - 1] });
+  };
+  const catchAll = (ids) => ({ desc: PG.t('Catch {pokemon}.', { pokemon: speciesList(ids) }), goal: (r, s) => [countCaught(s, ids), ids.length] });
+
+  // Khung pixel: hình vẽ do module khung của tác giả game tạo (tools/import-pixel-frames.mjs, CSS ở public/assets/frames/<pixel>.css).
+  // Khung gốc mở bằng tính năng game này chưa có (Tháp Chiến đấu, Xưởng kẹo, Casino...) đổi sang thành tích trận đấu và bắt Pokémon cùng chủ đề.
+  function createPixelFrames() {
+    const frame = (pixel, group, name, unlock) => ({ id: `pixel_${pixel.replace('-', '_')}`, pixel, group, name, ...unlock });
+    const reach = (desc, goal) => ({ desc, goal });
+    return [
+      frame('base', 'battle', PG.t('Standard'), reach(PG.t('Every trainer starts with this one.'), () => [1, 1])),
+      frame('pokeball', 'battle', 'Poké Ball', reach(PG.t('Every trainer starts with this one.'), () => [1, 1])),
+      frame('tower', 'battle', PG.t('Battle Tower'), reach(PG.t('Win {count} battles.', { count: 250 }), (r) => [r.wins, 250])),
+      frame('towerElite', 'battle', PG.t('Tower Elite'), reach(PG.t('Win {count} battles.', { count: 500 }), (r) => [r.wins, 500])),
+      frame('league', 'battle', PG.t('Kanto League'), reach(PG.t('Become the Kanto Champion.'), (r, s) => [s.champions[KANTO] ? 1 : 0, 1])),
+      frame('league-sinnoh', 'battle', PG.t('Johto League'), reach(PG.t('Become the Johto Champion.'), (r, s) => [s.champions[JOHTO] ? 1 : 0, 1])),
+      frame('rocket', 'battle', 'Team Rocket', reach(PG.t('Defeat Giovanni at the Viridian Gym.'), (r, s) => [s.badges.includes(GIOVANNI_GYM) ? 1 : 0, 1])),
+      frame('polish', 'battle', PG.t('Spit and Polish'), reach(PG.t('Earn all {count} gym badges.', { count: ALL_BADGES }), (r) => [r.badges, ALL_BADGES])),
+
+      frame('raid', 'collection', PG.t('Shiny Charm'), reach(PG.t('Own {count} shiny Pokémon.', { count: 25 }), (r) => [r.shinies, 25])),
+      frame('chroma', 'collection', PG.t('Shiny Prism'), reach(PG.t('Own {count} shiny Pokémon.', { count: 50 }), (r) => [r.shinies, 50])),
+      frame('pokedex', 'collection', 'Pokédex', reach(PG.t('Catch 250 different Pokémon.'), (r) => [r.caught, 250])),
+      frame('tower50', 'collection', PG.t('Floor {count}', { count: 50 }), reach(PG.t('Own {count} Pokémon at once.', { count: 50 }), (r) => [r.owned, 50])),
+      frame('tower100', 'collection', PG.t('Floor {count}', { count: 100 }), reach(PG.t('Own {count} Pokémon at once.', { count: 100 }), (r) => [r.owned, 100])),
+      frame('tower150', 'collection', PG.t('Floor {count}', { count: 150 }), reach(PG.t('Own {count} Pokémon at once.', { count: 150 }), (r) => [r.owned, 150])),
+      frame('candy50', 'collection', PG.t('Wrapped Candy'), reach(PG.t('Evolve Pokémon {count} times.', { count: 50 }), (r) => [r.evolutions, 50])),
+      frame('candy100', 'collection', PG.t('Candy Jar'), reach(PG.t('Evolve Pokémon {count} times.', { count: 100 }), (r) => [r.evolutions, 100])),
+      frame('candy150', 'collection', 'Rare Candy', reach(PG.t('Evolve Pokémon {count} times.', { count: 150 }), (r) => [r.evolutions, 150])),
+      frame('bloc1', 'collection', PG.t('Glutton'), reach(PG.t('Catch Pokémon of {count} different types.', { count: 6 }), (r) => [r.typesCaught, 6])),
+      frame('bloc2', 'collection', PG.t('Gourmet'), reach(PG.t('Catch Pokémon of {count} different types.', { count: 12 }), (r) => [r.typesCaught, 12])),
+      frame('bloc3', 'collection', PG.t('Rainbow'), reach(PG.t('Catch Pokémon of all {count} types.', { count: TYPE_COUNT }), (r) => [r.typesCaught, TYPE_COUNT])),
+      frame('friends', 'collection', PG.t('Best Friends'), reach(PG.t('Have {count} Pokémon at max friendship.', { count: 5 }), (r) => [r.maxFriendship, 5])),
+      frame('vein', 'collection', PG.t('Gem Vein'), reach(PG.t('Catch {count} different Rock-type Pokémon.', { count: 30 }), (r) => [r.rockCaught, 30])),
+      frame('mega', 'collection', PG.t('Mega Evolution'), reach(PG.t('Catch {count} different Pokémon that can Mega Evolve.', { count: 40 }), (r) => [r.megaCapableCaught, 40])),
+      frame('megashiny', 'collection', PG.t('Shiny Mega'), reach(PG.t('Own {count} shiny Pokémon that can Mega Evolve.', { count: 10 }), (r) => [r.shinyMegaCapable, 10])),
+
+      frame('master', 'species', 'Master Ball', reach(PG.t('Catch {count} different legendary Pokémon.', { count: 10 }), (r) => [r.legendsCaught, 10])),
+      frame('beasts', 'species', PG.t('Johto Beasts'), catchAll(LEGENDARY_BEASTS)),
+      frame('hooh', 'species', 'Ho-Oh & Lugia', catchAll(['ho_oh', 'lugia'])),
+      frame('regis', 'species', 'Regis', catchAll(['regirock', 'regice', 'registeel'])),
+      frame('skypillar', 'species', 'Sky Pillar', catchAll(['groudon', 'kyogre', 'rayquaza'])),
+      frame('lakes', 'species', PG.t('Lake Guardians'), catchAll(['uxie', 'mesprit', 'azelf'])),
+      frame('spear', 'species', 'Spear Pillar', catchAll(['dialga', 'palkia'])),
+      frame('distortion', 'species', PG.t('Distortion World'), catchAll(['giratina', 'giratina_origin'])),
+      frame('galactic', 'species', 'Team Galactic', catchAll(['dialga', 'palkia', 'giratina'])),
+      frame('moon', 'species', PG.t('Moon'), catchAll(['cresselia', 'darkrai'])),
+      frame('arceus', 'species', PG.t('Complete Arceus'), reach(PG.t('Catch Arceus in all {count} types.', { count: 1 + SPECIES.arceus.changeForms.length }),
+        (r, s) => [countCaught(s, ['arceus', ...SPECIES.arceus.changeForms]), 1 + SPECIES.arceus.changeForms.length])),
+      frame('idealtruth', 'species', PG.t('Ideals and Truth'), catchAll(['reshiram', 'zekrom'])),
+      frame('swords', 'species', PG.t('Swords of Justice'), catchAll(['cobalion', 'terrakion', 'virizion', 'keldeo'])),
+      frame('nature', 'species', PG.t('Forces of Nature'), catchAll(['tornadus', 'thundurus', 'landorus'])),
+      frame('kyurem', 'species', 'Kyurem', catchAll(['kyurem', 'kyurem_black', 'kyurem_white'])),
+      frame('plasma', 'species', 'Team Plasma', catchAll(['kyurem', 'genesect'])),
+      frame('genesect', 'species', PG.t('Complete Genesect'), reach(PG.t('Catch Genesect in all {count} forms.', { count: GENESECT_FORMS.length }),
+        (r, s) => [countCaught(s, GENESECT_FORMS), GENESECT_FORMS.length])),
+      frame('xy', 'species', PG.t('Life and Destruction'), catchAll(['xerneas', 'yveltal'])),
+      frame('pension', 'species', PG.t('Day Care'), reach(PG.t('Catch {count} different baby Pokémon.', { count: BABIES_NEEDED }), (r, s) => [countCaught(s, BABY_SPECIES), BABIES_NEEDED])),
+      frame('trade', 'species', PG.t('Trades'), catchAll(['alakazam', 'machamp', 'golem', 'gengar'])),
+      frame('casino', 'species', 'Game Corner', catchAll(['abra', 'clefairy', 'dratini', 'scyther', 'pinsir', 'porygon'])),
+      frame('castform', 'species', 'Castform', catchAll(['castform', 'ninetales', 'politoed', 'abomasnow'])),
+      frame('honey', 'species', PG.t('Honey Tree'), reach(PG.t('Catch {pokemon}.', { pokemon: speciesList(['vespiquen', 'mothim', 'wormadam']) }),
+        (r, s) => [countCaught(s, ['vespiquen', 'mothim']) + (WORMADAM_FORMS.some(id => s.caught.includes(id)) ? 1 : 0), 3])),
+      frame('unown', 'species', 'Unown', reach(PG.t('Own Unown in all 28 shapes.'), (r) => [r.unownShapes, r.unownShapesTotal])),
+      frame('vivillon', 'species', 'Vivillon', reach(PG.t('Own Vivillon in {count} patterns.', { count: 10 }), (r) => [r.vivillonPatterns, 10])),
+      frame('league-kalos', 'species', PG.t('Kalos Crown'), catchAll(['chesnaught', 'delphox', 'greninja'])),
+      frame('noel', 'species', PG.t('Christmas Lights'), catchAll(['delibird'])),
+    ];
+  }
+
   // Khung vẽ bằng CSS (main.css, .avatar.frame-<id>); group là thẻ lọc trong danh sách khung.
   // goal(record, save) trả về [đã đạt, cần đạt]; đủ thì khung mở khóa.
   const FRAMES = [
@@ -37,6 +128,7 @@
     { id: 'legendary_birds', group: 'collection', name: PG.t('Legendary Birds'), desc: PG.t('Catch Articuno, Zapdos and Moltres.'), goal: (r, s) => [countCaught(s, LEGENDARY_BIRDS), LEGENDARY_BIRDS.length] },
     { id: 'legendary_beasts', group: 'collection', name: PG.t('Legendary Beasts'), desc: PG.t('Catch Raikou, Entei and Suicune.'), goal: (r, s) => [countCaught(s, LEGENDARY_BEASTS), LEGENDARY_BEASTS.length] },
     { id: 'unown_scholar', group: 'collection', name: PG.t('Unown Scholar'), desc: PG.t('Own Unown in all 28 shapes.'), goal: (r) => [r.unownShapes, r.unownShapesTotal] },
+    ...createPixelFrames(),
   ];
   const DEFAULT_FRAME = FRAMES[0];
   // Khoảng số Pokédex quốc gia của từng vùng, cho mục "Pokédex theo vùng" (dạng vùng như Raichu Alola tính theo số của loài gốc)
@@ -55,12 +147,21 @@
       const legends = Object.keys(SPECIES).filter(id => SPECIES[id].legendary);
       // Unown dáng gốc (chữ A) không có khoá look
       const unownShapes = new Set(owned.filter(m => m.species === 'unown').map(m => m.look || 'base'));
+      const vivillonPatterns = new Set(owned.filter(m => m.species === 'vivillon').map(m => m.look || 'base'));
+      const caughtSpecies = s.caught.map(id => SPECIES[id]).filter(Boolean);
       return {
         ...s.stats,
         // save có từ trước khi đếm bestRankTier vẫn còn bậc của mùa đang chơi
         rankTier: Math.max(s.stats.bestRankTier, s.rankRewardTier),
         unownShapes: unownShapes.size,
         unownShapesTotal: 1 + Object.keys(PG.SPECIES_LOOKS.unown.looks).length,
+        vivillonPatterns: vivillonPatterns.size,
+        maxFriendship: owned.filter(m => m.friendship >= PG.MAX_FRIENDSHIP).length,
+        typesCaught: new Set(caughtSpecies.flatMap(species => species.types)).size,
+        rockCaught: caughtSpecies.filter(species => species.types.includes('rock')).length,
+        megaCapableCaught: s.caught.filter(id => MEGA_CAPABLE_SPECIES.has(id)).length,
+        // Pokémon đang hoá Mega vẫn tính theo loài gốc
+        shinyMegaCapable: owned.filter(m => m.shiny && MEGA_CAPABLE_SPECIES.has(m.megaFrom || m.species)).length,
         owned: owned.length,
         shinies: owned.filter(m => m.shiny).length,
         best: owned.reduce((top, m) => (!top || m.level > top.level ? m : top), null),
