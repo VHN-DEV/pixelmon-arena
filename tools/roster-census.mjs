@@ -2,9 +2,11 @@
 // để theo dõi kế hoạch bổ sung đủ Pokémon. Với mỗi nhóm dạng in ra:
 //   - số mục Showdown có, số game đã có;
 //   - số mục có sheet PMD đủ cho bản đồ trên SpriteCollab (commit ghim SPRITECOLLAB_COMMIT, đủ mọi hành động trong ACTIONS), và bản shiny của nó;
-//   - số mục có ảnh Gen 5 tĩnh (ảnh chân dung) và ảnh Gen 5 động (ảnh trong trận) trong kho sprite Showdown.
-// Kèm hai danh sách: loài còn thiếu trong các dòng tiến hoá game đã có (đợt 3a của kế hoạch),
-// và loài gốc chưa có trong game mà SpriteCollab chưa có sheet PMD đủ (trên bản đồ dùng ảnh tĩnh nhún).
+//   - số mục có ảnh Gen 5 tĩnh (ảnh chân dung) và ảnh Gen 5 động (ảnh trong trận) trong kho sprite Showdown;
+//   - số mục thiếu sheet PMD nhưng có ảnh Gen 5 động, dùng tạm trên bản đồ.
+// Kèm ba danh sách: loài còn thiếu trong các dòng tiến hoá game đã có (đợt 3a của kế hoạch),
+// loài gốc chưa có trong game mà SpriteCollab chưa có sheet PMD đủ, và mục thiếu cả sheet PMD lẫn ảnh động
+// (trên bản đồ chỉ còn ảnh tĩnh nhún, hoặc mượn ảnh của loài gốc).
 // Chỉ đọc, không ghi file nào trong repo. Chạy lại mỗi khi dời mốc ghim Showdown hoặc SpriteCollab.
 // Chạy từ thư mục gốc: node tools/roster-census.mjs [thư-mục-data-showdown] [thư-mục-sprites-showdown]
 import fs from 'node:fs';
@@ -139,8 +141,9 @@ function findGeneration(dex) {
 }
 
 const tracker = JSON.parse(fs.readFileSync(await downloadSpriteCollab('tracker.json'), 'utf8'));
-const rows = Object.fromEntries(GROUPS.map(group => [group, { total: 0, inGame: 0, pmdSheets: 0, pmdShiny: 0, gen5Still: 0, gen5Animated: 0 }]));
+const rows = Object.fromEntries(GROUPS.map(group => [group, { total: 0, inGame: 0, pmdSheets: 0, pmdShiny: 0, gen5Still: 0, gen5Animated: 0, gifOnMap: 0 }]));
 const newSpeciesWithoutSheets = [];
+const withoutMapAnimation = [];
 for (const { id, entry } of listOfficialEntries()) {
   const group = findGroup(entry);
   const row = rows[group];
@@ -151,8 +154,11 @@ for (const { id, entry } of listOfficialEntries()) {
   if (inGame) row.inGame++;
   if (fullSheets) row.pmdSheets++;
   if (hasFullSheets(node?.subgroups?.[SHINY_KEY])) row.pmdShiny++;
+  const animated = hasAnimatedSprite(entry);
   if (hasStillSprite(entry)) row.gen5Still++;
-  if (hasAnimatedSprite(entry)) row.gen5Animated++;
+  if (animated) row.gen5Animated++;
+  if (!fullSheets && animated) row.gifOnMap++;
+  if (!fullSheets && !animated) withoutMapAnimation.push(entry.name);
   if (group === 'base' && !inGame && !fullSheets) newSpeciesWithoutSheets.push(entry.name);
 }
 
@@ -170,3 +176,5 @@ console.log(`\nĐợt 3a: ${lineMembers.length} loài còn thiếu trong các d�
 console.log(lineMembers.map(id => Pokedex[id].name).join(', '));
 console.log(`\nLoài gốc chưa có trong game và chưa có sheet PMD đủ trên SpriteCollab: ${newSpeciesWithoutSheets.length}`);
 console.log(newSpeciesWithoutSheets.join(', '));
+console.log(`\nThiếu cả sheet PMD lẫn ảnh Gen 5 động: ${withoutMapAnimation.length}`);
+console.log(withoutMapAnimation.join(', '));
