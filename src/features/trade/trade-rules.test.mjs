@@ -8,7 +8,7 @@ const tables = {
   items: {
     oran_berry: { hold: true },
     potion: { use: true },
-    venusaurite: { mega: 'venusaur_mega' },
+    venusaurite: { mega: { venusaur: 'venusaur_mega' } },
     bicycle: { key: true },
     master_ball: { ball: 255 },
   },

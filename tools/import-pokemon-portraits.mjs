@@ -8,8 +8,8 @@
 // đa số từ Gen 6, thì lấy bản cùng phong cách trong assets/pokeapi), đổi thành lưới khung <name>.webp (mỗi khung khác nhau một ô,
 // nén không mất chi tiết, chừng 1/5 dung lượng GIF) kèm <name>.json { w, h, cols, frames: [[ô, ms], ...] } là thứ tự khung và
 // thời lượng từng khung; rendering/battle/battle-sprites.js vẽ lại từ đó.
-// Loài không có sheet PMD (roster.js không có sprite) đứng trên bản đồ bằng chính ảnh động này, nên có thêm bản shiny và ảnh
-// quay lưng <name>-back.webp + .json (gen5ani-back) cho bản thường lẫn shiny.
+// Loài và dạng Mega không có sheet PMD (roster.js, mega-forms.js không có sprite) đứng trên bản đồ bằng chính ảnh động này,
+// nên có thêm bản shiny và ảnh quay lưng <name>-back.webp + .json (gen5ani-back) cho bản thường lẫn shiny.
 // Chạy từ thư mục gốc (chạy lại mỗi khi thêm loài hoặc biến thể): node tools/import-pokemon-portraits.mjs [thư-mục-sprites]
 import fs from 'node:fs';
 import path from 'node:path';
@@ -143,11 +143,11 @@ function portrait(image) {
 fs.rmSync(OUTPUT_DIR, { recursive: true, force: true });
 fs.mkdirSync(OUTPUT_DIR, { recursive: true });
 const subdirs = dir => fs.existsSync(dir) ? fs.readdirSync(dir, { withFileTypes: true }).filter(entry => entry.isDirectory()).map(entry => entry.name) : [];
-// loài không có sheet PMD: đọc roster.js như trình duyệt (chỉ cần window.PG)
+// loài và dạng Mega không có sheet PMD: đọc roster.js và mega-forms.js như trình duyệt (chỉ cần window.PG)
 globalThis.window = globalThis;
 globalThis.PG = {};
-await import(pathToFileURL(path.join(ROOT, 'src/data/pokemon/roster.js')).href);
-const mapPortraitIds = Object.keys(PG.SPECIES).filter(id => !PG.SPECIES[id].sprite);
+for (const file of ['src/data/pokemon/roster.js', 'src/data/pokemon/mega-forms.js']) await import(pathToFileURL(path.join(ROOT, file)).href);
+const mapPortraitIds = [PG.SPECIES, PG.MEGA_FORMS].flatMap(table => Object.keys(table).filter(id => !table[id].sprite));
 const Pokedex = loadPokedex();
 const spriteNames = Object.fromEntries(Object.entries(PG.SPECIES).map(([id, species]) => [id, showdownSpriteName(findEntry(Pokedex, species.name))]));
 const ids = [...subdirs(SPECIES_DIR), ...mapPortraitIds, ...subdirs(MEGA_DIR)];

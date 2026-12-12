@@ -18,11 +18,13 @@ import { findLegalForm, listFormFamily, listItemForms } from './form-rules.js';
   // Dạng Mega (mega-forms.js) thành loài trong SPECIES để mọi chỗ tra theo id (chỉ số, hệ, sprite, chân dung) dùng như loài thường,
   // nhưng không liệt kê được (enumerable: false) để không lọt vào Pokédex, Pokémon hoang dã hay giải đấu. Đá Mega là món cầm, bán ở Poké Mart.
   // Dạng Nguyên thuỷ (primal: Primal Kyogre, Primal Groudon) làm cùng cách, "đá" là quả cầu (Blue Orb, Red Orb).
+  // Dạng chưa có sheet PMD thì không lấy sprite của loài gốc mà vẽ bằng ảnh Gen 5 như loài chưa có sheet.
+  // Một viên đá có thể dùng cho nhiều loài (Meowsticite cho Meowstic đực và cái): mega của đá là bảng loài gốc -> dạng Mega.
   // FIRST_MEGA: loài -> dạng Mega đầu tiên của nó (Charizard: Mega Charizard X), dạng hoá được khi thân thiết tối đa mà không cầm đá.
   const FIRST_MEGA = {};
   for (const [id, form] of Object.entries(PG.MEGA_FORMS)) {
     const from = SPECIES[form.megaFrom];
-    Object.defineProperty(SPECIES, id, { value: { ...from, ...form, evolves: undefined, evolutions: undefined }, enumerable: false });
+    Object.defineProperty(SPECIES, id, { value: { ...from, ...form, sprite: form.sprite, evolves: undefined, evolutions: undefined }, enumerable: false });
     if (form.shinySprite) PG.SPRITE_VARIANTS[id] = { shiny: form.shinySprite };
     if (form.primal) {
       ITEMS[form.stone] = { name: form.stoneName, pocket: 'mega', price: MEGA_STONE_PRICE, hold: true, primal: id,
@@ -30,8 +32,11 @@ import { findLegalForm, listFormFamily, listItemForms } from './form-rules.js';
       continue;
     }
     FIRST_MEGA[form.megaFrom] = FIRST_MEGA[form.megaFrom] || id;
-    ITEMS[form.stone] = { name: form.stoneName, pocket: 'mega', price: MEGA_STONE_PRICE, hold: true, mega: id,
-      desc: PG.t('Give it to {from} to Mega Evolve it into {form}: once in a battle, or any time from its details page.', { from: from.name, form: form.name }) };
+    const mega = { ...(ITEMS[form.stone]?.mega), [form.megaFrom]: id };
+    const names = (pick) => Object.entries(mega).map(pick).join(' / ');
+    ITEMS[form.stone] = { name: form.stoneName, pocket: 'mega', price: MEGA_STONE_PRICE, hold: true, mega,
+      desc: PG.t('Give it to {from} to Mega Evolve it into {form}: once in a battle, or any time from its details page.',
+        { from: names(([base]) => SPECIES[base].name), form: names(([, megaId]) => SPECIES[megaId].name) }) };
   }
 
   // Đĩa TM: mỗi chiêu trong PG.TM_MOVES (showdown-moves.js) một đĩa, dạy cho loài có chiêu đó trong SPECIES[id].tms; học xong là hết như ở Gen 9.
@@ -409,8 +414,8 @@ import { findLegalForm, listFormFamily, listItemForms } from './form-rules.js';
     // Dạng Mega con này hoá được: cầm đúng đá Mega của loài nó, hoặc không có đá mà thân thiết tối đa (tình cảm với người chơi
     // thay cho đá, như trong phim) thì dạng Mega đầu tiên của loài; null nếu không. Tính theo loài gốc nên đang Mega vẫn trả về dạng đó.
     megaForm() {
-      const form = this.item && ITEMS[this.item].mega;
-      if (form && SPECIES[form].megaFrom === this.baseSpecies) return form;
+      const form = this.item && ITEMS[this.item].mega?.[this.baseSpecies];
+      if (form) return form;
       return (this.friendship >= MAX_FRIENDSHIP && FIRST_MEGA[this.baseSpecies]) || null;
     }
 

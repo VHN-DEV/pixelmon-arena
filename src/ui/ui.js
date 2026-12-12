@@ -375,7 +375,7 @@
   function canUseItemOn(id, mon, give = !ITEMS[id].use, party) {
     const item = ITEMS[id], effect = item.berry || item;   // quả mọng ghi hiệu ứng trong berry
     if (item.tm) return (mon.data.tms || []).includes(item.tm) && !mon.moves.includes(item.tm);
-    if (item.mega) return !mon.item && SPECIES[item.mega].megaFrom === mon.species;
+    if (item.mega) return !mon.item && Boolean(item.mega[mon.species]);
     if (give) return Boolean(item.hold) && !mon.item;
     if (effect.healHp || effect.healRatio) return !mon.fainted && mon.hp < mon.maxHp;
     if (item.reviveRatio) return mon.fainted;
