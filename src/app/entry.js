@@ -8,6 +8,7 @@ import "../i18n/i18n.js";
 
 // 1. Base game data
 import "../data/base/game-data.js";
+import "../data/base/form-items.js";
 
 // 2. Platform
 import "../platform/audio/audio-manager.js";

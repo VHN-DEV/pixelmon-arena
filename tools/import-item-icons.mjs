@@ -75,6 +75,15 @@ const SHRUNK_ICONS = {
   linking_cord: 'pokeapi-art/linking-cord', peat_block: 'pokeapi-art/peat-block',
 };
 
+// Icon PokeAPI nhỏ hơn ô ICON_SIZE (findIconByName): id -> tên file trong pokeapi/, đặt nguyên giữa ô
+const PADDED_ICONS = {};
+function padToIcon(image) {
+  const icon = Buffer.alloc(ICON_SIZE * ICON_SIZE * 4);
+  const left = Math.floor((ICON_SIZE - image.w) / 2), top = Math.floor((ICON_SIZE - image.h) / 2);
+  for (let y = 0; y < image.h; y++) image.rgba.copy(icon, ((top + y) * ICON_SIZE + left) * 4, y * image.w * 4, (y + 1) * image.w * 4);
+  return icon;
+}
+
 // Thu ảnh lớn về ô ICON_SIZE giữ tỉ lệ, đặt giữa ô: mỗi điểm ảnh mới là trung bình vùng ảnh gốc nó phủ,
 // màu tính theo độ đục để viền trong suốt không làm tối mép hình
 function shrinkToIcon(image) {
@@ -107,11 +116,19 @@ function shrinkToIcon(image) {
 // icon pixel PokeAPI (tên viết thường nối bằng gạch ngang, như hp-up), ảnh vẽ mịn PokeAPI cùng tên (thu nhỏ như Linking Cord)
 const { Items: SHOWDOWN_ITEMS } = createRequire(import.meta.url)(path.join(SHOWDOWN_DATA, 'items.js'));
 function findIconByName(id, name) {
-  const plainName = name.toLowerCase().replace(/é/g, 'e');
+  const plainName = name.toLowerCase().replace(/é/g, 'e').replace(/'/g, '');
   const showdownItem = SHOWDOWN_ITEMS[plainName.replace(/[^a-z0-9]/g, '')];
   if (showdownItem && Number.isInteger(showdownItem.spritenum)) { SHEET_ICONS[id] = showdownItem.spritenum; return; }
   const fileName = plainName.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-  if (fs.existsSync(path.join(SOURCE_DIR, 'pokeapi', fileName + '.png'))) { POKEAPI_ICONS[id] = fileName; return; }
+  const pokeapiFile = path.join(SOURCE_DIR, 'pokeapi', fileName + '.png');
+  if (fs.existsSync(pokeapiFile)) {
+    // icon PokeAPI đời mới vẽ ở 64×64 thì thu về ô như Exp. Candy; icon nhỏ hơn ô (Meteorite 24×24) thì đặt giữa ô
+    const { w, h } = readPng(pokeapiFile);
+    if (w > ICON_SIZE || h > ICON_SIZE) SHRUNK_ICONS[id] = 'pokeapi/' + fileName;
+    else if (w < ICON_SIZE || h < ICON_SIZE) PADDED_ICONS[id] = fileName;
+    else POKEAPI_ICONS[id] = fileName;
+    return;
+  }
   if (fs.existsSync(path.join(SOURCE_DIR, 'pokeapi-art', fileName + '.png'))) { SHRUNK_ICONS[id] = 'pokeapi-art/' + fileName; return; }
   assert.fail(`${id} (${name}): no icon on the Showdown sheet or in pokeapi/, pokeapi-art/; add one to a table above`);
 }
@@ -119,7 +136,8 @@ function findIconByName(id, name) {
 // vật phẩm trong game: nạp game-data.js như trình duyệt (chỉ cần window.PG; PG.t trả lại chữ tiếng Anh gốc)
 globalThis.window = globalThis;
 globalThis.PG = { t: (text) => text };
-await import('file:///' + path.join(ROOT, 'src/data/base/game-data.js').replace(/\\/g, '/'));
+// form-items.js: đá Mega, Z-Crystal, Memory... của loài / dạng chưa có (tools/import-form-items.mjs)
+for (const f of ['src/data/base/game-data.js', 'src/data/base/form-items.js']) await import('file:///' + path.join(ROOT, f).replace(/\\/g, '/'));
 const mappedIds = new Set([SHEET_ICONS, POKEAPI_ICONS, POGO_ICONS, SHRUNK_ICONS].flatMap(Object.keys));
 for (const [id, item] of Object.entries(PG.ITEMS)) {
   if (!mappedIds.has(id)) findIconByName(id, item.name);
@@ -142,11 +160,14 @@ for (const [id, cellIndex] of Object.entries(SHEET_ICONS)) {
 for (const [id, name] of Object.entries(POKEAPI_ICONS)) {
   fs.copyFileSync(path.join(SOURCE_DIR, 'pokeapi', name + '.png'), path.join(OUTPUT_DIR, id + '.png'));
 }
+for (const [id, name] of Object.entries(PADDED_ICONS)) {
+  writePng(path.join(OUTPUT_DIR, id + '.png'), ICON_SIZE, ICON_SIZE, padToIcon(readPng(path.join(SOURCE_DIR, 'pokeapi', name + '.png'))));
+}
 for (const [id, name] of Object.entries(POGO_ICONS)) {
   writePng(path.join(OUTPUT_DIR, id + '.png'), ICON_SIZE, ICON_SIZE, shrinkToIcon(readPng(path.join(SOURCE_DIR, 'pogo', name + '.png'))));
 }
 for (const [id, source] of Object.entries(SHRUNK_ICONS)) {
   writePng(path.join(OUTPUT_DIR, id + '.png'), ICON_SIZE, ICON_SIZE, shrinkToIcon(readPng(path.join(SOURCE_DIR, source + '.png'))));
 }
-const iconCount = Object.keys(SHEET_ICONS).length + Object.keys(POKEAPI_ICONS).length + Object.keys(POGO_ICONS).length + Object.keys(SHRUNK_ICONS).length;
+const iconCount = [SHEET_ICONS, POKEAPI_ICONS, PADDED_ICONS, POGO_ICONS, SHRUNK_ICONS].reduce((sum, table) => sum + Object.keys(table).length, 0);
 console.log(`${iconCount} icons -> ${path.relative(ROOT, OUTPUT_DIR)}`);

@@ -487,6 +487,36 @@ PG.ITEMS = {
   everstone:    { name: 'Everstone',    pocket: 'training', price: 2000, hold: true, desc: PG.t('Hold it: the Pokémon does not evolve as it levels up. At the Day Care, Eggs get its nature.') },
   destiny_knot: { name: 'Destiny Knot', pocket: 'training', price: 8000, hold: true, desc: PG.t('Hold it at the Day Care: Eggs inherit 5 of the parents\' IVs instead of 3.') },
   bicycle:    { name: 'Bicycle',    pocket: 'key', price: 5000, key: true, desc: PG.t('Ride across the world much faster. Press C or tap 🚲 to get on and off.') },
+  // Món đổi dạng và tiến hoá đặc biệt không có trong dữ liệu Showdown (vật phẩm quan trọng của bản gốc). Chưa làm gì cho tới khi có loài:
+  // forms là các dạng (tên Showdown) món đổi sang. Đá Mega, Z-Crystal, Memory, hoá thạch... ở form-items.js (tools/import-form-items.mjs)
+  gracidea: { name: 'Gracidea', pocket: 'key', price: 5000, key: true, forms: ["Shaymin-Sky"],
+    desc: PG.t('A flower that changes Shaymin into its Sky Forme, or back again.') },
+  reveal_glass: { name: 'Reveal Glass', pocket: 'key', price: 5000, key: true, forms: ["Tornadus-Therian","Thundurus-Therian","Landorus-Therian","Enamorus-Therian"],
+    desc: PG.t('A mirror that switches Tornadus, Thundurus, Landorus and Enamorus between their Incarnate and Therian Formes.') },
+  dna_splicers: { name: 'DNA Splicers', pocket: 'key', price: 5000, key: true, forms: ["Kyurem-Black","Kyurem-White"],
+    desc: PG.t('Splicers that fuse Kyurem with Zekrom or Reshiram, or split them apart again.') },
+  n_solarizer: { name: 'N-Solarizer', pocket: 'key', price: 5000, key: true, forms: ["Necrozma-Dusk-Mane"],
+    desc: PG.t('A machine that fuses Necrozma with Solgaleo, or splits them apart again.') },
+  n_lunarizer: { name: 'N-Lunarizer', pocket: 'key', price: 5000, key: true, forms: ["Necrozma-Dawn-Wings"],
+    desc: PG.t('A machine that fuses Necrozma with Lunala, or splits them apart again.') },
+  reins_of_unity: { name: 'Reins of Unity', pocket: 'key', price: 5000, key: true, forms: ["Calyrex-Ice","Calyrex-Shadow"],
+    desc: PG.t('Reins that unite Calyrex with Glastrier or Spectrier, or part them again.') },
+  prison_bottle: { name: 'Prison Bottle', pocket: 'key', price: 5000, key: true, forms: ["Hoopa-Unbound"],
+    desc: PG.t('A bottle that unleashes Hoopa\'s Unbound form, or seals it away again.') },
+  rotom_catalog: { name: 'Rotom Catalog', pocket: 'key', price: 5000, key: true, forms: ["Rotom-Heat","Rotom-Wash","Rotom-Frost","Rotom-Fan","Rotom-Mow"],
+    desc: PG.t('A catalog of appliances that Rotom can possess to change its form.') },
+  zygarde_cube: { name: 'Zygarde Cube', pocket: 'key', price: 5000, key: true, forms: ["Zygarde-10%","Zygarde-Complete"],
+    desc: PG.t('A cube that gathers Zygarde Cells and Cores and changes Zygarde\'s form.') },
+  meteorite: { name: 'Meteorite', pocket: 'key', price: 5000, key: true, forms: ["Deoxys-Attack","Deoxys-Defense","Deoxys-Speed"],
+    desc: PG.t('A meteorite that changes Deoxys between its Normal, Attack, Defense and Speed Formes.') },
+  scroll_of_darkness: { name: 'Scroll of Darkness', pocket: 'key', price: 5000, key: true, forms: ["Urshifu"],
+    desc: PG.t('A scroll from the Tower of Darkness. Kubfu that reads it evolves into Single Strike Urshifu.') },
+  scroll_of_waters: { name: 'Scroll of Waters', pocket: 'key', price: 5000, key: true, forms: ["Urshifu-Rapid-Strike"],
+    desc: PG.t('A scroll from the Tower of Waters. Kubfu that reads it evolves into Rapid Strike Urshifu.') },
+  // vật liệu: Bisharp cần ba Leader's Crest để thành Kingambit, Gimmighoul cần 999 xu để thành Gholdengo (evolution-data.js đang coi là tiến hoá theo cấp)
+  leaders_crest: { name: "Leader's Crest", pocket: 'items', price: 1000, desc: PG.t('A crest carried by a Bisharp that leads a pack. Bisharp evolves into Kingambit after defeating leaders that carry it.') },
+  gimmighoul_coin: { name: 'Gimmighoul Coin', pocket: 'items', price: 100, desc: PG.t('A coin that Gimmighoul hoards. Gimmighoul evolves into Gholdengo once it has gathered 999 of them.') },
+  galarica_twig: { name: 'Galarica Twig', pocket: 'items', price: 500, desc: PG.t('A twig from a Galarica tree, used to make the Galarica Cuff and Galarica Wreath.') },
 };
 
 // Bạc hà (Mint) đổi tính cách của Pokémon (pokemon.js, NATURES): 20 tính cách có tác dụng và Serious (không tăng giảm gì) như Sword/Shield.
@@ -502,7 +532,7 @@ for (const nature of MINT_NATURES) {
 
 // Ngăn túi đồ theo thứ tự hiện trong cửa hàng và túi
 // mega: đá Mega, thêm từ mega-forms.js lúc nạp (features/pokemon/pokemon.js); tms: đĩa TM, thêm từ PG.TM_MOVES cũng ở đó
-PG.POCKETS = { balls: PG.t('Poké Balls'), medicine: PG.t('Medicine'), berries: PG.t('Berries'), items: PG.t('Items'), battle: PG.t('Battle Items'), training: PG.t('Training'), mega: PG.t('Mega Stones'), tms: PG.t('TMs'), key: PG.t('Key Items') };
+PG.POCKETS = { balls: PG.t('Poké Balls'), medicine: PG.t('Medicine'), berries: PG.t('Berries'), items: PG.t('Items'), battle: PG.t('Battle Items'), training: PG.t('Training'), mega: PG.t('Mega Stones'), z: PG.t('Z-Crystals'), tms: PG.t('TMs'), key: PG.t('Key Items') };
 
 
 PG.TYPES = {
