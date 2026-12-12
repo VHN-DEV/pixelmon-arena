@@ -34,7 +34,8 @@ globalThis.PG = { t: (text) => text };
 for (const f of ['src/data/base/game-data.js', 'src/data/regions/johto.js', 'src/data/pokemon/roster.js']) await import('file:///' + path.join(ROOT, f).replace(/\\/g, '/'));
 
 const entryByName = new Map(Object.values(Pokedex).map((entry) => [entry.name, entry]));
-const toItemId = (name) => name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+// bỏ dấu nháy trước để "King's Rock" thành kings_rock như id trong game-data.js
+const toItemId = (name) => name.toLowerCase().replace(/'/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
 
 // Dạng vùng miền trong game ghi "Raichu (Alola)", Showdown ghi "Raichu-Alola"
 function findEntry(name) {
