@@ -310,6 +310,22 @@
     scorch(x, y, r) {
       this.blob(x, y, r * 1.25, [58, 40, 30], 0.35, 0.12, 0.4); this.blob(x, y, r, [30, 20, 16], 0.85, 0.35, 0.35); this.blob(x, y, r * 0.45, [18, 12, 10], 0.7, 0.3, 0.3);
       for (let i = 0; i < r * 1.5; i++) { const an = random.range(0, TAU), d = random.range(0.8, 1.5) * r; this.px(x + Math.cos(an) * d, y + Math.sin(an) * d * 0.7, [60, 44, 34], 0.6); }
+      this.embers(x, y, r);
+    }
+    // tàn lửa cam còn đỏ trong lòng hố cháy (hố của pbranked)
+    embers(x, y, r) {
+      for (let i = 0; i < r * 1.2; i++) {
+        const angle = random.range(0, TAU), distance = random.range(0, 0.6) * r;
+        this.px(x + Math.cos(angle) * distance, y + Math.sin(angle) * distance * 0.7, random.chance(0.5) ? [255, 150, 50] : [210, 70, 20], 0.9);
+      }
+    }
+    // mảng đất bị xới: nâu, lấm chấm hạt đất sẫm và sáng, như sân pbranked sau nhiều đòn đánh
+    dirt(x, y, r) {
+      this.blob(x, y, r, [104, 70, 46], 0.7, 0.45, 0.5, 0.65);
+      for (let i = 0; i < r * 2; i++) {
+        const angle = random.range(0, TAU), distance = random.range(0, 1) * r;
+        this.px(x + Math.cos(angle) * distance, y + Math.sin(angle) * distance * 0.65, random.chance(0.6) ? [70, 44, 28] : [150, 112, 76], 0.8);
+      }
     }
     crack(x, y, n, ang, depth = 0) {
       for (let i = 0; i < n; i++) {
@@ -319,6 +335,7 @@
       }
     }
     crater(x, y, r) {
+      this.dirt(x, y, r * 2);
       this.blob(x, y, r, [44, 34, 26], 0.55, 0.25, 0.25);
       for (let an = 0; an < TAU; an += 0.04) {
         const d = r * random.range(0.92, 1.08);
@@ -326,6 +343,7 @@
         if (Math.sin(an) > 0) this.px(x + Math.cos(an) * (d + 1), y + Math.sin(an) * (d + 1) * 0.7, [168, 150, 120], 0.45);
       }
       for (let i = 0; i < 6; i++) this.crack(x, y, r * random.range(0.8, 1.6), random.range(0, TAU));
+      this.embers(x, y, r);
     }
     wet(x, y, r) { this.blob(x, y, r, [40, 52, 66], 0.5, 0.18, 0.45); this.blob(x + r * 0.1, y - r * 0.1, r * 0.35, [120, 170, 210], 0.25, 0.05, 0.3); }
     frost(x, y, r) {
@@ -358,6 +376,7 @@
     earth_power: 'earthpower',
     feint: 'feint', brine: 'brine', ice_shard: 'iceshard', inferno: 'inferno', mud_shot: 'rock', smack_down: 'rock',
     overheat: 'overheat', bug_buzz: 'sound', uproar: 'sound', electro_ball: 'electroball', tri_attack: 'triattack', leaf_storm: 'leafstorm', magical_leaf: 'leaf',
+    flash_cannon: 'flashcannon', draco_meteor: 'meteor',
     rock_throw: 'rock', stone_edge: 'stoneedge', ancient_power: 'rock', bone_club: 'rock', bonemerang: 'rock', mud_slap: 'rock',
     gust: 'wind', icy_wind: 'wind', fairy_wind: 'wind', poison_sting: 'needle', twineedle: 'needle',
   };
@@ -382,6 +401,14 @@
   const BEAM_LEN = 70;
   // Thân tia Thunderbolt và dòng lửa Flamethrower dài tối đa chừng này (pixel sprite)
   const THUNDERBOLT_LENGTH = 60, FLAME_STREAM_LENGTH = 46, WATER_GUN_LENGTH = 34;
+  // Flash Cannon: bề dày thân tia so với cỡ đạn
+  const FLASH_CANNON_WIDTH = 2.2;
+  // Draco Meteor: số khối rơi, cách nhau bao lâu, rơi mất bao lâu (tick); rơi từ độ cao và lệch ngang này (pixel sprite)
+  const METEOR_SHOWER_COUNT = 5, METEOR_SHOWER_GAP_TICKS = 5, METEOR_FALL_TICKS = 14, METEOR_FALL_HEIGHT = 70, METEOR_DRIFT_X = -30;
+  // Hurricane / Twister: số cột lốc, thời gian (tick), tốc độ quay quanh chỗ người ra chiêu (radian/tick), dáng phễu (pixel sprite)
+  const TORNADO_COUNT = 2, TORNADO_LIFE = 40, TORNADO_GROW_TICKS = 8, TORNADO_FADE_TICKS = 10, TORNADO_ORBIT_SPEED = 0.08;
+  const TORNADO_HEIGHT = 46, TORNADO_TOP_RADIUS = 14, TORNADO_RINGS = 12;
+  const HURRICANE_COLOR = '235,245,255', TWISTER_COLOR = '170,140,255';
   // Cột đá Stone Edge: trồi lên, đứng một lúc rồi lún xuống (tick)
   const STONE_SPIKE_LIFE = 34, STONE_SPIKE_RISE_TICKS = 4, STONE_SPIKE_SINK_TICKS = 8;
   // Vết nứt mạng nhện của Earthquake: lan hết trong chừng này tick, rồi mờ dần (vết vẫn còn trên sàn)
@@ -485,6 +512,32 @@
     ctx.closePath(); ctx.fillStyle = edge; ctx.fill();
     ctx.scale(0.8, 0.8); ctx.fillStyle = fill; ctx.fill();
     ctx.fillStyle = lit; ctx.beginPath(); ctx.arc(-r * 0.3, -r * 0.3, r * 0.35, 0, TAU); ctx.fill();
+    ctx.restore();
+  }
+
+  // Thiên thạch đang rơi chéo xuống điểm chạm đất: bóng trên sàn lớn dần, đuôi lửa cam rồi tím, khối đá cháy ở đầu
+  function drawFallingMeteor(ctx, landX, landY, progress, seed) {
+    const x = landX + METEOR_DRIFT_X * (1 - progress), y = landY - METEOR_FALL_HEIGHT * (1 - progress);
+    ctx.fillStyle = `rgba(0,0,0,${0.15 + 0.25 * progress})`;
+    ctx.beginPath(); ctx.ellipse(landX, landY, 3 + progress * 4, 1.5 + progress * 2, 0, 0, TAU); ctx.fill();
+    // hướng ngược về phía trời, nơi thiên thạch rơi tới
+    const length = Math.hypot(METEOR_DRIFT_X, METEOR_FALL_HEIGHT), skyX = METEOR_DRIFT_X / length, skyY = -METEOR_FALL_HEIGHT / length;
+    for (let k = 1; k <= 6; k++) drawGlow(ctx, x + skyX * k * 5, y + skyY * k * 5, 10 - k, k < 3 ? [255, 170, 90] : [170, 110, 255], 0.7 - k * 0.09);
+    drawGlow(ctx, x, y, 12, [255, 190, 120], 0.8);
+    drawRockPx(ctx, x, y, 5, progress * 6 + seed, seed, ...METEOR_ROCK);
+  }
+
+  // Một cột lốc hình phễu: các vòng elip hở xoay tròn, hẹp ở chân và loe rộng lên trên, uốn lắc theo thời gian
+  function drawTornado(ctx, x, groundY, age, color) {
+    const grow = Math.min(1, (age + 1) / TORNADO_GROW_TICKS), fade = Math.min(1, (TORNADO_LIFE - age) / TORNADO_FADE_TICKS);
+    const height = TORNADO_HEIGHT * grow;
+    ctx.save(); ctx.lineCap = 'round'; ctx.lineWidth = 1.6;
+    for (let k = 0; k < TORNADO_RINGS; k++) {
+      const t = k / (TORNADO_RINGS - 1), ringY = groundY - t * height, radiusX = 3 + t * t * TORNADO_TOP_RADIUS;
+      const sway = Math.sin(age * 0.25 + t * 3) * 3 * t, start = age * 0.5 + k * 0.9;
+      ctx.strokeStyle = `rgba(${color},${fade * (0.35 + 0.5 * t)})`;
+      ctx.beginPath(); ctx.ellipse(x + sway, ringY, radiusX, radiusX * 0.3, 0, start, start + Math.PI * 1.3); ctx.stroke();
+    }
     ctx.restore();
   }
 
@@ -968,6 +1021,52 @@
         }
       },
     },
+    // Flash Cannon: thân tia bạc dày nối từ người bắn tới đầu tia, sọc xoắn trôi dọc thân như đang xoay, đầu tia loé sao trắng (theo pbranked)
+    flashcannon: {
+      body(ctx, pr, geometry, fx) {
+        const width = geometry.size * FLASH_CANNON_WIDTH, half = width / 2, length = geometry.traveled;
+        drawGlow(ctx, geometry.x, geometry.y, width * 1.2, [220, 230, 255], 0.35);
+        ctx.save(); ctx.translate(geometry.x, geometry.y); ctx.rotate(geometry.angle);
+        ctx.fillStyle = 'rgba(210,225,245,0.35)'; ctx.fillRect(-length, -half * 1.5, length, width * 1.5);
+        ctx.fillStyle = '#d6dde8'; ctx.fillRect(-length, -half, length, width);
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(-length, -half + 1, length, width * 0.25);
+        ctx.fillStyle = '#98a2b2'; ctx.fillRect(-length, half - width * 0.25, length, width * 0.25);
+        ctx.strokeStyle = '#7a8496'; ctx.lineWidth = 1.8;
+        const spacing = width * 1.6;
+        for (let stripe = -length + ((fx.tick * 1.5) % spacing); stripe + width * 0.7 < 0; stripe += spacing) {
+          ctx.beginPath(); ctx.moveTo(stripe, -half); ctx.lineTo(stripe + width * 0.7, half); ctx.stroke();
+        }
+        ctx.fillStyle = '#ffffff'; ctx.beginPath();
+        for (let k = 0; k < 16; k++) {
+          const angle = fx.tick * 0.2 + (k * Math.PI) / 8, radius = k % 2 ? width * 0.35 : width;
+          ctx.lineTo(Math.cos(angle) * radius, Math.sin(angle) * radius);
+        }
+        ctx.closePath(); ctx.fill();
+        ctx.restore();
+      },
+      trail(fx, pr, geometry) {
+        // mảnh bạc rơi lả tả dọc thân tia
+        if (pr.age % 2 === 0) {
+          const back = random.range(0, geometry.traveled);
+          fx.add({ x: geometry.x - Math.cos(geometry.angle) * back, y: geometry.y - Math.sin(geometry.angle) * back, z: 4, vx: random.range(-0.4, 0.4), vy: random.range(-0.2, 0.2), vz: random.range(0, 0.6), grav: 0.15, life: random.int(16, 26), size: random.range(1.5, 2.5), stops: STEEL_STOPS, shape: 'shard', rot: random.range(0, TAU), vrot: random.range(-0.3, 0.3), add: false });
+        }
+        fx.light(geometry.x, geometry.y, 18, [220, 230, 255], 0.3);
+      },
+    },
+    // Draco Meteor: khối thiên thạch cháy tím cam lao tới, kéo đuôi lửa rồng; trúng thì mưa thiên thạch rơi quanh mục tiêu (impact)
+    meteor: {
+      body(ctx, pr, geometry) {
+        const radius = geometry.size * 0.5;
+        drawGlow(ctx, geometry.x, geometry.y, radius * 4, [170, 110, 255], 0.6);
+        drawGlow(ctx, geometry.x, geometry.y, radius * 2, [255, 170, 90], 0.8);
+        drawRockPx(ctx, geometry.x, geometry.y, radius, pr.age * 0.2 + pr.seed, Math.floor(pr.seed * 10), ...METEOR_ROCK);
+      },
+      trail(fx, pr, geometry) {
+        for (let i = 0; i < 2; i++) fx.add({ x: geometry.x + random.range(-2, 2), y: geometry.y + random.range(-2, 2), vx: -geometry.vx * 0.2 + random.range(-0.3, 0.3), vy: -geometry.vy * 0.2 + random.range(-0.3, 0.3), life: random.int(10, 16), size: geometry.size * 0.35, size1: geometry.size * 0.7, stops: PALETTES.dragon, shape: 'pxpuff', add: false, turb: 0.3 });
+        if (pr.age % 2 === 0) fx.add({ x: geometry.x, y: geometry.y, vx: random.range(-0.8, 0.8), vy: random.range(-0.8, 0.4), vz: random.range(0.3, 1), grav: 0.08, life: random.int(14, 24), size: 1, stops: PALETTES.ember, shape: 'px', glow: 3 });
+        fx.light(geometry.x, geometry.y, geometry.size * 3, [170, 110, 255], 0.6);
+      },
+    },
     // Water Gun: tia nước mảnh bắn thẳng, giọt nước rơi lả tả dọc đường
     watergun: {
       body(ctx, pr, geometry, fx) {
@@ -1059,6 +1158,10 @@
     endeavor: 'endeavor', covet: 'covet', flame_charge: 'flamecharge', double_hit: 'doublehit', retaliate: 'retaliate', heavy_slam: 'heavyslam',
     pluck: 'pluck', rock_smash: 'rocksmash', leaf_blade: 'leafblade', bind: 'bind', u_turn: 'uturn',
   };
+  // mảnh bạc của Flash Cannon
+  const STEEL_STOPS = ramp([[0, '#ffffff', 1], [0.5, '#c8d0dc', 1], [1, '#7a8496', 0]]);
+  // khối đá cháy của Draco Meteor: [ruột, chỗ sáng, viền]
+  const METEOR_ROCK = ['#6a3a9a', '#ffb070', '#2a1440'];
   // màu ba quả cầu của Tri Attack: lửa, băng, điện
   const TRI_ATTACK_COLORS = [[255, 120, 50], [150, 220, 255], [255, 230, 80]];
   // quả mọng Pluck mổ được
@@ -1321,7 +1424,7 @@
       else if (type === 'poison') { stain.blob(x, y, 9 * s, [110, 40, 130], 0.75, 0.15); stain.blob(x + 4, y + 2, 4 * s, [150, 70, 170], 0.7, 0.1); }
       else if (type === 'grass') stain.blob(x, y, 8 * s, [60, 120, 40], 0.6, 0.1);
       else if (type === 'electric') { for (let i = 0; i < 4; i++) m.crack(x, y, 8 + i * 3, i * 1.6 + 0.3); m.scorch(x, y, 5 * s); }
-      else m.scorch(x, y, 8 * s);
+      else { m.dirt(x, y, 14 * s); m.scorch(x, y, 8 * s); }
       if (type !== 'water' && type !== 'ice') this.dustAt(x, y, 3, 1);
     },
     drainMotes(target, attacker, stops) {
@@ -2351,8 +2454,26 @@
             this.light(c.x, c.y, Rr * random.range(0.6, 0.9), [255, 230, 90], 0.5);
           });
           break;
-        case 'hurricane': case 'twister':
-          this.run(40, (i) => {
+        case 'hurricane': case 'twister': {
+          // lốc xoáy hình phễu quay vòng quanh chỗ người ra chiêu đứng (Hurricane: gió trắng, Twister: tím)
+          const tornadoColor = mv.id === 'twister' ? TWISTER_COLOR : HURRICANE_COLOR;
+          const tornadoBase = (k, age) => {
+            const angle = (k * TAU) / TORNADO_COUNT + age * TORNADO_ORBIT_SPEED, orbit = Rr * 0.55;
+            return { x: p.x + Math.cos(angle) * orbit, y: p.y + Math.sin(angle) * orbit * 0.6 };
+          };
+          for (let k = 0; k < TORNADO_COUNT; k++) {
+            this.visual('top', TORNADO_LIFE, (ctx, age) => {
+              const base = tornadoBase(k, age);
+              drawTornado(ctx, base.x, base.y, age, tornadoColor);
+            });
+          }
+          this.run(TORNADO_LIFE, (i) => {
+            if (i % 3 === 0) {
+              for (let k = 0; k < TORNADO_COUNT; k++) {
+                const base = tornadoBase(k, i);
+                this.dustAt(base.x, base.y, 1, 1);
+              }
+            }
             const pal = mv.id === 'twister' ? PALETTES.dragon : PALETTES.wind;
             for (let k = 0; k < 3; k++) {
               const a = i * 0.5 + (k * TAU) / 3, rr = Rr * (0.25 + 0.7 * (((i * 7 + k * 13) % 40) / 40));
@@ -2362,6 +2483,7 @@
             this.light(c.x, c.y, Rr * 0.8, mv.id === 'twister' ? [150, 100, 255] : [200, 240, 255], 0.3);
           });
           break;
+        }
         case 'petal_dance':
           this.run(36, (i) => {
             for (let k = 0; k < 2; k++) {
@@ -2640,6 +2762,27 @@
           // đất phun trào ngay dưới chân mục tiêu
           this.blast(feet.x, feet.y, 10, [255, 150, 60], 0.8);
           this.hitAt('rock', feet.x, feet.y - 4, 1);
+          break;
+        case 'flash_cannon':
+          // mảnh bạc vỡ bắn tung quanh mục tiêu
+          for (let i = 0; i < 10; i++) {
+            const angle = random.range(0, TAU), speed = random.range(1.5, 3);
+            this.add({ x: c.x, y: c.y, z: 2, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed * 0.6, vz: random.range(0.5, 2), grav: 0.2, bounce: 0.3, life: random.int(16, 26), size: random.range(1.5, 2.5), stops: STEEL_STOPS, shape: 'shard', rot: random.range(0, TAU), vrot: random.range(-0.3, 0.3), add: false });
+          }
+          break;
+        case 'draco_meteor':
+          // mưa thiên thạch: từng khối đá cháy rơi chéo từ trời xuống quanh mục tiêu, nổ tung và để lại hố
+          for (let k = 0; k < METEOR_SHOWER_COUNT; k++) {
+            const startTick = k * METEOR_SHOWER_GAP_TICKS, landX = feet.x + random.range(-28, 28), landY = feet.y + random.range(-12, 12);
+            this.run(startTick + METEOR_FALL_TICKS + 1, (i) => {
+              if (i === startTick) this.visual('top', METEOR_FALL_TICKS, (ctx, age) => drawFallingMeteor(ctx, landX, landY, age / METEOR_FALL_TICKS, k));
+              if (i !== startTick + METEOR_FALL_TICKS) return;
+              this.blast(landX, landY, 6, [170, 110, 255], 0.6);
+              this.dustAt(landX, landY, 4, 1.2);
+              if (this.marks) this.marks.crater(landX, landY, 4);
+              this.shake(5);
+            });
+          }
           break;
         case 'inferno':
           // lửa cuộn thành cột quanh mục tiêu, để lại vết cháy
