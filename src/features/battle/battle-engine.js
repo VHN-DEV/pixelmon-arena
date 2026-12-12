@@ -2297,11 +2297,16 @@ import {
 
       this.drawTerrain(ctx, true);
       this.drawTrainers(ctx);
-      for (const f of [this.player, this.enemy].sort((a, b) => a.y - b.y)) this.drawFighter(ctx, f);
+      // đạn của Pokémon nào vẽ ngay trước thân nó: thân che chỗ tia phát ra nên trông như phóng ra từ mặt, không che đầu.
+      // Xen theo thứ tự đứng trước sau như thân, nên ai đứng trước vẫn che đạn của người đứng sau
+      for (const f of [this.player, this.enemy].sort((a, b) => a.y - b.y)) {
+        for (const pr of this.projectiles) if (pr.owner === f) fx.drawProjectile(ctx, pr);
+        this.drawFighter(ctx, f);
+      }
       this.drawSummons(ctx);
 
       // air layer: attacks, particles
-      for (const pr of this.projectiles) fx.drawProjectile(ctx, pr);
+      for (const pr of this.projectiles) if (pr.owner !== this.player && pr.owner !== this.enemy) fx.drawProjectile(ctx, pr);
       for (const s of this.strikes) fx.drawStrikeAir(ctx, s);
       fx.drawAnims(ctx);
       fx.drawParticles(ctx);

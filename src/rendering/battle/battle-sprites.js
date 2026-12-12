@@ -10,9 +10,9 @@
   // GIF ghi thời lượng khung bằng 0 hoặc quá ngắn: trình duyệt coi như 100 ms, ta làm giống vậy
   const MIN_FRAME_MS = 20, DEFAULT_FRAME_MS = 100;
   const cache = {};
-  // Ảnh Gen 5 nhìn chéo về phía người xem nên không dò được miệng thật. Lấy vùng đầu: cách đỉnh thân một phần
-  // chiều cao, lệch khỏi giữa thân về phía trước một phần bề ngang
-  const HEAD_DROP = 0.3, HEAD_FORWARD = 0.2;
+  // Ảnh Gen 5 nhìn chéo về phía người xem nên không dò được miệng thật. Lấy hàng ngang ở vùng đầu (cách đỉnh thân
+  // một phần chiều cao) và phóng từ mép trước của hàng đó
+  const HEAD_DROP = 0.3;
 
   async function decodeFrames(entry, url) {
     const decoder = new ImageDecoder({ data: await (await fetch(url)).arrayBuffer(), type: 'image/gif' });
@@ -61,8 +61,13 @@
       }
     }
     if (right < 0) return null;
-    const headX = (left + right) / 2 - (right - left) * HEAD_FORWARD, headY = top + (bottom - top) * HEAD_DROP;
-    return { forward: width / 2 - headX, up: height - headY };
+    const headRow = Math.round(top + (bottom - top) * HEAD_DROP);
+    // mép trước của hàng đầu; hàng trống (giữa hai phần rời nhau) thì lấy mép khung bao
+    let front = left;
+    for (let column = 0; column < width; column++) {
+      if (pixels[(headRow * width + column) * 4 + 3] > 0) { front = column; break; }
+    }
+    return { forward: width / 2 - front, up: height - headRow };
   }
 
   // Vùng đầu của Pokémon trên ảnh trận đấu (chỗ phóng đạn), null khi ảnh chưa tải xong
