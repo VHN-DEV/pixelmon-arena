@@ -302,6 +302,8 @@
   }
 
   const STATUS_NAMES = { poison: PG.t('Poisoned'), burn: PG.t('Burned'), freeze: PG.t('Frozen'), paralysis: PG.t('Paralyzed'), sleep: PG.t('Asleep') };
+  // Nhãn ngắn trên thanh đội hình ngoài bản đồ (ô hẹp, viết tắt như game gốc); tên đầy đủ hiện khi rê chuột
+  const STATUS_SHORT_NAMES = { poison: PG.t('PSN'), burn: PG.t('BRN'), freeze: PG.t('FRZ'), paralysis: PG.t('PAR'), sleep: PG.t('SLP') };
   // Nhãn trạng thái (trúng độc / bỏng / đóng băng) của một Pokémon
   function statusPill(mon) {
     return mon.status ? `<span class="chip status-${mon.status}">${STATUS_NAMES[mon.status]}</span>` : '';
@@ -720,7 +722,7 @@
       if (!bar) return;
       const party = game.state.party;
       // Include the held item so giving/taking one re-renders the slot badge.
-      const key = party.map(m => `${m.uid}:${m.species}:${m.level}:${m.item || ''}`).join('|');
+      const key = party.map(m => `${m.uid}:${m.species}:${m.level}:${m.item || ''}:${m.status || ''}`).join('|');
       if (key !== this.partyKey) {
         this.partyKey = key;
         bar.innerHTML = party.map((m, i) => `
@@ -729,6 +731,7 @@
             ${m.item ? `<span class="slot-item" title="${ITEMS[m.item].name}">${itemIcon(m.item)}</span>` : ''}
             <kbd>${i + 1}</kbd>
             ${portraitImg(m.species, m)}
+            ${m.status ? `<span class="chip slot-status status-${m.status}" title="${STATUS_NAMES[m.status]}">${STATUS_SHORT_NAMES[m.status]}</span>` : ''}
             <span class="slot-lv">Lv${m.level}</span>
             <span class="bar hp"><i></i></span>
             <span class="bar xp"><i></i></span>

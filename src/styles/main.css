@@ -115,6 +115,8 @@ kbd { font: 600 10px ui-monospace, monospace; background: rgba(0,0,0,0.35); bord
 .slot .bar.xp { height: 3px; }
 .slot .bar i { display: block; height: 100%; background: #4cd964; transition: width 0.2s; }
 .slot .bar.xp i { background: #4aa3ff; }
+/* trạng thái xấu đè lên mép dưới ảnh chân dung (top = đệm trên 4px + ảnh 44px - 14px) để ô không cao thêm */
+.slot-status { position: absolute; top: 34px; left: 50%; transform: translateX(-50%); white-space: nowrap; box-shadow: 0 1px 4px rgba(0,0,0,0.5); }
 .lead-tag { position: absolute; top: -9px; left: 50%; transform: translateX(-50%); white-space: nowrap; background: var(--accent); color: #1a1a1a;
   font-size: 9px; font-weight: 800; padding: 1px 6px; border-radius: 6px; letter-spacing: 0.04em; }
 
@@ -394,6 +396,7 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
   .bh-utils kbd, .move-btn kbd { display: none; }
   .slot { width: 50px; }
   .slot img { width: 36px; height: 36px; }
+  .slot-status { top: 26px; }
   .slot kbd { display: none; }
   .party-bar { gap: 4px; padding: 4px; left: auto; right: max(8px, env(safe-area-inset-right)); transform: none; }
   .moves { grid-template-columns: 1fr; }
