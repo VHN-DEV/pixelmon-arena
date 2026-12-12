@@ -10,19 +10,14 @@
 // Chạy từ thư mục gốc, rồi chạy tools/import-pokemon-portraits.mjs để có chân dung:
 //   node tools/import-mega-forms.mjs [thư-mục-data-showdown]
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { ACTIONS, OPTIONAL_ACTIONS, exportSheets } from './pmd-sprites.mjs';
+import { ACTIONS, OPTIONAL_ACTIONS, exportSheets, SPRITECOLLAB_CACHE_DIR as CACHE_DIR, downloadSpriteCollab as download } from './pmd-sprites.mjs';
 import { readPng, writePng } from './png.mjs';
 
 const ROOT = process.cwd();
 const SHOWDOWN_DATA = process.argv[2] || 'D:/Projects/pokemon/vendor/pokemon-showdown/dist/data';
-const SPRITECOLLAB_COMMIT = '939768a8b2b7576c22434c8fdccc88749e1e5b5e';
-const SOURCE_URL = `https://raw.githubusercontent.com/PMDCollab/SpriteCollab/${SPRITECOLLAB_COMMIT}/`;
-// dùng chung thư mục tải với import-sprite-variants.mjs để khỏi tải lại tracker.json (khoảng 10 MB)
-const CACHE_DIR = path.join(os.tmpdir(), 'pixelmon-spritecollab', SPRITECOLLAB_COMMIT);
 const OUT_SPRITES = path.join(ROOT, 'public/assets/sprites/pokemon-mega');
 const OUT_ICONS = path.join(ROOT, 'public/assets/items');
 const OUT_DATA = path.join(ROOT, 'src/data/pokemon/mega-forms.js');
@@ -47,18 +42,6 @@ const speciesIdByName = Object.fromEntries(Object.entries(PG.SPECIES).map(([id, 
 
 const slug = (name) => name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
 const showdownId = (name) => name.toLowerCase().replace(/[^a-z0-9]/g, '');
-
-// Đường dẫn file đã tải; null nếu SpriteCollab không có file đó (tracker liệt kê cả anim chỉ là CopyOf, không có sheet riêng)
-async function download(relPath) {
-  const file = path.join(CACHE_DIR, relPath);
-  if (fs.existsSync(file)) return file;
-  const res = await fetch(SOURCE_URL + relPath);
-  if (res.status === 404) return null;
-  if (!res.ok) throw new Error(`${relPath}: HTTP ${res.status}`);
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, Buffer.from(await res.arrayBuffer()));
-  return file;
-}
 
 // Nút SpriteCollab có đủ sheet cho mọi hành động bắt buộc không (mỗi hành động cần ít nhất một anim trong danh sách của nó)
 const hasAllActions = (node) => !!node && Object.values(ACTIONS).every(names => names.some(name => name in node.sprite_files));

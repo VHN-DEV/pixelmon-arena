@@ -1,8 +1,28 @@
 // Cắt sheet sprite kiểu PMD (AnimData.xml + <Tên>-Anim.png) thành các dải game vẽ: dùng chung cho import-pbranked.mjs và import-sprite-variants.mjs.
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import { readPng, writePng } from './png.mjs';
+
+// PMD SpriteCollab (github.com/PMDCollab/SpriteCollab, CC BY-NC 4.0) ghim ở một commit, dùng chung cho mọi công cụ đọc tracker.json hay tải sheet.
+// Dời mốc ghim thì sheet có thể đổi (import-sprite-variants.mjs so từng byte với sprite thường game dùng): chạy lại tools/roster-census.mjs và các import-*, rồi xem lại ảnh.
+export const SPRITECOLLAB_COMMIT = '939768a8b2b7576c22434c8fdccc88749e1e5b5e';
+const SPRITECOLLAB_URL = `https://raw.githubusercontent.com/PMDCollab/SpriteCollab/${SPRITECOLLAB_COMMIT}/`;
+// File tải về giữ ở thư mục tạm của máy để chạy lại không phải tải lại (tracker.json khoảng 10 MB)
+export const SPRITECOLLAB_CACHE_DIR = path.join(os.tmpdir(), 'pixelmon-spritecollab', SPRITECOLLAB_COMMIT);
+
+// Đường dẫn file SpriteCollab đã tải về máy; null nếu SpriteCollab không có file đó (tracker liệt kê cả anim chỉ là CopyOf, không có sheet riêng)
+export async function downloadSpriteCollab(relPath) {
+  const file = path.join(SPRITECOLLAB_CACHE_DIR, relPath);
+  if (fs.existsSync(file)) return file;
+  const res = await fetch(SPRITECOLLAB_URL + relPath);
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`${relPath}: HTTP ${res.status}`);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, Buffer.from(await res.arrayBuffer()));
+  return file;
+}
 
 // Loài lấy sprite thường từ chỗ khác thay cho tools/pbranked-source: pbranked dùng Gyarados đỏ (bản shiny) làm Gyarados thường,
 // game lấy bản xanh của SpriteCollab (cùng commit với import-sprite-variants.mjs) để bản đỏ thành shiny như trong phim.

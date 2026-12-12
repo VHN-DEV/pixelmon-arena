@@ -10,13 +10,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import assert from 'node:assert/strict';
-import { ACTIONS, OPTIONAL_ACTIONS, exportSheets, speciesSpriteDir, SHOWDOWN_SPECIES } from './pmd-sprites.mjs';
+import { ACTIONS, OPTIONAL_ACTIONS, exportSheets, speciesSpriteDir, SHOWDOWN_SPECIES, SPRITECOLLAB_CACHE_DIR as CACHE_DIR, downloadSpriteCollab as download } from './pmd-sprites.mjs';
 import { readPng, writePng } from './png.mjs';
 
 const ROOT = process.cwd();
-const SPRITECOLLAB_COMMIT = '939768a8b2b7576c22434c8fdccc88749e1e5b5e';
-const SOURCE_URL = `https://raw.githubusercontent.com/PMDCollab/SpriteCollab/${SPRITECOLLAB_COMMIT}/`;
-const CACHE_DIR = path.join(os.tmpdir(), 'pixelmon-spritecollab', SPRITECOLLAB_COMMIT);
 const OUT_SPRITES = path.join(ROOT, 'public/assets/sprites/pokemon-variants');
 const OUT_DATA = path.join(ROOT, 'src/data/pokemon/sprite-variants.js');
 // biến thể -> đường dẫn con tính từ dạng (form) của loài trên SpriteCollab
@@ -83,18 +80,6 @@ const RECOLOURED_SHINY = {
 };
 const FLAME_RADIUS = 2;
 const RECOLOUR_DIR = path.join(os.tmpdir(), 'pixelmon-recoloured');
-
-// Đường dẫn file đã tải; null nếu SpriteCollab không có file đó (tracker liệt kê cả anim chỉ là CopyOf, không có sheet riêng)
-async function download(relPath) {
-  const file = path.join(CACHE_DIR, relPath);
-  if (fs.existsSync(file)) return file;
-  const res = await fetch(SOURCE_URL + relPath);
-  if (res.status === 404) return null;
-  if (!res.ok) throw new Error(`${relPath}: HTTP ${res.status}`);
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, Buffer.from(await res.arrayBuffer()));
-  return file;
-}
 
 // Tải AnimData.xml và các sheet game dùng của một nút trên SpriteCollab về cùng một thư mục; trả về thư mục đó
 async function downloadSprite(node, keys) {
