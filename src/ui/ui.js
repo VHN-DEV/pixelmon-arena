@@ -1,6 +1,6 @@
 // DOM overlays: HUDs, menus, prompts, toasts.
 import { findMapHeightRatio, TRAINER_HEIGHT_M } from '../features/pokemon/size-rules.js';
-import { findCardSceneLayout } from '../features/trainer/card-scene-rules.js';
+import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-scene-rules.js';
 
 (function () {
   const { MOVES, SPECIES, TYPES, CONFIG, ITEMS } = PG;
@@ -133,26 +133,19 @@ import { findCardSceneLayout } from '../features/trainer/card-scene-rules.js';
     }
     return `<span class="avatar frame-${frame.id}" title="${title}">${faceImage(PG.trainerUrl(s.trainer, true))}</span>`;
   }
-  // Phần có hình (bỏ viền trong suốt) của một khung trong ảnh, theo tỉ lệ khung: { left, right, top, bottom } từ 0 tới 1; ảnh trống thì null.
+  // Hình trong một khung của ảnh (card-scene-rules.js findFigureShape); ảnh trống thì null.
   // Ảnh sheet chia frameCount khung xếp ngang, đo khung frameIndex.
-  const figureBoxes = new Map();
-  function measureFigureBox(image, frameCount = 1, frameIndex = 0) {
+  const figureShapes = new Map();
+  function measureFigure(image, frameCount = 1, frameIndex = 0) {
     const key = `${image.currentSrc}#${frameIndex}/${frameCount}`;
-    if (figureBoxes.has(key)) return figureBoxes.get(key);
+    if (figureShapes.has(key)) return figureShapes.get(key);
     const width = Math.floor(image.naturalWidth / frameCount), height = image.naturalHeight;
     const context = Object.assign(document.createElement('canvas'), { width, height }).getContext('2d', { willReadFrequently: true });
     context.drawImage(image, frameIndex * width, 0, width, height, 0, 0, width, height);
     const pixels = context.getImageData(0, 0, width, height).data;
-    let left = width, right = -1, top = height, bottom = -1;
-    for (let y = 0; y < height; y++) {
-      for (let x = 0; x < width; x++) {
-        if (pixels[(y * width + x) * 4 + 3] === 0) continue;
-        left = Math.min(left, x); right = Math.max(right, x); top = Math.min(top, y); bottom = Math.max(bottom, y);
-      }
-    }
-    const box = right < 0 ? null : { left: left / width, right: (right + 1) / width, top: top / height, bottom: (bottom + 1) / height };
-    figureBoxes.set(key, box);
-    return box;
+    const shape = findFigureShape((x, y) => pixels[(y * width + x) * 4 + 3] > 0, width, height);
+    figureShapes.set(key, shape);
+    return shape;
   }
   // sheet đi bộ của HLV không có ảnh toàn thân: 12 khung xếp ngang, Thẻ HLV hiện khung 6 (đứng nhìn xuống), xem .tcard-trainer trong main.css
   const WALK_SHEET_FRAMES = 12;
@@ -178,8 +171,8 @@ import { findCardSceneLayout } from '../features/trainer/card-scene-rules.js';
         return;
       }
       if (!trainerImage.complete || !partner.complete) return;
-      const trainerFigure = trainerImage.naturalWidth && measureFigureBox(trainerImage, isWalkSheet ? WALK_SHEET_FRAMES : 1, isWalkSheet ? WALK_SHEET_SHOWN_FRAME : 0);
-      const partnerFigure = partner.naturalWidth && measureFigureBox(partner);
+      const trainerFigure = trainerImage.naturalWidth && measureFigure(trainerImage, isWalkSheet ? WALK_SHEET_FRAMES : 1, isWalkSheet ? WALK_SHEET_SHOWN_FRAME : 0);
+      const partnerFigure = partner.naturalWidth && measureFigure(partner);
       if (!trainerFigure || !partnerFigure) {
         showWithCss();
         return;
