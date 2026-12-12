@@ -117,15 +117,19 @@ export function findWildLevelRange(zoneLevel, band) {
 // nhánh tiến hoá theo thân thiết (Crobat, Espeon) cần chừng này độ thân thiết lúc lên cấp; game gốc cần 160/255
 export const EVOLVE_FRIENDSHIP = 70;
 
-// Nhánh tiến hoá mà Pokémon mon ({ level, friendship, gender }) đi được, null nếu không có nhánh nào hợp.
+// Nhánh tiến hoá mà Pokémon mon ({ level, friendship, gender, atk, def, nature, moveTypes }) đi được, null nếu không có nhánh nào hợp;
+// nhánh đứng trước được chọn trước. Nhánh extra (Shedinja) không tự đi: nó xuất hiện kèm nhánh chính (ui.js).
 // item: vật phẩm vừa dùng từ túi, null khi vừa lên cấp (nhánh cần vật phẩm chỉ đi khi dùng đúng vật phẩm đó).
 // period: giờ trong ngày (PG.timeOfDay), cho nhánh chỉ xảy ra ban ngày hay ban đêm.
 export function findEvolution(rules, mon, item, period) {
-  return (rules || []).find((rule) => (rule.item || null) === item
+  return (rules || []).find((rule) => !rule.extra && (rule.item || null) === item
     && (!rule.level || mon.level >= rule.level)
     && (!rule.friendship || mon.friendship >= EVOLVE_FRIENDSHIP)
     && (!rule.time || rule.time === period)
-    && (!rule.gender || rule.gender === mon.gender)) || null;
+    && (!rule.gender || rule.gender === mon.gender)
+    && (rule.atkVsDef === undefined || Math.sign(mon.atk - mon.def) === rule.atkVsDef)
+    && (!rule.natures || rule.natures.includes(mon.nature))
+    && (!rule.moveType || mon.moveTypes.includes(rule.moveType))) || null;
 }
 
 // random: hàm trả số trong [0, 1) như Math.random

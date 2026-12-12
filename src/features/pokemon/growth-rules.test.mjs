@@ -140,4 +140,21 @@ test('an evolution branch needs its item, level, friendship, time of day and gen
   assert.equal(findEvolution(eevee, friend, null, 'day').into, 'espeon');
   assert.equal(findEvolution(eevee, friend, null, 'night').into, 'umbreon');
   assert.equal(findEvolution(eevee, friend, null, 'dusk'), null);
+
+  // Sylveon đứng trước: đủ thân thiết mà biết chiêu hệ Tiên thì thành Sylveon dù là ban ngày
+  const withSylveon = [{ into: 'sylveon', friendship: true, moveType: 'fairy' }, ...eevee];
+  assert.equal(findEvolution(withSylveon, { ...friend, moveTypes: ['normal', 'fairy'] }, null, 'day').into, 'sylveon');
+  assert.equal(findEvolution(withSylveon, { ...friend, moveTypes: ['normal'] }, null, 'day').into, 'espeon');
+
+  const tyrogue = [{ into: 'hitmonlee', level: 30, atkVsDef: 1 }, { into: 'hitmonchan', level: 30, atkVsDef: -1 }, { into: 'hitmontop', level: 30, atkVsDef: 0 }];
+  assert.equal(findEvolution(tyrogue, { level: 30, atk: 50, def: 40 }, null).into, 'hitmonlee');
+  assert.equal(findEvolution(tyrogue, { level: 30, atk: 40, def: 50 }, null).into, 'hitmonchan');
+  assert.equal(findEvolution(tyrogue, { level: 30, atk: 45, def: 45 }, null).into, 'hitmontop');
+
+  const toxel = [{ into: 'toxtricity', level: 30, natures: ['hardy'] }, { into: 'toxtricity_low_key', level: 30, natures: ['timid'] }];
+  assert.equal(findEvolution(toxel, { level: 30, nature: 'timid' }, null).into, 'toxtricity_low_key');
+
+  // Shedinja không thay Ninjask
+  const nincada = [{ into: 'ninjask', level: 30 }, { into: 'shedinja', level: 30, extra: true }];
+  assert.equal(findEvolution(nincada, { level: 30 }, null).into, 'ninjask');
 });

@@ -10,10 +10,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import assert from 'node:assert/strict';
-import { ACTIONS, exportSheets, speciesSpriteDir, SHOWDOWN_SPECIES, downloadSpriteCollab as download, downloadSpriteSheets, loadTracker } from './pmd-sprites.mjs';
+import { ACTIONS, exportSheets, speciesSpriteDir, downloadSpriteCollab as download, downloadSpriteSheets, loadTracker } from './pmd-sprites.mjs';
+import { SHOWDOWN_SPECIES } from './roster-species.mjs';
+import { findEntry, loadPokedex } from './showdown-data.mjs';
 import { readPng, writePng } from './png.mjs';
 
 const ROOT = process.cwd();
+const Pokedex = loadPokedex();
 const OUT_SPRITES = path.join(ROOT, 'public/assets/sprites/pokemon-variants');
 const OUT_DATA = path.join(ROOT, 'src/data/pokemon/sprite-variants.js');
 // biến thể -> đường dẫn con tính từ dạng (form) của loài trên SpriteCollab
@@ -130,7 +133,7 @@ function recolourSheets(srcDir, outDir, { palette, hueShift, flameCore, flameCol
 
 // loài của pbranked, cộng loài lấy từ Showdown (import-pbranked.mjs): chỉ cần tên và thư mục dex
 const roster = [...JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/pbranked-source/roster.json'), 'utf8')),
-  ...Object.entries(SHOWDOWN_SPECIES).map(([name, num]) => ({ name, dex: String(num).padStart(4, '0') }))];
+  ...SHOWDOWN_SPECIES.map(name => ({ name, dex: String(findEntry(Pokedex, name).num).padStart(4, '0') }))];
 const slug = (name) => name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
 const tracker = await loadTracker();
 const child = (node, keys) => keys.reduce((n, k) => n && n.subgroups && n.subgroups[k], node);
