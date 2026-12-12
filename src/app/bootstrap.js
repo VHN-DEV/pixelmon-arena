@@ -534,11 +534,14 @@
     },
 
     // Trận xếp hạng với bot (máy chủ không tìm được người): luật y như đấu với người, chỉ khác bên kia do AI đánh.
-    beginRankedBotBattle(ranked) {
+    async beginRankedBotBattle(ranked) {
       const opponent = PG.Ranked.createBotOpponent(ranked.team, this.state.trainer);
       const seed = crypto.getRandomValues(new Uint32Array(1))[0];
       const stages = PG.REGIONS[1].league.stages;
-      const party = PG.Pvp.createBattleTeam(ranked.team);
+      const team = PG.Pvp.createBattleTeam(ranked.team);
+      // xem đội và xếp thứ tự như trận với người; bot giữ thứ tự đội của nó
+      const order = await UI.previewPvpTeams({ own: team, opponent: opponent.team, opponentName: opponent.name });
+      const party = order.map((i) => team[i]);
       const input = PG.Pvp.createLocalInput(party.length);
       this.rankedMatch = ranked;
       UI.closeModal();

@@ -4,6 +4,37 @@
 #battle-hud.pvp-waiting::after { content: 'Waiting for your opponent…'; position: fixed; top: 38%; left: 50%; transform: translate(-50%, -50%);
   padding: 10px 18px; border-radius: 12px; border: 2px solid rgba(255,255,255,0.14); background: rgba(12,16,30,0.85); color: var(--text); font-weight: 700; }
 
+/* Xem đội trước trận (previewPvpTeams trong pvp-ui.js): số thứ tự ra sân trên góc mỗi thẻ của mình, thẻ đã chạm viền đỏ */
+.pvp-order .trade-chip::after { content: attr(data-order); position: absolute; top: -8px; right: -8px; width: 22px; height: 22px;
+  border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 900; color: #fff; background: #3a4160; border: 2px solid #1b2033; }
+.pvp-order .trade-chip.on::after { background: var(--tcard-red); }
+/* hệ chỉ để biểu tượng cho vừa một dòng với cấp (chữ tên hệ làm dòng bị cắt "…") */
+.modal.pvp-preview .trade-chip { padding: 6px 8px 6px 6px; }
+.modal.pvp-preview .trade-chip > img { width: 44px; height: 44px; }
+.modal.pvp-preview .trade-chip small { font-size: 12px; }
+.modal.pvp-preview .trade-chip small .type { font-size: 0; padding: 2px 3px; margin-left: 2px; }
+.modal.pvp-preview .trade-chip small .type .type-ico { margin: 0; }
+/* điện thoại dọc: hình nhỏ lại cho tên đủ chỗ và hai đội vừa một màn */
+@media (max-width: 480px) {
+  .modal.pvp-preview .trade-grid { gap: 8px; }
+  .modal.pvp-preview .trade-chip { padding: 4px 6px 4px 4px; gap: 6px; }
+  .modal.pvp-preview .trade-chip > img { width: 36px; height: 36px; }
+  .modal.pvp-preview .trade-chip b { font-size: 15px; }
+}
+/* điện thoại nằm ngang: hai đội cạnh nhau, tiêu đề, lời dặn và thẻ gọn lại, để thấy hết không phải cuộn */
+@media (max-height: 500px) and (min-width: 700px) {
+  .modal.pvp-preview .modal-head { padding: 6px 20px; }
+  .modal.pvp-preview .modal-head h2 { font-size: 22px; }
+  .modal.pvp-preview .trade-body { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; gap: 8px; padding-bottom: 10px; }
+  .modal.pvp-preview .trade-body > p:first-child { grid-column: 1 / -1; margin: 6px 0 0; font-size: 13px; }
+  .modal.pvp-preview h3.tcard-head { margin: 8px 4px 6px; font-size: 13px; }
+  .modal.pvp-preview .trade-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .modal.pvp-preview .trade-chip { padding: 3px 8px 3px 3px; }
+  .modal.pvp-preview .trade-chip > img { width: 34px; height: 34px; }
+  .modal.pvp-preview .trade-chip b { font-size: 14px; }
+  .modal.pvp-preview .trade-foot { padding: 6px 20px; }
+}
+
 /* Thẻ rank: màu theo loại bóng của huy hiệu (rank-<ball>, theo RANK_TIERS trong ranked-rules.js), mặc định Beginner */
 .rank-card, .rank-up { --rank: #c8b27a; }
 .rank-pokeball { --rank: #ff5a5f; }

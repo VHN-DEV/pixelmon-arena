@@ -205,6 +205,8 @@
       };
       const current = PG.Pvp.connect({ code: match, role, profile }, {
         onWaiting: () => {},
+        // đối thủ đã vào phòng: thôi đếm giờ chờ, sang xem đội
+        onPreview: (teams, chooseOrder) => { clearTimeout(startTimer); this.previewPvpTeams(teams).then(chooseOrder); },
         onReady: (setup) => game.beginPvpBattle(setup, current, { session: handOverSession(), match, team }),
         onError: (message) => { if (isInBattle()) game.stopPvpBattle(message); else fail(message); },
         onClosed: (reason) => {

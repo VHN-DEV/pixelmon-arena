@@ -2,9 +2,18 @@
 // Dùng chung khung của màn trao đổi (.trade-* trong trade.css) để các màn online cùng một phong cách.
 (function () {
   const UI = PG.UI;
-  const { escapeHtml, tradeHead, tradeView, sectionHead } = UI.markup;
+  const { escapeHtml, tradeHead, tradeView, sectionHead, portraitImg, typeBadge } = UI.markup;
   const ROOM_CODE_PATTERN = /^[A-Z0-9]{6}$/;
   const PVP_MODAL = 'wide tcard-modal trade-modal';
+  // Màn xem đội trước trận: hết chừng này giây thì tự sẵn sàng với thứ tự đang chọn
+  const PREVIEW_SECONDS = 20;
+
+  // Thẻ Pokémon ở màn xem đội: hình, tên, cấp và hệ; không lộ đồ đang cầm, như xem đội ở game gốc
+  function previewChip(mon, act = '') {
+    const tag = act ? 'button' : 'div';
+    return `<${tag} class="trade-chip" style="--c:${PG.TYPES[mon.types[0]].color}"${act ? ` data-act="${act}"` : ''}>${portraitImg(mon.species, mon)}
+      <span class="trade-info"><b>${escapeHtml(mon.name)}</b><small>Lv ${mon.level} ${mon.types.map(typeBadge).join('')}</small></span></${tag}>`;
+  }
 
   let connection = null;   // phòng đang chờ (chưa vào trận); vào trận rồi thì bootstrap giữ
 
@@ -82,6 +91,7 @@
           const status = box.querySelector('.pvp-status');
           if (status) status.textContent = PG.t('Waiting for your friend to join…');
         },
+        onPreview: (teams, chooseOrder) => this.previewPvpTeams(teams).then(chooseOrder),
         onReady: (setup) => {
           connection = null;   // từ đây bootstrap giữ kết nối cho tới hết trận
           game.beginPvpBattle(setup, current);
@@ -98,6 +108,55 @@
         },
       });
       connection = current;
+    },
+
+    // Trước trận PvP (với bạn, xếp hạng kể cả với bot): xem đội đối thủ và xếp thứ tự ra sân. Chạm Pokémon theo thứ tự muốn ra,
+    // con chưa chạm ra sau theo thứ tự trong đội. Hết PREVIEW_SECONDS thì tự sẵn sàng. Trả về thứ tự (chỉ số trong đội own);
+    // sau đó màn này báo đang chờ đối thủ tới khi trận bắt đầu (bootstrap đóng nó).
+    previewPvpTeams({ own, opponent, opponentName }) {
+      return new Promise((resolve) => {
+        const picked = [];
+        const order = () => [...picked, ...own.map((_, i) => i).filter((i) => !picked.includes(i))];
+        const box = this.modal(tradeView(`<div class="modal-head"><h2>${PG.t('Team preview')}</h2></div>`, `
+          <p class="muted">${PG.t('Tap your Pokémon in the order you want them to battle. The rest follow in team order.')}</p>
+          <section class="trade-panel">${sectionHead(PG.t("{name}'s team", { name: escapeHtml(opponentName) }), opponent.length)}
+            <div class="trade-grid">${opponent.map((mon) => previewChip(mon)).join('')}</div></section>
+          <section class="trade-panel pvp-order">${sectionHead(PG.t('Your battle order'), own.length)}
+            <div class="trade-grid">${own.map((mon) => previewChip(mon, 'pvp-order')).join('')}</div></section>`,
+          `<p class="muted pvp-status"></p><button class="btn" data-act="pvp-order-reset">${PG.t('Reset')}</button>
+          <button class="btn primary" data-act="pvp-ready">${PG.t('Ready')}</button>`), { cls: `${PVP_MODAL} pvp-preview` });
+        const chips = [...box.querySelectorAll('[data-act="pvp-order"]')], status = box.querySelector('.pvp-status');
+        const deadline = Date.now() + PREVIEW_SECONDS * 1000;
+        let isReady = false, timer = 0;
+        const render = () => {
+          const current = order();
+          chips.forEach((chip, i) => { chip.dataset.order = current.indexOf(i) + 1; chip.classList.toggle('on', picked.includes(i)); });
+          status.textContent = isReady ? PG.t('Waiting for {name}…', { name: opponentName })
+            : PG.t('Battle starts in {seconds}s', { seconds: Math.max(0, Math.ceil((deadline - Date.now()) / 1000)) });
+        };
+        const ready = () => {
+          if (isReady) return;
+          isReady = true;
+          clearInterval(timer);
+          box.querySelectorAll('.trade-foot .btn, [data-act="pvp-order"]').forEach((button) => { button.disabled = true; });
+          render();
+          resolve(order());
+        };
+        // màn này bị thay giữa chừng (đối thủ rời phòng thì màn báo lỗi hiện thay) cũng tính là sẵn sàng, để không treo
+        timer = setInterval(() => { if (!box.isConnected || Date.now() >= deadline) ready(); else render(); }, 250);
+        render();
+        box.onclick = (ev) => {
+          if (isReady) return;
+          const chip = ev.target.closest('[data-act="pvp-order"]');
+          if (chip) {
+            const i = chips.indexOf(chip), at = picked.indexOf(i);
+            if (at >= 0) picked.splice(at, 1);
+            else picked.push(i);
+            render();
+          } else if (ev.target.closest('[data-act="pvp-order-reset"]')) { picked.length = 0; render(); }
+          else if (ev.target.closest('[data-act="pvp-ready"]')) ready();
+        };
+      });
     },
 
     // message là chữ của game (không đến từ người chơi khác) nhưng vẫn thoát HTML cho chắc

@@ -2,7 +2,7 @@
 // cả trận (lockstep): cùng seed, cùng hai đội và cùng lệnh từng bước thì hai máy ra cùng một trận.
 // Chủ phòng là bên 'player' của trận, khách là bên 'enemy'; mỗi máy chỉ đổi góc nhìn (Battle.localSide).
 import { isNativeApp } from '../../platform/native-app.js';
-import { sanitizeProfile, sanitizeCommand, sanitizeBattleMon } from './pvp-rules.js';
+import { sanitizeProfile, sanitizeCommand, sanitizeBattleMon, sanitizeOrder } from './pvp-rules.js';
 
 const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // bỏ I, O, 0, 1 cho khỏi đọc nhầm
 const ROOM_CODE_LENGTH = 6;
@@ -170,7 +170,8 @@ class LockstepMatch {
   }
 }
 
-// Một lần vào phòng. handlers: { onWaiting(), onReady(setup), onError(message), onClosed(reason) }
+// Một lần vào phòng. handlers: { onWaiting(), onPreview(teams, chooseOrder), onReady(setup), onError(message), onClosed(reason) }
+// Có đội của nhau thì hai bên xem đội (onPreview) và mỗi bên gửi thứ tự ra sân của mình; có đủ hai thứ tự mới vào trận.
 class PvpConnection {
   constructor({ code, role, profile, handlers }) {
     this.code = code;
@@ -179,6 +180,9 @@ class PvpConnection {
     this.handlers = handlers;
     this.seed = null;
     this.peerProfile = null;
+    this.prepared = null;    // hai đội đã qua bộ lọc, chờ thứ tự ra sân
+    this.ownOrder = null;    // { order }: đã chọn / đã nhận thứ tự
+    this.peerOrder = null;
     this.match = null;
     this.isClosed = false;
     this.socket = new WebSocket(createServerUrl(`/pvp/${code}?role=${role}`));
@@ -210,6 +214,7 @@ class PvpConnection {
     if (message === null || typeof message !== 'object') return;
     if (message.t === 'paired') this.handlePaired(message);
     else if (message.t === 'hello') { this.peerProfile = message; this.startMatch(); }
+    else if (message.t === 'order' && !this.peerOrder) { this.peerOrder = { order: message.order }; this.beginMatch(); }
     else if (message.t === 'cmd' && this.match) this.match.receiveCommand(message);
     else if (message.t === 'sum' && this.match) this.match.receiveChecksum(message);
     else if (message.t === 'left') this.finishConnection('left');
@@ -222,9 +227,9 @@ class PvpConnection {
     this.startMatch();
   }
 
-  // Có seed và lời chào của bạn thì dựng trận: hai đội đi qua cùng bộ lọc trên cả hai máy
+  // Có seed và lời chào của bạn thì cho xem đội: hai đội đi qua cùng bộ lọc trên cả hai máy
   startMatch() {
-    if (this.seed === null || !this.peerProfile || this.match) return;
+    if (this.seed === null || !this.peerProfile || this.prepared) return;
     if (this.peerProfile.build !== BUILD_ID) {
       this.fail(PG.t('You and your friend are on different versions of the game. Both of you reload the page, then try again.'));
       return;
@@ -237,17 +242,30 @@ class PvpConnection {
       this.fail(PG.t("Your friend's team could not be read. Ask them to update the game and try again."));
       return;
     }
+    this.prepared = { partySize: tables.partySize, ownProfile, peerProfile };
+    const createTeam = (profile) => profile.team.map((data) => PG.Pokemon.fromJSON(data));
+    this.handlers.onPreview({ own: createTeam(ownProfile), opponent: createTeam(peerProfile), opponentName: peerProfile.name },
+      (order) => this.chooseOrder(order));
+  }
+
+  chooseOrder(order) {
+    if (this.ownOrder || this.isClosed) return;
+    this.ownOrder = { order };
+    this.send({ t: 'order', order });
+    this.beginMatch();
+  }
+
+  // Đủ thứ tự ra sân của hai bên thì dựng trận. Thứ tự của mình cũng qua bộ lọc như của bạn để hai máy ra cùng hai đội.
+  beginMatch() {
+    if (!this.prepared || !this.ownOrder || !this.peerOrder || this.match) return;
+    const { partySize, ownProfile, peerProfile } = this.prepared;
+    const createTeam = (profile, order) => sanitizeOrder(order, profile.team.length).map((i) => PG.Pokemon.fromJSON(profile.team[i]));
+    const own = { ...ownProfile, team: createTeam(ownProfile, this.ownOrder.order) };
+    const peer = { ...peerProfile, team: createTeam(peerProfile, this.peerOrder.order) };
     const isHost = this.role === 'host';
     const localSide = isHost ? 'player' : 'enemy';
-    this.match = new LockstepMatch(this, localSide, tables.partySize);
-    const createTeam = (profile) => profile.team.map((data) => PG.Pokemon.fromJSON(data));
-    this.handlers.onReady({
-      seed: this.seed,
-      localSide,
-      match: this.match,
-      host: { ...(isHost ? ownProfile : peerProfile), team: createTeam(isHost ? ownProfile : peerProfile) },
-      guest: { ...(isHost ? peerProfile : ownProfile), team: createTeam(isHost ? peerProfile : ownProfile) },
-    });
+    this.match = new LockstepMatch(this, localSide, partySize);
+    this.handlers.onReady({ seed: this.seed, localSide, match: this.match, host: isHost ? own : peer, guest: isHost ? peer : own });
   }
 
   fail(message) {

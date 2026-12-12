@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { sanitizeProfile, sanitizeCommand, sanitizePlayerName } from './pvp-rules.js';
+import { sanitizeProfile, sanitizeCommand, sanitizePlayerName, sanitizeOrder } from './pvp-rules.js';
 
 const tables = {
   species: {
@@ -52,6 +52,15 @@ test('keeps only moves the species line learns by its level', () => {
   assert.deepEqual(read(5, ['hydro_pump']), ['thunder_shock', 'spark']);
   // chiêu dạy bằng đĩa TM giữ ở mọi cấp
   assert.deepEqual(read(5, ['surf', 'spark']), ['surf', 'spark']);
+});
+
+test('a battle order must use every team slot once, or the team keeps its own order', () => {
+  assert.deepEqual(sanitizeOrder([2, 0, 1], 3), [2, 0, 1]);
+  assert.deepEqual(sanitizeOrder([0, 0, 1], 3), [0, 1, 2]);
+  assert.deepEqual(sanitizeOrder([0, 1], 3), [0, 1, 2]);
+  assert.deepEqual(sanitizeOrder([0, 1, 5], 3), [0, 1, 2]);
+  assert.deepEqual(sanitizeOrder([1.5, 0, 1], 3), [0, 1, 2]);
+  assert.deepEqual(sanitizeOrder('0,1,2', 3), [0, 1, 2]);
 });
 
 test('strips HTML characters from player names', () => {

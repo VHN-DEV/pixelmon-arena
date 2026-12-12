@@ -78,6 +78,13 @@ export function sanitizeProfile(raw, tables) {
   };
 }
 
+// Thứ tự ra sân chọn ở màn xem đội (chỉ số trong đội): phải dùng mỗi chỗ trong đội đúng một lần, sai thì giữ thứ tự trong đội
+export function sanitizeOrder(raw, size) {
+  const teamOrder = Array.from({ length: size }, (_, i) => i);
+  if (!Array.isArray(raw) || raw.length !== size || new Set(raw).size !== size) return teamOrder;
+  return raw.every((i) => Number.isInteger(i) && i >= 0 && i < size) ? raw.slice() : teamOrder;
+}
+
 function readAxis(value) {
   return typeof value === 'number' && Number.isFinite(value) ? Math.max(-1, Math.min(1, value)) : 0;
 }
