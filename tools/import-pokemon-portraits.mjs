@@ -4,12 +4,15 @@
 // Nguồn: sprite Gen 5 96×96 của Showdown (ảnh trong trang Pokédex) trong dự án D:\Projects\pokemon (assets/sprites, thư mục gen5
 // và gen5-shiny), có thể truyền đường dẫn thư mục sprites khác làm tham số.
 // Mỗi ảnh được cắt sát phần có hình (bỏ viền trong suốt) thành ô vuông rồi đưa về cùng một cỡ, để Pokémon nhỏ hay lớn đều lấp đầy khung.
-// Kèm bản động <id>.gif cho card trang chi tiết: sprite Gen 5 động của Showdown (gen5ani), chép nguyên vì GIF hiện bằng CSS là đủ;
-// loài Showdown chưa có bản động (đa số từ Gen 6) thì lấy bản cùng phong cách trong assets/pokeapi.
+// Kèm bản động cho trận đấu và ảnh động trên giao diện: sprite Gen 5 động của Showdown (gen5ani; loài Showdown chưa có bản động,
+// đa số từ Gen 6, thì lấy bản cùng phong cách trong assets/pokeapi), đổi thành lưới khung <name>.webp (mỗi khung khác nhau một ô,
+// nén không mất chi tiết, chừng 1/5 dung lượng GIF) kèm <name>.json { w, h, cols, frames: [[ô, ms], ...] } là thứ tự khung và
+// thời lượng từng khung; rendering/battle/battle-sprites.js vẽ lại từ đó.
 // Chạy từ thư mục gốc (chạy lại mỗi khi thêm loài hoặc biến thể): node tools/import-pokemon-portraits.mjs [thư-mục-sprites]
 import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
+import sharp from 'sharp';
 import { readPng, writePng } from './png.mjs';
 
 const ROOT = process.cwd();
@@ -36,6 +39,10 @@ const PADDING_RATIO = 0.04;
 const ALPHA_THRESHOLD = 16;
 // lấy mẫu 4×4 điểm cho mỗi điểm ảnh đích rồi lấy trung bình: phóng ảnh pixel lên tỉ lệ lẻ mà mép điểm ảnh vẫn đều, không răng cưa lệch
 const SAMPLES = 4;
+// GIF ghi thời lượng khung bằng 0 hoặc quá ngắn: trình duyệt coi như 100 ms, ta làm giống vậy
+const MIN_FRAME_MS = 20, DEFAULT_FRAME_MS = 100;
+// độ nén WebP không mất chi tiết (0–6): cao nhất cho file nhỏ nhất, chỉ chậm lúc chạy công cụ
+const WEBP_EFFORT = 6;
 
 // Tên file theo kiểu Showdown: dạng vùng miền giữ gạch nối (arcanine-hisui), tên ghép thì viết liền (mrmime, ironhands).
 function sourceFile(id, { folder, suffix }, roots = [SOURCE_DIR], extension = '.png') {
@@ -45,10 +52,36 @@ function sourceFile(id, { folder, suffix }, roots = [SOURCE_DIR], extension = '.
   return found;
 }
 
-// ảnh tĩnh đã cắt và bản động chép nguyên, cùng tên <name>.png / <name>.gif
-function writePortraits(id, source, name) {
+// ảnh tĩnh đã cắt <name>.png và bản động <name>.webp + <name>.json
+async function writePortraits(id, source, name) {
   writePng(path.join(OUTPUT_DIR, name + '.png'), PORTRAIT_SIZE, PORTRAIT_SIZE, portrait(readPng(sourceFile(id, source))));
-  fs.copyFileSync(sourceFile(id, animated(source), ANIMATED_ROOTS, '.gif'), path.join(OUTPUT_DIR, name + '.gif'));
+  await writeAnimation(sourceFile(id, animated(source), ANIMATED_ROOTS, '.gif'), path.join(OUTPUT_DIR, name));
+}
+
+// GIF -> lưới khung WebP: khung trùng nhau (hoạt ảnh đi tới rồi lùi lại) dùng chung một ô, khung liền nhau giống nhau thì gộp thời lượng
+async function writeAnimation(gifFile, outBase) {
+  const gif = sharp(gifFile, { animated: true });
+  const { width: w, height, pageHeight, pages = 1, delay = [] } = await gif.metadata();
+  const h = pageHeight || height;
+  const rgba = await gif.ensureAlpha().raw().toBuffer();
+  const cellOf = new Map(), cells = [], frames = [];
+  for (let i = 0; i < pages; i++) {
+    const pixels = rgba.subarray(i * w * h * 4, (i + 1) * w * h * 4);
+    const key = pixels.toString('base64');
+    if (!cellOf.has(key)) { cellOf.set(key, cells.length); cells.push(pixels); }
+    const cell = cellOf.get(key), ms = delay[i] >= MIN_FRAME_MS ? delay[i] : DEFAULT_FRAME_MS, last = frames[frames.length - 1];
+    if (last && last[0] === cell) last[1] += ms;
+    else frames.push([cell, ms]);
+  }
+  // lưới gần vuông để cạnh ảnh không vượt giới hạn của WebP (16383 px) dù GIF có cả trăm khung
+  const cols = Math.ceil(Math.sqrt(cells.length * h / w)), rows = Math.ceil(cells.length / cols);
+  const grid = Buffer.alloc(cols * w * rows * h * 4);
+  cells.forEach((pixels, cell) => {
+    const left = (cell % cols) * w, top = Math.floor(cell / cols) * h;
+    for (let y = 0; y < h; y++) pixels.copy(grid, ((top + y) * cols * w + left) * 4, y * w * 4, (y + 1) * w * 4);
+  });
+  await sharp(grid, { raw: { width: cols * w, height: rows * h, channels: 4 } }).webp({ lossless: true, effort: WEBP_EFFORT }).toFile(outBase + '.webp');
+  fs.writeFileSync(outBase + '.json', JSON.stringify({ w, h, cols, frames }));
 }
 
 function opaqueBounds({ w, h, rgba }) {
@@ -84,17 +117,19 @@ function portrait(image) {
   return out;
 }
 
+// dựng lại cả thư mục để không sót file của loài hay định dạng cũ
+fs.rmSync(OUTPUT_DIR, { recursive: true, force: true });
 fs.mkdirSync(OUTPUT_DIR, { recursive: true });
 const subdirs = dir => fs.existsSync(dir) ? fs.readdirSync(dir, { withFileTypes: true }).filter(entry => entry.isDirectory()).map(entry => entry.name) : [];
 const ids = [...subdirs(SPECIES_DIR), ...subdirs(MEGA_DIR)];
 for (const id of ids) {
-  writePortraits(id, NORMAL_SOURCE, id);
+  await writePortraits(id, NORMAL_SOURCE, id);
 }
 let variantCount = 0;
 for (const dir of [VARIANTS_DIR, MEGA_DIR]) for (const id of subdirs(dir)) for (const variant of subdirs(path.join(dir, id))) {
   // biến thể mới chưa khai báo: báo lỗi để thêm vào VARIANT_SOURCES, thay vì lặng lẽ thiếu ảnh
   assert.ok(VARIANT_SOURCES[variant], `${id}: unknown variant ${variant}, add it to VARIANT_SOURCES`);
-  writePortraits(id, VARIANT_SOURCES[variant], `${id}-${variant}`);
+  await writePortraits(id, VARIANT_SOURCES[variant], `${id}-${variant}`);
   variantCount++;
 }
-console.log(`${ids.length} portraits + ${variantCount} variants (png + gif) -> ${path.relative(ROOT, OUTPUT_DIR)}`);
+console.log(`${ids.length} portraits + ${variantCount} variants (png + webp + json) -> ${path.relative(ROOT, OUTPUT_DIR)}`);

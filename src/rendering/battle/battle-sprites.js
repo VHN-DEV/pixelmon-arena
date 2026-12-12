@@ -1,56 +1,62 @@
 // ============================================
-// ẢNH POKÉMON GEN 5 TRONG TRẬN ĐẤU
+// ẢNH POKÉMON GEN 5 TRONG TRẬN ĐẤU VÀ ẢNH ĐỘNG TRÊN GIAO DIỆN
 // ============================================
-// Trận đấu vẽ ảnh động Gen 5 (assets/portraits/<id>.gif, Showdown gen5ani) ở kích thước thật, nên Pikachu
-// vẫn nhỏ hơn Onix. Canvas chỉ vẽ được khung đầu của GIF, nên tách từng khung bằng ImageDecoder; trình duyệt
-// chưa có ImageDecoder thì đứng ở khung đầu. Lúc GIF đang tải hoặc tải lỗi thì vẽ sprite PMD (PG.drawMon).
+// Trận đấu vẽ ảnh động Gen 5 (Showdown gen5ani) ở kích thước thật, nên Pikachu vẫn nhỏ hơn Onix.
+// tools/import-pokemon-portraits.mjs đổi mỗi GIF thành lưới khung assets/portraits/<tên>.webp (mỗi khung khác nhau
+// một ô w×h, cols ô một hàng) kèm <tên>.json { w, h, cols, frames: [[ô, ms], ...] } theo thứ tự chạy, nhỏ hơn GIF
+// chừng 5 lần. Lúc ảnh đang tải hoặc tải lỗi thì trận đấu vẽ sprite PMD (PG.drawMon).
 (function () {
   // Thân chính trong trận vẽ ở size 104: đúng 1 điểm ảnh gốc ra 1 điểm ảnh, nét nhất
   const NATIVE_SIZE = 104;
-  // GIF ghi thời lượng khung bằng 0 hoặc quá ngắn: trình duyệt coi như 100 ms, ta làm giống vậy
-  const MIN_FRAME_MS = 20, DEFAULT_FRAME_MS = 100;
-  const cache = {};
+  const sheets = {};
   // Ảnh Gen 5 nhìn chéo về phía người xem nên không dò được miệng thật. Lấy hàng ngang ở vùng đầu (cách đỉnh thân
   // một phần chiều cao) và phóng từ mép trước của hàng đó
   const HEAD_DROP = 0.3;
 
-  async function decodeFrames(entry, url) {
-    const decoder = new ImageDecoder({ data: await (await fetch(url)).arrayBuffer(), type: 'image/gif' });
-    await decoder.tracks.ready;
-    const frames = [];
-    for (let i = 0; i < decoder.tracks.selectedTrack.frameCount; i++) {
-      const { image } = await decoder.decode({ frameIndex: i });
-      const ms = (image.duration || 0) / 1000;   // VideoFrame.duration tính bằng micro giây
-      frames.push({ bitmap: await createImageBitmap(image), ms: ms < MIN_FRAME_MS ? DEFAULT_FRAME_MS : ms });
-      image.close();
-    }
-    decoder.close();
-    entry.frames = frames;
-    entry.total = frames.reduce((sum, f) => sum + f.ms, 0);
+  // Tải lưới khung của một ảnh chân dung (base: đường dẫn không đuôi). Trả về ngay { ok, ready }; ok = true khi
+  // đã có cả ảnh lẫn JSON, ready là Promise xong cùng lúc (lỗi nếu thiếu file).
+  PG.loadPortraitSheet = function (base) {
+    if (sheets[base]) return sheets[base];
+    const sheet = sheets[base] = { img: new Image(), ok: false };
+    const image = new Promise((resolve, reject) => {
+      sheet.img.onload = resolve; sheet.img.onerror = reject;
+      sheet.img.src = base + '.webp';
+    });
+    sheet.ready = Promise.all([fetch(base + '.json').then(response => response.json()), image]).then(([meta]) => {
+      Object.assign(sheet, meta, { ok: true, total: meta.frames.reduce((sum, [, ms]) => sum + ms, 0) });
+      return sheet;
+    });
+    // tải lỗi thì sheet.ok giữ false: trận đấu vẽ sprite PMD, giao diện hiện ảnh tĩnh
+    sheet.ready.catch((error) => console.warn('Không tải được ảnh động', base, error));
+    return sheet;
+  };
+
+  // Ô đang hiện ở thời điểm ms (quá một vòng thì quay lại từ đầu)
+  function cellAt(sheet, ms) {
+    let left = ms % sheet.total, i = 0;
+    while (i < sheet.frames.length - 1 && left >= sheet.frames[i][1]) left -= sheet.frames[i++][1];
+    return sheet.frames[i][0];
+  }
+
+  // Vẽ ô cell của lưới vào (dx, dy, dw, dh)
+  function drawCell(ctx, sheet, cell, dx, dy, dw, dh) {
+    const sx = (cell % sheet.cols) * sheet.w, sy = Math.floor(cell / sheet.cols) * sheet.h;
+    ctx.drawImage(sheet.img, sx, sy, sheet.w, sheet.h, dx, dy, dw, dh);
   }
 
   // Bắt đầu tải (gọi sớm lúc vào trận để khỏi thấy sprite PMD chớp qua). mon: con cụ thể, để đúng ngoại hình.
   PG.loadBattleMon = function (speciesId, mon) {
-    const url = PG.portraitUrl(speciesId, mon).replace(/\.png$/, '.gif');
-    if (cache[url]) return cache[url];
-    const entry = cache[url] = { img: new Image(), ok: false, frames: null };
-    entry.img.onload = () => {
-      entry.ok = true;
-      // không tách được khung thì vẫn còn ảnh tĩnh khung đầu, nên chỉ ghi cảnh báo
-      if ('ImageDecoder' in window) decodeFrames(entry, url).catch((error) => console.warn('Không tách được khung GIF', url, error));
-    };
-    entry.img.src = url;
-    return entry;
+    return PG.loadPortraitSheet(PG.portraitUrl(speciesId, mon).replace(/\.png$/, ''));
   };
 
   // Tìm vùng đầu trên khung đầu (ảnh quay trái) theo khung bao các điểm ảnh có màu.
   // Trả về { forward, up }: cách tâm ảnh về phía trước và cao hơn chân bao nhiêu điểm ảnh gốc (= đơn vị sân)
-  function findHead(img) {
-    const width = img.width, height = img.height;
+  function findHead(sheet) {
+    const width = sheet.w, height = sheet.h;
     const canvas = document.createElement('canvas');
     canvas.width = width; canvas.height = height;
     const context = canvas.getContext('2d', { willReadFrequently: true });
-    context.drawImage(img, 0, 0);
+    drawCell(context, sheet, sheet.frames[0][0], 0, 0, width, height);
     const pixels = context.getImageData(0, 0, width, height).data;
     let left = width, right = -1, top = height, bottom = -1;
     for (let row = 0; row < height; row++) {
@@ -72,29 +78,56 @@
 
   // Vùng đầu của Pokémon trên ảnh trận đấu (chỗ phóng đạn), null khi ảnh chưa tải xong
   PG.battleHead = function (speciesId, mon) {
-    const entry = PG.loadBattleMon(speciesId, mon);
-    if (!entry.ok) return null;
-    if (entry.head === undefined) entry.head = findHead(entry.img);
-    return entry.head;
+    const sheet = PG.loadBattleMon(speciesId, mon);
+    if (!sheet.ok) return null;
+    if (sheet.head === undefined) sheet.head = findHead(sheet);
+    return sheet.head;
   };
 
   // Vẽ như PG.drawMon: (x, y) là tâm, mặc định quay trái (flip: quay phải). Chân đặt ở y + size/4, đúng chỗ
   // sprite PMD cỡ thường đứng, để bóng và vòng nạp chiêu không lệch. still: đứng ở khung đầu (bị băng, đã gục).
   PG.drawBattleMon = function (ctx, speciesId, x, y, size, flip, mon, still) {
-    const entry = PG.loadBattleMon(speciesId, mon);
-    if (!entry.ok) return PG.drawMon(ctx, speciesId, x, y, size, flip, 'idle', still ? 0 : undefined, mon);
-    let img = entry.img;
-    if (entry.frames) {
-      let ms = still ? 0 : performance.now() % entry.total, i = 0;
-      while (i < entry.frames.length - 1 && ms >= entry.frames[i].ms) ms -= entry.frames[i++].ms;
-      img = entry.frames[i].bitmap;
-    }
-    const k = size / NATIVE_SIZE, w = img.width * k, h = img.height * k;
+    const sheet = PG.loadBattleMon(speciesId, mon);
+    if (!sheet.ok) return PG.drawMon(ctx, speciesId, x, y, size, flip, 'idle', still ? 0 : undefined, mon);
+    const k = size / NATIVE_SIZE, w = sheet.w * k, h = sheet.h * k;
     ctx.save();
     ctx.imageSmoothingEnabled = false;
     ctx.translate(x, y + size / 4);
     if (flip) ctx.scale(-1, 1);
-    ctx.drawImage(img, -w / 2, -h, w, h);
+    drawCell(ctx, sheet, still ? sheet.frames[0][0] : cellAt(sheet, performance.now()), -w / 2, -h, w, h);
     ctx.restore();
+  };
+
+  // Ảnh động cho thẻ <img class="animated"> của giao diện (UI.markup.animatedPortraitImg): mỗi ô được vẽ ra một
+  // ảnh PNG riêng (blob URL, làm một lần cho mỗi ảnh), rồi đổi src theo thời lượng từng khung, nên CSS của <img>
+  // giữ nguyên. Ảnh bị gỡ khỏi trang thì dừng; tải lỗi thì hiện ảnh tĩnh still.
+  const cellUrls = {};
+  function loadCellUrls(sheet) {
+    const cellCount = Math.max(...sheet.frames.map(([cell]) => cell)) + 1;
+    const canvas = document.createElement('canvas');
+    canvas.width = sheet.w; canvas.height = sheet.h;
+    const context = canvas.getContext('2d');
+    const urls = [];
+    for (let cell = 0; cell < cellCount; cell++) {
+      context.clearRect(0, 0, sheet.w, sheet.h);
+      drawCell(context, sheet, cell, 0, 0, sheet.w, sheet.h);
+      urls.push(new Promise(resolve => canvas.toBlob(resolve)).then(blob => URL.createObjectURL(blob)));
+    }
+    return Promise.all(urls);
+  }
+  PG.animatePortraitImg = function (img, base, still) {
+    img.onload = null;
+    const sheet = PG.loadPortraitSheet(base);
+    (cellUrls[base] ||= sheet.ready.then(loadCellUrls)).then((urls) => {
+      let i = 0;
+      const show = () => {
+        if (!img.isConnected) return;
+        const [cell, ms] = sheet.frames[i];
+        img.src = urls[cell];
+        i = (i + 1) % sheet.frames.length;
+        setTimeout(show, ms);
+      };
+      show();
+    }, () => { img.src = still; });
   };
 })();

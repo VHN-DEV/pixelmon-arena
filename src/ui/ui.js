@@ -9,10 +9,12 @@
   const MENU_ICON_BASE = `${import.meta.env.BASE_URL}assets/icons/menu/`;
 
   // Icon vật phẩm (ảnh 30×30 từ tools/import-item-icons.mjs); size: 'inline' trong dòng chữ, 'large' ở cửa hàng
-  // card trang chi tiết dùng bản động <id>.gif của cùng ảnh chân dung (tools/import-pokemon-portraits.mjs); lỗi thì về ảnh tĩnh
+  // card trang chi tiết dùng bản động (lưới khung <id>.webp + <id>.json) của cùng ảnh chân dung (tools/import-pokemon-portraits.mjs):
+  // bắt đầu bằng ảnh trong suốt, PG.animatePortraitImg (battle-sprites.js) đổi src theo từng khung; lỗi thì về ảnh tĩnh
+  const BLANK_IMG = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
   function animatedPortraitImg(speciesId, mon) {
     const still = PG.portraitUrl(speciesId, mon);
-    return `<img class="animated" src="${still.replace(/\.png$/, '.gif')}" alt="" onerror="this.onerror=null; this.src='${still}'">`;
+    return `<img class="animated" src="${BLANK_IMG}" alt="" onload="PG.animatePortraitImg(this, '${still.replace(/\.png$/, '')}', '${still}')">`;
   }
   const ICON_BASE = `${import.meta.env.BASE_URL}assets/icons/`;
   // ký hiệu hệ màu trắng (tools/import-ui-icons.mjs), luôn đặt trên nền màu hệ
