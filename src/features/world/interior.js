@@ -33,6 +33,9 @@ import { findTilePath } from './townsfolk-schedule.js';
   const PERSON_CROWD_COST = 8;          // giá bước qua ô có người đang đứng: tìm đường vòng nếu được
   const PERSON_FOOT_Y = 22;             // chân NPC dưới điểm giữa thân (drawNpc với NPC_SCALE), dùng để vẽ theo chiều sâu
   const TALK_PROMPT_LIFT = 0.3;         // mũi tên gợi ý vẽ trên đầu người dân như trên một chỗ dùng
+  const PROMPT_ARROW_TIP = 1.15;        // ô: mũi tên gợi ý nhọn xuống ở trên chỗ dùng chừng này (draw)
+  // px: người nằm thì mũi tên chỉ vào ngực (lệch về phía chân, ngay trên giữa người) cho khỏi lẫn với người nằm cạnh
+  const SLEEPER_PROMPT_TOWARD_FEET = 11, SLEEPER_PROMPT_ABOVE = 4;
   // Nhân viên sau quầy: thỉnh thoảng nhìn quanh (hay nhìn ra khách nhất), quay sang người chơi đứng gần
   const STAFF_GLANCE_SECONDS = [3, 7];
   const STAFF_GLANCES = ['down', 'down', 'left', 'right'];
@@ -262,10 +265,12 @@ import { findTilePath } from './townsfolk-schedule.js';
         if (distance < nearest) { nearest = distance; this.near = s; }
       }
       for (const [person, roomPerson] of this.roomPeople) {
-        const distance = Math.hypot(roomPerson.x - p.x, roomPerson.y - p.y);
-        if (distance >= nearest) continue;
+        const distance = roomPerson.isAsleep ? this.findSleeperDistance(roomPerson) : Math.hypot(roomPerson.x - p.x, roomPerson.y - p.y);
+        // hai người cùng giường cách người chơi bằng nhau: tới lượt người lâu chưa được hỏi chuyện, nên nói được cả với người nằm phía trong
+        const isTurn = distance === nearest && this.near && this.near.roomPerson && roomPerson.lastTalkAt < this.near.roomPerson.lastTalkAt;
+        if (distance >= nearest && !isTurn) continue;
         nearest = distance;
-        this.near = { id: 'talk', person, roomPerson, x: roomPerson.x / TS, y: roomPerson.y / TS + (roomPerson.isAsleep ? 0 : TALK_PROMPT_LIFT), icon: 'talk', label: PG.t('Talk') };
+        this.near = { id: 'talk', person, roomPerson, ...this.findTalkPromptSpot(roomPerson), icon: 'talk', label: PG.t('Talk') };
       }
       PG.UI.setInteriorPrompt(this.near && this.healT <= 0 ? this.near : null);
       if (I.consume('interact') && this.near && this.cooldown <= 0) this.use(this.near, game);
@@ -291,6 +296,7 @@ import { findTilePath } from './townsfolk-schedule.js';
           const { person, roomPerson } = st;
           if (!roomPerson.isAsleep) roomPerson.dir = findFacing(this.p.x - roomPerson.x, this.p.y - roomPerson.y);
           roomPerson.isTalking = true;
+          roomPerson.lastTalkAt = this.time;
           this.cooldown = 0.6;
           PG.UI.setInteriorPrompt(null);   // nút Nói chuyện không nằm chồng trên hộp thoại
           const lines = this.townsfolk.findLines(person, this.building, roomPerson.isAsleep);
@@ -318,7 +324,7 @@ import { findTilePath } from './townsfolk-schedule.js';
     createRoomPerson(cell) {
       return {
         x: (cell.x + 0.5) * TS, y: (cell.y + 0.5) * TS, dir: 'down', path: [], walk: 0, wait: 0,
-        timer: randomBetween(PERSON_IDLE_SECONDS), isLeaving: false, isTalking: false, sleepSpot: null, isAsleep: false,
+        timer: randomBetween(PERSON_IDLE_SECONDS), isLeaving: false, isTalking: false, lastTalkAt: 0, sleepSpot: null, isAsleep: false,
       };
     }
 
@@ -369,24 +375,43 @@ import { findTilePath } from './townsfolk-schedule.js';
     }
 
     // Chỗ nằm ngủ trong phòng: trên giường, sofa, ghế băng (SLEEP_PLACES) và túi ngủ trải sàn (sleepingBags). x, y: giữa người nằm
-    // (ô phòng); approach: ô đứng gần nhất, đi tới đó rồi mới nằm lên; footY: vẽ ngay sau món đồ đó theo chiều sâu.
+    // (ô phòng); approach: ô đứng gần nhất, đi tới đó rồi mới nằm lên; footY: vẽ ngay sau món đồ đó theo chiều sâu;
+    // bounds: khung món đồ (px), đứng sát khung là với tới người nằm trên đó.
     findSleepSpots() {
       // theo thứ tự SLEEP_PLACES: ai đi ngủ trước thì được nằm giường
       const onFurniture = Object.entries(SLEEP_PLACES).flatMap(([name, place]) => this.furniture.filter(([itemName]) => itemName === name).flatMap(([, furnitureX, furnitureY]) => {
         const rect = INDOOR_ATLAS[name], footY = furnitureY * TS + rect[3] * INDOOR_SCALE + 1;
+        const bounds = { left: furnitureX * TS, top: furnitureY * TS, right: furnitureX * TS + rect[2] * INDOOR_SCALE, bottom: footY - 1 };
         const blanket = place.blanket && {
           rect: [rect[0] + place.blanket[0], rect[1], place.blanket[1] - place.blanket[0], rect[3]],
           x: (furnitureX + place.blanket[0] / ATLAS_TILE) * TS, y: furnitureY * TS,
         };
-        return place.spots.map(([x, y]) => ({ x: furnitureX + x, y: furnitureY + y, head: place.head, blanket, footY }));
+        return place.spots.map(([x, y]) => ({ x: furnitureX + x, y: furnitureY + y, head: place.head, blanket, footY, bounds }));
       }));
       const bags = (this.L.sleepingBags || []).map(([x, y], i) => ({
         x, y, head: 'left', bagColors: SLEEPING_BAG_COLORS[i % SLEEPING_BAG_COLORS.length], footY: y * TS + SLEEPING_BAG.h / 2,
+        bounds: { left: x * TS - SLEEPING_BAG.w / 2, top: y * TS - SLEEPING_BAG.h / 2, right: x * TS + SLEEPING_BAG.w / 2, bottom: y * TS + SLEEPING_BAG.h / 2 },
       }));
       const distanceTo = (spot, cell) => Math.hypot(cell.x + 0.5 - spot.x, cell.y + 0.5 - spot.y);
       return [...onFurniture, ...bags].map(spot => ({
         ...spot, approach: this.standCells.reduce((best, cell) => (distanceTo(spot, cell) < distanceTo(spot, best) ? cell : best)),
       }));
+    }
+
+    // Chỗ vẽ mũi tên gợi ý (theo ô như một chỗ dùng): trên đầu người đứng, trên ngực người nằm
+    findTalkPromptSpot(roomPerson) {
+      if (!roomPerson.isAsleep) return { x: roomPerson.x / TS, y: roomPerson.y / TS + TALK_PROMPT_LIFT };
+      const headSign = roomPerson.sleepSpot.head === 'left' ? -1 : 1;
+      return {
+        x: (roomPerson.x - headSign * SLEEPER_PROMPT_TOWARD_FEET) / TS,
+        y: (roomPerson.y - SLEEPER_PROMPT_ABOVE) / TS + PROMPT_ARROW_TIP,
+      };
+    }
+
+    // Người chơi cách chỗ nằm (cả cái giường, sofa hay túi ngủ) bao xa: đứng sát giường là nói chuyện được với mọi người nằm trên đó
+    findSleeperDistance(roomPerson) {
+      const { left, top, right, bottom } = roomPerson.sleepSpot.bounds, p = this.p;
+      return Math.hypot(Math.max(left - p.x, 0, p.x - right), Math.max(top - p.y, 0, p.y - bottom));
     }
 
     pickSleepSpot() {
@@ -564,7 +589,7 @@ import { findTilePath } from './townsfolk-schedule.js';
       if (this.near) {
         const s = this.near, bob = Math.sin(this.time * 5) * 3;
         ctx.fillStyle = '#ffcb05'; ctx.strokeStyle = '#5a4300'; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.moveTo(s.x * TS, (s.y - 1.15) * TS + bob); ctx.lineTo(s.x * TS - 8, (s.y - 1.45) * TS + bob); ctx.lineTo(s.x * TS + 8, (s.y - 1.45) * TS + bob); ctx.closePath();
+        ctx.beginPath(); ctx.moveTo(s.x * TS, (s.y - PROMPT_ARROW_TIP) * TS + bob); ctx.lineTo(s.x * TS - 8, (s.y - 1.45) * TS + bob); ctx.lineTo(s.x * TS + 8, (s.y - 1.45) * TS + bob); ctx.closePath();
         ctx.fill(); ctx.stroke();
       }
       ctx.restore();
