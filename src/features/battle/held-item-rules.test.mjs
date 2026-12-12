@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   findStatMultiplier, findPowerMultiplier, findCritMultiplier, findEffectiveness, findTickHpRatio, shouldEndure,
-  findCooldownMultiplier, QUICK_CLAW_COOLDOWN,
+  findCooldownMultiplier, QUICK_CLAW_COOLDOWN, shouldEatResistBerry,
 } from './held-item-rules.js';
 
 const anyone = { species: 'pikachu', canEvolve: true };
@@ -71,4 +71,14 @@ test('Focus Sash holds at full HP only, Focus Band by chance, and Quick Claw som
   assert.equal(findCooldownMultiplier({ quickClawChance: 0.2 }, 0.9), 1);
   assert.equal(findCooldownMultiplier({ cooldownMultiplier: 1.2 }, 0.9), 1.2);
   assert.equal(findCooldownMultiplier(null, 0.1), 1);
+});
+
+test('quả giảm sát thương chỉ được ăn khi trúng đòn khắc hệ đúng hệ, Chilan với mọi đòn hệ Thường', () => {
+  const occa = { resist: 'fire' }, chilan = { resist: 'normal', anyHit: true };
+  assert.equal(shouldEatResistBerry(occa, 'fire', 2), true);
+  assert.equal(shouldEatResistBerry(occa, 'fire', 1), false);
+  assert.equal(shouldEatResistBerry(occa, 'water', 2), false);
+  assert.equal(shouldEatResistBerry(chilan, 'normal', 1), true);
+  assert.equal(shouldEatResistBerry(chilan, 'normal', 0), false);
+  assert.equal(shouldEatResistBerry(undefined, 'fire', 2), false);
 });

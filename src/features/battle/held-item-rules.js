@@ -89,3 +89,13 @@ export function findCooldownMultiplier(item, roll) {
   if (item.quickClawChance && roll < item.quickClawChance) return QUICK_CLAW_COOLDOWN;
   return item.cooldownMultiplier || 1;
 }
+
+// quả giảm sát thương (Occa, Passho... Chilan): đòn bị cắt còn phần này
+export const RESIST_BERRY_DAMAGE = 0.5;
+
+// Quả giảm sát thương có được ăn khi trúng đòn này không: đúng hệ ghi ở berry.resist và đòn khắc hệ (Chilan: mọi đòn hệ Thường, anyHit).
+// berry: trường berry của món (có thể không có); effectiveness: hệ số khắc hệ của đòn.
+export function shouldEatResistBerry(berry, moveType, effectiveness) {
+  if (!berry || berry.resist !== moveType || effectiveness === 0) return false;
+  return Boolean(berry.anyHit) || effectiveness > 1;
+}

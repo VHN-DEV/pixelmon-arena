@@ -1099,6 +1099,9 @@ img[src*="/sprites/pokemon/"] { image-rendering: pixelated; }
 .bag-item small { color: var(--muted); font-size: 11px; line-height: 1.3; }
 .bag-item .icon { font-size: 24px; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 12px; background: rgba(255,255,255,0.06); flex: none; }
 .bag-item .qty { font-weight: 800; color: #ffe27a; }
+/* quả mọng có hai nút (Dùng, Đưa): xếp chồng để tên và mô tả không bị bóp hẹp */
+.bag-actions { display: flex; flex-direction: column; gap: 4px; flex: none; }
+.bag-actions:empty { display: none; }
 /* icon vật phẩm: ảnh 30×30, chỉ phóng theo bội số nguyên để giữ nét pixel */
 .item-icon { image-rendering: pixelated; vertical-align: middle; }
 .item-icon.inline { width: 30px; height: 30px; margin: -8px -4px; }

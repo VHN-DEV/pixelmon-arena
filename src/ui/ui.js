@@ -337,15 +337,16 @@
 
   // Món trong túi có dùng/đưa được cho Pokémon này không: món cầm khi tay còn trống (đá Mega chỉ cho đúng loài của nó), đá cho loài tiến hoá bằng nó, thuốc khi còn thiếu máu, Revive khi đã gục,
   // thuốc chữa khi đang dính đúng trạng thái, Rare Candy và kẹo kinh nghiệm khi chưa cấp 100, đĩa TM cho loài học được mà chưa biết chiêu đó,
-  // vitamin / lông vũ / quả mọng giảm điểm nỗ lực khi còn đổi được, Mint khi khác tính cách hiện tại, Bottle Cap khi đủ cấp và còn IV chưa tối đa
-  function canUseItemOn(id, mon) {
-    const item = ITEMS[id];
+  // vitamin / lông vũ / quả mọng giảm điểm nỗ lực khi còn đổi được, Mint khi khác tính cách hiện tại, Bottle Cap khi đủ cấp và còn IV chưa tối đa.
+  // give: đưa cho cầm thay vì dùng ngay; quả hồi máu / chữa trạng thái làm được cả hai, mặc định là dùng ngay
+  function canUseItemOn(id, mon, give = !ITEMS[id].use) {
+    const item = ITEMS[id], effect = item.berry || item;   // quả mọng ghi hiệu ứng trong berry
     if (item.tm) return (mon.data.tms || []).includes(item.tm) && !mon.moves.includes(item.tm);
     if (item.mega) return !mon.item && SPECIES[item.mega].megaFrom === mon.species;
-    if (item.hold) return !mon.item;
-    if (item.healHp) return !mon.fainted && mon.hp < mon.maxHp;
+    if (give) return Boolean(item.hold) && !mon.item;
+    if (effect.healHp || effect.healRatio) return !mon.fainted && mon.hp < mon.maxHp;
     if (item.reviveRatio) return mon.fainted;
-    if (item.cures) return item.cures.includes(mon.status);
+    if (effect.cures) return effect.cures.includes(mon.status);
     if (item.evolution) return !!mon.data.evolves && mon.data.evolves.item === id;
     if (item.effort) return mon.canTrainEffort(item.effort.stat, item.effort.amount);
     if (item.mint) return mon.nature !== item.mint;
@@ -849,7 +850,7 @@
       // chỉ hiện món đang có, xếp theo ngăn túi
       const bag = Object.entries(PG.POCKETS).map(([pocket, title]) => {
         const rows = Object.entries(ITEMS).filter(([id, it]) => it.pocket === pocket && ownedCount(s, id)).map(([id, it]) =>
-          `<div class="bag-item"><span class="icon">${itemIcon(id)}</span><span><b>${it.name}</b><small>${it.desc}</small></span><span class="qty">${it.key ? PG.t('Owned') : '×' + ownedCount(s, id)}</span>${(it.use || it.hold) && s.party.some(m => canUseItemOn(id, m)) ? `<button class="btn sm" data-act="use-item" data-id="${id}">${it.hold ? PG.t('Give') : PG.t('Use')}</button>` : ''}</div>`).join('');
+          `<div class="bag-item"><span class="icon">${itemIcon(id)}</span><span><b>${it.name}</b><small>${it.desc}</small></span><span class="qty">${it.key ? PG.t('Owned') : '×' + ownedCount(s, id)}</span><span class="bag-actions">${it.use && s.party.some(m => canUseItemOn(id, m, false)) ? `<button class="btn sm" data-act="use-item" data-id="${id}">${PG.t('Use')}</button>` : ''}${it.hold && s.party.some(m => canUseItemOn(id, m, true)) ? `<button class="btn sm" data-act="use-item" data-id="${id}" data-give="1">${PG.t('Give')}</button>` : ''}</span></div>`).join('');
         return rows ? `<h3>${title}</h3><div class="bag">${rows}</div>` : '';
       }).join('') || `<p class="muted">${PG.t('Your bag is empty. Buy items at the Poké Mart.')}</p>`;
       const tab = this.menuTab || 'party';
@@ -925,7 +926,7 @@
           case 'give': this.giveItem(game, m, 'exp_share'); break;
           case 'take': this.takeItem(game, m); break;
           case 'candy': await this.useItem(game, 'rare_candy', m); break;
-          case 'use-item': this.openItemTarget(game, b.dataset.id); return;
+          case 'use-item': this.openItemTarget(game, b.dataset.id, Boolean(b.dataset.give)); return;
           case 'title': this.closeModal(); game.save(); game.showTitle(); return;
           case 'save': game.save(); this.toast(PG.t('Game saved.')); return;
           case 'reset':
@@ -1199,11 +1200,11 @@
       this.toast(PG.t('{name} is now holding the {item}.', { name: mon.name, item: ITEMS[id].name }));
     },
 
-    // Chọn Pokémon trong đội để dùng một món trong túi; xong quay lại túi
-    openItemTarget(game, id) {
+    // Chọn Pokémon trong đội để dùng một món trong túi (give: đưa cho cầm); xong quay lại túi
+    openItemTarget(game, id, give = !ITEMS[id].use) {
       const s = game.state;
       const backToBag = () => { this.menuTab = 'bag'; this.openMenu(game); };
-      const cards = s.party.map((m, i) => (canUseItemOn(id, m)
+      const cards = s.party.map((m, i) => (canUseItemOn(id, m, give)
         ? `<div class="card-link" data-act="target" data-i="${i}" title="${PG.t('Use on {name}', { name: m.name })}">${monCard(m)}</div>`
         : `<div class="card-disabled">${monCard(m)}</div>`)).join('');
       const box = this.modal(`
@@ -1214,18 +1215,18 @@
         const b = ev.target.closest('[data-act]');
         if (!b) return;
         if (b.dataset.act === 'close') { backToBag(); return; }
-        await this.useItem(game, id, s.party[+b.dataset.i]);
+        await this.useItem(game, id, s.party[+b.dataset.i], give);
         game.save();
         this.updateWorldHud(game);
-        if (ownedCount(s, id) && s.party.some(m => canUseItemOn(id, m))) this.openItemTarget(game, id);
+        if (ownedCount(s, id) && s.party.some(m => canUseItemOn(id, m, give))) this.openItemTarget(game, id, give);
         else backToBag();
       };
     },
 
-    async useItem(game, id, mon) {
-      const s = game.state, item = ITEMS[id];
-      if (!s.items[id] || !canUseItemOn(id, mon)) return;
-      if (item.hold) { this.giveItem(game, mon, id); return; }
+    async useItem(game, id, mon, give = !ITEMS[id].use) {
+      const s = game.state, item = ITEMS[id], effect = item.berry || item;
+      if (!s.items[id] || !canUseItemOn(id, mon, give)) return;
+      if (give) { this.giveItem(game, mon, id); return; }
       if (item.tm) {
         // đĩa chỉ mất khi Pokémon học được chiêu; bỏ qua chiêu mới thì giữ đĩa
         this.closeModal();
@@ -1253,16 +1254,16 @@
         return;
       }
       s.items[id]--;
-      if (item.healHp) {
+      if (effect.healHp || effect.healRatio) {
         const hpBefore = mon.hp;
-        mon.hp = Math.min(mon.maxHp, mon.hp + item.healHp);
+        mon.hp = Math.min(mon.maxHp, mon.hp + (effect.healHp || Math.floor(mon.maxHp * effect.healRatio)));
         PG.Audio.sfx('heal');
         this.toast(PG.t('{name} recovered {hp} HP.', { name: mon.name, hp: mon.hp - hpBefore }));
       } else if (item.reviveRatio) {
         mon.hp = Math.max(1, Math.floor(mon.maxHp * item.reviveRatio));
         PG.Audio.sfx('heal');
         this.toast(PG.t('{name} was revived!', { name: mon.name }));
-      } else if (item.cures) {
+      } else if (effect.cures) {
         mon.status = null;
         PG.Audio.sfx('heal');
         this.toast(PG.t('{name} was cured!', { name: mon.name }));

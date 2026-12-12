@@ -2,7 +2,7 @@
 // After each move a fighter is "tired" for MOVE_COOLDOWN_BASE * (1 + TIREDNESS_FACTOR * missingHp%).
 import {
   HELD_ITEM_TICK_SECONDS, GEM_POWER, WEATHER_ROCK_DURATION, findStatMultiplier, findPowerMultiplier, findCritMultiplier,
-  findEffectiveness, findTickHpRatio, shouldEndure, findCooldownMultiplier,
+  findEffectiveness, findTickHpRatio, shouldEndure, findCooldownMultiplier, shouldEatResistBerry, RESIST_BERRY_DAMAGE,
 } from './held-item-rules.js';
 
 (function () {
@@ -53,7 +53,6 @@ import {
   const QUICK_BALL_SECONDS = 5;          // Quick Ball: mấy giây đầu sau màn giới thiệu
   const TIMER_BALL_FULL_SECONDS = 30;    // Timer Ball tăng dần tới ×4 sau ngần này giây
   const FAST_BALL_MIN_SPEED = 100;       // Fast Ball: loài có chỉ số Tốc gốc từ mức này
-  const BERRY_EAT_HP_RATIO = 0.5;        // quả mọng được ăn khi máu còn từ một nửa trở xuống
   // Trạng thái như trong phim: chiêu có status { kind, chance } gây ra khi trúng (tỉ lệ của bản gốc), vùng độc/lửa trên sàn cũng có thể gây.
   // Trận diễn ra liên tục nên "mỗi lượt" của bản gốc đổi thành mỗi STATUS_TICK_SECONDS giây. Số liệu theo Guide của pbranked:
   // mỗi lần độc mất 1/10 máu, bỏng 1/16; lossCap: mất tổng chừng này phần máu vì trạng thái đó thì tự khỏi.
@@ -386,6 +385,8 @@ import {
       this.itemTickT = HELD_ITEM_TICK_SECONDS;      // tới lần Leftovers / Black Sludge / Flame Orb... kế tiếp
       this.choiceMove = null;                       // Choice Band/Specs/Scarf: chiêu đầu tiên dùng trong lượt ra sân này, chỉ được dùng chiêu đó
       this.repeatMove = null; this.repeatCount = 0; // Metronome: chiêu vừa dùng và số lần dùng liền
+      this.critBoost = 1;      // Lansat Berry: hệ số tỉ lệ chí mạng tới lúc về bóng
+      this.sureHit = false;    // Micle Berry: đòn kế tiếp không bị né
     }
     get speed() {
       return (150 + this.mon.spd * 1.1) * stageMult(this.stages.spd) * (this.brawler ? CONFIG.BRAWLER_SPEED : 1) * (this.terrain || 1)
@@ -698,16 +699,15 @@ import {
       else if (f.mon._statusLoss >= f.mon.maxHp * look.lossCap) { f.mon.status = null; f.toxicStep = 0; }
     }
 
-    // Quả mọng đang cầm: Pokémon tự ăn khi máu còn một nửa trở xuống, hoặc ngay khi dính trạng thái mà quả chữa được (như Pokémon của Ash trong phim), ăn xong là hết
+    // Quả mọng đang cầm: Pokémon tự ăn khi máu còn từ berry.eatAt trở xuống, hoặc ngay khi dính trạng thái mà quả chữa được
+    // (như Pokémon của Ash trong phim). Quả phản ứng khi trúng đòn (Occa, Jaboca, Enigma...) ăn ở hit / heldItemsAfterHit.
     eatBerry(f) {
       const mon = f.mon, berry = mon.item && PG.ITEMS[mon.item].berry;
       if (!berry || mon.fainted) return;
       // lú lẫn không nằm ở mon.status (đi kèm được trạng thái chính) nên xét riêng
       const curesConfusion = berry.cures && berry.cures.includes('confusion') && f.confusedT > 0;
-      if (berry.cures ? !berry.cures.includes(mon.status) && !curesConfusion : mon.hp > mon.maxHp * BERRY_EAT_HP_RATIO) return;
-      this.log(PG.t('{name} ate its {item}!', { name: mon.name, item: PG.ITEMS[mon.item].name }));
-      mon.item = null;
-      PG.Audio.sfx('heal');
+      if (berry.cures ? !berry.cures.includes(mon.status) && !curesConfusion : !berry.eatAt || mon.hp > mon.maxHp * berry.eatAt) return;
+      this.eatHeldBerry(f);
       if (berry.cures) {
         if (curesConfusion) f.confusedT = 0;
         if (!berry.cures.includes(mon.status)) return;
@@ -716,9 +716,34 @@ import {
         else mon.status = null;
         return;
       }
-      const healAmount = berry.healHp || Math.floor(mon.maxHp * berry.healRatio);
-      const healed = Math.min(mon.maxHp - mon.hp, healAmount);
-      mon.hp += healed;
+      if (berry.healHp || berry.healRatio) {
+        this.healHeldItemHp(f, berry.healHp || Math.floor(mon.maxHp * berry.healRatio));
+        // Figy, Wiki, Mago, Aguav, Iapapa: tính cách giảm đúng chỉ số đó thì ghét vị quả, bị lú lẫn
+        if (berry.dislikedStat && PG.NATURES[mon.nature].down === berry.dislikedStat) this.inflictStatus(f, 'confusion');
+      }
+      if (berry.boosts) this.changeStages(f, berry.boosts);
+      if (berry.randomBoost) {
+        const stats = Object.keys(f.stages);
+        this.changeStages(f, { [stats[Math.floor(this.rng() * stats.length)]]: berry.randomBoost });
+      }
+      if (berry.critMultiplier) f.critBoost = berry.critMultiplier;
+      if (berry.resetsCooldown) f.cd = 0;
+      if (berry.sureHit) f.sureHit = true;
+    }
+
+    // Pokémon ăn quả đang cầm: tên quả hiện trên đầu, ăn xong là hết
+    eatHeldBerry(f) {
+      const item = f.mon.heldItem;
+      this.floatText(f.x, f.y - 84, item.name, '#ffd27f');
+      this.log(PG.t('{name} ate its {item}!', { name: f.mon.name, item: item.name }));
+      f.mon.item = null;
+      PG.Audio.sfx('heal');
+    }
+
+    // Hồi máu nhờ món cầm (quả mọng, Leftovers): số xanh trên đầu, không quá máu tối đa
+    healHeldItemHp(f, amount) {
+      const healed = Math.min(f.mon.maxHp - f.mon.hp, amount);
+      f.mon.hp += healed;
       this.floatText(f.x, f.y - 30, `+${healed}`, '#7fdc7f');
     }
 
@@ -818,6 +843,8 @@ import {
       if (f.confusedT > 0 && MOVES[id].power > 0 && this.rng() < CONFUSE_SELF_HIT_CHANCE) { this.hurtItself(f, MOVES[id]); return true; }
       if (!struggling) pp[id]--;
       const held = f.mon.heldItem;
+      // Leppa Berry: chiêu vừa hết PP được hồi lại
+      if (!struggling && pp[id] === 0 && held && held.berry && held.berry.restorePp) { pp[id] = held.berry.restorePp; this.eatHeldBerry(f); }
       if (held && held.choiceLock && !struggling && !f.choiceMove) f.choiceMove = id;
       f.repeatCount = f.repeatMove === id ? f.repeatCount + 1 : 1;
       f.repeatMove = id;
@@ -942,13 +969,16 @@ import {
       if (target.mon.fainted || target.summon) return;
       const fullHit = scale >= 0.5;   // đòn trọn vẹn (không phải đạn bay xa đã yếu đi): số sát thương chữ to
       const hitShare = Math.min(1, scale);   // phần của đòn trọn vẹn (đạn chia nhỏ, bay xa): Life Orb làm mất máu theo phần này
+      // Micle Berry: đòn này không bị né (lộn né, Bright Powder)
+      const sureHit = attacker.sureHit;
+      attacker.sureHit = false;
       // dodge roll: invulnerable
-      if (target.roll) { this.floatText(target.x, target.y - 60, PG.t('Dodged!'), '#bfe6ff'); return; }
+      if (target.roll && !sureHit) { this.floatText(target.x, target.y - 60, PG.t('Dodged!'), '#bfe6ff'); return; }
       // Protect chặn hết, kể cả chiêu chỉ gây trạng thái
       if (target.protectT > 0) { this.floatText(target.x, target.y - 60, PG.t('Protected!'), '#9fe8a8'); return; }
       const held = attacker.mon.heldItem, targetHeld = target.mon.heldItem;
       // Bright Powder, Lax Incense: thỉnh thoảng đòn trượt khỏi Pokémon cầm nó (bản gốc: giảm độ chính xác của đối thủ)
-      if (targetHeld && targetHeld.evasion && this.rng() < targetHeld.evasion) { this.floatText(target.x, target.y - 60, PG.t('Missed!'), '#bfe6ff'); return; }
+      if (targetHeld && targetHeld.evasion && !sureHit && this.rng() < targetHeld.evasion) { this.floatText(target.x, target.y - 60, PG.t('Missed!'), '#bfe6ff'); return; }
       // chiêu chỉ gây trạng thái: không gây sát thương
       if (!mv.power) {
         if (statusWouldLand(mv, target)) this.inflictStatus(target, mv.status.kind, mv.status.toxic);
@@ -966,7 +996,7 @@ import {
       target.combo = 0; target.comboT = 0;
       scale *= 1 + Math.min(0.4, 0.06 * (attacker.combo - 1));
       scale *= this.suddenDeath;   // phần tư cuối của trận có giới hạn giờ: đòn mạnh dần
-      const crit = this.rng() < CRIT_CHANCE * (mv.critRatio || 1) * findCritMultiplier(held, attacker.holder);
+      const crit = this.rng() < CRIT_CHANCE * (mv.critRatio || 1) * findCritMultiplier(held, attacker.holder) * attacker.critBoost;
       if (crit) scale *= CRIT_MULT;
       // món của bên trúng đòn đổi hệ số khắc hệ (Air Balloon, Iron Ball, Ring Target); món của bên đánh tăng sức đòn
       const eff = findEffectiveness(targetHeld, mv.type, target.mon.types, PG.effectiveness);
@@ -987,6 +1017,11 @@ import {
       const statRatio = mv.special ? attacker.spAtk / target.spDef : attacker.atk / target.def;
       const base = (((2 * L) / 5 + 2) * mv.power * statRatio) / 50 + 2;
       let dmg = eff === 0 ? 0 : Math.max(1, Math.round(base * stab * eff * scale * (0.85 + this.rng() * 0.15)));
+      // quả giảm sát thương (Occa, Passho... Chilan): đòn khắc hệ đúng hệ chỉ còn một nửa
+      if (dmg > 0 && targetHeld && shouldEatResistBerry(targetHeld.berry, mv.type, eff)) {
+        dmg = Math.max(1, Math.floor(dmg * RESIST_BERRY_DAMAGE));
+        this.eatHeldBerry(target);
+      }
       // Focus Sash (máu đầy) / Focus Band (đôi khi): trụ lại với 1 máu
       const endureRoll = targetHeld && targetHeld.endure && targetHeld.endure.chance ? this.rng() : 1;
       if (shouldEndure(targetHeld, target.mon.hp, target.mon.maxHp, dmg, endureRoll)) {
@@ -1057,6 +1092,12 @@ import {
       // Life Orb: mất 1/10 máu tối đa sau mỗi đòn (đạn chia nhỏ thì mất theo phần của viên đó)
       if (held && held.hitRecoil && !attackerMon.fainted) this.loseHeldItemHp(attacker, Math.max(1, Math.floor(attackerMon.maxHp * held.hitRecoil * hitInfo.hitShare)));
       if (!targetHeld) return;
+      const berry = targetHeld.berry || {}, moveCategory = mv.special ? 'special' : 'physical';
+      // Jaboca (đòn Vật lý), Rowap (đòn Đặc biệt): bên đánh mất máu, kể cả khi Pokémon cầm quả đã gục như bản gốc
+      if (berry.foeHpRatio && berry.hitBy === moveCategory && !attackerMon.fainted) {
+        this.eatHeldBerry(target);
+        this.loseHeldItemHp(attacker, Math.max(1, Math.floor(attackerMon.maxHp * berry.foeHpRatio)));
+      }
       // Rocky Helmet: đòn tiếp xúc làm bên đánh mất 1/6 máu tối đa, trừ khi bên đánh mang Protective Pads
       if (hitInfo.contact && targetHeld.contactDamage && !padded && !attackerMon.fainted) {
         this.showHeldItem(target);
@@ -1079,6 +1120,16 @@ import {
       if (targetHeld.hitByType && targetHeld.hitByType.type === mv.type) {
         this.showHeldItem(target, true);
         this.changeStages(target, targetHeld.hitByType.boosts);
+      }
+      // Kee (đòn Vật lý), Maranga (đòn Đặc biệt): tăng một chỉ số phòng thủ
+      if (berry.boosts && berry.hitBy === moveCategory) {
+        this.eatHeldBerry(target);
+        this.changeStages(target, berry.boosts);
+      }
+      // Enigma Berry: trúng đòn khắc hệ thì hồi máu
+      if (berry.superEffectiveHeal && hitInfo.eff > 1) {
+        this.eatHeldBerry(target);
+        this.healHeldItemHp(target, Math.floor(target.mon.maxHp * berry.superEffectiveHeal));
       }
     }
 
@@ -1103,10 +1154,7 @@ import {
       const ratio = findTickHpRatio(held, f.mon.types);
       const amount = Math.max(1, Math.floor(f.mon.maxHp * Math.abs(ratio)));
       if (ratio < 0) { this.loseHeldItemHp(f, amount); return; }
-      if (!ratio || f.mon.hp >= f.mon.maxHp) return;
-      const healed = Math.min(amount, f.mon.maxHp - f.mon.hp);
-      f.mon.hp += healed;
-      this.floatText(f.x, f.y - 30, `+${healed}`, '#7fdc7f');
+      if (ratio && f.mon.hp < f.mon.maxHp) this.healHeldItemHp(f, amount);
     }
 
     // Hiệu ứng phụ của đòn trúng (dữ liệu Showdown): làm khựng, đổi chỉ số đối thủ, đổi chỉ số mình.
