@@ -18,6 +18,8 @@ import { follower } from '../world/follower.js';
 (function () {
   const { SPECIES } = PG;
   const TS = 40, COLS = 15, ROWS = 12;
+  // gym tối: quanh người chơi sáng rõ trong DARK_CLEAR_RADIUS, tối dần tới DARK_LIGHT_RADIUS; quanh Pokémon đi theo một vòng nhỏ hơn
+  const DARK_CLEAR_RADIUS = 40, DARK_LIGHT_RADIUS = 120, FOLLOWER_CLEAR_RADIUS = 18, FOLLOWER_LIGHT_RADIUS = 60;
   const W = COLS * TS, H = ROWS * TS;
   const R = 12; // player collision radius
   const SOLID = new Set('#LG123DKSQNRMFWBI'.split(''));
@@ -361,8 +363,13 @@ import { follower } from '../world/follower.js';
         }
       }
       this.p = { x: (this.exit.x + 0.5) * TS, y: (this.exit.y - 0.5) * TS, dir: 'up', walk: 0, moving: false };
-      // spriteScale: Pokémon đi theo (follower.js) vẽ to như người chơi cho vừa ô phòng
-      this.drawProxy = { player: this.p, tile: () => -1, drawTallGrass() {}, spriteScale: INDOOR_SCALE };
+      // cho Pokémon đi theo (follower.js): vẽ to như người chơi cho vừa ô phòng, bóng rơi chỗ trống
+      // (xét ô chặn mà không làm hiện tường tàng hình như blocked)
+      this.drawProxy = {
+        player: this.p, tile: () => -1, drawTallGrass() {}, spriteScale: INDOOR_SCALE,
+        collides: (x, y) => this.solidTile(this.tileAt(x, y), Math.floor(x / TS), Math.floor(y / TS)),
+        toScreen: (x, y, lift = 0) => ({ x, y: y - lift * INDOOR_SCALE, s: INDOOR_SCALE }),
+      };
       this.game = game;
       // saved progress for this gym
       const all = game.state.gymProgress || (game.state.gymProgress = {});
@@ -587,10 +594,12 @@ import { follower } from '../world/follower.js';
 
     // ---------- drawing ----------
     draw(ctx, vw, vh, game) {
-      // phòng nằm gọn dưới thanh HUD trên cùng (ui.js đo hudInsetTop)
+      // phòng nằm gọn giữa thanh HUD trên cùng và thanh đội hình (ui.js đo hudInsetTop, hudInsetBottom, hudInsetRight)
       const top = this.hudInsetTop ? this.hudInsetTop + HUD_GAP : 0;
-      const scale = Math.min(vw / W, (vh - top - 10) / H);
-      const ox = (vw - W * scale) / 2, oy = top + (vh - top - H * scale) / 2;
+      // chừa chỗ cho thanh đội hình: ở đáy, hoặc ở mép phải khi điện thoại xoay ngang
+      const bottom = this.hudInsetBottom ? this.hudInsetBottom + HUD_GAP : 0, right = this.hudInsetRight ? this.hudInsetRight + HUD_GAP : 0;
+      const scale = Math.min((vw - right) / W, (vh - top - bottom - 10) / H);
+      const ox = (vw - right - W * scale) / 2, oy = top + (vh - top - bottom - H * scale) / 2;
       ctx.fillStyle = '#12141c'; ctx.fillRect(0, 0, vw, vh);
       ctx.save(); ctx.translate(ox, oy); ctx.scale(scale, scale);
       const plan = this.plan, t = this.time, type = PG.TYPES[this.gym.type].color;
@@ -733,6 +742,7 @@ import { follower } from '../world/follower.js';
       ctx.save(); ctx.translate(p.x, p.y); ctx.scale(1.25, 1.25); ctx.translate(-p.x, -p.y);
       game.world.drawPlayer.call(this.drawProxy, ctx, this.time);
       ctx.restore();
+      follower.drawEffects(ctx, this.drawProxy);   // bóng tung ra, tia thu về
 
       if (this.near && !this.busy) {
         const s = this.near, bob = Math.sin(t * 5) * 3;
@@ -741,11 +751,21 @@ import { follower } from '../world/follower.js';
         ctx.fill(); ctx.stroke();
       }
       if (this.flash > 0) { ctx.fillStyle = `rgba(255,255,255,${this.flash * 0.8})`; ctx.fillRect(0, 0, W, H); }
-      // dark gyms: only a small circle around you is visible
+      // dark gyms: only a small circle around you is visible, and a smaller one around the Pokémon walking with you
       if (plan.puzzle === 'dark') {
-        const g = ctx.createRadialGradient(p.x, p.y, 40, p.x, p.y, 120);
-        g.addColorStop(0, 'rgba(6,4,14,0)'); g.addColorStop(1, 'rgba(6,4,14,0.97)');
-        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+        const dark = this.darkCanvas || (this.darkCanvas = Object.assign(document.createElement('canvas'), { width: W, height: H }));
+        const d = dark.getContext('2d');
+        d.globalCompositeOperation = 'source-over'; d.clearRect(0, 0, W, H);
+        d.fillStyle = 'rgba(6,4,14,0.97)'; d.fillRect(0, 0, W, H);
+        d.globalCompositeOperation = 'destination-out';
+        const lights = [[p.x, p.y, DARK_CLEAR_RADIUS, DARK_LIGHT_RADIUS]];
+        if (follower.isVisible(this.drawProxy)) lights.push([follower.x, follower.y, FOLLOWER_CLEAR_RADIUS, FOLLOWER_LIGHT_RADIUS]);
+        for (const [x, y, clear, reach] of lights) {
+          const g = d.createRadialGradient(x, y, clear, x, y, reach);
+          g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+          d.fillStyle = g; d.fillRect(x - reach, y - reach, reach * 2, reach * 2);
+        }
+        ctx.drawImage(dark, 0, 0);
         // candle near the leader so you know where to head
         const lx = (this.leader.x + 0.5) * TS, ly = (this.leader.y + 0.5) * TS;
         const cg = ctx.createRadialGradient(lx, ly, 4, lx, ly, 46 + Math.sin(t * 6) * 3);

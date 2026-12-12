@@ -2,8 +2,8 @@
 // (mon.ball) ra trước mặt, bóng mở ra và Pokémon bung ra rồi đi theo sau. Chạm lần nữa: giơ bóng bắn tia đỏ thu nó về như trong trận
 // (battle-engine.js). Chỉ một con ở ngoài một lúc; chạm con khác thì thu con đang ở ngoài về rồi tung con kia ra.
 // Nó theo người chơi cả vào nhà, cửa hàng và gym (interior.js, gym-system.js), và vẫn ở ngoài khi mở lại game (bootstrap.js lưu uid của nó).
-// place: World, hoặc drawProxy của phòng trong nhà / gym ({ player, tile, drawTallGrass, spriteScale }: người và Pokémon vẽ to hơn
-// spriteScale lần cho vừa ô phòng).
+// place: World, hoặc drawProxy của phòng trong nhà / gym: { player, tile, drawTallGrass, collides, toScreen, spriteScale, findBodies }.
+// Trong phòng người và Pokémon vẽ to hơn spriteScale lần cho vừa ô phòng; findBodies (nếu có) là người đi lại ở đó, Pokémon né họ.
 import { drawBallSprite } from '../../rendering/ball-sprite.js';
 import { TILE } from './region-builder.js';
 import { extendTrail, findTrailPoint } from './follow-trail.js';
@@ -21,6 +21,7 @@ const FOLLOW_MAX_SPEED = 360;        // px/s, nhanh hơn xe đạp (300) nên kh
 const WALK_MIN_SPEED = 20;           // px/s: chậm hơn thì coi như đứng yên
 const FLIP_MIN_SIDEWAYS = 0.2;       // đi gần như thẳng lên xuống (ngang ít hơn chừng này lần dọc) thì giữ hướng nhìn cũ
 const TELEPORT_PX = 64;              // người chơi dời chỗ xa thế trong một khung hình (ra khỏi nhà, vào hang): Pokémon ra đứng ngay sau
+const BODY_GAP = 20;                 // px: người đi ngang qua đẩy Pokémon ra xa chừng này, như người dân không đi xuyên người chơi
 const LANDING_CLEARANCE = 10;        // bóng rơi chỗ trống đủ rộng chứ không vào cây, nước
 // chân, bóng đổ và cú nhảy khi đi như Pokémon hoang dã (world.js drawRoamer)
 const FOOT_Y = 9, SHADOW_Y = 8, SHADOW_PER_HEIGHT = 0.45, HOP_PX = 5, BOB_SPEED = 4;
@@ -71,24 +72,25 @@ class Follower {
 
   isOut(mon) { return !!mon && this.mon === mon; }
 
-  // Chạm ô Pokémon trong thanh đội hình. Bóng đang bay hay đang thu về thì chờ xong đã.
+  // Chạm ô Pokémon trong thanh đội hình (ngoài trời hay trong nhà). Bóng đang bay hay đang thu về thì chờ xong đã.
   toggle(game, mon) {
     if (this.phase === 'throw' || this.phase === 'recall') return;
-    if (!this.mon) return this.throwOut(game.world, mon);
+    const place = game.scene === 'interior' && game.interior ? game.interior.drawProxy : game.world;
+    if (!this.mon || this.world !== place) return this.throwOut(place, mon);
     this.next = mon === this.mon ? null : mon;
     this.phase = 'recall'; this.t = 0;
-    const p = game.world.player, dx = this.x - p.x, dy = this.y - p.y;
+    const p = place.player, dx = this.x - p.x, dy = this.y - p.y;
     if (!p.moving) p.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');   // quay về phía Pokémon, giơ bóng ra
     PG.Audio.sfx('recall');
   }
 
   // Tung bóng ra trước mặt người chơi (chỗ trống gần nhất nếu trước mặt là cây, nước)
-  throwOut(world, mon) {
-    const p = world.player, gap = this.gapFor(mon) * (world.spriteScale || 1);
-    const dir = [p.dir, ...Object.keys(FACING)].find(d => !world.collides(p.x + FACING[d][0] * gap, p.y + FACING[d][1] * gap, LANDING_CLEARANCE, false));
+  throwOut(place, mon) {
+    const p = place.player, scale = place.spriteScale || 1, gap = this.gapFor(mon) * scale;
+    const dir = [p.dir, ...Object.keys(FACING)].find(d => !place.collides(p.x + FACING[d][0] * gap, p.y + FACING[d][1] * gap, LANDING_CLEARANCE * scale, false));
     const [fx, fy] = dir ? FACING[dir] : [0, 0];
-    Object.assign(this, { mon, phase: 'throw', t: 0, next: null, world, x: p.x + fx * gap, y: p.y + fy * gap, moving: false, spawnT: 0, openBallT: 0 });
-    this.from = this.handOf(p);
+    Object.assign(this, { mon, phase: 'throw', t: 0, next: null, world: place, x: p.x + fx * gap, y: p.y + fy * gap, moving: false, spawnT: 0, openBallT: 0 });
+    this.from = this.handOf(p, scale);
     this.trail = [{ x: this.x, y: this.y }];   // đường đi bắt đầu từ chỗ bóng rơi, nên Pokémon đi từ đó vòng ra sau người chơi
     this.lastX = p.x; this.lastY = p.y;
     PG.Audio.sfx('throwBall');
@@ -111,10 +113,11 @@ class Follower {
   // khoảng cách đi sau: con càng to càng đứng xa để không đè lên người chơi
   gapFor(mon) { return FOLLOW_GAP + PG.mapMonHeight(mon.species) * GAP_PER_HEIGHT; }
 
-  // tay cầm bóng: điểm trên mặt đất dưới tay và độ cao lift, để chiếu đúng chỗ cả ở góc nhìn 2.5D (World.toScreen)
-  handOf(p) {
+  // tay cầm bóng: điểm trên mặt đất dưới tay và độ cao lift (place.toScreen nhân theo cỡ ở đó), để chiếu đúng chỗ cả ở góc nhìn 2.5D;
+  // scale: người chơi vẽ to hơn trong phòng
+  handOf(p, scale) {
     const [hx, hy] = HAND[p.dir];
-    return { x: p.x + hx, y: p.y + PLAYER_FOOT_Y, lift: PLAYER_FOOT_Y - hy };
+    return { x: p.x + hx * scale, y: p.y + PLAYER_FOOT_Y * scale, lift: PLAYER_FOOT_Y - hy };
   }
 
   // gọi mỗi khung hình từ World.update, Interior.update hay GymInterior.update
@@ -143,14 +146,34 @@ class Follower {
     } else if (this.phase === 'out') {
       const target = findTrailPoint(this.trail, p.x, p.y, gap);
       const dx = target.x - this.x, dy = target.y - this.y, distance = Math.hypot(dx, dy);
-      const step = Math.min(distance, FOLLOW_MAX_SPEED * scale * dt);
-      if (step <= 0) return;
-      this.x += (dx / distance) * step; this.y += (dy / distance) * step;
+      const step = Math.min(distance, FOLLOW_MAX_SPEED * scale * dt), before = { x: this.x, y: this.y };
+      if (step > 0) { this.x += (dx / distance) * step; this.y += (dy / distance) * step; }
       this.moving = step > WALK_MIN_SPEED * scale * dt;
+      this.stepAsideFrom(place, scale, before);
       if (!this.moving) return;
       if (Math.abs(dx) > Math.abs(dy) * FLIP_MIN_SIDEWAYS) this.flip = dx > 0;   // ảnh nhìn sang trái, lật khi đi sang phải
       this.back = -dy > Math.abs(dx);                              // đi lên: quay lưng (nếu có ảnh)
     }
+  }
+
+  // Người đi lại (người dân ngoài phố, trong nhà) không đi xuyên Pokémon: ai tới gần quá thì Pokémon lùi ra cách BODY_GAP,
+  // Pokémon cũng vòng qua người đứng trên lối đi; chỗ lùi ra là tường, đồ đạc thì đứng lại chỗ trước bước này (before)
+  stepAsideFrom(place, scale, before) {
+    for (const body of place.findBodies ? place.findBodies() : []) {
+      const dx = this.x - body.x, dy = this.y - body.y, distance = Math.hypot(dx, dy), gap = BODY_GAP * scale;
+      if (distance >= gap || distance === 0) continue;
+      const x = body.x + (dx / distance) * gap, y = body.y + (dy / distance) * gap;
+      if (!place.collides(x, y, 0, false)) { this.x = x; this.y = y; }
+      else { this.x = before.x; this.y = before.y; this.moving = false; }
+    }
+  }
+
+  // Bước tới (x, y) có làm người ở (fromX, fromY) sát Pokémon đang đứng ở place hơn gap không (đã sát thì vẫn được bước ra xa);
+  // người dân trong phòng dùng để chờ Pokémon tránh như chờ người chơi
+  isInWay(place, fromX, fromY, x, y, gap) {
+    if (!this.isVisible(place)) return false;
+    const after = Math.hypot(x - this.x, y - this.y);
+    return after < gap && after < Math.hypot(fromX - this.x, fromY - this.y);
   }
 
   // Pokémon có đang đứng ở place không (bóng còn bay thì chưa; đứng trên mặt nước thì ẩn tới khi lên bờ)
@@ -186,8 +209,8 @@ class Follower {
   // (World.toScreen) để tay người chơi và Pokémon chiếu đúng chỗ của từng người cả ở góc nhìn 2.5D
   drawEffects(ctx, world) {
     if (!this.mon || world !== this.world) return;
-    const at = (spot) => world.toScreen(spot.x, spot.y, spot.lift);
-    const ball = this.mon.ball, h = PG.mapMonHeight(this.mon.species), footY = this.y + FOOT_Y;
+    const at = (spot) => world.toScreen(spot.x, spot.y, spot.lift), scale = world.spriteScale || 1;
+    const ball = this.mon.ball, h = PG.mapMonHeight(this.mon.species), footY = this.y + FOOT_Y * scale;
     ctx.save();
     ctx.imageSmoothingEnabled = false;
     if (this.phase === 'throw') {
@@ -219,7 +242,7 @@ class Follower {
       const k = 1 - this.spawnT / SPAWN_T, c = at({ x: this.x, y: footY, lift: h / 2 });
       drawGlow(ctx, c.x, c.y, h * (0.5 + k * 0.6) * c.s, `rgba(255,255,255,${0.9 * (1 - k)})`, 'rgba(255,255,255,0)');
     }
-    if (this.phase === 'recall') this.drawRecall(ctx, at(this.handOf(world.player)), at({ x: this.x, y: footY, lift: h / 2 }), h);
+    if (this.phase === 'recall') this.drawRecall(ctx, at(this.handOf(world.player, scale)), at({ x: this.x, y: footY, lift: h / 2 }), h);
     ctx.restore();
   }
 

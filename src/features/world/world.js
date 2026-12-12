@@ -431,6 +431,9 @@ import { follower } from './follower.js';
       else game.enterCave(this.cave, this.cave.floor - 1, 'fromBelow');
     }
 
+    // Người dân đang đi ngoài phố: Pokémon đi theo người chơi (follower.js) né họ
+    findBodies() { return this.townsfolk ? this.townsfolk.findStreetPeople() : []; }
+
     // Pokémon trong đội soi sáng hang: con hệ Lửa hoặc Điện đầu tiên chưa ngất, hoặc undefined
     lightBearer(party) {
       return party.find(m => !m.fainted && m.types.some(type => LIGHT_TYPES.has(type)));

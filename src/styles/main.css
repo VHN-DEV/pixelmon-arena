@@ -956,6 +956,12 @@ img[src*="/sprites/pokemon/"] { image-rendering: pixelated; }
 .slot.fainted { filter: grayscale(0.9); opacity: 0.7; }
 .slot img { filter: drop-shadow(0 3px 2px rgba(0,0,0,0.35)); }
 .lead-tag { box-shadow: 0 2px 6px rgba(0,0,0,0.4); }
+/* Trong nhà trên màn thấp (điện thoại xoay ngang): thanh đội hình xếp 3 cột (2 hàng) ở mép phải, chỗ hai bên phòng vốn để trống,
+   để phòng còn đủ cao và đội 6 con không lấn lên nút Menu; nút Nói chuyện về lại sát đáy vì đáy không còn thanh đội hình */
+@media (max-height: 500px) and (orientation: landscape) {
+  .party-bar.indoor { display: grid; grid-template-columns: repeat(3, auto); left: auto; right: max(8px, env(safe-area-inset-right)); transform: none; }
+  .party-bar.indoor ~ .interact-btn.above-party { bottom: max(18px, env(safe-area-inset-bottom)); }
+}
 
 
 /* ---------- toasts ---------- */

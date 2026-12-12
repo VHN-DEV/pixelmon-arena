@@ -712,7 +712,13 @@
       $('#interact-btn').addEventListener('pointerdown', (ev) => { ev.preventDefault(); ev.stopPropagation(); PG.Input.trigger('interact'); });
       this.interiorGame = game;
       this.promptId = undefined;
-      // chạm ô: tung Pokémon ra đi theo hoặc thu về (follower.js); giữ lâu: xem chi tiết; con đã ngất thì chạm cũng xem chi tiết
+      this.bindPartyBar(game);
+      this.updateWorldHud(game);
+    },
+
+    // Thanh đội hình ngoài trời và trong nhà. Chạm ô: tung Pokémon ra đi theo hoặc thu về (follower.js);
+    // giữ lâu: xem chi tiết; con đã ngất thì chạm cũng xem chi tiết
+    bindPartyBar(game) {
       let press = null;
       const cancelPress = () => { clearTimeout(press?.timer); press = null; };
       const bar = $('#party-bar');
@@ -735,7 +741,6 @@
       bar.addEventListener('pointercancel', cancelPress);
       bar.addEventListener('pointerleave', cancelPress);
       this.partyKey = null;
-      this.updateWorldHud(game);
     },
 
     // HUD while inside a Poké Center / Mart: where you are, wallet, and an action button for the nearby station.
@@ -756,18 +761,28 @@
             <button class="btn menu-btn" id="hud-menu" aria-label="${PG.t('Menu')}"><i class="pb"></i><span>${PG.t('Menu')}</span></button>
           </div>
         </div>
-        <button class="btn interact-btn hidden" id="interact-btn"></button>`;
+        <div class="party-bar indoor" id="party-bar"></div>
+        <button class="btn interact-btn above-party hidden" id="interact-btn"></button>`;
       $('#hud-menu').onclick = () => this.openMenu(game);
       $('#hud-leave').onclick = () => { if (!this.modalOpen && !(game.interior && game.interior.busy)) game.enterWorld(); };
       $('#interact-btn').addEventListener('pointerdown', (ev) => { ev.preventDefault(); ev.stopPropagation(); PG.Input.trigger('interact'); });
       this.interiorGame = game;
       this.promptId = undefined;
       this.setInteriorPrompt(null);
-      // phòng vẽ bên dưới thanh trên cùng để không bị che (interior.draw dùng hudInsetTop); đo lại khi thanh đổi cỡ (xoay máy)
-      const hudTop = hud.querySelector('.hud-top'), interior = game.interior;
+      this.bindPartyBar(game);
+      this.updateWorldHud(game);
+      // phòng vẽ dưới thanh trên cùng và tránh thanh đội hình (ở đáy, hay xếp cột ở mép phải khi xoay ngang) để không bị che
+      // (interior.draw dùng hudInsetTop, hudInsetBottom, hudInsetRight); đo lại khi thanh đổi cỡ (xoay máy)
+      const hudTop = hud.querySelector('.hud-top'), partyBar = $('#party-bar'), interior = game.interior;
       this.hudObserver?.disconnect();
-      this.hudObserver = new ResizeObserver(() => { interior.hudInsetTop = hudTop.getBoundingClientRect().bottom; });
+      this.hudObserver = new ResizeObserver(() => {
+        const bar = partyBar.getBoundingClientRect(), onSide = getComputedStyle(partyBar).display === 'grid';
+        interior.hudInsetTop = hudTop.getBoundingClientRect().bottom;
+        interior.hudInsetBottom = onSide ? 0 : innerHeight - bar.top;
+        interior.hudInsetRight = onSide ? innerWidth - bar.left : 0;
+      });
       this.hudObserver.observe(hudTop);
+      this.hudObserver.observe(partyBar);
     },
 
     setInteriorPrompt(st) {
@@ -799,7 +814,8 @@
       this.updateWorldHud(game);
     },
 
-    updateWorldHud(game) {
+    // Ô Pokémon trong thanh đội hình: vẽ lại khi đội đổi, cập nhật máu, kinh nghiệm và con đang đi theo
+    updatePartyBar(game) {
       const bar = $('#party-bar');
       if (!bar) return;
       const party = game.state.party;
@@ -828,8 +844,14 @@
         hpBar.style.background = hpColor(hp);
         el.querySelector('.xp i').style.width = m.xpProgress() * 100 + '%';
         el.classList.toggle('fainted', m.fainted);
-        el.classList.toggle('out', PG.follower.isOut(m));   // đang đi theo ngoài bản đồ: hiện quả bóng của nó
+        el.classList.toggle('out', PG.follower.isOut(m));   // đang đi theo người chơi: hiện quả bóng của nó
       });
+    },
+
+    // HUD ngoài trời; trong nhà chỉ có thanh đội hình
+    updateWorldHud(game) {
+      this.updatePartyBar(game);
+      if (!$('#hud-area')) return;
       const p = game.world.player;
       const area = game.world.areaName(Math.floor(p.x / CONFIG.TILE), Math.floor(p.y / CONFIG.TILE));
       // nơi chốn: ký hiệu hệ của Pokémon sống ở đó, khu Liên đoàn là Champion Ribbon, thị trấn là ngôi nhà.

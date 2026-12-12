@@ -875,6 +875,7 @@
         if (PG.Input.consume('map')) { PG.MapView.open(this); return; }
         this.world.townsfolk?.update(dt, this);   // người dân ngoài phố vẫn đi lại, ra vào toà nhà trong lúc người chơi ở trong nhà
         this.interior.update(dt, this);
+        if (Math.floor(this.time * 4) !== Math.floor((this.time - dt) * 4)) UI.updateWorldHud(this);   // thanh đội hình trong nhà
       } else if (this.scene === 'battle' && this.battle) {
         this.battle.update(dt);
         if (this.battle && this.battle.state !== 'over') UI.updateBattleHud(this.battle);

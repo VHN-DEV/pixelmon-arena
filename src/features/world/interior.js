@@ -222,8 +222,13 @@ import { follower } from './follower.js';
       this.healT = 0;          // healing machine animation
       this.cooldown = 0.3;     // ignore input for a moment after entering
       this.hudInsetTop = 0;    // đáy thanh HUD trên cùng (ui.js đo), phòng vẽ bên dưới để không bị che
-      // spriteScale: Pokémon đi theo (follower.js) vẽ to như người chơi cho vừa ô phòng
-      this.drawProxy = { player: this.p, tile: () => -1, drawTallGrass() {}, spriteScale: INDOOR_SCALE };
+      // cho Pokémon đi theo (follower.js): vẽ to như người chơi cho vừa ô phòng, bóng rơi chỗ trống, né người dân đang thức
+      this.drawProxy = {
+        player: this.p, tile: () => -1, drawTallGrass() {}, spriteScale: INDOOR_SCALE,
+        collides: (x, y) => this.solidAt(x, y),
+        toScreen: (x, y, lift = 0) => ({ x, y: y - lift * INDOOR_SCALE, s: INDOOR_SCALE }),
+        findBodies: () => [...this.roomPeople.values()].filter(roomPerson => !roomPerson.isAsleep),
+      };
     }
 
     solidAt(x, y) {
@@ -478,7 +483,7 @@ import { follower } from './follower.js';
       roomPerson.wait = 0;
     }
 
-    // Đi sang giữa ô kế tiếp; người chơi hoặc người đang đứng chắn đường thì đứng chờ (người ra cửa chỉ chờ người chơi,
+    // Đi sang giữa ô kế tiếp; người chơi, Pokémon đi theo hoặc người đang đứng chắn đường thì đứng chờ (người ra cửa chỉ chờ người chơi và Pokémon,
     // đi lướt qua người khác, để người vào và người ra ở ô cửa hẹp không chờ nhau mãi)
     stepRoomPerson(roomPerson, dt) {
       const next = roomPerson.path[0];
@@ -488,6 +493,7 @@ import { follower } from './follower.js';
       const nextX = roomPerson.x + dx * ratio, nextY = roomPerson.y + dy * ratio;
       if (distance > 0) roomPerson.dir = findFacing(dx, dy);
       const isBlocked = this.isTooCloseToPlayer(roomPerson, nextX, nextY)
+        || follower.isInWay(this.drawProxy, roomPerson.x, roomPerson.y, nextX, nextY, PERSON_BODY_GAP)   // Pokémon đi theo người chơi
         || (!roomPerson.isLeaving && this.isTooCloseToStandingPerson(roomPerson, nextX, nextY));
       if (isBlocked) {
         roomPerson.wait += dt;
@@ -531,10 +537,12 @@ import { follower } from './follower.js';
 
     // ---------- drawing ----------
     draw(ctx, vw, vh, game) {
-      // phòng nằm gọn dưới thanh HUD trên cùng
+      // phòng nằm gọn giữa thanh HUD trên cùng và thanh đội hình
       const top = this.hudInsetTop ? this.hudInsetTop + HUD_GAP : 0;
-      const scale = Math.min(vw / W, (vh - top - 10) / H);
-      const ox = (vw - W * scale) / 2, oy = top + (vh - top - H * scale) / 2;
+      // chừa chỗ cho thanh đội hình: ở đáy, hoặc ở mép phải khi điện thoại xoay ngang
+      const bottom = this.hudInsetBottom ? this.hudInsetBottom + HUD_GAP : 0, right = this.hudInsetRight ? this.hudInsetRight + HUD_GAP : 0;
+      const scale = Math.min((vw - right) / W, (vh - top - bottom - 10) / H);
+      const ox = (vw - right - W * scale) / 2, oy = top + (vh - top - bottom - H * scale) / 2;
       ctx.fillStyle = '#15171f';
       ctx.fillRect(0, 0, vw, vh);
       ctx.save();
@@ -588,6 +596,7 @@ import { follower } from './follower.js';
       });
       pieces.sort((a, b) => a.footY - b.footY);
       for (const piece of pieces) piece.draw();
+      follower.drawEffects(ctx, this.drawProxy);   // bóng tung ra, tia thu về
 
       // station highlight
       if (this.near) {
