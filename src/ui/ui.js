@@ -962,8 +962,11 @@
         ${badgeBoxes.map(gyms => `<div class="tcard-badges">${gyms.map(badgeSlot).join('')}</div>`).join('')}`;
       const backSide = `
         <h3 class="tcard-head">${PG.t('Pokédex by region')}</h3>
-        ${r.regions.map(rg => `<div class="tcard-region"><span><b>${rg.name}</b><b>${rg.caught} / ${rg.total}</b></span>
-          <span class="bar"><div style="width:${(rg.caught / rg.total) * 100}%"></div></span></div>`).join('')}
+        <div class="tcard-regions">${r.regions.map(rg => {
+          const regionPercent = Math.floor((rg.caught / rg.total) * 100);
+          return `<div class="tcard-region"><div class="tcard-ring" style="--p:${regionPercent}"><b>${regionPercent}%</b></div>
+            <span><b>${rg.name}</b><small>${rg.caught} / ${rg.total}</small></span></div>`;
+        }).join('')}</div>
         ${head(PG.t('Battles'))}
         <div class="tcard-grid">
           ${stat('<b class="tcard-vs">VS</b>', PG.t('Total battles'), r.battles)}
@@ -971,10 +974,10 @@
           ${stat(itemIcon('poke_ball'), PG.t('Balls thrown'), r.ballsThrown)}
           ${stat(itemIcon('ultra_ball'), PG.t('Pokémon caught'), r.catches)}
           ${stat(itemIcon('relic_crown'), PG.t('League titles'), r.titles)}
-          ${stat(r.best ? portraitImg(r.best.species, r.best) : '', PG.t('Highest level'), r.best ? `${escapeHtml(r.best.name)} ${r.best.level}` : '-')}
+          ${stat(r.best ? portraitImg(r.best.species, r.best, `title="${escapeHtml(r.best.name)}"`) : '', PG.t('Highest level'), r.best ? r.best.level : '-')}
         </div>
         ${head(PG.t('Collection'))}
-        <div class="tcard-grid">
+        <div class="tcard-grid cols-4">
           ${stat(itemIcon('pokemon_box'), 'Pokémon', r.owned)}
           ${stat(`<span class="shiny-mark">${SHINY_STAR}</span>`, 'Shiny', r.shinies)}
           ${stat(itemIcon('master_ball'), PG.t('Legendary'), `${r.legendsCaught} / ${r.legendsTotal}`)}

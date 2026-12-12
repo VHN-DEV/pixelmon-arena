@@ -1104,17 +1104,28 @@ img[src*="/sprites/pokemon/"] { image-rendering: pixelated; }
 .tcard-badges > span:not(.got) > i { opacity: 0; }
 .tcard-badges > span.got { border-color: rgba(255,216,74,0.45); background: rgba(255,216,74,0.08); }
 .tcard-badges + .tcard-badges { margin-top: 10px; }
-.tcard-region { margin-bottom: 8px; }
-.tcard-region > span:first-child { display: flex; justify-content: space-between; font-size: 18px; }
-.tcard-region .bar { display: block; height: 12px; border-radius: 6px; margin: 10px 0 2px; background: #2b3148; }
-.tcard-region .bar > div { min-width: 12px; border-radius: 6px; background: var(--tcard-red); }
+/* mặt sau: mỗi vùng một ô có vòng % giống ô Pokédex ở mặt trước */
+.tcard-regions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tcard-region { display: flex; align-items: center; gap: 14px; }
+.tcard-region b { display: block; font-size: 21px; }
+.tcard-region small { display: block; color: var(--muted); font-size: 15px; }
+/* ô số liệu: icon trong vòng tròn tối cùng cỡ, chữ không rớt dòng */
 .tcard-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.tcard-stat { display: flex; align-items: center; gap: 12px; }
-.tcard-stat b { font-size: 22px; }
-.tcard-stat-ico { width: 48px; height: 48px; display: grid; place-items: center; flex: none; font-size: 28px; }
-.tcard-stat-ico img { max-width: 44px; max-height: 44px; image-rendering: pixelated; }
-.tcard-stat-ico .shiny-mark { margin: 0; font-size: 30px; line-height: 0; }
-.tcard-vs { font-family: var(--font-title); font-size: 30px; color: #ffcb05; text-shadow: 2px 2px 0 #c0392b; }
+.tcard-stat { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.tcard-stat > span:last-child { min-width: 0; }
+.tcard-stat small, .tcard-stat b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tcard-stat b { display: block; font-size: 21px; }
+.tcard-stat-ico { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; flex: none; background: rgba(0,0,0,0.25); }
+.tcard-stat-ico img { width: 32px; height: 32px; margin: 0; object-fit: contain; image-rendering: pixelated; }
+.tcard-stat-ico .shiny-mark { margin: 0; font-size: 24px; line-height: 0; }
+.tcard-vs { font-family: var(--font-title); font-size: 19px; color: #ffcb05; text-shadow: 1px 2px 0 #c0392b; }
+/* màn đủ rộng (thẻ rộng tối đa): Trận đấu 3 cột, Bộ sưu tập 4 cột cho mặt sau gọn, ít phải cuộn khi xoay ngang */
+@media (min-width: 800px) {
+  .tcard-grid { grid-template-columns: repeat(3, 1fr); }
+  .tcard-grid.cols-4 { grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .tcard-grid.cols-4 .tcard-stat { gap: 10px; padding: 10px 12px; }
+  .tcard-grid.cols-4 .tcard-stat small { font-size: 14px; }
+}
 .frame-list { display: flex; flex-direction: column; gap: 8px; }
 .frame-row { display: flex; align-items: center; gap: 12px; padding: 6px 12px; border-radius: 14px; background: rgba(255,255,255,0.05); border: 2px solid transparent; }
 .frame-row.worn { border-color: var(--accent); }
@@ -1155,7 +1166,21 @@ img[src*="/sprites/pokemon/"] { image-rendering: pixelated; }
   .tcard-dex > span > b { font-size: 17px; }
   .tcard-dex small { font-size: 13px; }
   .tcard-party small { font-size: 12px; }
-  .tcard-grid { grid-template-columns: 1fr; }
+  /* mặt sau hai cột như mặt trước thay vì một cột dài phải cuộn nhiều */
+  .tcard-regions, .tcard-grid { gap: 8px; }
+  .tcard-region, .tcard-stat { gap: 8px; padding: 8px 10px; border-radius: 12px; }
+  .tcard-region .tcard-ring { width: 48px; height: 48px; font-size: 13px; }
+  .tcard-region b { font-size: 17px; }
+  .tcard-region small, .tcard-stat small { font-size: 12px; }
+  /* ô hẹp: nhãn nằm hàng trên trải hết bề ngang ô (nhãn dài như "Chức vô địch League" vẫn đủ chỗ), icon và số ở hàng dưới */
+  .tcard-stat { display: grid; grid-template-columns: auto 1fr; grid-template-areas: "label label" "icon value"; gap: 6px 8px; }
+  .tcard-stat > span:last-child { display: contents; }
+  .tcard-stat small { grid-area: label; }
+  .tcard-stat-ico { grid-area: icon; width: 32px; height: 32px; }
+  .tcard-stat b { grid-area: value; font-size: 18px; }
+  .tcard-stat-ico img { width: 26px; height: 26px; }
+  .tcard-stat-ico .shiny-mark { font-size: 18px; }
+  .tcard-vs { font-size: 14px; }
   /* 8 huy hiệu phải vừa bề ngang điện thoại 360px: ô nhỏ hơn, các ô so le chồng nửa lên nhau */
   .tcard-badges { padding: 16px 6px 46px; }
   .tcard-badges > span { width: 36px; height: 36px; margin: 0 -3px; border-radius: 9px; border-width: 2px; }
@@ -1166,6 +1191,11 @@ img[src*="/sprites/pokemon/"] { image-rendering: pixelated; }
 @media (max-width: 380px) {
   .tcard-modal { padding-left: 12px; padding-right: 12px; }
   .tcard-modal .modal-head { margin-left: -12px; margin-right: -12px; padding-left: 14px; padding-right: 14px; }
+}
+/* điện thoại 320px: vẫn hai cột, bớt lề và chữ nhỏ lại cho nhãn dài nhất ("Chức vô địch League") vừa một dòng */
+@media (max-width: 340px) {
+  .tcard-region, .tcard-stat { padding: 8px; }
+  .tcard-stat small { font-size: 11px; }
 }
 /* lớp tối cũ chồng lên nền đặc của modal: giữ nguyên màu nhưng hết trong suốt khi dính ở trên lúc cuộn */
 .tabs { display: flex; gap: 4px; background: linear-gradient(rgba(0,0,0,0.25), rgba(0,0,0,0.25)), #1b2136; border-radius: 14px; padding: 4px; margin-bottom: 12px; position: sticky; top: 66px; z-index: 2; }
