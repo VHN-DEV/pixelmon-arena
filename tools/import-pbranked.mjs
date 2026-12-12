@@ -8,20 +8,18 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
 import { exportSheets, speciesSpriteDir, SHOWDOWN_SPECIES } from './pmd-sprites.mjs';
+import { loadPokedex, findEntry, findFemaleRatio, isLegendary } from './showdown-data.mjs';
 
 const ROOT = process.cwd();
 const SRC = path.join(ROOT, 'tools/pbranked-source');
 const OUT_SPRITES = path.join(ROOT, 'public/assets/sprites/pokemon');
 const OUT_DATA = path.join(ROOT, 'src/data/pokemon/roster.js');
-const SHOWDOWN_DATA = process.argv[2] || 'D:/Projects/pokemon/vendor/pokemon-showdown/dist/data';
+const Pokedex = loadPokedex(process.argv[2]);
 
 // ---------------------------------------------------------------- species data
 const slug = (name) => name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
-const norm = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
 
-const LEGENDARY = new Set([144, 145, 146, 382, 383, 639, 640, 721, 1017]);
 // Huyền thoại chỉ gặp ở một nơi, ở vùng cấp cao: Kyogre ngoài biển (khi bơi), Groudon trên núi đá
 const LEGEND_SPAWN = { kyogre: { habitat: ['ocean'], minLv: 50 }, groudon: { habitat: ['rock'], minLv: 50 } };
 // pbranked has no evolution data: lines where both ends are in the roster (by id).
@@ -43,25 +41,10 @@ const HABITAT = {
   dark: ['forest', 'rock'], steel: ['rock'], fairy: ['grass', 'forest'],
 };
 
-// Tỉ lệ cái của từng loài, theo pokedex của Pokémon Showdown (gender/genderRatio); loài không có ở đây là nửa đực nửa cái.
+// Tỉ lệ cái lấy theo Showdown (findFemaleRatio), trừ các loài ghi ở đây.
 // Meowstic để nửa nửa: Showdown tách Meowstic cái thành một dạng riêng, game này dùng ngoại hình cái (import-sprite-variants.mjs).
-const FEMALE_RATIO = {
-  0: ['nidoking', 'tauros', 'hitmontop', 'gallade', 'braviary', 'grimmsnarl'],
-  0.125: ['bulbasaur', 'venusaur', 'charmander', 'charizard', 'squirtle', 'blastoise', 'jolteon', 'omastar', 'aerodactyl', 'snorlax', 'chikorita', 'bayleef', 'meganium', 'cyndaquil', 'quilava', 'totodile', 'croconaw',
-    'typhlosion', 'typhlosion_hisui', 'feraligatr', 'espeon', 'umbreon', 'sceptile', 'blaziken', 'swampert', 'cradily', 'armaldo',
-    'relicanth', 'torterra', 'infernape', 'empoleon', 'lucario', 'togekiss', 'serperior', 'samurott', 'samurott_hisui', 'simipour',
-    'carracosta', 'archeops', 'zoroark', 'chesnaught', 'delphox', 'greninja', 'tyrantrum', 'aurorus', 'sylveon', 'decidueye',
-    'decidueye_hisui', 'incineroar', 'rillaboom', 'cinderace', 'inteleon'],
-  0.25: ['arcanine', 'arcanine_hisui', 'alakazam', 'machoke', 'machamp', 'electabuzz', 'magmar', 'hariyama', 'electivire', 'conkeldurr'],
-  0.75: ['clefable', 'ninetales', 'ninetales_alola', 'delcatty', 'luvdisc', 'comfey'],
-  0.875: ['pyroar'],
-  1: ['nidoqueen', 'jynx', 'wormadam', 'froslass', 'floette_eternal', 'tinkaton', 'ogerpon'],
-};
-const GENDERLESS = new Set(['magneton', 'starmie', 'articuno', 'articuno_galar', 'zapdos', 'zapdos_galar', 'moltres', 'moltres_galar',
-  'porygon2', 'shedinja', 'solrock', 'claydol', 'metagross', 'bronzong', 'magnezone', 'klinklang', 'golurk', 'terrakion', 'virizion',
-  'kyogre', 'groudon', 'volcanion', 'buzzwole', 'pheromosa', 'falinks', 'dracovish', 'great_tusk', 'scream_tail', 'brute_bonnet', 'flutter_mane',
-  'slither_wing', 'sandy_shocks', 'iron_bundle', 'iron_hands', 'iron_jugulis', 'iron_moth', 'iron_thorns', 'roaring_moon', 'iron_valiant']);
-const femaleRatioOf = (id) => GENDERLESS.has(id) ? null : +(Object.entries(FEMALE_RATIO).find(([, list]) => list.includes(id)) || [0.5])[0];
+const FEMALE_RATIO_OVERRIDES = { meowstic: 0.5 };
+const femaleRatioOf = (id, entry) => id in FEMALE_RATIO_OVERRIDES ? FEMALE_RATIO_OVERRIDES[id] : findFemaleRatio(entry);
 
 function wildLevel(bst, nfe) {
   if (nfe || bst < 400) return 2;
@@ -69,10 +52,8 @@ function wildLevel(bst, nfe) {
 }
 
 // Một loài Showdown viết lại theo dạng pbranked mà phần dựng bên dưới đọc
-const require = createRequire(import.meta.url);
-const { Pokedex } = require(path.join(SHOWDOWN_DATA, 'pokedex.js'));
 function showdownEntry(name) {
-  const id = norm(name), p = Pokedex[id];
+  const p = findEntry(Pokedex, name);
   assert.ok(p, `${name}: not in the Showdown data`);
   return { name: p.name, num: p.num, dex: String(p.num).padStart(4, '0'), types: p.types.map(t => t.toLowerCase()), stats: p.baseStats };
 }
@@ -89,17 +70,17 @@ roster.forEach((x, i) => {
 
   const sprite = exportSheets(speciesSpriteDir(ROOT, id, x.dex), path.join(OUT_SPRITES, id), id);
 
-  const evo = EVOLVES[id];
+  const evo = EVOLVES[id], entry = findEntry(Pokedex, x.name), legendary = isLegendary(Pokedex, entry);
   const sp = {
     dex: x.num, name: x.name, types: x.types,
     // đủ 6 chỉ số như bản gốc; trong game khoá spd là Tốc độ (s.spe), Sp. Def của nguồn (s.spd) thành spDef
     base: { hp: s.hp, atk: s.atk, def: s.def, spAtk: s.spa, spDef: s.spd, spd: s.spe },
-    exp: Math.round(bst * (LEGENDARY.has(x.num) ? 0.5 : evo ? 0.22 : 0.42)),
+    exp: Math.round(bst * (legendary ? 0.5 : evo ? 0.22 : 0.42)),
     ...(evo && { evolves: typeof evo[1] === 'string' ? { item: evo[1], into: evo[0] } : { level: evo[1], into: evo[0] } }),
-    ...(femaleRatioOf(id) !== 0.5 && { female: femaleRatioOf(id) }),
+    ...(femaleRatioOf(id, entry) !== 0.5 && { female: femaleRatioOf(id, entry) }),
     habitat: LEGEND_SPAWN[id] ? LEGEND_SPAWN[id].habitat : [...new Set(x.types.flatMap(t => HABITAT[t]))],
-    minLv: LEGEND_SPAWN[id] ? LEGEND_SPAWN[id].minLv : LEGENDARY.has(x.num) ? 40 : wildLevel(bst, !!evo),
-    ...(LEGENDARY.has(x.num) ? { legendary: true } : bst >= 570 && { rare: true }),
+    minLv: LEGEND_SPAWN[id] ? LEGEND_SPAWN[id].minLv : legendary ? 40 : wildLevel(bst, !!evo),
+    ...(legendary ? { legendary: true } : bst >= 570 && { rare: true }),
     sprite,
   };
   lines.push(`  ${id}: ${JSON.stringify(sp)},`);
@@ -120,7 +101,7 @@ ${lines.join('\n')}
 // ---------------------------------------------------------------- self-check
 const SPECIES = Object.fromEntries(ids.map(id => [id, true]));
 for (const [from, [into]] of Object.entries(EVOLVES)) assert.ok(SPECIES[from] && SPECIES[into], `evolution ${from} -> ${into}`);
-for (const id of [...Object.values(FEMALE_RATIO).flat(), ...GENDERLESS]) assert.ok(SPECIES[id], `gender table: unknown species ${id}`);
+for (const id of Object.keys(FEMALE_RATIO_OVERRIDES)) assert.ok(SPECIES[id], `gender override: unknown species ${id}`);
 // Every species named in hand-written data (teams, starters, rivals) must exist.
 const refFiles = ['src/data/base/game-data.js', 'src/data/regions/johto.js', 'src/data/gyms/johto-gyms.js', 'src/features/gyms/gym-system.js', 'src/features/world/interior.js'];
 for (const f of refFiles) {
