@@ -1,5 +1,5 @@
 // Walk-in building interiors (Poké Center, Poké Mart, Pokémon League lobby, town houses). The player walks around and uses
-// stations: the nurse counter heals, the PC manages storage, the Pokédex terminal shows progress.
+// stations: the nurse counter heals, the PC manages storage, the Pokédex terminal shows progress, the groomer trims Furfrou.
 // Vẽ bằng bộ gạch Gen 4 (indoor-tiles.js); ảnh chưa nạp xong thì chỉ tô sàn và tường màu phẳng.
 // Người dân đang ở trong toà nhà (townsfolk.js: ở nhà, đi mua sắm, ghé Trung tâm) đi lại trong phòng, ra vào bằng cửa.
 import {
@@ -73,7 +73,7 @@ import { follower } from './follower.js';
       floor: ['#f4ead8', '#efe3cc'], wall: '#f6e9c0', trim: '#e2524a',
       solid: [],
       counters: [[1.5, 2.6, 10]],
-      staff: [[7.5, 2.3, 'nurseJoy'], [3, 2.3, 'grandma']],
+      staff: [[7.5, 2.3, 'nurseJoy'], [3, 2.3, 'grandma'], [10.6, 2.3, 'lady']],
       floorDecor: [['alcove', 6, 0], ['pokeballFloor', 6, 5], ['doormat', 6.6, 9.2]],
       wallDecor: [],
       onCounter: [['healMachine', 4.8, 1.4], ['register', 9.3, 2.35], ['flowers', 10.4, 2.75]],
@@ -89,6 +89,8 @@ import { follower } from './follower.js';
         { id: 'dex', x: 13.8, y: 3.5, label: PG.t('Check the Pokédex'), icon: '📖' },
         // nhà trẻ: gửi hai Pokémon để chúng đẻ trứng (ui/egg-ui.js)
         { id: 'daycare', x: 3, y: 5, label: PG.t('Day Care (leave Pokémon, get Eggs)'), icon: '🥚' },
+        // thợ tỉa lông Furfrou (ui/groomer-ui.js)
+        { id: 'groom', x: 10.6, y: 5, label: PG.t('Furfrou grooming'), icon: '✂' },
       ],
       // huấn luyện viên ở trọ (Thị trấn Liên đoàn, townsfolk.js) ngủ trên ghế băng và trong túi ngủ ở góc sảnh
       sleepingBags: [[1.9, 8.4], [3.4, 8.4], [12.5, 8.5]],
@@ -297,6 +299,7 @@ import { follower } from './follower.js';
         case 'pc': game.openPC(); break;
         case 'dex': UI.openDex(game); break;
         case 'daycare': UI.openDaycare(game); break;
+        case 'groom': UI.openGroomer(game); break;
         case 'shop': game.openMart(); break;
         case 'league': game.openLeague(); break;
         case 'talk': {

@@ -58,6 +58,10 @@ export function sanitizeTradedMon(raw, tables) {
     // quả bóng đã bắt nó đi theo nó (thả về tự nhiên thì trả lại bóng này); không phải bóng thật thì Pokemon lấy Poké Ball
     ball: hasEntry(tables.items, data.ball) && tables.items[data.ball].ball ? data.ball : undefined,
     ...(tables.species[species].fusePartner && { fusedWith: partner }),
+    // ngoại hình (chữ của Unown, hoạ tiết Vivillon, kiểu tỉa của Furfrou và lúc lông mọc lại): Pokemon chỉ giữ khoá hợp lệ của loài
+    // (look-rules.js readLook); thiếu thì tự tung như con mới bắt
+    ...((typeof data.look === 'string' || data.look === null) && { look: data.look }),
+    ...(Number.isFinite(data.lookUntil) && { lookUntil: data.lookUntil }),
   };
 }
 

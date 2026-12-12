@@ -5,7 +5,7 @@
 //   - Z-Crystal (ngăn z): cần hệ thống Z-Move. zType: hệ chiêu đổi thành Z-Move; zMove: { name, from, users } của Z-Move riêng.
 //   - Memory, Drive, mặt nạ Ogerpon (đã nối), Rusted Sword / Shield (chờ dạng trong trận): forme là dạng (tên Showdown) khi cầm.
 //   - Hoá thạch: fossilOf là loài hồi sinh được; cần chỗ hồi sinh hoá thạch.
-//   - Kẹo: Milcery tiến hoá thành Alcremie khi cầm kẹo (Showdown không ghi món nên evolution-data.js đang coi là tiến hoá theo cấp).
+//   - Kẹo (đã nối): dùng cho Milcery thì nó tiến hoá thành Alcremie (evolution-data.js items), màu kem theo giờ lúc tiến hoá.
 window.PG = window.PG || {};
 
 (function () {
@@ -87,13 +87,13 @@ window.PG = window.PG || {};
   root_fossil: { name: 'Root Fossil', pocket: 'items', price: 5000, fossilOf: ["lileep"], desc: PG.t('A fossil of an ancient Pokémon that can be restored into {species}.', { species: 'Lileep' }) },
   sail_fossil: { name: 'Sail Fossil', pocket: 'items', price: 5000, fossilOf: ["amaura"], desc: PG.t('A fossil of an ancient Pokémon that can be restored into {species}.', { species: 'Amaura' }) },
   skull_fossil: { name: 'Skull Fossil', pocket: 'items', price: 5000, fossilOf: ["cranidos"], desc: PG.t('A fossil of an ancient Pokémon that can be restored into {species}.', { species: 'Cranidos' }) },
-  berry_sweet: { name: 'Berry Sweet', pocket: 'items', price: 500, desc: PG.t('A sweet that Milcery loves. Held while Milcery spins, it makes Milcery evolve into Alcremie.') },
-  clover_sweet: { name: 'Clover Sweet', pocket: 'items', price: 500, desc: PG.t('A sweet that Milcery loves. Held while Milcery spins, it makes Milcery evolve into Alcremie.') },
-  flower_sweet: { name: 'Flower Sweet', pocket: 'items', price: 500, desc: PG.t('A sweet that Milcery loves. Held while Milcery spins, it makes Milcery evolve into Alcremie.') },
-  love_sweet: { name: 'Love Sweet', pocket: 'items', price: 500, desc: PG.t('A sweet that Milcery loves. Held while Milcery spins, it makes Milcery evolve into Alcremie.') },
-  ribbon_sweet: { name: 'Ribbon Sweet', pocket: 'items', price: 500, desc: PG.t('A sweet that Milcery loves. Held while Milcery spins, it makes Milcery evolve into Alcremie.') },
-  star_sweet: { name: 'Star Sweet', pocket: 'items', price: 500, desc: PG.t('A sweet that Milcery loves. Held while Milcery spins, it makes Milcery evolve into Alcremie.') },
-  strawberry_sweet: { name: 'Strawberry Sweet', pocket: 'items', price: 500, desc: PG.t('A sweet that Milcery loves. Held while Milcery spins, it makes Milcery evolve into Alcremie.') },
+  berry_sweet: { name: 'Berry Sweet', pocket: 'items', price: 500, use: true, evolution: true, desc: PG.t('A sweet that Milcery loves. Give it to Milcery and it evolves into Alcremie, its cream coloured by the time of day.') },
+  clover_sweet: { name: 'Clover Sweet', pocket: 'items', price: 500, use: true, evolution: true, desc: PG.t('A sweet that Milcery loves. Give it to Milcery and it evolves into Alcremie, its cream coloured by the time of day.') },
+  flower_sweet: { name: 'Flower Sweet', pocket: 'items', price: 500, use: true, evolution: true, desc: PG.t('A sweet that Milcery loves. Give it to Milcery and it evolves into Alcremie, its cream coloured by the time of day.') },
+  love_sweet: { name: 'Love Sweet', pocket: 'items', price: 500, use: true, evolution: true, desc: PG.t('A sweet that Milcery loves. Give it to Milcery and it evolves into Alcremie, its cream coloured by the time of day.') },
+  ribbon_sweet: { name: 'Ribbon Sweet', pocket: 'items', price: 500, use: true, evolution: true, desc: PG.t('A sweet that Milcery loves. Give it to Milcery and it evolves into Alcremie, its cream coloured by the time of day.') },
+  star_sweet: { name: 'Star Sweet', pocket: 'items', price: 500, use: true, evolution: true, desc: PG.t('A sweet that Milcery loves. Give it to Milcery and it evolves into Alcremie, its cream coloured by the time of day.') },
+  strawberry_sweet: { name: 'Strawberry Sweet', pocket: 'items', price: 500, use: true, evolution: true, desc: PG.t('A sweet that Milcery loves. Give it to Milcery and it evolves into Alcremie, its cream coloured by the time of day.') },
   };
   for (const [id, item] of Object.entries(FORM_ITEMS)) if (!PG.ITEMS[id]) PG.ITEMS[id] = item;
 })();

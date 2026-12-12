@@ -1,5 +1,6 @@
 // Ảnh chân dung Pokémon cho thẻ trận đấu, đội hình và Pokédex -> public/assets/portraits/<id>.png, nét hơn icon của bộ sprite động;
-// loài có ngoại hình riêng (public/assets/sprites/pokemon-variants/<id>/<biến thể>) có thêm <id>-<biến thể>.png;
+// loài có ngoại hình riêng (public/assets/sprites/pokemon-variants/<id>/<biến thể>) có thêm <id>-<biến thể>.png, mỗi ngoại hình
+// trong PG.SPECIES_LOOKS (Unown B, Vivillon Polar...; tools/import-sprite-variants.mjs, chạy trước công cụ này) có <id>-<khoá>.png;
 // dạng Mega (public/assets/sprites/pokemon-mega/<id>, từ tools/import-mega-forms.mjs) làm như loài, bản shiny của nó là thư mục con shiny/.
 // Nguồn: sprite Gen 5 96×96 của Showdown (ảnh trong trang Pokédex) trong dự án D:\Projects\pokemon (assets/sprites, thư mục gen5
 // và gen5-shiny), có thể truyền đường dẫn thư mục sprites khác làm tham số.
@@ -53,11 +54,15 @@ const MIN_FRAME_MS = 20, DEFAULT_FRAME_MS = 100;
 // độ nén WebP không mất chi tiết (0–6): cao nhất cho file nhỏ nhất, chỉ chậm lúc chạy công cụ
 const WEBP_EFFORT = 6;
 
+// Showdown đặt tên ảnh tĩnh của Unown ! và ? ngắn hơn ảnh động (unown-em.png, unown-exclamation.gif)
+const SHORT_SUFFIXES = { '-exclamation': '-em', '-question': '-qm' };
+
 // Tên file theo kiểu Showdown: loài lấy từ Pokédex Showdown (mrmime-galar, toxtricity-lowkey; spriteNames); dạng Mega đoán từ id:
 // dạng giữ gạch nối (charizard-megax), tên ghép thì viết liền (mrmime, ironhands).
 function findSourceFile(id, { folder, suffix }, roots = [SOURCE_DIR], extension = '.png') {
   const names = [spriteNames[id], id.replace(/_/g, '-'), id.replace(/_/g, '')].filter(Boolean);
-  return roots.flatMap(root => names.map(name => path.join(root, folder, name + suffix + extension))).find(file => fs.existsSync(file));
+  const suffixes = [suffix, SHORT_SUFFIXES[suffix]].filter(end => end !== undefined);
+  return roots.flatMap(root => names.flatMap(name => suffixes.map(end => path.join(root, folder, name + end + extension)))).find(file => fs.existsSync(file));
 }
 function sourceFile(id, { folder, suffix }, roots = [SOURCE_DIR], extension = '.png') {
   const found = findSourceFile(id, { folder, suffix }, roots, extension);
@@ -146,7 +151,7 @@ const subdirs = dir => fs.existsSync(dir) ? fs.readdirSync(dir, { withFileTypes:
 // loài và dạng Mega không có sheet PMD: đọc roster.js và mega-forms.js như trình duyệt (chỉ cần window.PG)
 globalThis.window = globalThis;
 globalThis.PG = {};
-for (const file of ['src/data/pokemon/roster.js', 'src/data/pokemon/mega-forms.js']) await import(pathToFileURL(path.join(ROOT, file)).href);
+for (const file of ['src/data/pokemon/roster.js', 'src/data/pokemon/mega-forms.js', 'src/data/pokemon/sprite-variants.js']) await import(pathToFileURL(path.join(ROOT, file)).href);
 const mapPortraitIds = [PG.SPECIES, PG.MEGA_FORMS].flatMap(table => Object.keys(table).filter(id => !table[id].sprite));
 const Pokedex = loadPokedex();
 const spriteNames = Object.fromEntries(Object.entries(PG.SPECIES).map(([id, species]) => [id, showdownSpriteName(findEntry(Pokedex, species.name))]));
@@ -155,7 +160,9 @@ for (const id of ids) {
   await writePortraits(id, NORMAL_SOURCE, id);
 }
 let variantCount = 0;
+const isLookVariant = (id, variant) => Boolean(PG.SPECIES_LOOKS[id]?.looks[variant.replace(/-shiny$/, '')]);
 for (const dir of [VARIANTS_DIR, MEGA_DIR]) for (const id of subdirs(dir)) for (const variant of subdirs(path.join(dir, id))) {
+  if (isLookVariant(id, variant)) continue;   // làm cùng mọi ngoại hình ở dưới
   // biến thể mới chưa khai báo: báo lỗi để thêm vào VARIANT_SOURCES, thay vì lặng lẽ thiếu ảnh
   assert.ok(VARIANT_SOURCES[variant], `${id}: unknown variant ${variant}, add it to VARIANT_SOURCES`);
   // Gen 5 chưa vẽ con cái khác ở loài có dáng cái riêng từ đời sau (Eevee đuôi khác từ Gen 8): lấy ảnh không hậu tố -f
@@ -167,4 +174,18 @@ for (const id of mapPortraitIds) for (const [suffix, source] of Object.entries(M
   if (suffix) await writePortraits(id, source, id + suffix);
   await writeAnimation(await animationFile(id, source, true), path.join(OUTPUT_DIR, id + suffix + '-back'));
 }
-console.log(`${ids.length} portraits + ${variantCount} variants (png + webp + json), ${mapPortraitIds.length} species drawn on the map from them (+ shiny, back) -> ${path.relative(ROOT, OUTPUT_DIR)}`);
+// Ngoại hình (sprite-variants.js PG.SPECIES_LOOKS): <id>-<khoá>[-shiny] từ ảnh Showdown <loài>-<khoá> (unown-b, vivillon-icysnow);
+// ngoại hình không có sheet PMD mà vẫn hiện trên bản đồ (Furfrou tỉa lông) đứng trên bản đồ bằng ảnh này nên có thêm ảnh quay lưng
+let lookCount = 0;
+const mapLooks = [];
+for (const [id, table] of Object.entries(PG.SPECIES_LOOKS)) for (const key of Object.keys(table.looks)) {
+  for (const [suffix, source] of Object.entries(MAP_PORTRAIT_SOURCES)) {
+    const name = `${id}-${key}${suffix}`, lookSource = { ...source, suffix: `-${key}` };
+    await writePortraits(id, lookSource, name);
+    lookCount++;
+    if (table.onMap === false || PG.SPRITE_VARIANTS[id]?.[`${key}${suffix}`]) continue;
+    await writeAnimation(await animationFile(id, lookSource, true), path.join(OUTPUT_DIR, name + '-back'));
+    mapLooks.push(name);
+  }
+}
+console.log(`${ids.length} portraits + ${variantCount} variants + ${lookCount} looks (png + webp + json), ${mapPortraitIds.length} species and ${mapLooks.length} looks drawn on the map from them (+ shiny, back) -> ${path.relative(ROOT, OUTPUT_DIR)}`);

@@ -23,6 +23,7 @@ test('fills missing IVs, nature and gender with fixed values so both phones buil
   assert.deepEqual(profile.team[0].ivs, { hp: 31, atk: 0, def: 0, spAtk: 0, spDef: 0, spd: 0 });
   assert.equal(profile.team[0].nature, 'hardy');
   assert.equal(profile.team[0].gender, null);
+  assert.equal(profile.team[0].look, null, 'the original look, not a random one');
   assert.equal(profile.team[0].friendship, 0);
   assert.equal(profile.trainer, 'leaf');
 });

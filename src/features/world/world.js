@@ -293,7 +293,8 @@ import { follower } from './follower.js';
       // legendaries are always formidable, wherever they turn up: Lv 95-100
       const [lo, hi] = CONFIG.LEGENDARY_LEVEL;
       const level = SPECIES[id].legendary ? lo + Math.floor(this.spawnRng() * (hi - lo + 1)) : rollWildLevel(zoneLevel, wildLevelBand(id), this.spawnRng);
-      return new PG.Pokemon(id, level);
+      // nơi sinh ra quyết định ngoại hình (look-rules.js): hoạ tiết Vivillon, biển Đông của Shellos ở nửa phải bản đồ, áo của Burmy
+      return new PG.Pokemon(id, level, { birthPlace: { biome, regionId: this.region.id, east: tx >= this.W / 2 } });
     }
 
     spawnRoamers() {

@@ -72,6 +72,8 @@ import "../ui/catch-ui.js";
 // Màn mở đầu người chơi mới, dùng khung thẻ của màn trao đổi nên nạp sau trade-ui.js
 import "../ui/intro-ui.js";
 import "../ui/egg-ui.js";
+// Thợ tỉa lông Furfrou ở Trung tâm Pokémon, dùng khung của màn trao đổi nên nạp sau trade-ui.js
+import "../ui/groomer-ui.js";
 import "../ui/pvp-ui.js";
 import "../ui/ranked-ui.js";
 import "../ui/offline-ui.js";

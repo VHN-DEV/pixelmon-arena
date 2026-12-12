@@ -47,6 +47,7 @@ export function sanitizeBattleMon(raw, tables) {
     moves,
     ivs,
     gender: mon.gender === undefined ? null : mon.gender,
+    look: mon.look === undefined ? null : mon.look,
     nature: typeof mon.nature === 'string' && Object.hasOwn(tables.natures, mon.nature) ? mon.nature : NEUTRAL_NATURE,
     friendship: readFriendship(raw.friendship),
   };

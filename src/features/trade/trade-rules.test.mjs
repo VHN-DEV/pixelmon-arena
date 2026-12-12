@@ -28,6 +28,16 @@ test('keeps the valid fields and drops uid, nickname, hp, xp and status', () => 
   });
 });
 
+test('carries the look (Unown letter, Furfrou trim and when it grows back) for the Pokémon to check', () => {
+  const mon = sanitizeTradedMon({ ...validMon, look: 'heart', lookUntil: 1800000000000 }, tables);
+  assert.equal(mon.look, 'heart');
+  assert.equal(mon.lookUntil, 1800000000000);
+  assert.equal(sanitizeTradedMon({ ...validMon, look: null }, tables).look, null);
+  const bad = sanitizeTradedMon({ ...validMon, look: { evil: true }, lookUntil: 'soon' }, tables);
+  assert.equal('look' in bad, false);
+  assert.equal('lookUntil' in bad, false);
+});
+
 test('keeps the ball it was caught in only if it is a real ball', () => {
   assert.equal(sanitizeTradedMon({ ...validMon, ball: 'potion' }, tables).ball, undefined);
   assert.equal(sanitizeTradedMon({ ...validMon, ball: 'toString' }, tables).ball, undefined);

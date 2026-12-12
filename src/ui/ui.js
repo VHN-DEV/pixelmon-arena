@@ -1114,6 +1114,8 @@
       // Tiến hoá Mega ngoài trận, giữ tới khi cho trở lại: khi cầm đúng đá Mega, hay thân thiết tối đa với loài có dạng Mega.
       // Dạng hoá trong trận (battleForm) không đổi ở đây.
       const megaForm = mon.megaForm();
+      // ngoại hình (Unown B, Vivillon Icy Snow, Furfrou tỉa kiểu Heart...); loài không có ngoại hình thì không hiện
+      const lookName = mon.lookName();
       const megaBlock = !megaForm || mon.battleForm ? '' : `<div class="pd-candy">
         ${itemIcon(SPECIES[megaForm].stone)}
         <span><b>${SPECIES[megaForm].name}</b><small>${mon.megaFrom ? PG.t('Stays Mega Evolved until you change it back. Only one Pokémon can be Mega Evolved at a time.')
@@ -1141,12 +1143,14 @@
       const known = id => id === lineSpecies || s.seen.includes(id) || s.caught.includes(id);
       // bước tiến hoá: vật phẩm cần dùng hoặc cấp, kèm ký hiệu điều kiện phụ (title ghi đủ chữ)
       const evolutionStep = (evolution) => {
-        const { item, level } = evolution;
+        const { level } = evolution;
+        // nhánh dùng món nào trong nhiều món cũng được (kẹo của Milcery): hiện món đầu và số món còn lại, title ghi đủ tên
+        const items = evolution.items || (evolution.item ? [evolution.item] : []), item = items[0];
         const conditions = evolutionConditions(evolution);
         const label = first => [first, ...conditions.map(([mark]) => mark)].filter(Boolean).join(' ');
         const title = first => [first, ...conditions.map(([, name]) => name)].filter(Boolean).join(' · ');
         return item
-          ? `<div class="pd-evo-step item" title="${title(PG.t('Use a {item}', { item: ITEMS[item].name }))}">${itemIcon(item, 'large')}<small>${label(ITEMS[item].name)}</small></div>`
+          ? `<div class="pd-evo-step item" title="${title(PG.t('Use a {item}', { item: items.map(id => ITEMS[id].name).join(' / ') }))}">${itemIcon(item, 'large')}<small>${label(ITEMS[item].name + (items.length > 1 ? ` +${items.length - 1}` : ''))}</small></div>`
           : `<div class="pd-evo-step" title="${title(level && `Lv ${level}`)}"><span>➜</span><small>${label(level && `Lv ${level}`)}</small></div>`;
       };
       const evolutionStage = id => `
@@ -1229,7 +1233,7 @@
             ${careBlock()}
             ${megaBlock}
             ${formBlock}
-            <div class="pd-foot"><span>Pokédex <b>#${String(mon.data.dex).padStart(3, '0')}</b></span><span>${PG.t('Level')} <b>${mon.level}</b></span></div>
+            <div class="pd-foot"><span>Pokédex <b>#${String(mon.data.dex).padStart(3, '0')}</b></span>${lookName ? `<span>${PG.t('Form')} <b>${lookName}</b></span>` : ''}<span>${PG.t('Level')} <b>${mon.level}</b></span></div>
           </section>
           <div class="pd-col">
           <section class="pd-panel pd-hold">
@@ -2168,6 +2172,9 @@
         // có điểm nỗ lực là vừa cùng chiến đấu: mỗi trận tăng một ít độ thân thiết
         const friendshipBefore = mon.friendship;
         if (efforts.length) mon.gainFriendship(PG.FRIENDSHIP_GAINS.battle);
+        // Burmy thay áo hợp với nơi vừa đánh trận (chủ đề sân đấu)
+        const ground = game.battle?.fx?.theme;
+        if (efforts.length && ground) mon.wearCloakOf(ground);
         const events = mon.gainXp(amount);
         const statsAfter = readStats(mon);
         const statGains = Object.keys(statsAfter).map(key => [key, statsAfter[key] - statsBefore[key]]).filter(([, gain]) => gain > 0);
@@ -2264,7 +2271,7 @@
 
     async evolveMon(game, mon, into) {
       const before = mon.name;
-      const offers = mon.evolve(into);
+      const offers = mon.evolve(into, PG.timeOfDay(game.time).period);
       game.markCaught(mon.species);
       game.state.stats.evolutions++;
       await this.message(PG.t('Congratulations! {name} evolved into {species}!', { name: before, species: SPECIES[mon.species].name }), mon.species);

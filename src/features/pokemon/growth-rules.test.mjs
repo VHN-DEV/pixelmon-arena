@@ -128,6 +128,12 @@ test('an evolution branch needs its item, level, friendship, time of day and gen
   assert.equal(findEvolution(scyther, mon, 'fire_stone'), null);
   assert.equal(findEvolution(undefined, mon, null), null);
 
+  // Milcery: viên kẹo nào cũng được, nhưng không tự tiến hoá khi lên cấp
+  const milcery = [{ into: 'alcremie', items: ['strawberry_sweet', 'love_sweet'] }];
+  assert.equal(findEvolution(milcery, mon, 'love_sweet').into, 'alcremie');
+  assert.equal(findEvolution(milcery, mon, 'fire_stone'), null);
+  assert.equal(findEvolution(milcery, mon, null), null);
+
   const kirlia = [{ into: 'gardevoir', level: 30 }, { into: 'gallade', item: 'dawn_stone', gender: 'male' }];
   assert.equal(findEvolution(kirlia, { level: 29 }, null), null);
   assert.equal(findEvolution(kirlia, { level: 30 }, null).into, 'gardevoir');

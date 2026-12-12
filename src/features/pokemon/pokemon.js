@@ -5,6 +5,7 @@ import {
   findBirthForm,
 } from './growth-rules.js';
 import { findLegalForm, listFormFamily, listItemForms } from './form-rules.js';
+import { LOOK_RULES, findCloak, findEvolvedLook, findLook, findLookTable, findTrimEnd, readLook, rollBirthLook } from './look-rules.js';
 
 (function () {
   const { CONFIG, SPECIES, MOVES, ITEMS } = PG;
@@ -181,6 +182,11 @@ import { findLegalForm, listFormFamily, listItemForms } from './form-rules.js';
       // con mới sinh ra (chưa có uid: bắt gặp, nở, tặng) mang dạng của nó: con cái Meowstic, cỡ Pumpkaboo...
       if (!opts.uid) this.species = findBirthForm(SPECIES[speciesId], this.gender, Math.random()) || speciesId;
       this.shiny = typeof opts.shiny === 'boolean' ? opts.shiny : Math.random() < SHINY_CHANCE;
+      // ngoại hình (look-rules.js: chữ của Unown, hoạ tiết Vivillon...): save hay dữ liệu nhận được giữ ngoại hình hợp lệ; con mới sinh ra
+      // và save cũ chưa có thì tung một lần, theo nơi sinh ra (birthPlace: { biome, regionId, east }, Pokémon hoang dã) nếu biết.
+      // lookUntil: lúc kiểu tỉa lông của Furfrou mọc lại
+      this.look = opts.look !== undefined ? readLook(PG.SPECIES_LOOKS, this.species, opts.look) : rollBirthLook(PG.SPECIES_LOOKS, this.species, opts.birthPlace, Math.random);
+      this.lookUntil = Number.isFinite(opts.lookUntil) ? opts.lookUntil : 0;
       this.status = STATUSES.includes(opts.status) ? opts.status : null;
       // quả bóng đã bắt nó (catch-ui.js ghi lúc bắt được): thả Pokémon về tự nhiên thì người chơi nhận lại quả bóng này
       this.ball = PG.BALL_IDS.includes(opts.ball) ? opts.ball : DEFAULT_BALL;
@@ -330,6 +336,9 @@ import { findLegalForm, listFormFamily, listItemForms } from './form-rules.js';
     // thành loài có dạng theo món cầm thì mang dạng của món đang cầm (form-rules.js)
     withEvolvedForm(rule) {
       if (!rule || this.data.birthForms || this.data.formOf) return rule;
+      // dạng của loài đích (cùng số Pokédex) mang tên ngoại hình: Burmy cái áo cát thành Wormadam áo cát (wormadam_sandy)
+      const lookForm = this.look && `${rule.into}_${this.look}`;
+      if (lookForm && SPECIES[lookForm]?.dex === SPECIES[rule.into].dex) return { ...rule, into: lookForm };
       const into = findBirthForm(SPECIES[rule.into], this.gender, individualRoll(this.uid + rule.into))
         || findLegalForm(SPECIES, ITEMS, { species: rule.into, item: this.item, moves: this.moves });
       return into === rule.into ? rule : { ...rule, into };
@@ -378,7 +387,9 @@ import { findLegalForm, listFormFamily, listItemForms } from './form-rules.js';
 
     // Evolves into the species id into (one of its evolution branches) and returns moves the new form offers right away: its evolution moves (level 0) and its moves for exactly this level,
     // như game gốc. Chiêu cấp thấp hơn của dạng mới (Gyarados có cả chục chiêu cấp 1–16) không hỏi từng cái, vẫn học lại được ở màn Moves.
-    evolve(into) {
+    // period: giờ trong ngày lúc tiến hoá (PG.timeOfDay), quyết định màu kem của Alcremie (look-rules.js)
+    evolve(into, period) {
+      this.look = findEvolvedLook(into, this.look, period, individualRoll(this.uid + into));
       const hpLost = this.maxHp - this.hp;
       // chiêu dạng cũ đã mở tới cấp này thì không hỏi lại (bảng chiêu thật của dạng mới lặp lại gần hết, vẫn học lại được ở màn Moves)
       const unlocked = new Set(fullLearnset(this.species).filter(([lv]) => lv <= this.level).map(([, m]) => m));
@@ -399,6 +410,29 @@ import { findLegalForm, listFormFamily, listItemForms } from './form-rules.js';
 
     // The species this one evolved from, if any.
     get prevo() { return PREVO[this.species] || null; }
+
+    // ---------- ngoại hình (look-rules.js) ----------
+    // Tên ngoại hình đang hiện (Icy Snow, Heart...), null nếu loài không có ngoại hình
+    lookName(now = new Date()) {
+      const table = PG.SPECIES_LOOKS[this.species];
+      if (!table) return null;
+      const look = findLook(PG.SPECIES_LOOKS, this.species, this, now);
+      return look ? table.looks[look] : table.base;
+    }
+
+    // Cùng chiến đấu ở đất ground (chủ đề sân đấu, battle-fx.js): Burmy thay áo hợp với nơi đó
+    wearCloakOf(ground) {
+      if (LOOK_RULES[this.species] === 'cloak') this.look = findCloak(ground);
+    }
+
+    // Furfrou: thợ tỉa ở Trung tâm Pokémon tỉa lông cho nó được (ui/groomer-ui.js)
+    get canBeTrimmed() { return LOOK_RULES[this.species] === 'trim'; }
+
+    // Tỉa lông Furfrou kiểu look lúc now (ms); lông mọc lại sau vài ngày
+    trim(look, now) {
+      this.look = look;
+      this.lookUntil = findTrimEnd(now);
+    }
 
     // Undo an evolution (e.g. an accidental Raichu back to Pikachu). Keeps level, XP and moves.
     devolve() {
@@ -502,9 +536,10 @@ import { findLegalForm, listFormFamily, listItemForms } from './form-rules.js';
     }
 
     toJSON() {
+      // loài có ngoại hình ghi cả dáng gốc (null): thiếu khoá look là save cũ, lần tải sau sẽ tung lại (Unown A thành chữ khác)
       // luôn ghi loài gốc; mega: dạng Mega hoá ngoài trận (dạng hoá trong trận không lưu, kể cả khi lưu giữa trận);
       // fusedWith: Pokémon đang ghép vào, đi cùng con này khi lưu, trao đổi hay đấu với bạn
-      return { uid: this.uid, species: this.baseSpecies, mega: this.megaFrom && !this.battleForm ? this.species : undefined, level: this.level, xp: this.xp, hp: this.hp, moves: this.moves, nickname: this.nickname, item: this.item, ivs: this.ivs, evs: this.evs, friendship: this.friendship, careAt: this.careAt, nature: this.nature, gender: this.gender, shiny: this.shiny, status: this.status, ball: this.ball, fusedWith: this.fusedWith ? this.fusedWith.toJSON() : undefined };
+      return { uid: this.uid, species: this.baseSpecies, mega: this.megaFrom && !this.battleForm ? this.species : undefined, level: this.level, xp: this.xp, hp: this.hp, moves: this.moves, nickname: this.nickname, item: this.item, ivs: this.ivs, evs: this.evs, friendship: this.friendship, careAt: this.careAt, nature: this.nature, gender: this.gender, shiny: this.shiny, look: findLookTable(PG.SPECIES_LOOKS, this.baseSpecies) ? this.look : undefined, lookUntil: this.lookUntil || undefined, status: this.status, ball: this.ball, fusedWith: this.fusedWith ? this.fusedWith.toJSON() : undefined };
     }
 
     static fromJSON(o) {
@@ -532,9 +567,17 @@ import { findLegalForm, listFormFamily, listItemForms } from './form-rules.js';
   // Loài không có sheet PMD (roster.js không có sprite) chỉ có ảnh Gen 5 thường và shiny (tools/import-pokemon-portraits.mjs)
   const GEN5_ONLY_VARIANTS = { shiny: true };
 
+  // Ngoại hình đang hiện (look-rules.js) của con mon khi mang hình loài speciesId; null là dáng gốc
+  function currentLook(speciesId, mon) {
+    return mon && PG.SPECIES_LOOKS[speciesId] ? findLook(PG.SPECIES_LOOKS, speciesId, mon, new Date()) : null;
+  }
+
   // Biến thể ngoại hình (sprite-variants.js) của con mon khi mang hình loài speciesId; null: sprite thường.
-  // Ưu tiên cái-shiny, rồi dáng cái, rồi màu shiny. Nhận cả loài khác loài của mon để màn tiến hoá vẽ đúng hình loài mới.
+  // Ngoại hình (Unown B, Vivillon Polar) đứng trước, mọi ngoại hình đều có ảnh Gen 5 thường và shiny (tools/import-pokemon-portraits.mjs);
+  // rồi cái-shiny, dáng cái, màu shiny. Nhận cả loài khác loài của mon để màn tiến hoá vẽ đúng hình loài mới.
   function spriteVariant(speciesId, mon) {
+    const look = currentLook(speciesId, mon);
+    if (look) return mon.shiny ? `${look}-shiny` : look;
     const variants = PG.SPRITE_VARIANTS[speciesId] || (!SPECIES[speciesId].sprite && GEN5_ONLY_VARIANTS);
     if (!mon || !variants) return null;
     const female = mon.gender === 'female';
@@ -542,17 +585,22 @@ import { findLegalForm, listFormFamily, listItemForms } from './form-rules.js';
   }
 
   // Biến thể ngoại hình để vẽ hành động anim của con mon mang hình loài speciesId, kèm metadata sprite của nó;
-  // biến thể thiếu hành động đó (Raichu cái không có Faint) thì vẽ sprite thường
+  // biến thể thiếu hành động đó (Raichu cái không có Faint) thì vẽ sprite thường. Ngoại hình chưa có sheet PMD (Furfrou tỉa lông) thì
+  // sprite null: vẽ bằng ảnh Gen 5 của nó như loài chưa có sheet, trừ loài ngoài trận vẫn mang dáng gốc (Minior khoác vỏ)
   function spriteForAnim(speciesId, anim, mon) {
     const variant = spriteVariant(speciesId, mon), sprite = variant && PG.SPRITE_VARIANTS[speciesId]?.[variant]; // loài chỉ có ảnh Gen 5: không có sheet biến thể
-    return sprite && sprite[anim] ? { variant, sprite } : { variant: null, sprite: SPECIES[speciesId].sprite };
+    if (sprite && sprite[anim]) return { variant, sprite };
+    if (currentLook(speciesId, mon) && PG.SPECIES_LOOKS[speciesId].onMap !== false) return { variant, sprite: null };
+    return { variant: null, sprite: SPECIES[speciesId].sprite };
   }
 
   // Still icon for the UI (first idle frame). The animated sheets are drawn on the canvas by PG.drawMon.
   // mon (tuỳ chọn): con Pokémon cụ thể, để hiện đúng ngoại hình của nó
   function spriteUrl(speciesId, mon) {
-    if (!SPECIES[speciesId].sprite) return portraitUrl(speciesId, mon); // không có sheet PMD nên không có icon riêng
-    return spriteDir(speciesId, spriteVariant(speciesId, mon)) + 'icon.png';
+    const variant = spriteVariant(speciesId, mon);
+    // không có sheet PMD (loài, hay ngoại hình như Furfrou tỉa lông) nên không có icon riêng
+    if (!SPECIES[speciesId].sprite || (variant && !PG.SPRITE_VARIANTS[speciesId]?.[variant])) return portraitUrl(speciesId, mon);
+    return spriteDir(speciesId, variant) + 'icon.png';
   }
 
   // Ảnh chân dung cho thẻ trận đấu, đội hình và Pokédex (sprite Gen 5 trong Pokédex Showdown, nét hơn icon),
