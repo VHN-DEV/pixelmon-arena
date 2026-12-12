@@ -29,7 +29,7 @@ const SHEET_ICONS = {
   net_ball: 304, nest_ball: 303, dusk_ball: 115, quick_ball: 372, timer_ball: 494, repeat_ball: 401, heal_ball: 188,
   level_ball: 246, lure_ball: 264, fast_ball: 137,
   oran_berry: 319, sitrus_berry: 448, pecha_berry: 333, rawst_berry: 381, aspear_berry: 13, lum_berry: 262,
-  thunder_stone: 492,
+  thunder_stone: 492, fire_stone: 142, water_stone: 529, leaf_stone: 241, moon_stone: 295,
   // vật phẩm tiến hoá (src/data/pokemon/evolution-data.js)
   metal_coat: 286, protector: 367, electirizer: 119, razor_claw: 382, prism_scale: 365, metal_alloy: 761,
   cheri_berry: 63, chesto_berry: 65,

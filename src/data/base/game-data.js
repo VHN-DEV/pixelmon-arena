@@ -97,6 +97,11 @@ PG.ITEMS = {
   // Vật phẩm tiến hoá: dùng từ túi cho loài có evolves.item là món này (src/data/pokemon/evolution-data.js).
   // Loài tiến hoá khi trao đổi trong game gốc thì dùng món đó từ túi; không cần món gì thì dùng Linking Cord như Legends: Arceus.
   thunder_stone: { name: 'Thunder Stone', pocket: 'items', price: 3000, use: true, evolution: true, desc: PG.t('A peculiar stone that makes certain Pokémon evolve, like Pikachu into Raichu.') },
+  // Đá Lửa/Nước/Lá/Mặt Trăng: bán sẵn dù chưa loài nào trong game dùng được (Growlithe, Staryu… chưa có); thêm loài thì chạy lại tools/import-evolution-data.mjs
+  fire_stone:    { name: 'Fire Stone',    pocket: 'items', price: 3000, use: true, evolution: true, desc: PG.t('A peculiar stone that makes certain Pokémon evolve, like Growlithe into Arcanine.') },
+  water_stone:   { name: 'Water Stone',   pocket: 'items', price: 3000, use: true, evolution: true, desc: PG.t('A peculiar stone that makes certain Pokémon evolve, like Staryu into Starmie.') },
+  leaf_stone:    { name: 'Leaf Stone',    pocket: 'items', price: 3000, use: true, evolution: true, desc: PG.t('A peculiar stone that makes certain Pokémon evolve, like Exeggcute into Exeggutor.') },
+  moon_stone:    { name: 'Moon Stone',    pocket: 'items', price: 3000, use: true, evolution: true, desc: PG.t('A peculiar stone that makes certain Pokémon evolve, like Clefairy into Clefable.') },
   linking_cord:  { name: 'Linking Cord',  pocket: 'items', price: 3000, use: true, evolution: true, desc: PG.t('A cord that makes Pokémon that evolve by trading evolve, like Machoke into Machamp.') },
   metal_coat:    { name: 'Metal Coat',    pocket: 'items', price: 3000, use: true, evolution: true, desc: PG.t('A special metallic film that makes certain Pokémon evolve, like Onix into Steelix.') },
   protector:     { name: 'Protector',     pocket: 'items', price: 3000, use: true, evolution: true, desc: PG.t('A heavy protective item that makes Rhydon evolve into Rhyperior.') },
