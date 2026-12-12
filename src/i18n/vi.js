@@ -122,7 +122,7 @@ export default {
   'So you are *{name}*. I am *Professor Rowan*, and this is *Sinnoh*.': 'Vậy ra cháu là *{name}*. Ta là *Giáo sư Rowan*, và đây là *Sinnoh*.',
   'Pokémon from other regions stay behind here. Choose a new partner, and choose well!': 'Pokémon của các vùng khác phải ở lại. Hãy chọn một bạn đồng hành mới, và chọn cho kỹ!',
   'Professor {name} is offering you a Pokémon!': 'Giáo sư {name} tặng bạn một Pokémon!',
-  'Tap a *Poké Ball* to see who is inside!': 'Chạm vào một quả *Poké Ball* để xem ai ở bên trong nhé!',
+  'Which *Pokémon* will be your partner?': 'Cháu sẽ chọn *Pokémon* nào làm bạn đồng hành?',
   'Choose {name}': 'Chọn {name}',
   'You chose *{name}*!': 'Cháu đã chọn *{name}*!',
   '{name} joined your team! Catch more Pokémon in Adventure.': '{name} đã vào đội của bạn! Bắt thêm Pokémon trong chế độ Phiêu lưu.',

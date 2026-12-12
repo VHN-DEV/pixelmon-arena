@@ -3,8 +3,9 @@
    nền tối phẳng, viền mảnh, nút đỏ. Bước chọn Pokémon chuyển sang sân khấu tối với các bệ đỡ có Poké Ball. */
 
 /* Lời thoại: phòng thí nghiệm của Giáo sư Oak (ảnh 344×192 tạo bằng PixelLab), tối dần xuống phía hộp thoại cho dễ đọc chữ */
-#modal-root:has(.intro-modal) { padding: 12px; image-rendering: pixelated;
+#modal-root:has(.intro-modal) { padding: 12px; image-rendering: pixelated; animation: intro-fade-in 0.5s ease-out;
   background: linear-gradient(180deg, transparent 55%, rgba(6, 9, 20, 0.6)), url(/assets/ui/intro-lab.png) center / cover no-repeat #1d2436; }
+@keyframes intro-fade-in { from { opacity: 0; } }
 /* Johto: phòng thí nghiệm của Giáo sư Elm bên bờ biển (cùng cỡ ảnh, cũng tạo bằng PixelLab) */
 #modal-root:has(.lab-elm) { background-image: linear-gradient(180deg, transparent 55%, rgba(6, 9, 20, 0.6)), url(/assets/ui/intro-lab-johto.png); }
 #modal-root:has(.intro-stage.is-starter) { background: radial-gradient(circle at 50% 40%, #141c33, #05070d 75%); }
@@ -27,6 +28,17 @@
 /* Bảng chọn nằm giữa phần trống phía trên hộp thoại */
 .intro-panel { display: flex; flex-direction: column; align-items: center; gap: 12px; width: min(100%, 760px); min-height: 0; margin: auto 0; }
 .intro-panel:empty { display: none; }
+/* sân khấu chọn Pokémon: giữ chỗ cho bảng bệ khi chưa vẽ để hộp thoại không nhảy lên đầu màn */
+.intro-stage.is-starter .intro-panel:empty { display: flex; }
+.intro-panel > * { animation: dlg-in 0.25s ease-out; }
+
+/* lớp phủ cả màn do coverScreen trong intro-ui.js thêm vào, thời lượng đặt bằng style của nó:
+   is-fade tối dần để chuyển cảnh, is-flash chớp trắng khi bóng bật mở hoặc thu Pokémon vào */
+.intro-cover { position: fixed; inset: 0; z-index: 1; pointer-events: none; opacity: 0; }
+.intro-cover.is-fade { background: #05070d; animation: intro-cover-fade ease-in-out both; }
+.intro-cover.is-flash { background: #fff; animation: intro-cover-flash ease-out both; }
+@keyframes intro-cover-fade { 50% { opacity: 1; } }
+@keyframes intro-cover-flash { 15% { opacity: 0.75; } }
 
 /* ---------- hộp thoại ---------- */
 .intro-dialog { position: relative; flex: none; width: min(100%, 760px); padding: 16px 20px 14px; font: inherit; color: var(--text);
@@ -56,6 +68,7 @@
   border-radius: 12px; border: 2px solid rgba(255, 255, 255, 0.06); background: rgba(255, 255, 255, 0.05); }
 .intro-trainer:hover { border-color: rgba(255, 255, 255, 0.22); }
 .intro-trainer.picked { border-color: #e8434b; background: rgba(232, 67, 75, 0.16); }
+.intro-trainer.picked img { animation: intro-hop 0.35s ease-out; }
 .intro-trainer img { width: 80px; height: 80px; object-fit: contain; image-rendering: pixelated; }
 .intro-trainer small { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; color: var(--muted); }
 
@@ -78,27 +91,49 @@
   background: radial-gradient(ellipse at 50% 45%, #3c6fd8 0 30%, #22408a 31% 62%, #172a5c 63%);
   border: 2px dashed #7fb0ff; box-shadow: 0 6px 12px rgba(0, 0, 0, 0.45); }
 .intro-pedestal:hover::before, .intro-pedestal:focus-visible::before { border-color: #d8e7ff; }
-.intro-pedestal.picked::before { border: 2px solid #ffd84a; box-shadow: 0 0 18px rgba(255, 216, 74, 0.6), 0 6px 12px rgba(0, 0, 0, 0.45); }
-/* canh giữa bằng left vì transform đã dành cho hoạt ảnh */
+/* các bệ nở ra trước khi bóng rơi (PEDESTAL_APPEAR_MS); bỏ hoạt ảnh khi bóng đã mở để bệ không nở lại */
+.intro-pedestals:not(.is-open) .intro-pedestal::before { animation: intro-pedestal-in 0.3s ease-out both; }
+/* Pokémon đang xem: bệ và quầng sáng theo màu hệ chính, Pokémon nhảy lên một cái */
+.intro-pedestal.picked::before { border: 2px solid var(--type-color); box-shadow: 0 0 18px var(--type-color), 0 6px 12px rgba(0, 0, 0, 0.45);
+  animation: intro-aura 1.2s ease-in-out infinite; }
+/* canh giữa bằng left vì transform đã dành cho hoạt ảnh; bóng rơi từ trên màn xuống, nảy một nhịp trên bệ */
 .intro-pedestal .pb { position: absolute; left: calc(50% - 14px); bottom: 20px; width: 28px; height: 28px; margin: 0;
-  animation: intro-ball-drop 0.5s var(--drop-delay) cubic-bezier(0.3, 1.5, 0.5, 1) both; }
+  transform-origin: 50% 100%; animation: intro-ball-drop 0.6s var(--drop-delay) both; }
 .intro-pedestal .pb::after { width: 9px; height: 9px; }
 .intro-pedestal img { position: absolute; left: calc(50% - var(--pokemon-size) / 2); bottom: 14px; width: var(--pokemon-size); height: var(--pokemon-size);
   object-fit: contain; image-rendering: pixelated; visibility: hidden; }
-/* mở bóng: Pokémon hiện ra từ một bóng trắng */
-.intro-pedestal.revealed .pb { visibility: hidden; }
-.intro-pedestal.revealed img { visibility: visible; animation: intro-reveal 0.45s ease-out both; }
-.intro-pedestal.picked img { filter: drop-shadow(0 0 8px rgba(255, 216, 74, 0.7)); }
-.intro-pedestals:has(.picked) .intro-pedestal.revealed:not(.picked) img { filter: brightness(0.45) saturate(0.6); }
-/* đã chọn: các bệ khác mờ đi, Pokémon được chọn loé trắng, thu nhỏ rồi quả bóng hiện lại (tổng 1,1 giây như RECALL_ANIMATION_MS) */
+/* chớp sao quanh quả bóng lúc bật mở và lúc thu Pokémon vào: một vòng sáng và 8 đốm (box-shadow) cùng nở ra */
+.intro-burst { position: absolute; left: calc(50% - 3px); bottom: 31px; width: 6px; height: 6px; border-radius: 50%; opacity: 0; pointer-events: none;
+  box-shadow: 0 -40px #fff6b0, 28px -28px #ffd84a, 40px 0 #fff6b0, 28px 28px #ffd84a, 0 40px #fff6b0, -28px 28px #ffd84a, -40px 0 #fff6b0, -28px -28px #ffd84a; }
+.intro-burst::before { content: ''; position: absolute; inset: -30px; border: 3px solid #fff6b0; border-radius: 50%; }
+/* mở bóng: mọi quả cùng bật mở, Pokémon hiện ra từ một bóng trắng (0,8 giây như REVEAL_ANIMATION_MS) */
+.intro-pedestals.is-open .pb { visibility: hidden; }
+.intro-pedestals.is-open img { visibility: visible; }
+.intro-pedestals.is-opening img { animation: intro-reveal 0.8s ease-out both; }
+.intro-pedestals.is-opening .intro-burst, .intro-pedestals.is-sealing .picked .intro-burst { animation: intro-burst 0.6s ease-out; }
+.intro-pedestal.picked img { filter: drop-shadow(0 0 8px var(--type-color)); animation: intro-hop 0.35s ease-out; }
+.intro-pedestals:has(.picked) .intro-pedestal:not(.picked) img { filter: brightness(0.45) saturate(0.6); }
+/* đã chọn: các bệ khác mờ đi, bệ được chọn trượt vào giữa (0,4 giây như CENTER_SLIDE_MS), Pokémon loé trắng, thu nhỏ
+   rồi quả bóng hiện lại (1,1 giây như RECALL_ANIMATION_MS); sau đó bóng lắc và sáng màu hệ (is-sealing) */
 .intro-pedestals.is-chosen .intro-pedestal:not(.picked) { opacity: 0; pointer-events: none; transition: opacity 0.4s; }
-.intro-pedestals.is-chosen .picked img { animation: intro-recall 0.8s ease-in forwards; }
-.intro-pedestals.is-chosen .picked .pb { visibility: visible; animation: intro-ball-pop 0.3s 0.8s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
-@keyframes intro-ball-drop { from { transform: translateY(-140px); opacity: 0; } 60% { opacity: 1; } }
+.intro-pedestals.is-chosen .picked { transform: translateX(var(--center-shift)); transition: transform 0.4s ease-in-out; }
+.intro-pedestals.is-chosen .picked img { animation: intro-recall 0.8s 0.4s ease-in forwards; }
+.intro-pedestals.is-chosen .picked .pb { visibility: visible; animation: intro-ball-pop 0.3s 1.2s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+.intro-pedestals.is-sealing .picked .pb { filter: drop-shadow(0 0 10px var(--type-color)); animation: intro-ball-wobble 0.6s ease-in-out; }
+@keyframes intro-pedestal-in { from { transform: scale(0); opacity: 0; } }
+@keyframes intro-ball-drop {
+  from { transform: translateY(-60vh); opacity: 0; animation-timing-function: ease-in; }
+  20% { opacity: 1; }
+  70% { transform: none; animation-timing-function: ease-out; }
+  85% { transform: translateY(-12px); animation-timing-function: ease-in; } }
 @keyframes intro-reveal { from { transform: scale(0.3); filter: brightness(0) invert(1); } 60% { filter: brightness(0) invert(1); } }
+@keyframes intro-burst { from { transform: scale(0.2); opacity: 1; } to { transform: scale(1.5); opacity: 0; } }
+@keyframes intro-hop { 40% { transform: translateY(-14px); } }
+@keyframes intro-aura { 50% { box-shadow: 0 0 32px var(--type-color), 0 6px 12px rgba(0, 0, 0, 0.45); } }
 @keyframes intro-recall { 30% { transform: none; filter: brightness(0) invert(1); }
   to { transform: translateY(24px) scale(0.1); filter: brightness(0) invert(1); opacity: 0; } }
 @keyframes intro-ball-pop { from { transform: scale(0); } }
+@keyframes intro-ball-wobble { 20% { transform: rotate(-18deg); } 50% { transform: rotate(14deg); } 80% { transform: rotate(-6deg); } }
 
 /* chữ NEW cạnh tên trên thẻ Pokémon vừa nhận */
 .intro-new { padding: 2px 10px; border-radius: 999px; font-size: 14px; letter-spacing: 0.08em; text-transform: uppercase;
@@ -120,5 +155,7 @@
   .intro-trainer img, .intro-name img { width: 64px; height: 64px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .intro-pedestal .pb, .intro-pedestal.revealed img, .intro-professor { animation: none; }
+  .intro-pedestal .pb, .intro-pedestals.is-opening img, .intro-professor, #modal-root:has(.intro-modal) { animation: none; }
+  /* bỏ hẳn tối dần, chớp trắng và chớp sao; !important vì rule bật hoạt ảnh của chúng cụ thể hơn */
+  .intro-cover, .intro-burst { animation: none !important; }
 }
