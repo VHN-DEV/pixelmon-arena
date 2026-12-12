@@ -20,3 +20,12 @@
 /* bắt được: bóng nảy nhẹ và sáng viền vàng */
 .catch-target.caught > img { animation: catch-pop 0.4s cubic-bezier(0.2, 1.4, 0.4, 1) both; filter: drop-shadow(0 0 10px #ffd84a); }
 @keyframes catch-pop { from { transform: scale(0.7); } }
+
+/* Điện thoại dọc: ô hai cột quá hẹp cho tên nằm cạnh hình, nên ô bóng xếp hình trên, tên dưới (tên bóng dài nhất vẫn đủ chỗ ở 320 px);
+   quả cho ăn mỗi loại một hàng vì "Golden Razz Berry" dài hơn cả ô dựng đứng */
+@media (max-width: 560px) {
+  .catch-modal .catch-balls .trade-chip { flex-direction: column; align-items: stretch; gap: 4px; padding: 6px; text-align: center; }
+  .catch-modal .catch-balls .trade-chip > img { align-self: center; }
+  .catch-modal .catch-balls .trade-info > * { line-height: 1.15; }
+  .catch-modal .catch-berries .trade-grid { grid-template-columns: 1fr; }
+}
