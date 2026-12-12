@@ -1,6 +1,6 @@
 // Pokemon instances: stats, experience, levelling, move learning, evolution.
 import {
-  STAT_KEYS, MAX_IV, MAX_LEVEL, MAX_EV_TOTAL, createEvs, countEvs, addEffort, calculateEffortYield, calculateStat, calculateHp,
+  STAT_KEYS, MAX_IV, MAX_LEVEL, MAX_EV_TOTAL, createEvs, countEvs, addEffort, changeEffort, boostEffortYield, calculateEffortYield, calculateStat, calculateHp,
   calculateIvPercent, MAX_FRIENDSHIP, FRIENDSHIP_GAINS, readFriendship, addFriendship, findCareWaitMs, readCareTimes,
 } from './growth-rules.js';
 
@@ -187,6 +187,8 @@ import {
     get name() { return this.nickname || this.data.name; }
     get types() { return this.data.types; }
     get fainted() { return this.hp <= 0; }
+    // dữ liệu món đang cầm (PG.ITEMS), không cầm gì thì null
+    get heldItem() { return this.item ? ITEMS[this.item] : null; }
 
     recalc() {
       const b = this.data.base;
@@ -219,13 +221,42 @@ import {
     // Điểm nỗ lực con này cho đối thủ hạ được nó (growth-rules.js)
     effortYield() { return calculateEffortYield(this.data.base); }
 
-    // Nhận điểm nỗ lực sau khi hạ một Pokémon; chỉ số tăng ngay
+    // Nhận điểm nỗ lực sau khi hạ một Pokémon (đồ cầm như Power Weight, Macho Brace cộng thêm); chỉ số tăng ngay
     gainEffort(effortYield) {
-      this.evs = addEffort(this.evs, effortYield);
+      this.evs = addEffort(this.evs, boostEffortYield(effortYield, this.heldItem));
       this.recalcKeepingDamage();
     }
 
-    gainFriendship(amount) { this.friendship = addFriendship(this.friendship, amount); }
+    // Vitamin, lông vũ, quả mọng giảm điểm nỗ lực: đổi được gì không (đã đủ 252 / 510, hay đã về 0 thì không)
+    canTrainEffort(stat, amount) { return changeEffort(this.evs, stat, amount)[stat] !== this.evs[stat]; }
+
+    trainEffort(stat, amount) {
+      this.evs = changeEffort(this.evs, stat, amount);
+      this.recalcKeepingDamage();
+    }
+
+    // Mint: đổi tính cách, chỉ số tính lại ngay
+    changeNature(nature) {
+      this.nature = nature;
+      this.recalcKeepingDamage();
+    }
+
+    // Bottle Cap: Pokémon đủ cấp và còn chỉ số IV chưa tối đa
+    canHyperTrain() {
+      return this.level >= CONFIG.HYPER_TRAINING_LEVEL && STAT_KEYS.some((stat) => this.ivs[stat] < MAX_IV);
+    }
+
+    // Nâng IV của các chỉ số stats lên tối đa
+    hyperTrain(stats) {
+      for (const stat of stats) this.ivs[stat] = MAX_IV;
+      this.recalcKeepingDamage();
+    }
+
+    // Soothe Bell (friendshipMultiplier) làm độ thân thiết tăng nhanh hơn
+    gainFriendship(amount) {
+      const multiplier = (this.heldItem && this.heldItem.friendshipMultiplier) || 1;
+      this.friendship = addFriendship(this.friendship, amount * multiplier);
+    }
 
     // Còn phải chờ bao lâu (ms) mới xoa đầu (kind = 'pet') / chơi cùng ('play') được nữa
     careWaitMs(kind, now) { return findCareWaitMs(kind, this.careAt[kind], now); }
@@ -258,9 +289,10 @@ import {
 
     // Tiến hoá theo cấp là bắt buộc: tới cấp là tiến hoá. Loài cần vật phẩm (evolves.item) không tự tiến hoá,
     // vẫn lên cấp bình thường tới khi người chơi dùng vật phẩm đó.
+    // Cầm Everstone thì không tự tiến hoá như game gốc.
     canEvolveByLevel() {
       const evolution = this.data.evolves;
-      return !!(evolution && evolution.level && this.level >= evolution.level);
+      return !!(evolution && evolution.level && this.level >= evolution.level && this.item !== 'everstone');
     }
 
     // Returns true if learned directly; false if the moveset is full (caller must ask the player).

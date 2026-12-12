@@ -9,10 +9,13 @@
 //     thu nhỏ vừa ô 30×30 như ảnh Pokémon GO
 //   - pogo/<tên>.png: ảnh vẽ mịn của Pokémon GO (PokeMiners/pogo_assets, Images/Items) cho món game gốc không có,
 //     thu nhỏ vừa ô 30×30; bản lớn của các lồng ấp nằm ở public/assets/eggs cho màn Trứng
+// Món trong src/data/base/game-data.js chưa có trong các bảng dưới thì tự tìm theo tên tiếng Anh (findIconByName),
+// để thêm vật phẩm mới thường không phải ghi tay số ô hay tên file.
 // Chạy từ thư mục gốc: node tools/import-item-icons.mjs
 import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
 import { readPng, writePng } from './png.mjs';
 
 const ROOT = process.cwd();
@@ -22,6 +25,7 @@ const SHEET_CELL = 24;
 const SHEET_COLUMNS = 16;
 const ICON_SIZE = 30;
 const PADDING = (ICON_SIZE - SHEET_CELL) / 2;
+const SHOWDOWN_DATA = 'D:/Projects/pokemon/vendor/pokemon-showdown/dist/data';
 
 // id vật phẩm trong game -> số thứ tự ô trên sheet (trường spritenum trong items.js của Showdown)
 const SHEET_ICONS = {
@@ -47,6 +51,9 @@ const POKEAPI_ICONS = {
   tm_fighting: 'tm-fighting', tm_poison: 'tm-poison', tm_ground: 'tm-ground', tm_flying: 'tm-flying', tm_psychic: 'tm-psychic', tm_bug: 'tm-bug',
   tm_rock: 'tm-rock', tm_ghost: 'tm-ghost', tm_dragon: 'tm-dragon', tm_dark: 'tm-dark', tm_steel: 'tm-steel', tm_fairy: 'tm-fairy',
   rare_candy: 'rare-candy', exp_share: 'exp-share', bicycle: 'bicycle',
+  // lông vũ: từ Scarlet/Violet tên tiếng Anh là "Feather", PokeAPI còn giữ tên cũ "Wing"
+  health_feather: 'health-wing', muscle_feather: 'muscle-wing', resist_feather: 'resist-wing',
+  genius_feather: 'genius-wing', clever_feather: 'clever-wing', swift_feather: 'swift-wing',
   // quả cho ăn: tăng độ thân thiết, giúp bắt Pokémon hoang dã (treat trong game-data.js)
   nanab_berry: 'nanab-berry', razz_berry: 'razz-berry', golden_razz_berry: 'golden-razz-berry',
   // trứng (features/eggs); lồng ấp lấy từ Pokémon GO, xem POGO_ICONS
@@ -94,6 +101,28 @@ function shrinkToIcon(image) {
     }
   }
   return icon;
+}
+
+// Icon cho món chưa có trong các bảng trên, theo thứ tự: ô sheet Showdown của món cùng tên (spritenum trong items.js),
+// icon pixel PokeAPI (tên viết thường nối bằng gạch ngang, như hp-up), ảnh vẽ mịn PokeAPI cùng tên (thu nhỏ như Linking Cord)
+const { Items: SHOWDOWN_ITEMS } = createRequire(import.meta.url)(path.join(SHOWDOWN_DATA, 'items.js'));
+function findIconByName(id, name) {
+  const plainName = name.toLowerCase().replace(/é/g, 'e');
+  const showdownItem = SHOWDOWN_ITEMS[plainName.replace(/[^a-z0-9]/g, '')];
+  if (showdownItem && Number.isInteger(showdownItem.spritenum)) { SHEET_ICONS[id] = showdownItem.spritenum; return; }
+  const fileName = plainName.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  if (fs.existsSync(path.join(SOURCE_DIR, 'pokeapi', fileName + '.png'))) { POKEAPI_ICONS[id] = fileName; return; }
+  if (fs.existsSync(path.join(SOURCE_DIR, 'pokeapi-art', fileName + '.png'))) { SHRUNK_ICONS[id] = 'pokeapi-art/' + fileName; return; }
+  assert.fail(`${id} (${name}): no icon on the Showdown sheet or in pokeapi/, pokeapi-art/; add one to a table above`);
+}
+
+// vật phẩm trong game: nạp game-data.js như trình duyệt (chỉ cần window.PG; PG.t trả lại chữ tiếng Anh gốc)
+globalThis.window = globalThis;
+globalThis.PG = { t: (text) => text };
+await import('file:///' + path.join(ROOT, 'src/data/base/game-data.js').replace(/\\/g, '/'));
+const mappedIds = new Set([SHEET_ICONS, POKEAPI_ICONS, POGO_ICONS, SHRUNK_ICONS].flatMap(Object.keys));
+for (const [id, item] of Object.entries(PG.ITEMS)) {
+  if (!mappedIds.has(id)) findIconByName(id, item.name);
 }
 
 fs.mkdirSync(OUTPUT_DIR, { recursive: true });

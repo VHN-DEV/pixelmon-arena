@@ -2,14 +2,14 @@
 // giao diện ở ui/egg-ui.js, quầy nhà trẻ trong Trung tâm Pokémon ở world/interior.js.
 // Trạng thái trong game.state:
 //   - items.mystery_egg: Mystery Egg trong túi (mua ở Poké Mart, phần thưởng trận); loài chỉ được bốc lúc đặt vào lồng
-//   - eggs: [{ species, ivs }] trứng nhà trẻ đang chờ ấp
+//   - eggs: [{ species, ivs, nature? }] trứng nhà trẻ đang chờ ấp (nature: tính cách truyền qua Everstone)
 //   - incubators: [{ type, uses, expiresAt, egg, dailyDate }] lồng đã lắp (type: khoá của INCUBATOR_TYPES);
-//     egg: { species, ivs, startedAt, hatchAt }; dailyDate: ngày lồng Daily Adventure tặng quả trứng gần nhất
+//     egg: { species, ivs, nature?, startedAt, hatchAt }; dailyDate: ngày lồng Daily Adventure tặng quả trứng gần nhất
 //   - items.egg_incubator / super_incubator / timed_incubator: lồng mới mua chưa lắp
 //   - daycare: { parents: [Pokemon], eggAt } nhà trẻ của vùng đang ở (mỗi vùng một nhà trẻ, như đội và Box)
 // Thời gian là Date.now() để trứng vẫn ấp khi tắt game.
 import {
-  INCUBATOR_TYPES, DAYCARE_EGG_MS, DAYCARE_CAPACITY, HATCH_LEVEL, EGG_REWARD_CHANCE,
+  INCUBATOR_TYPES, DAYCARE_EGG_MS, DAYCARE_CAPACITY, HATCH_LEVEL, EGG_REWARD_CHANCE, INHERITED_IV_COUNT, DESTINY_KNOT_IV_COUNT,
   createEggIvs, canBreed, findBaseSpecies, listMysteryEggSpecies, getHatchDurationMs,
 } from './egg-rules.js';
 
@@ -58,7 +58,7 @@ import {
   }
 
   function placeEgg(slot, egg, now) {
-    slot.egg = { species: egg.species, ivs: egg.ivs, startedAt: now, hatchAt: now + getHatchDurationMs(SPECIES[egg.species].base, INCUBATOR_TYPES[slot.type].speed) };
+    slot.egg = { species: egg.species, ivs: egg.ivs, nature: egg.nature, startedAt: now, hatchAt: now + getHatchDurationMs(SPECIES[egg.species].base, INCUBATOR_TYPES[slot.type].speed) };
   }
 
   // ngày theo giờ máy của người chơi: lồng Daily Adventure tặng trứng mới khi sang ngày
@@ -172,7 +172,7 @@ import {
       slot.egg = null;
       if (slot.uses !== null) slot.uses--;
       if (slot.uses === 0 || isExpired(slot, now)) state.incubators.splice(index, 1);
-      return new PG.Pokemon(egg.species, HATCH_LEVEL, { ivs: egg.ivs });
+      return new PG.Pokemon(egg.species, HATCH_LEVEL, { ivs: egg.ivs, nature: egg.nature });
     },
 
     // ---------- nhà trẻ ----------
@@ -201,11 +201,18 @@ import {
     },
 
     // Nhận trứng nhà trẻ: con là dạng đầu của dòng mẹ, thừa hưởng IV của bố mẹ. Đếm giờ lại cho quả sau.
+    // Như game gốc: bố hoặc mẹ cầm Destiny Knot thì truyền 5 chỉ số IV thay vì 3; cầm Everstone thì con mang tính cách
+    // của con đó (cả hai cùng cầm thì lấy ngẫu nhiên một). Tính cách sai hay thiếu thì Pokemon tự tung lại lúc nở.
     collectDaycareEgg(state, now) {
       const daycare = state.daycare;
       if (!this.isDaycareEggReady(daycare, now)) return false;
       const mother = daycare.parents.find((mon) => mon.gender === 'female');
-      state.eggs.push({ species: findBaseSpecies(mother.species, prevoOf), ivs: createEggIvs(daycare.parents.map((mon) => mon.ivs)) });
+      const hasDestinyKnot = daycare.parents.some((mon) => mon.item === 'destiny_knot');
+      const ivs = createEggIvs(daycare.parents.map((mon) => mon.ivs), Math.random, hasDestinyKnot ? DESTINY_KNOT_IV_COUNT : INHERITED_IV_COUNT);
+      const egg = { species: findBaseSpecies(mother.species, prevoOf), ivs };
+      const everstoneParents = daycare.parents.filter((mon) => mon.item === 'everstone');
+      if (everstoneParents.length) egg.nature = everstoneParents[Math.floor(Math.random() * everstoneParents.length)].nature;
+      state.eggs.push(egg);
       daycare.eggAt = now + DAYCARE_EGG_MS;
       return true;
     },

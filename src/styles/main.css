@@ -1121,7 +1121,11 @@ img[src*="/sprites/pokemon/"] { image-rendering: pixelated; }
 .badge-card small { font-size: 11px; color: var(--muted); }
 
 /* ---------- shop ---------- */
-.shop { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
+/* min(300px, 100%): màn hẹp hơn 300px (điện thoại 320) thì một cột vừa khung, không tràn sang phải */
+.shop { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 10px; }
+/* tab ngăn ở Poké Mart chỉ có icon vật phẩm: cỡ gốc 30px cho nét pixel; màn hẹp (320) không đủ chỗ cho 8 tab thì icon co lại vừa ô */
+.tabs.mart-pockets button { min-width: 0; padding: 6px 0; }
+.tabs.mart-pockets button > .item-icon { width: 30px; max-width: 100%; height: auto; aspect-ratio: 1; margin: -4px 0; }
 .shop-item { border-radius: 18px; align-items: flex-start; flex-wrap: wrap; }
 .shop-icon { width: 52px; height: 52px; font-size: 32px; border-radius: 16px; background: rgba(255,255,255,0.06); }
 .shop-buy { flex-direction: row; flex-wrap: wrap; width: 100%; padding-left: 64px; }

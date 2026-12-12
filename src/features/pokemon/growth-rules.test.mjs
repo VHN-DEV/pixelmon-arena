@@ -4,6 +4,7 @@ import {
   STAT_KEYS, MAX_EV_PER_STAT, MAX_EV_TOTAL, createEvs, countEvs, addEffort, calculateEffortYield, calculateStat, calculateHp,
   calculateIvPercent, findWildLevelBand, findWildLevelRange, rollWildLevel, WILD_LEVEL_SPREAD,
   readFriendship, addFriendship, findCareWaitMs, MAX_FRIENDSHIP, FRIENDSHIP_GAINS, CARE_COOLDOWN_MS,
+  changeEffort, boostEffortYield,
 } from './growth-rules.js';
 
 const zeroEvs = () => createEvs();
@@ -26,6 +27,28 @@ test('effort points stop at 252 per stat and 510 in all', () => {
   const before = { ...evs };
   addEffort(evs, { def: 3 });
   assert.deepEqual(evs, before, 'addEffort returns a new object');
+});
+
+test('vitamins and feathers add effort within the caps, berries take it away without going below 0', () => {
+  const evs = { ...zeroEvs(), atk: 248 };
+  assert.equal(changeEffort(evs, 'atk', 10).atk, MAX_EV_PER_STAT);
+  assert.equal(changeEffort(evs, 'def', 1).def, 1);
+  assert.equal(changeEffort(evs, 'atk', -10).atk, 238);
+  assert.equal(changeEffort(zeroEvs(), 'spd', -10).spd, 0);
+  const full = { hp: 252, atk: 252, def: 6, spAtk: 0, spDef: 0, spd: 0 };
+  assert.equal(countEvs(changeEffort(full, 'spd', 10)), MAX_EV_TOTAL);
+  assert.equal(evs.atk, 248, 'changeEffort returns a new object');
+});
+
+test('power items add 8 effort to their stat and Macho Brace doubles what is earned', () => {
+  assert.deepEqual(boostEffortYield({ atk: 3 }, null), { atk: 3 });
+  assert.deepEqual(boostEffortYield({ atk: 3 }, { hold: true }), { atk: 3 });
+  const withWeight = boostEffortYield({ atk: 3 }, { power: { stat: 'hp', amount: 8 } });
+  assert.equal(withWeight.hp, 8);
+  assert.equal(withWeight.atk, 3);
+  const withBrace = boostEffortYield({ spd: 2 }, { effortMultiplier: 2 });
+  assert.equal(withBrace.spd, 4);
+  assert.equal(withBrace.atk, 0);
 });
 
 test('a defeated species gives effort to its best base stat, stronger species give more', () => {

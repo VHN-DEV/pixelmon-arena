@@ -29,6 +29,7 @@ PG.CONFIG = {
   WORLD_SEED: 1337,
   START_BALLS: 0,     // Poké Balls are bought at the Poké Mart, never handed out for free
   START_MONEY: 1500,
+  HYPER_TRAINING_LEVEL: 50,  // Bottle Cap chỉ dùng cho Pokémon từ cấp này, như Hyper Training của Scarlet/Violet
   DAY_LENGTH: 720,   // seconds of play for one full day/night cycle in the overworld
   // Pokémon League tournament (unlocked by all gym badges): 32-trainer single elimination.
   TOURNAMENT_SIZE: 32,
@@ -94,6 +95,13 @@ PG.ITEMS = {
     desc: PG.t('Feed it to your Pokémon for +{friendship} friendship, or to a wild Pokémon to make the next throw ×{rate} likelier to catch it.', { friendship: 1, rate: (1.5).toLocaleString(PG.lang) }) },
   golden_razz_berry: { name: 'Golden Razz Berry', pocket: 'berries', price: 1500, use: true, treat: { friendship: 2.5, catchRate: 2.5 },
     desc: PG.t('Feed it to your Pokémon for +{friendship} friendship, or to a wild Pokémon to make the next throw ×{rate} likelier to catch it.', { friendship: (2.5).toLocaleString(PG.lang), rate: (2.5).toLocaleString(PG.lang) }) },
+  // Quả mọng giảm điểm nỗ lực: effort.amount âm trừ điểm nỗ lực của effort.stat (growth-rules.js, changeEffort) để luyện lại chỉ số khác
+  pomeg_berry:  { name: 'Pomeg Berry',  pocket: 'berries', price: 500, use: true, effort: { stat: 'hp', amount: -10 },    desc: PG.t('Lowers a Pokémon\'s {stat} effort points (EV) by {amount}.', { stat: 'HP', amount: 10 }) },
+  kelpsy_berry: { name: 'Kelpsy Berry', pocket: 'berries', price: 500, use: true, effort: { stat: 'atk', amount: -10 },   desc: PG.t('Lowers a Pokémon\'s {stat} effort points (EV) by {amount}.', { stat: PG.t('Attack'), amount: 10 }) },
+  qualot_berry: { name: 'Qualot Berry', pocket: 'berries', price: 500, use: true, effort: { stat: 'def', amount: -10 },   desc: PG.t('Lowers a Pokémon\'s {stat} effort points (EV) by {amount}.', { stat: PG.t('Defense'), amount: 10 }) },
+  hondew_berry: { name: 'Hondew Berry', pocket: 'berries', price: 500, use: true, effort: { stat: 'spAtk', amount: -10 }, desc: PG.t('Lowers a Pokémon\'s {stat} effort points (EV) by {amount}.', { stat: PG.t('Sp. Atk'), amount: 10 }) },
+  grepa_berry:  { name: 'Grepa Berry',  pocket: 'berries', price: 500, use: true, effort: { stat: 'spDef', amount: -10 }, desc: PG.t('Lowers a Pokémon\'s {stat} effort points (EV) by {amount}.', { stat: PG.t('Sp. Def'), amount: 10 }) },
+  tamato_berry: { name: 'Tamato Berry', pocket: 'berries', price: 500, use: true, effort: { stat: 'spd', amount: -10 },   desc: PG.t('Lowers a Pokémon\'s {stat} effort points (EV) by {amount}.', { stat: PG.t('Speed'), amount: 10 }) },
   // Vật phẩm tiến hoá: dùng từ túi cho loài có evolves.item là món này (src/data/pokemon/evolution-data.js).
   // Loài tiến hoá khi trao đổi trong game gốc thì dùng món đó từ túi; không cần món gì thì dùng Linking Cord như Legends: Arceus.
   thunder_stone: { name: 'Thunder Stone', pocket: 'items', price: 3000, use: true, evolution: true, desc: PG.t('A peculiar stone that makes certain Pokémon evolve, like Pikachu into Raichu.') },
@@ -130,12 +138,63 @@ PG.ITEMS = {
   fairy_feather:  { name: 'Fairy Feather',  pocket: 'items', price: 2000, hold: true, boostType: 'fairy',    desc: PG.t('Hold it: {type}-type moves hit 20% harder.', { type: PG.t('Fairy') }) },
   exp_share:  { name: 'Exp. Share', pocket: 'items', price: 1500, hold: true,
     desc: PG.t('Give it to a Pokémon. It earns full XP from every battle you win, even if it never fought.') },
+  // ---------- Đồ luyện Pokémon (ngăn training)
+  // Vitamin, lông vũ: effort.amount điểm nỗ lực cộng vào effort.stat, vẫn giữ giới hạn 252 / 510 (growth-rules.js, changeEffort)
+  hp_up:   { name: 'HP Up',   pocket: 'training', price: 5000, use: true, effort: { stat: 'hp', amount: 10 },    desc: PG.t('Raises a Pokémon\'s {stat} effort points (EV) by {amount}.', { stat: 'HP', amount: 10 }) },
+  protein: { name: 'Protein', pocket: 'training', price: 5000, use: true, effort: { stat: 'atk', amount: 10 },   desc: PG.t('Raises a Pokémon\'s {stat} effort points (EV) by {amount}.', { stat: PG.t('Attack'), amount: 10 }) },
+  iron:    { name: 'Iron',    pocket: 'training', price: 5000, use: true, effort: { stat: 'def', amount: 10 },   desc: PG.t('Raises a Pokémon\'s {stat} effort points (EV) by {amount}.', { stat: PG.t('Defense'), amount: 10 }) },
+  calcium: { name: 'Calcium', pocket: 'training', price: 5000, use: true, effort: { stat: 'spAtk', amount: 10 }, desc: PG.t('Raises a Pokémon\'s {stat} effort points (EV) by {amount}.', { stat: PG.t('Sp. Atk'), amount: 10 }) },
+  zinc:    { name: 'Zinc',    pocket: 'training', price: 5000, use: true, effort: { stat: 'spDef', amount: 10 }, desc: PG.t('Raises a Pokémon\'s {stat} effort points (EV) by {amount}.', { stat: PG.t('Sp. Def'), amount: 10 }) },
+  carbos:  { name: 'Carbos',  pocket: 'training', price: 5000, use: true, effort: { stat: 'spd', amount: 10 },   desc: PG.t('Raises a Pokémon\'s {stat} effort points (EV) by {amount}.', { stat: PG.t('Speed'), amount: 10 }) },
+  health_feather: { name: 'Health Feather', pocket: 'training', price: 300, use: true, effort: { stat: 'hp', amount: 1 },    desc: PG.t('Raises a Pokémon\'s {stat} effort points (EV) by {amount}.', { stat: 'HP', amount: 1 }) },
+  muscle_feather: { name: 'Muscle Feather', pocket: 'training', price: 300, use: true, effort: { stat: 'atk', amount: 1 },   desc: PG.t('Raises a Pokémon\'s {stat} effort points (EV) by {amount}.', { stat: PG.t('Attack'), amount: 1 }) },
+  resist_feather: { name: 'Resist Feather', pocket: 'training', price: 300, use: true, effort: { stat: 'def', amount: 1 },   desc: PG.t('Raises a Pokémon\'s {stat} effort points (EV) by {amount}.', { stat: PG.t('Defense'), amount: 1 }) },
+  genius_feather: { name: 'Genius Feather', pocket: 'training', price: 300, use: true, effort: { stat: 'spAtk', amount: 1 }, desc: PG.t('Raises a Pokémon\'s {stat} effort points (EV) by {amount}.', { stat: PG.t('Sp. Atk'), amount: 1 }) },
+  clever_feather: { name: 'Clever Feather', pocket: 'training', price: 300, use: true, effort: { stat: 'spDef', amount: 1 }, desc: PG.t('Raises a Pokémon\'s {stat} effort points (EV) by {amount}.', { stat: PG.t('Sp. Def'), amount: 1 }) },
+  swift_feather:  { name: 'Swift Feather',  pocket: 'training', price: 300, use: true, effort: { stat: 'spd', amount: 1 },   desc: PG.t('Raises a Pokémon\'s {stat} effort points (EV) by {amount}.', { stat: PG.t('Speed'), amount: 1 }) },
+  // ivTraining: Bottle Cap nâng một IV người chơi chọn ('one'), Gold Bottle Cap nâng cả sáu ('all'); cấp tối thiểu CONFIG.HYPER_TRAINING_LEVEL
+  bottle_cap:      { name: 'Bottle Cap',      pocket: 'training', price: 25000,  use: true, ivTraining: 'one', desc: PG.t('Raises one IV of your choice to the max (31). The Pokémon must be Lv {level} or higher.', { level: PG.CONFIG.HYPER_TRAINING_LEVEL }) },
+  gold_bottle_cap: { name: 'Gold Bottle Cap', pocket: 'training', price: 120000, use: true, ivTraining: 'all', desc: PG.t('Raises all six IVs to the max (31). The Pokémon must be Lv {level} or higher.', { level: PG.CONFIG.HYPER_TRAINING_LEVEL }) },
+  // Đồ cầm luyện điểm nỗ lực (growth-rules.js, boostEffortYield): power cộng thêm amount điểm vào stat, effortMultiplier nhân điểm nhận được;
+  // speedMultiplier nhân Tốc độ trong trận như bản gốc (battle-engine.js, Fighter.speed)
+  power_weight: { name: 'Power Weight', pocket: 'training', price: 5000, hold: true, power: { stat: 'hp', amount: 8 }, speedMultiplier: 0.5,
+    desc: PG.t('Hold it: +{amount} {stat} effort points (EV) for each Pokémon defeated, but its Speed is halved in battle.', { amount: 8, stat: 'HP' }) },
+  power_bracer: { name: 'Power Bracer', pocket: 'training', price: 5000, hold: true, power: { stat: 'atk', amount: 8 }, speedMultiplier: 0.5,
+    desc: PG.t('Hold it: +{amount} {stat} effort points (EV) for each Pokémon defeated, but its Speed is halved in battle.', { amount: 8, stat: PG.t('Attack') }) },
+  power_belt:   { name: 'Power Belt',   pocket: 'training', price: 5000, hold: true, power: { stat: 'def', amount: 8 }, speedMultiplier: 0.5,
+    desc: PG.t('Hold it: +{amount} {stat} effort points (EV) for each Pokémon defeated, but its Speed is halved in battle.', { amount: 8, stat: PG.t('Defense') }) },
+  power_lens:   { name: 'Power Lens',   pocket: 'training', price: 5000, hold: true, power: { stat: 'spAtk', amount: 8 }, speedMultiplier: 0.5,
+    desc: PG.t('Hold it: +{amount} {stat} effort points (EV) for each Pokémon defeated, but its Speed is halved in battle.', { amount: 8, stat: PG.t('Sp. Atk') }) },
+  power_band:   { name: 'Power Band',   pocket: 'training', price: 5000, hold: true, power: { stat: 'spDef', amount: 8 }, speedMultiplier: 0.5,
+    desc: PG.t('Hold it: +{amount} {stat} effort points (EV) for each Pokémon defeated, but its Speed is halved in battle.', { amount: 8, stat: PG.t('Sp. Def') }) },
+  power_anklet: { name: 'Power Anklet', pocket: 'training', price: 5000, hold: true, power: { stat: 'spd', amount: 8 }, speedMultiplier: 0.5,
+    desc: PG.t('Hold it: +{amount} {stat} effort points (EV) for each Pokémon defeated, but its Speed is halved in battle.', { amount: 8, stat: PG.t('Speed') }) },
+  macho_brace:  { name: 'Macho Brace',  pocket: 'training', price: 3000, hold: true, effortMultiplier: 2, speedMultiplier: 0.5,
+    desc: PG.t('Hold it: doubles the effort points (EV) it earns, but its Speed is halved in battle.') },
+  // xpMultiplier: nhân XP nhận từ trận (battle-engine.js, awardXp); friendshipMultiplier: nhân độ thân thiết tăng thêm (pokemon.js, gainFriendship)
+  lucky_egg:   { name: 'Lucky Egg',   pocket: 'training', price: 10000, hold: true, xpMultiplier: 1.5, desc: PG.t('Hold it: earns 50% more XP from battles.') },
+  soothe_bell: { name: 'Soothe Bell', pocket: 'training', price: 4000,  hold: true, friendshipMultiplier: 1.5, desc: PG.t('Hold it: friendship grows 50% faster.') },
+  // Everstone: không tự tiến hoá theo cấp (pokemon.js, canEvolveByLevel); ở nhà trẻ trứng mang tính cách của con cầm nó (egg-service.js).
+  // Destiny Knot: ở nhà trẻ trứng thừa hưởng 5 chỉ số IV thay vì 3 (egg-rules.js, DESTINY_KNOT_IV_COUNT)
+  everstone:    { name: 'Everstone',    pocket: 'training', price: 2000, hold: true, desc: PG.t('Hold it: the Pokémon does not evolve as it levels up. At the Day Care, Eggs get its nature.') },
+  destiny_knot: { name: 'Destiny Knot', pocket: 'training', price: 8000, hold: true, desc: PG.t('Hold it at the Day Care: Eggs inherit 5 of the parents\' IVs instead of 3.') },
   bicycle:    { name: 'Bicycle',    pocket: 'key', price: 5000, key: true, desc: PG.t('Ride across the world much faster. Press C or tap 🚲 to get on and off.') },
 };
 
+// Bạc hà (Mint) đổi tính cách của Pokémon (pokemon.js, NATURES): 20 tính cách có tác dụng và Serious (không tăng giảm gì) như Sword/Shield.
+// Bản gốc chỉ đổi phần chỉ số; game này đổi luôn tính cách để trang chi tiết hiện đúng tính cách đang có tác dụng.
+const MINT_NATURES = ['lonely', 'adamant', 'naughty', 'brave', 'bold', 'impish', 'lax', 'relaxed', 'modest', 'mild', 'rash', 'quiet',
+  'calm', 'gentle', 'careful', 'sassy', 'timid', 'hasty', 'jolly', 'naive', 'serious'];
+const MINT_PRICE = 10000;
+for (const nature of MINT_NATURES) {
+  const natureName = nature[0].toUpperCase() + nature.slice(1);
+  PG.ITEMS[nature + '_mint'] = { name: natureName + ' Mint', pocket: 'training', price: MINT_PRICE, use: true, mint: nature,
+    desc: PG.t('Changes a Pokémon\'s nature to {nature}.', { nature: PG.t(natureName) }) };
+}
+
 // Ngăn túi đồ theo thứ tự hiện trong cửa hàng và túi
 // mega: đá Mega, thêm từ mega-forms.js lúc nạp (features/pokemon/pokemon.js); tms: đĩa TM, thêm từ PG.TM_MOVES cũng ở đó
-PG.POCKETS = { balls: PG.t('Poké Balls'), medicine: PG.t('Medicine'), berries: PG.t('Berries'), items: PG.t('Items'), mega: PG.t('Mega Stones'), tms: PG.t('TMs'), key: PG.t('Key Items') };
+PG.POCKETS = { balls: PG.t('Poké Balls'), medicine: PG.t('Medicine'), berries: PG.t('Berries'), items: PG.t('Items'), training: PG.t('Training'), mega: PG.t('Mega Stones'), tms: PG.t('TMs'), key: PG.t('Key Items') };
 
 
 PG.TYPES = {

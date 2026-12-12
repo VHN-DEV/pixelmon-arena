@@ -380,9 +380,11 @@
       this.protectUses = 0; this.protectReadyAt = 0;   // số lần Protect trong lượt ra sân này; battle.time dùng lại được
       this.enteredAt = 0;   // battle.time lúc ra sân (bringIn ghi lại), để tính thời gian tối thiểu ở sân
     }
+    // món cầm có speedMultiplier (Power Weight, Macho Brace: ×0,5) nhân Tốc độ như game gốc
     get speed() {
+      const held = this.mon.heldItem;
       return (150 + this.mon.spd * 1.1) * stageMult(this.stages.spd) * (this.brawler ? CONFIG.BRAWLER_SPEED : 1) * (this.terrain || 1)
-        * (this.charge ? 0.6 : 1) * (this.mon.status === 'paralysis' ? PARALYSIS_SPEED : 1);
+        * (this.charge ? 0.6 : 1) * (this.mon.status === 'paralysis' ? PARALYSIS_SPEED : 1) * ((held && held.speedMultiplier) || 1);
     }
     get atk() { return this.mon.atk * stageMult(this.stages.atk); }
     get def() { return this.mon.def * stageMult(this.stages.def); }
@@ -1117,12 +1119,14 @@
       const each = Math.max(1, Math.floor(total / fought.length));
       // điểm nỗ lực không chia: mỗi con được trọn phần như game gốc, nên lên cấp nhờ chiến đấu tăng chỉ số nhiều hơn nhờ kẹo
       const effort = defeated.effortYield();
-      for (const m of fought) this.opts.ui.queueXp(m, each, effort);
+      // con cầm Lucky Egg (xpMultiplier) nhận thêm XP
+      const shareFor = (m) => Math.floor(each * ((m.heldItem && m.heldItem.xpMultiplier) || 1));
+      for (const m of fought) this.opts.ui.queueXp(m, shareFor(m), effort);
       // Exp. Share holders anywhere in the party get the same share without fighting.
       for (const m of this.opts.fullParty || this.party) {
-        if (m.item === 'exp_share' && !m.fainted && !fought.includes(m)) this.opts.ui.queueXp(m, each, effort);
+        if (m.item === 'exp_share' && !m.fainted && !fought.includes(m)) this.opts.ui.queueXp(m, shareFor(m), effort);
       }
-      if (!this.player.mon.fainted) this.floatText(this.player.x, this.player.y - 80, PG.t('+{amount} XP', { amount: each }), '#7cc4ff');
+      if (!this.player.mon.fainted) this.floatText(this.player.x, this.player.y - 80, PG.t('+{amount} XP', { amount: shareFor(this.player.mon) }), '#7cc4ff');
     }
 
     // Còn bao lâu nữa bên này mới được tự đổi Pokémon (0: đổi được ngay). Đổi vì con trên sân ngất thì không phải chờ.

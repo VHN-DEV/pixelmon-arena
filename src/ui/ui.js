@@ -96,6 +96,8 @@
   }
   // Chữ G 4 màu theo hướng dẫn thương hiệu của Google cho nút đăng nhập, giữ nguyên màu và tỉ lệ
   const GOOGLE_LOGO = `<svg class="google-logo" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>`;
+  // icon đại diện mỗi ngăn túi (PG.POCKETS) cho hàng tab ở Poké Mart
+  const POCKET_ICONS = { balls: 'poke_ball', medicine: 'potion', berries: 'oran_berry', items: 'thunder_stone', training: 'protein', mega: 'charizardite_x', tms: 'tm_normal', key: 'bicycle' };
   function itemIcon(id, size = 'inline') {
     // đĩa TM dùng chung hình theo hệ (ITEMS[id].icon)
     return `<img class="item-icon ${size}" src="${ITEM_ICON_BASE}${(ITEMS[id] && ITEMS[id].icon) || id}.png" alt="">`;
@@ -334,7 +336,8 @@
   }
 
   // Món trong túi có dùng/đưa được cho Pokémon này không: món cầm khi tay còn trống (đá Mega chỉ cho đúng loài của nó), đá cho loài tiến hoá bằng nó, thuốc khi còn thiếu máu, Revive khi đã gục,
-  // thuốc chữa khi đang dính đúng trạng thái, Rare Candy và kẹo kinh nghiệm khi chưa cấp 100, đĩa TM cho loài học được mà chưa biết chiêu đó
+  // thuốc chữa khi đang dính đúng trạng thái, Rare Candy và kẹo kinh nghiệm khi chưa cấp 100, đĩa TM cho loài học được mà chưa biết chiêu đó,
+  // vitamin / lông vũ / quả mọng giảm điểm nỗ lực khi còn đổi được, Mint khi khác tính cách hiện tại, Bottle Cap khi đủ cấp và còn IV chưa tối đa
   function canUseItemOn(id, mon) {
     const item = ITEMS[id];
     if (item.tm) return (mon.data.tms || []).includes(item.tm) && !mon.moves.includes(item.tm);
@@ -344,6 +347,9 @@
     if (item.reviveRatio) return mon.fainted;
     if (item.cures) return item.cures.includes(mon.status);
     if (item.evolution) return !!mon.data.evolves && mon.data.evolves.item === id;
+    if (item.effort) return mon.canTrainEffort(item.effort.stat, item.effort.amount);
+    if (item.mint) return mon.nature !== item.mint;
+    if (item.ivTraining) return mon.canHyperTrain();
     if (id === 'rare_candy' || item.xp) return mon.level < 100;
     if (item.treat) return mon.friendship < PG.MAX_FRIENDSHIP;
     return false;
@@ -1235,6 +1241,17 @@
         await this.evolveMon(game, mon);
         return;
       }
+      if (item.ivTraining === 'one') {
+        // Bottle Cap: người chơi chọn chỉ số; đóng bảng chọn thì giữ lại nắp chai
+        this.closeModal();
+        const stat = await this.pickIvStat(mon);
+        if (!stat) return;
+        s.items[id]--;
+        mon.hyperTrain([stat]);
+        PG.Audio.sfx('levelUp');
+        this.toast(PG.t('{name}\'s {stat} IV is now {iv}!', { name: mon.name, stat: STAT_NAMES[stat], iv: PG.MAX_IV }));
+        return;
+      }
       s.items[id]--;
       if (item.healHp) {
         const hpBefore = mon.hp;
@@ -1257,6 +1274,20 @@
         this.closeModal();
         this.queueXp(mon, item.xp);
         await this.processXp(game, PG.t('{name} ate the {item}!', { name: mon.name, item: item.name }));
+      } else if (item.effort) {
+        const { stat, amount } = item.effort;
+        const before = mon.evs[stat];
+        mon.trainEffort(stat, amount);
+        PG.Audio.sfx('heal');
+        this.toast(PG.t('{name}\'s {stat} effort points: {from} → {to}', { name: mon.name, stat: STAT_NAMES[stat], from: before, to: mon.evs[stat] }));
+      } else if (item.mint) {
+        mon.changeNature(item.mint);
+        PG.Audio.sfx('heal');
+        this.toast(PG.t('{name}\'s nature is now {nature}!', { name: mon.name, nature: PG.NATURES[item.mint].name }));
+      } else if (item.ivTraining) {
+        mon.hyperTrain(PG.STAT_KEYS);
+        PG.Audio.sfx('levelUp');
+        this.toast(PG.t('All of {name}\'s IVs are now {iv}!', { name: mon.name, iv: PG.MAX_IV }));
       } else if (item.treat) {
         const before = mon.friendship;
         mon.gainFriendship(item.treat.friendship);
@@ -1379,12 +1410,16 @@
     // ---------- Poke Mart ----------
     openMart(game) {
       const s = game.state;
+      // hàng trăm món nên mỗi lần chỉ hiện một ngăn, chọn ngăn bằng hàng tab icon (tên ngăn ở tiêu đề bên dưới, để tab không xuống dòng trên điện thoại)
+      const pocket = this.martPocket || 'balls';
       // đĩa TM nhiều nên chỉ hiện đĩa của một hệ (mặc định hệ của con dẫn đầu), chọn hệ bằng hàng nút
       const tmType = this.martTmType || (s.party[0] ? s.party[0].types[0] : 'normal');
       const box = this.modal(`
         <div class="modal-head"><h2>Poké Mart</h2><button class="btn" data-act="close" aria-label="${PG.t('Close')}">${uiIcon('close')}</button></div>
         <p>${PG.t('Wallet:')} <span class="pill gold">₽ ${s.money.toLocaleString()}</span> <small class="muted">${PG.t('Earn money by winning battles and catching Pokémon.')}</small></p>
-        ${Object.entries(PG.POCKETS).map(([pocket, title]) => `<h3>${title}</h3>
+        <div class="tabs mart-pockets">${Object.entries(PG.POCKETS).map(([key, title]) =>
+          `<button class="${key === pocket ? 'on' : ''}" data-act="pocket" data-pocket="${key}" title="${title}" aria-label="${title}">${itemIcon(POCKET_ICONS[key])}</button>`).join('')}</div>
+        <h3>${PG.POCKETS[pocket]}</h3>
         ${pocket === 'tms' ? `<div class="tm-types">${Object.keys(TYPES).map(t => `<button class="${t === tmType ? 'on' : ''}" data-act="tm-type" data-type="${t}">${typeBadge(t)}</button>`).join('')}</div>` : ''}
         <div class="shop">${Object.entries(ITEMS).filter(([, it]) => it.pocket === pocket && (!it.tm || MOVES[it.tm].type === tmType)).map(([id, it]) => {
           const owned = ownedCount(s, id);
@@ -1397,7 +1432,7 @@
             <div class="shop-buy">${qtys.map(q => `<button class="btn sm ${q === 1 ? 'primary' : ''}" data-act="buy" data-id="${id}" data-q="${q}" ${s.money < it.price * q ? 'disabled' : ''}>
               ${q > 1 ? `×${q} ` : ''}₽${(it.price * q).toLocaleString()}</button>`).join('')}</div>
           </div>`;
-        }).join('')}</div>`).join('')}
+        }).join('')}</div>
         <p class="muted small">${PG.t('Give an Exp. Share from the Menu or at a Poké Center. Use medicine and Rare Candy from the Bag in the Menu.')}</p>`, { cls: 'wide' });
       box.onclick = (ev) => {
         const b = ev.target.closest('[data-act]');
@@ -1406,6 +1441,7 @@
         // vẽ lại cửa hàng mà giữ chỗ đang cuộn (đĩa TM nằm gần cuối)
         const reopen = () => { const top = box.scrollTop; this.openMart(game); $('#modal-root .modal').scrollTop = top; };
         if (b.dataset.act === 'tm-type') { this.martTmType = b.dataset.type; reopen(); return; }
+        if (b.dataset.act === 'pocket') { this.martPocket = b.dataset.pocket; this.openMart(game); return; }
         if (b.dataset.act === 'buy') {
           const id = b.dataset.id, q = +b.dataset.q, cost = ITEMS[id].price * q;
           if (s.money < cost) return;
@@ -2025,6 +2061,22 @@
       game.state.stats.evolutions++;
       await this.message(PG.t('Congratulations! {name} evolved into {species}!', { name: before, species: SPECIES[mon.species].name }), mon.species);
       for (const m of offers) await this.offerMove(mon, m);
+    },
+
+    // Bottle Cap: chọn một chỉ số để nâng IV lên tối đa; chỉ số đã tối đa thì không chọn được. Huỷ thì trả về null.
+    pickIvStat(mon) {
+      return new Promise(res => {
+        const box = this.modal(`
+          <h2>${PG.t('Max out which IV?')}</h2>
+          <div class="list">${PG.STAT_KEYS.map(stat => `<button class="pick" data-stat="${stat}" ${mon.ivs[stat] >= PG.MAX_IV ? 'disabled' : ''}>
+            ${STAT_NAMES[stat]} · IV ${mon.ivs[stat]} → ${PG.MAX_IV}</button>`).join('')}</div>
+          <div class="row"><button class="btn" data-cancel="1">${PG.t('Cancel')}</button></div>`);
+        box.onclick = (ev) => {
+          const pick = ev.target.closest('.pick');
+          if (pick && !pick.disabled) { this.closeModal(); res(pick.dataset.stat); }
+          else if (ev.target.closest('[data-cancel]')) { this.closeModal(); res(null); }
+        };
+      });
     },
 
     confirmEvolve(mon, into) {

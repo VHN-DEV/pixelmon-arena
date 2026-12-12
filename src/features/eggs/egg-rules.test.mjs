@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  getHatchDurationMs, HATCH_TIERS, INCUBATOR_TYPES, createEggIvs, countPerfectIvs, GUARANTEED_PERFECT_IVS,
+  getHatchDurationMs, HATCH_TIERS, INCUBATOR_TYPES, createEggIvs, countPerfectIvs, GUARANTEED_PERFECT_IVS, DESTINY_KNOT_IV_COUNT, INHERITED_IV_COUNT,
   canBreed, findBaseSpecies, listMysteryEggSpecies,
 } from './egg-rules.js';
 
@@ -37,6 +37,13 @@ test('a Day Care egg can pass on perfect IVs beyond the guaranteed ones', () => 
   const ivs = createEggIvs([perfect, perfect], sequence(0));
   assert.equal(countPerfectIvs(ivs), 6);
   assert.equal(countPerfectIvs(createEggIvs([], sequence(0))), GUARANTEED_PERFECT_IVS);
+});
+
+test('a parent holding a Destiny Knot passes on 5 IVs instead of 3', () => {
+  const parent = { hp: 17, atk: 17, def: 17, spAtk: 17, spDef: 17, spd: 17 };
+  const countInherited = (ivs) => Object.values(ivs).filter((value) => value === 17).length;
+  assert.equal(countInherited(createEggIvs([parent, parent], sequence(0))), INHERITED_IV_COUNT);
+  assert.equal(countInherited(createEggIvs([parent, parent], sequence(0), DESTINY_KNOT_IV_COUNT)), DESTINY_KNOT_IV_COUNT);
 });
 
 test('only a male and a female sharing an egg group can breed', () => {

@@ -30,6 +30,8 @@ export const HATCH_LEVEL = 1;
 export const GUARANTEED_PERFECT_IVS = 3;
 // Trứng nhà trẻ: chừng này chỉ số IV (khác nhau) lấy từ bố hoặc mẹ, như game gốc
 export const INHERITED_IV_COUNT = 3;
+// bố hoặc mẹ cầm Destiny Knot thì con lấy chừng này chỉ số IV, như game gốc từ thế hệ 6
+export const DESTINY_KNOT_IV_COUNT = 5;
 // Tỉ lệ được Mystery Egg khi thắng lại một Thủ lĩnh Gym hoặc thắng trận xếp hạng (thắng Gym lần đầu và vô địch League thì chắc chắn có)
 export const EGG_REWARD_CHANCE = { gymRematch: 0.25, rankedWin: 0.2 };
 
@@ -63,13 +65,13 @@ function pickDistinct(list, count, random) {
   return picked;
 }
 
-// IV của con nở ra: ngẫu nhiên 0–31; trứng nhà trẻ lấy INHERITED_IV_COUNT chỉ số từ bố hoặc mẹ (parentIvs).
+// IV của con nở ra: ngẫu nhiên 0–31; trứng nhà trẻ lấy inheritedCount chỉ số từ bố hoặc mẹ (parentIvs).
 // Các chỉ số không thừa hưởng được nâng lên 31 cho đủ GUARANTEED_PERFECT_IVS, nên bố mẹ càng tốt thì con càng
 // nhiều chỉ số hoàn hảo (tối đa cả 6): đó là cái lợi của việc phối giống so với Mystery Egg.
-export function createEggIvs(parentIvs = [], random = Math.random) {
+export function createEggIvs(parentIvs = [], random = Math.random, inheritedCount = INHERITED_IV_COUNT) {
   const ivs = {};
   for (const stat of STAT_KEYS) ivs[stat] = Math.floor(random() * (MAX_IV + 1));
-  const inheritedStats = parentIvs.length ? pickDistinct(STAT_KEYS, INHERITED_IV_COUNT, random) : [];
+  const inheritedStats = parentIvs.length ? pickDistinct(STAT_KEYS, inheritedCount, random) : [];
   for (const stat of inheritedStats) {
     const parent = parentIvs[Math.floor(random() * parentIvs.length)];
     ivs[stat] = parent[stat];

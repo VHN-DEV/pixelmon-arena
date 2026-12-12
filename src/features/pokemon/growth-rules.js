@@ -50,6 +50,23 @@ export function addEffort(evs, effortYield) {
   return next;
 }
 
+// Vitamin, lông vũ (amount dương) hay quả mọng giảm điểm nỗ lực (amount âm) đổi điểm nỗ lực của một chỉ số.
+// Cộng thì vẫn giữ giới hạn 252 mỗi chỉ số, 510 tổng; trừ thì không xuống dưới 0. Trả về object mới.
+export function changeEffort(evs, stat, amount) {
+  if (amount > 0) return addEffort(evs, { [stat]: amount });
+  return { ...evs, [stat]: Math.max(0, evs[stat] + amount) };
+}
+
+// Đồ cầm luyện điểm nỗ lực như game gốc (game-data.js): Power Weight, Power Bracer... (power: { stat, amount }) cộng thêm
+// amount điểm vào chỉ số của nó mỗi lần nhận; Macho Brace (effortMultiplier) nhân đôi điểm nhận được.
+export function boostEffortYield(effortYield, heldItem) {
+  if (!heldItem || !(heldItem.power || heldItem.effortMultiplier)) return effortYield;
+  const boosted = {};
+  for (const stat of STAT_KEYS) boosted[stat] = (effortYield[stat] || 0) * (heldItem.effortMultiplier || 1);
+  if (heldItem.power) boosted[heldItem.power.stat] += heldItem.power.amount;
+  return boosted;
+}
+
 // Điểm nỗ lực một loài cho khi bị hạ: dồn vào chỉ số gốc cao nhất của loài (bằng nhau thì lấy chỉ số đứng trước),
 // nên hạ Machamp thì tăng Tấn công, hạ Alakazam thì tăng Tấn công đặc biệt.
 export function calculateEffortYield(baseStats) {
