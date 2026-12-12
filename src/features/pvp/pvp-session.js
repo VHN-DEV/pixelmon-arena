@@ -14,6 +14,13 @@ const INPUT_DELAY_STEPS = 6;
 const CHECKSUM_EVERY_STEPS = 60;     // mỗi giây so trạng thái hai máy một lần để phát hiện trận lệch nhau
 const MAX_STEPS_AHEAD = 600;         // lệnh báo trước quá xa là bất thường: bỏ qua
 const WAITING_NOTICE_MS = 400;       // chờ lệnh đối thủ lâu hơn chừng này thì báo cho người chơi
+// Rớt mạng sau khi đã có đội của nhau: thử vào lại phòng mỗi RECONNECT_RETRY_MS, quá RECONNECT_GIVE_UP_MS thì bỏ trận.
+// Máy chủ giữ chỗ lâu hơn một chút (RECONNECT_GRACE_MS trong worker/index.js).
+const RECONNECT_RETRY_MS = 1500;
+const RECONNECT_GIVE_UP_MS = 20_000;
+const CLOSE_REJOIN_EXPIRED = 4010;   // khớp với worker/index.js: hết giờ giữ chỗ hoặc sai khoá
+const COMMAND_HISTORY_STEPS = 120;   // lệnh đã gửi giữ lại 2 giây, để gửi lại phần máy kia lỡ mất lúc rớt mạng
+const ROOM_KEY_BYTES = 12;           // khoá riêng của mỗi người trong phòng: chỉ chính người đó vào lại được chỗ của mình
 const JOIN_MESSAGE = '{"t":"join"}'; // khớp với worker/index.js
 const CLOSE_MESSAGES = {
   4001: PG.t('This room already has two players.'),
@@ -94,6 +101,7 @@ class LockstepMatch {
     this.step = 0;
     this.sampledStep = -1;
     this.commands = { player: new Map(), enemy: new Map() };   // bước -> lệnh
+    this.sent = new Map();   // bước -> lệnh của mình đã gửi, COMMAND_HISTORY_STEPS bước gần nhất
     this.current = { player: EMPTY_COMMAND, enemy: EMPTY_COMMAND };
     this.checksums = { local: new Map(), remote: new Map() };  // bước -> dấu vân tay
     this.waitingSince = 0;
@@ -145,7 +153,14 @@ class LockstepMatch {
   sendLocalCommand(step) {
     const command = this.input.read();
     this.commands[this.localSide].set(step, command);
+    this.sent.set(step, command);
+    this.sent.delete(step - COMMAND_HISTORY_STEPS);
     this.connection.send({ t: 'cmd', s: step, c: command });
+  }
+
+  // Sau khi một bên vào lại phòng: gửi lại các lệnh từ bước máy kia đang chờ (lệnh trùng thì máy kia bỏ qua)
+  resendFrom(step) {
+    for (const [sentStep, command] of this.sent) if (sentStep >= step) this.connection.send({ t: 'cmd', s: sentStep, c: command });
   }
 
   receiveCommand(message) {
@@ -185,13 +200,25 @@ class PvpConnection {
     this.peerOrder = null;
     this.match = null;
     this.isClosed = false;
-    this.socket = new WebSocket(createServerUrl(`/pvp/${code}?role=${role}`));
-    this.socket.onopen = () => {
-      this.socket.send(JOIN_MESSAGE);
-      if (role === 'host') this.handlers.onWaiting();
+    this.key = Array.from(crypto.getRandomValues(new Uint8Array(ROOM_KEY_BYTES)), (byte) => byte.toString(16).padStart(2, '0')).join('');
+    this.reconnecting = false;   // đang thử vào lại phòng: giao diện báo "đang kết nối lại"
+    this.reconnectUntil = 0;
+    this.retryTimer = 0;
+    this.openSocket(false);
+  }
+
+  // isRejoin: vào lại chỗ cũ sau khi rớt mạng: không xin ghép cặp nữa, chỉ báo máy kia gửi lại phần mình lỡ
+  openSocket(isRejoin) {
+    const socket = new WebSocket(createServerUrl(`/pvp/${this.code}?role=${this.role}&key=${this.key}${isRejoin ? '&rejoin=1' : ''}`));
+    socket.onopen = () => {
+      if (isRejoin) { this.reconnecting = false; this.sendResume(false); return; }
+      socket.send(JOIN_MESSAGE);
+      if (this.role === 'host') this.handlers.onWaiting();
     };
-    this.socket.onmessage = (event) => this.handleMessage(event.data);
-    this.socket.onclose = (event) => this.handleClose(event);
+    socket.onmessage = (event) => this.handleMessage(event.data);
+    // kết nối cũ báo đóng muộn sau khi đã mở kết nối mới thì bỏ qua
+    socket.onclose = (event) => { if (socket === this.socket) this.handleClose(event); };
+    this.socket = socket;
   }
 
   send(message) {
@@ -200,6 +227,7 @@ class PvpConnection {
 
   close() {
     this.isClosed = true;
+    clearTimeout(this.retryTimer);
     this.socket.close(1000, 'Left the room');
   }
 
@@ -217,7 +245,19 @@ class PvpConnection {
     else if (message.t === 'order' && !this.peerOrder) { this.peerOrder = { order: message.order }; this.beginMatch(); }
     else if (message.t === 'cmd' && this.match) this.match.receiveCommand(message);
     else if (message.t === 'sum' && this.match) this.match.receiveChecksum(message);
+    else if (message.t === 'resume') this.handleResume(message);
     else if (message.t === 'left') this.finishConnection('left');
+  }
+
+  // Sau khi một bên vào lại: mỗi bên báo bước mình đang chờ, bên kia gửi lại thứ tự ra sân và các lệnh từ bước đó
+  sendResume(isReply) {
+    this.send({ t: 'resume', s: this.match ? this.match.step : 0, reply: isReply });
+  }
+
+  handleResume(message) {
+    if (this.ownOrder) this.send({ t: 'order', order: this.ownOrder.order });
+    if (this.match && Number.isInteger(message.s)) this.match.resendFrom(message.s);
+    if (message.reply !== true) this.sendResume(true);
   }
 
   handlePaired(message) {
@@ -274,9 +314,18 @@ class PvpConnection {
   }
 
   handleClose(event) {
+    if (event.code === CLOSE_REJOIN_EXPIRED) { this.reconnecting = false; this.finishConnection('closed'); return; }
     if (CLOSE_MESSAGES[event.code]) { this.isClosed = true; this.handlers.onError(CLOSE_MESSAGES[event.code]); return; }
+    // đã có đội của nhau (đang xem đội hay đang đánh) mà rớt mạng: thử vào lại chỗ cũ trước khi bỏ trận
+    if (this.prepared && !this.isClosed) { this.reconnect(); return; }
     // bạn rời phòng thì máy chủ báo 'left' trước; tự dưng mất kết nối là do mạng (của mình hoặc máy chủ)
     this.finishConnection('closed');
+  }
+
+  reconnect() {
+    if (!this.reconnecting) { this.reconnecting = true; this.reconnectUntil = Date.now() + RECONNECT_GIVE_UP_MS; }
+    if (Date.now() >= this.reconnectUntil) { this.reconnecting = false; this.finishConnection('closed'); return; }
+    this.retryTimer = setTimeout(() => { if (!this.isClosed) this.openSocket(true); }, RECONNECT_RETRY_MS);
   }
 
   finishConnection(reason) {

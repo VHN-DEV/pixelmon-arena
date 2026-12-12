@@ -22,6 +22,20 @@ const LEFT_MESSAGE = '{"t":"left"}';
 const CLOSE_ROOM_FULL = 4001;
 const CLOSE_NO_ROOM = 4004;
 const CLOSE_CODE_TAKEN = 4009;
+const CLOSE_REJOIN_EXPIRED = 4010;
+// Rớt mạng (không phải rời phòng hẳn): giữ chỗ chừng này để người đó vào lại với đúng khoá của mình
+// (pvp-session.js thử vào lại trong 20 giây). Rời phòng (đóng mã 1000) hay đóng trang (1001) thì báo bạn ngay.
+const RECONNECT_GRACE_MS = 25_000;
+const DELIBERATE_CLOSE_CODES = [1000, 1001];
+const MAX_KEY_LENGTH = 64;
+
+function closeQuietly(socket) {
+  try {
+    socket.close(1000, 'Left the room');
+  } catch (error) {
+    console.warn('PvP room: socket was already closed.', error);
+  }
+}
 
 function sendSafely(socket, message) {
   try {
@@ -36,14 +50,17 @@ export class PvpRoom extends DurableObject {
   async fetch(request) {
     const url = new URL(request.url);
     const role = url.searchParams.get('role') === GUEST_ROLE ? GUEST_ROLE : HOST_ROLE;
+    const key = (url.searchParams.get('key') || '').slice(0, MAX_KEY_LENGTH);
     // Phòng xếp hạng: hai người được báo cùng lúc nên ai vào trước cũng được. Phòng với bạn: chủ phòng phải vào trước.
     const isFriendRoom = url.pathname.length === '/pvp/'.length + FRIEND_ROOM_CODE_LENGTH;
     const sockets = this.ctx.getWebSockets();
     const hasHost = this.ctx.getWebSockets(HOST_ROLE).length > 0;
     let closeCode = 0;
-    if (sockets.length >= 2) closeCode = CLOSE_ROOM_FULL;
+    if (url.searchParams.get('rejoin') === '1') closeCode = (await this.prepareRejoin(role, key)) ? 0 : CLOSE_REJOIN_EXPIRED;
+    else if (sockets.length >= 2) closeCode = CLOSE_ROOM_FULL;
     else if (this.ctx.getWebSockets(role).length || (isFriendRoom && role === HOST_ROLE && sockets.length)) closeCode = CLOSE_CODE_TAKEN;
     else if (isFriendRoom && role === GUEST_ROLE && !hasHost) closeCode = CLOSE_NO_ROOM;
+    else if (await this.ctx.storage.get(`away:${role}`)) closeCode = CLOSE_CODE_TAKEN;   // chỗ đang giữ cho người rớt mạng
 
     const [client, server] = Object.values(new WebSocketPair());
     if (closeCode) {
@@ -52,6 +69,7 @@ export class PvpRoom extends DurableObject {
     } else {
       // Hibernation API: phòng chờ bạn vào không tốn thời gian chạy; vai được giữ trong tag của kết nối
       this.ctx.acceptWebSocket(server, [role]);
+      server.serializeAttachment({ key });
     }
     return new Response(null, { status: 101, webSocket: client });
   }
@@ -70,22 +88,57 @@ export class PvpRoom extends DurableObject {
     if (peer) sendSafely(peer, message);
   }
 
-  webSocketClose(socket) {
-    this.leaveRoom(socket);
+  // Vào lại sau khi rớt mạng: phải đúng khoá của chỗ đó. Máy chủ có thể chưa biết kết nối cũ đã chết: đóng nó, không báo bạn.
+  async prepareRejoin(role, key) {
+    if (!key) return false;
+    const stale = this.ctx.getWebSockets(role);
+    const away = await this.ctx.storage.get(`away:${role}`);
+    const owns = stale.length ? stale.every((old) => (old.deserializeAttachment() || {}).key === key)
+      : Boolean(away && away.key === key && away.until > Date.now());
+    if (!owns) return false;
+    for (const old of stale) {
+      old.serializeAttachment({ key, replaced: true });
+      closeQuietly(old);
+    }
+    await this.ctx.storage.delete(`away:${role}`);
+    return true;
+  }
+
+  async webSocketClose(socket, code) {
+    const { key, replaced } = socket.deserializeAttachment() || {};
+    if (replaced) return;   // đã có kết nối mới thay chỗ (prepareRejoin)
+    if (DELIBERATE_CLOSE_CODES.includes(code) || !key) { this.leaveRoom(socket); return; }
+    // rớt mạng giữa chừng: chưa báo bạn, giữ chỗ cho người này vào lại (alarm báo bạn nếu hết giờ)
+    const [role] = this.ctx.getTags(socket);
+    const until = Date.now() + RECONNECT_GRACE_MS;
+    await this.ctx.storage.put(`away:${role}`, { key, until });
+    const alarm = await this.ctx.storage.getAlarm();
+    if (!alarm || alarm > until) await this.ctx.storage.setAlarm(until);
+    closeQuietly(socket);
   }
 
   webSocketError(socket) {
-    this.leaveRoom(socket);
+    return this.webSocketClose(socket, 1006);
+  }
+
+  // Hết giờ giữ chỗ mà người rớt mạng chưa vào lại: báo người còn lại như khi rời phòng
+  async alarm() {
+    const now = Date.now();
+    let next = Infinity;
+    for (const role of [HOST_ROLE, GUEST_ROLE]) {
+      const away = await this.ctx.storage.get(`away:${role}`);
+      if (!away) continue;
+      if (away.until > now) { next = Math.min(next, away.until); continue; }
+      await this.ctx.storage.delete(`away:${role}`);
+      for (const other of this.ctx.getWebSockets()) sendSafely(other, LEFT_MESSAGE);
+    }
+    if (next < Infinity) await this.ctx.storage.setAlarm(next);
   }
 
   leaveRoom(socket) {
     const peer = this.findPeer(socket);
     if (peer) sendSafely(peer, LEFT_MESSAGE);
-    try {
-      socket.close(1000, 'Left the room');
-    } catch (error) {
-      console.warn('PvP room: socket was already closed.', error);
-    }
+    closeQuietly(socket);
   }
 
   findPeer(socket) {

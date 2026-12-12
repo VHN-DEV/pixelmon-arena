@@ -1773,7 +1773,12 @@
       if (r.clock !== secs) { r.clock = secs; $('#bh-timer').textContent = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`; }
       $('#bh-timer').classList.toggle('sudden', battle.suddenDeath > 1);
       // đấu với bạn: trận đứng chờ khi lệnh của bạn chưa tới (mạng chậm, bạn chuyển sang app khác)
-      $('#battle-hud').classList.toggle('pvp-waiting', !!battle.opts.lockstep && battle.opts.lockstep.isWaiting());
+      // PvP: lệnh đối thủ đến chậm, hay mất kết nối và đang vào lại phòng (pvp-session.js): báo giữa màn (pvp.css)
+      const lockstep = battle.opts.lockstep, hud = $('#battle-hud');
+      const pvpNotice = !lockstep ? '' : lockstep.connection.reconnecting ? PG.t('Connection lost. Reconnecting…')
+        : lockstep.isWaiting() ? PG.t('Waiting for your opponent…') : '';
+      hud.classList.toggle('pvp-waiting', Boolean(pvpNotice));
+      if (hud.dataset.waiting !== pvpNotice) hud.dataset.waiting = pvpNotice;
       for (const [f, id] of [[p, '#bh-player'], [e, '#bh-enemy']]) {
         const mf = document.querySelector(id + ' .meterfill');
         if (mf) { mf.style.width = f.meter + '%'; mf.classList.toggle('full', f.meter >= 100); }

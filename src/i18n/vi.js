@@ -516,6 +516,8 @@ export default {
   'Opening the room…': 'Đang mở phòng…',
   'Joining room {code}…': 'Đang vào phòng {code}…',
   'Waiting for your friend to join…': 'Đang chờ bạn của bạn vào phòng…',
+  'Waiting for your opponent…': 'Đang chờ đối thủ…',
+  'Connection lost. Reconnecting…': 'Mất kết nối. Đang kết nối lại…',
   'Team preview': 'Xem đội',
   'Tap your Pokémon in the order you want them to battle. The rest follow in team order.': 'Chạm Pokémon của bạn theo thứ tự muốn ra sân. Những con chưa chạm ra sau theo thứ tự trong đội.',
   '{name}\'s team': 'Đội của {name}',
