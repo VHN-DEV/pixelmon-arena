@@ -78,3 +78,16 @@ test('commands keep only known actions and a stick no longer than 1', () => {
   assert.equal(Object.is(sanitizeCommand({ x: -0.0001 }, 6).x, 0), true);   // -0 thành 0
   assert.equal(sanitizeCommand({ x: NaN, y: Infinity }, 6).x, 0);
 });
+
+test('a form keeps the moves its line learned before evolving, like the game does', () => {
+  const formTables = {
+    ...tables,
+    species: {
+      ...tables.species,
+      pikachu: { ...tables.species.pikachu, birthForms: [['pikachu_cap', 0.1]] },
+      pikachu_cap: { name: 'Pikachu', formOf: 'pikachu', learnset: [[1, 'spark']] },
+    },
+  };
+  const profile = sanitizeProfile({ name: 'Nam', trainer: 'red', team: [{ species: 'pikachu_cap', level: 20, moves: ['thunder_shock', 'spark'] }] }, formTables);
+  assert.deepEqual(profile.team[0].moves, ['thunder_shock', 'spark']);
+});

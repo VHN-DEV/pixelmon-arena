@@ -4,6 +4,7 @@ import {
   calculateIvPercent, MAX_FRIENDSHIP, FRIENDSHIP_GAINS, readFriendship, addFriendship, findCareWaitMs, readCareTimes, findEvolution,
   findBirthForm,
 } from './growth-rules.js';
+import { findLegalForm, listFormFamily, listItemForms } from './form-rules.js';
 
 (function () {
   const { CONFIG, SPECIES, MOVES, ITEMS } = PG;
@@ -47,7 +48,7 @@ import {
   for (const [id, s] of Object.entries(SPECIES)) {
     for (const evolution of s.evolutions || []) PREVO[evolution.into] = id;
   }
-  // dạng chọn lúc sinh ra không có nhánh riêng (Maushold bốn con): tiến hoá từ loài trước của loài gốc
+  // dạng chọn lúc sinh ra không có nhánh riêng (Maushold bốn con) và dạng đổi được (Silvally hệ Lửa): tiến hoá từ loài trước của loài gốc
   for (const [id, s] of Object.entries(SPECIES)) if (s.formOf && !PREVO[id] && PREVO[s.formOf]) PREVO[id] = PREVO[s.formOf];
 
   // Số cố định của từng con trong [0, 1) theo key (uid + loài): như số mã hoá của bản gốc quyết định Maushold bốn con,
@@ -188,6 +189,10 @@ import {
         }
         this.moves = pickStartingMoves(known);
       }
+      // Pokémon đang ghép vào (Zekrom trong Kyurem-Black) nằm trong save của con này; dạng theo món cầm, chiêu hay Pokémon ghép
+      // luôn đúng với chúng (form-rules.js), kể cả save cũ hay dữ liệu bị sửa
+      this.fusedWith = opts.fusedWith ? Pokemon.fromJSON(opts.fusedWith) : null;
+      this.species = this.legalForm();
       this.recalc();
       this.hp = opts.hp !== undefined ? Math.min(opts.hp, this.maxHp) : this.maxHp;
       // dạng Mega hoá ngoài trận được lưu lại; chỉ giữ khi vẫn đủ điều kiện (cầm đá hay thân thiết tối đa)
@@ -225,7 +230,7 @@ import {
     }
 
     // hồi đầy máu ở Trung tâm/gym cũng chữa luôn trạng thái
-    heal() { this.hp = this.maxHp; this.status = null; }
+    heal() { this.hp = this.maxHp; this.status = null; if (this.fusedWith) this.fusedWith.heal(); }
 
     xpToNext() { return xpForLevel(this.level + 1) - this.xp; }
     xpProgress() {
@@ -316,11 +321,13 @@ import {
     }
 
     // Nhánh rule với into là loài con này thật sự thành: tiến hoá thành loài có dạng chọn lúc sinh ra thì chọn dạng theo số cố định
-    // của con này (Tandemaus thành Maushold bốn con 1%); dạng tiến hoá từ dạng (Pumpkaboo nhỏ thành Gourgeist nhỏ) giữ nguyên
+    // của con này (Tandemaus thành Maushold bốn con 1%); dạng tiến hoá từ dạng (Pumpkaboo nhỏ thành Gourgeist nhỏ) giữ nguyên;
+    // thành loài có dạng theo món cầm thì mang dạng của món đang cầm (form-rules.js)
     withEvolvedForm(rule) {
       if (!rule || this.data.birthForms || this.data.formOf) return rule;
-      const form = findBirthForm(SPECIES[rule.into], this.gender, individualRoll(this.uid + rule.into));
-      return form ? { ...rule, into: form } : rule;
+      const into = findBirthForm(SPECIES[rule.into], this.gender, individualRoll(this.uid + rule.into))
+        || findLegalForm(SPECIES, ITEMS, { species: rule.into, item: this.item, moves: this.moves });
+      return into === rule.into ? rule : { ...rule, into };
     }
 
     // Returns true if learned directly; false if the moveset is full (caller must ask the player).
@@ -328,6 +335,7 @@ import {
       if (this.moves.includes(moveId)) return true;
       if (this.moves.length < CONFIG.MAX_MOVES) {
         this.moves.push(moveId);
+        this.syncForm();
         return true;
       }
       return false;
@@ -353,6 +361,14 @@ import {
 
     replaceMove(index, moveId) {
       this.moves[index] = moveId;
+      this.syncForm();
+    }
+
+    // Quên chiêu ở ô index; trả về chiêu vừa quên
+    forgetMove(index) {
+      const [forgotten] = this.moves.splice(index, 1);
+      this.syncForm();
+      return forgotten;
     }
 
     // Evolves into the species id into (one of its evolution branches) and returns moves the new form offers right away: its evolution moves (level 0) and its moves for exactly this level,
@@ -425,9 +441,65 @@ import {
       this.hp = Math.min(this.hp, this.maxHp);
     }
 
+    // ---------- dạng đổi được ngoài trận (form-rules.js) ----------
+    // Dạng đúng với món đang cầm, chiêu đang biết và Pokémon đang ghép
+    legalForm() {
+      return findLegalForm(SPECIES, ITEMS, { species: this.species, item: this.item, moves: this.moves, partner: this.fusedWith?.species });
+    }
+
+    // Đổi sang dạng into cùng họ: hệ, chỉ số và hình mới, máu giữ tỉ lệ như khi quay lại dạng trước tiến hoá. Chiêu của dạng cũ
+    // (Overheat của Rotom-Heat) thành chiêu của dạng mới ở cùng ô; trả về chiêu của dạng mới không còn ô để học (người chơi chọn).
+    changeForm(into) {
+      const oldMoves = this.data.formMoves || [];
+      const newMoves = (SPECIES[into].formMoves || []).filter(id => !this.moves.includes(id));
+      const hpRatio = this.hp / this.maxHp;
+      this.moves = this.moves.map(id => (oldMoves.includes(id) ? newMoves.shift() : id)).filter(Boolean);
+      this.species = into;
+      this.recalc();
+      this.hp = hpRatio > 0 ? Math.max(1, Math.round(this.maxHp * hpRatio)) : 0;
+      // về loài gốc mà không còn chiêu nào (Rotom chỉ biết Overheat): như bản gốc, nhớ lại chiêu học theo cấp gần nhất
+      if (!this.moves.length) this.moves = this.learnableMoves().slice(-1);
+      return newMoves.filter(id => !this.tryLearn(id));
+    }
+
+    // Về đúng dạng sau khi đổi món cầm hay chiêu (Arceus bỏ Flame Plate thì về hệ Thường); true nếu dạng đã đổi.
+    // Đang Mega thì không đổi: dạng Mega tự về khi hết điều kiện (takeItem trong ui.js, revertMega)
+    syncForm() {
+      const form = this.megaFrom ? this.species : this.legalForm();
+      if (form === this.species) return false;
+      this.changeForm(form);
+      return true;
+    }
+
+    // Các dạng con này đổi sang được bằng món itemId dùng từ túi (đồ quan trọng, mật hoa)
+    itemForms(itemId) {
+      return this.megaFrom ? [] : listItemForms(SPECIES, ITEMS, this.species, itemId);
+    }
+
+    // Đồ quan trọng đổi dạng của họ con này (đồ điện cho Rotom, DNA Splicers cho Kyurem), để trang chi tiết hiện nút đổi dạng
+    formKeyItems() {
+      return [...new Set(listFormFamily(SPECIES, this.species).map(id => SPECIES[id].formItem))].filter(id => ITEMS[id]?.key);
+    }
+
+    // Ghép partner vào để thành dạng into (Kyurem + Zekrom thành Kyurem-Black): partner rời đội, nằm trong con này tới khi tách ra.
+    // Trả về chiêu của dạng mới không còn ô để học như changeForm
+    fuse(partner, into) {
+      this.fusedWith = partner;
+      return this.changeForm(into);
+    }
+
+    // Tách Pokémon đã ghép ra, con này về loài gốc; trả về Pokémon vừa tách để đưa về đội
+    unfuse() {
+      const partner = this.fusedWith;
+      this.fusedWith = null;
+      this.changeForm(listFormFamily(SPECIES, this.species)[0]);
+      return partner;
+    }
+
     toJSON() {
-      // luôn ghi loài gốc; mega: dạng Mega hoá ngoài trận (dạng hoá trong trận không lưu, kể cả khi lưu giữa trận)
-      return { uid: this.uid, species: this.baseSpecies, mega: this.megaFrom && !this.battleForm ? this.species : undefined, level: this.level, xp: this.xp, hp: this.hp, moves: this.moves, nickname: this.nickname, item: this.item, ivs: this.ivs, evs: this.evs, friendship: this.friendship, careAt: this.careAt, nature: this.nature, gender: this.gender, shiny: this.shiny, status: this.status, ball: this.ball };
+      // luôn ghi loài gốc; mega: dạng Mega hoá ngoài trận (dạng hoá trong trận không lưu, kể cả khi lưu giữa trận);
+      // fusedWith: Pokémon đang ghép vào, đi cùng con này khi lưu, trao đổi hay đấu với bạn
+      return { uid: this.uid, species: this.baseSpecies, mega: this.megaFrom && !this.battleForm ? this.species : undefined, level: this.level, xp: this.xp, hp: this.hp, moves: this.moves, nickname: this.nickname, item: this.item, ivs: this.ivs, evs: this.evs, friendship: this.friendship, careAt: this.careAt, nature: this.nature, gender: this.gender, shiny: this.shiny, status: this.status, ball: this.ball, fusedWith: this.fusedWith ? this.fusedWith.toJSON() : undefined };
     }
 
     static fromJSON(o) {

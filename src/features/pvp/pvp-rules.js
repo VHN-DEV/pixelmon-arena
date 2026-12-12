@@ -57,6 +57,8 @@ export function sanitizeBattleMon(raw, tables) {
 function findLearnableMoves(species, speciesId, level) {
   const evolvedFrom = {};
   for (const [id, entry] of Object.entries(species)) for (const evolution of entry.evolutions || []) evolvedFrom[evolution.into] = id;
+  // dạng không có nhánh tiến hoá riêng (Maushold bốn con, Silvally hệ Lửa) tiến hoá từ loài trước của loài gốc, như PREVO trong pokemon.js
+  for (const [id, entry] of Object.entries(species)) if (entry.formOf && !evolvedFrom[id] && evolvedFrom[entry.formOf]) evolvedFrom[id] = evolvedFrom[entry.formOf];
   const chain = [];
   for (let id = speciesId; id; id = evolvedFrom[id]) chain.unshift(id);
   const moves = [];

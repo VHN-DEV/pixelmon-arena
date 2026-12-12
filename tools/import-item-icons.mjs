@@ -9,6 +9,8 @@
 //     thu nhỏ vừa ô 30×30 như ảnh Pokémon GO
 //   - pogo/<tên>.png: ảnh vẽ mịn của Pokémon GO (PokeMiners/pogo_assets, Images/Items) cho món game gốc không có,
 //     thu nhỏ vừa ô 30×30; bản lớn của các lồng ấp nằm ở public/assets/eggs cho màn Trứng
+//   - rotom/<tên>.png: đồ điện cho Rotom nhập vào (game gốc không có icon cho chúng): ảnh Gen 5 của dạng Rotom trong đồ đó
+//     (D:\Projects\pokemon\assets\sprites\gen5, rotom-heat cho lò vi sóng...) cắt sát hình, thu nhỏ vừa ô 30×30
 // Món trong src/data/base/game-data.js chưa có trong các bảng dưới thì tự tìm theo tên tiếng Anh (findIconByName),
 // để thêm vật phẩm mới thường không phải ghi tay số ô hay tên file.
 // Chạy từ thư mục gốc: node tools/import-item-icons.mjs
@@ -73,6 +75,8 @@ const SHRUNK_ICONS = {
   exp_candy_xs: 'pokeapi/exp-candy-xs', exp_candy_s: 'pokeapi/exp-candy-s', exp_candy_m: 'pokeapi/exp-candy-m',
   exp_candy_l: 'pokeapi/exp-candy-l', exp_candy_xl: 'pokeapi/exp-candy-xl',
   linking_cord: 'pokeapi-art/linking-cord', peat_block: 'pokeapi-art/peat-block',
+  microwave_oven: 'rotom/microwave-oven', washing_machine: 'rotom/washing-machine', refrigerator: 'rotom/refrigerator',
+  electric_fan: 'rotom/electric-fan', lawn_mower: 'rotom/lawn-mower',
 };
 
 // Icon PokeAPI nhỏ hơn ô ICON_SIZE (findIconByName): id -> tên file trong pokeapi/, đặt nguyên giữa ô

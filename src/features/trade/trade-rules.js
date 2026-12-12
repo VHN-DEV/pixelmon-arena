@@ -1,5 +1,6 @@
 // Kiểm tra dữ liệu trao đổi nhận từ người chơi khác. Dữ liệu này đọc từ Firestore nên không đáng tin:
 // chỉ giữ những trường hợp lệ, để một bản ghi lỗi hay cố tình sửa không làm hỏng save hoặc giao diện.
+import { findLegalForm } from '../pokemon/form-rules.js';
 
 const MAX_LEVEL = 100;
 const MAX_ITEM_COUNT = 999;
@@ -22,6 +23,8 @@ export function isTradeableItem(items, id) {
 // Pokémon nhận được (chuỗi JSON hoặc object) -> dữ liệu sạch cho Pokemon.fromJSON, hoặc null nếu không dùng được.
 // tables: { species, moves, items, maxMoves }.
 // Không giữ uid (bên nhận tự tạo uid mới), biệt danh, máu, trạng thái và XP: Pokémon đến nơi khoẻ mạnh, ở đầu cấp của nó.
+// Dạng đổi được phải hợp lệ (form-rules.js): Arceus mang dạng của Plate đang cầm; dạng ghép (Kyurem-Black) mang theo Pokémon ghép
+// vào (fusedWith, đọc như một Pokémon trao đổi nhưng không lồng thêm), thiếu hay sai loài thì về loài gốc.
 export function sanitizeTradedMon(raw, tables) {
   let data = raw;
   if (typeof raw === 'string') {
@@ -38,8 +41,10 @@ export function sanitizeTradedMon(raw, tables) {
   const moves = Array.isArray(data.moves) ? [...new Set(data.moves)].filter((id) => hasEntry(tables.moves, id)) : [];
   if (!moves.length) return null;
   const heldItem = hasEntry(tables.items, data.item) && (tables.items[data.item].hold || tables.items[data.item].mega) ? data.item : null;
+  const partner = isPlainObject(data.fusedWith) ? sanitizeTradedMon({ ...data.fusedWith, fusedWith: null }, tables) : null;
+  const species = findLegalForm(tables.species, tables.items, { species: data.species, item: heldItem, moves, partner: partner?.species });
   return {
-    species: data.species,
+    species,
     level: data.level,
     moves: moves.slice(0, tables.maxMoves),
     item: heldItem,
@@ -52,6 +57,7 @@ export function sanitizeTradedMon(raw, tables) {
     evs: isPlainObject(data.evs) ? data.evs : undefined,
     // quả bóng đã bắt nó đi theo nó (thả về tự nhiên thì trả lại bóng này); không phải bóng thật thì Pokemon lấy Poké Ball
     ball: hasEntry(tables.items, data.ball) && tables.items[data.ball].ball ? data.ball : undefined,
+    ...(tables.species[species].fusePartner && { fusedWith: partner }),
   };
 }
 

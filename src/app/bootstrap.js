@@ -104,6 +104,11 @@
         this.state.badges = d.badges || [];
         this.state.money = d.money ?? CONFIG.START_MONEY;
         this.state.items = d.items || {};
+        // Rotom Catalog của bản cũ đã tách thành từng đồ điện cho Rotom nhập vào: ai có cuốn catalog thì nhận đủ các món của mọi dạng Rotom
+        if (this.state.items.rotom_catalog) {
+          delete this.state.items.rotom_catalog;
+          for (const form of PG.SPECIES.rotom.changeForms) this.state.items[PG.SPECIES[form].formItem] = 1;
+        }
         this.state.eggs = PG.Eggs.readEggs(d.eggs);
         this.state.incubators = PG.Eggs.readIncubators(d.incubators);
         this.state.daycare = PG.Eggs.readDaycare(d.daycare);

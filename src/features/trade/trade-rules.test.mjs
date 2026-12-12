@@ -84,3 +84,28 @@ test('money: keeps whole positive amounts up to the limit', () => {
   assert.equal(sanitizeTradedMoney(1500), 1500);
   for (const raw of [undefined, null, 0, -5, 1.5, '1500', NaN, 10000000]) assert.equal(sanitizeTradedMoney(raw), 0);
 });
+
+test('a switchable form must match its held item, and a fused form keeps only the right partner', () => {
+  const formTables = {
+    ...tables,
+    species: {
+      ...tables.species,
+      arceus: { name: 'Arceus', changeForms: ['arceus_fire'] }, arceus_fire: { name: 'Arceus', formOf: 'arceus', formItem: 'flame_plate' },
+      kyurem: { name: 'Kyurem', changeForms: ['kyurem_black'] },
+      kyurem_black: { name: 'Kyurem', formOf: 'kyurem', formItem: 'dna_splicers', fusePartner: 'zekrom' }, zekrom: { name: 'Zekrom' },
+    },
+    items: { ...tables.items, flame_plate: { hold: true }, dna_splicers: { key: true } },
+  };
+  const arceus = { ...validMon, species: 'arceus_fire', item: 'flame_plate' };
+  assert.equal(sanitizeTradedMon(arceus, formTables).species, 'arceus_fire');
+  assert.equal(sanitizeTradedMon({ ...arceus, item: 'oran_berry' }, formTables).species, 'arceus');
+  assert.equal(sanitizeTradedMon({ ...validMon, species: 'arceus', item: 'flame_plate' }, formTables).species, 'arceus_fire');
+
+  const zekrom = { ...validMon, species: 'zekrom' };
+  const fused = sanitizeTradedMon({ ...validMon, species: 'kyurem_black', fusedWith: zekrom }, formTables);
+  assert.equal(fused.species, 'kyurem_black');
+  assert.equal(fused.fusedWith.species, 'zekrom');
+  assert.equal(sanitizeTradedMon({ ...validMon, species: 'kyurem_black' }, formTables).species, 'kyurem');
+  assert.equal(sanitizeTradedMon({ ...validMon, species: 'kyurem_black', fusedWith: validMon }, formTables).species, 'kyurem');
+  assert.equal(sanitizeTradedMon({ ...validMon, fusedWith: zekrom }, formTables).fusedWith, undefined);
+});

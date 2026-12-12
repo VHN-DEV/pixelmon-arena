@@ -3,6 +3,7 @@
 //     (game-data.js, johto.js, learnsets.js) giữ nguyên cách chỉnh tay; chỉ chiêu mới được tự xếp loại ở đây.
 //   - PG.SPECIES[id].learnset: chiêu học theo cấp của đời game mới nhất có loài đó (thường là Gen 9).
 //   - PG.TM_MOVES: chiêu có đĩa TM ở Gen 9; PG.SPECIES[id].tms: chiêu loài đó học được bằng đĩa TM (pokemon.js tạo vật phẩm đĩa)
+//   - PG.SPECIES[id].formMoves: chiêu nhận khi đổi sang dạng đổi được đó (Rotom-Heat: Overheat)
 // Hiệu ứng phụ của đòn (khựng, đổi chỉ số) lấy cho cả chiêu mới lẫn chiêu chỉnh tay (SIDE_EFFECTS trong file sinh ra).
 // Chiêu trạng thái cần cơ chế game chưa có (bẫy trên sân, Substitute...) bị bỏ qua: không vào MOVES
 // và không vào bảng học chiêu. Chạy từ thư mục gốc: node tools/import-showdown-moves.mjs [showdown-data-dir]
@@ -182,15 +183,26 @@ const LEVEL_UP_FALLBACK = { abra: 'confusion', ditto: 'pound', smeargle: 'tackle
 
 // dạng chọn lúc sinh ra mà Showdown không có bảng chiêu riêng (Pumpkaboo nhỏ, Maushold bốn con) học như loài gốc (roster.js formOf)
 const learnsetEntryOf = (id) => Learnsets[showdownId(id)]?.learnset ? Learnsets[showdownId(id)] : Learnsets[showdownId(SPECIES[id].formOf || id)];
-const learnsets = {};
-for (const [id, s] of Object.entries(SPECIES)) {
-  const entry = learnsetEntryOf(id);
-  assert.ok(entry && entry.learnset, `${id}: no Showdown learnset`);
-  // đời game mới nhất có bảng chiêu theo cấp của loài này ("9L36": Gen 9, cấp 36; cấp 0 là chiêu học lúc tiến hoá)
+const hasLevelUpMoves = (learnset) => Object.values(learnset).some(sources => sources.some(src => /^\dL\d+$/.test(src)));
+// Dạng đổi được (roster.js changeForms của loài gốc) học cả chiêu của loài gốc như Showdown cho phép (Kyurem-Black biết mọi chiêu của Kyurem);
+// bảng riêng chỉ ghi chiêu nhận lúc đổi dạng ("9R": Overheat của Rotom-Heat) thì là formMoves, không phải bảng chiêu theo cấp
+const isChangeForm = (id) => Boolean(SPECIES[id].formOf && SPECIES[SPECIES[id].formOf].changeForms?.includes(id));
+const ownLearnset = (id) => Learnsets[showdownId(id)]?.learnset || {};
+function learnsetsOf(id) {
+  if (!isChangeForm(id)) return [learnsetEntryOf(id).learnset];
+  const own = ownLearnset(id), base = learnsetEntryOf(SPECIES[id].formOf).learnset;
+  return hasLevelUpMoves(own) ? [own, base] : [base];
+}
+const formMoves = {};
+for (const id of Object.keys(SPECIES)) {
+  const moves = Object.entries(ownLearnset(id)).filter(([sid, sources]) => ourId[sid] && sources.some(src => /^\dR$/.test(src))).map(([sid]) => ourId[sid]);
+  if (isChangeForm(id) && moves.length) formMoves[id] = moves;
+}
+// Chiêu học theo cấp của một bảng Showdown: đời game mới nhất có bảng chiêu theo cấp ("9L36": Gen 9, cấp 36; cấp 0 là chiêu học lúc tiến hoá)
+function addLevelUpMoves(learnset, levelOf) {
   let gen = 0;
-  for (const sources of Object.values(entry.learnset)) for (const src of sources) if (/^\dL\d+$/.test(src)) gen = Math.max(gen, +src[0]);
-  const levelOf = new Map();
-  for (const [sid, sources] of Object.entries(entry.learnset)) {
+  for (const sources of Object.values(learnset)) for (const src of sources) if (/^\dL\d+$/.test(src)) gen = Math.max(gen, +src[0]);
+  for (const [sid, sources] of Object.entries(learnset)) {
     if (!ourId[sid]) continue;
     for (const src of sources) {
       if (!src.startsWith(gen + 'L')) continue;
@@ -198,6 +210,15 @@ for (const [id, s] of Object.entries(SPECIES)) {
       levelOf.set(ourId[sid], Math.min(level, levelOf.get(ourId[sid]) ?? Infinity));
     }
   }
+}
+const learnsets = {};
+for (const [id, s] of Object.entries(SPECIES)) {
+  const entry = learnsetEntryOf(id);
+  assert.ok(entry && entry.learnset, `${id}: no Showdown learnset`);
+  const levelOf = new Map();
+  for (const learnset of learnsetsOf(id)) addLevelUpMoves(learnset, levelOf);
+  // chiêu nhận lúc đổi sang dạng này học lại được từ cấp 1 (màn Moves), để Rotom-Heat quên Overheat vẫn nhớ lại được
+  for (const move of formMoves[id] || []) levelOf.set(move, 1);
   const list = [...levelOf].map(([move, level]) => [level, move]);
   if (s.types.includes('water') && !(prevo[id] && SPECIES[prevo[id]].types.includes('water'))) list.push([SWIM_LEVEL, 'swim']);
   if (!list.length && LEVEL_UP_FALLBACK[id]) list.push([1, LEVEL_UP_FALLBACK[id]]);
@@ -220,7 +241,7 @@ const tmMoves = [...tmSet].sort();
 const tmIndex = new Map(tmMoves.map((move, i) => [move, i]));
 const tms = {};
 for (const id of Object.keys(SPECIES)) {
-  const list = Object.entries(learnsetEntryOf(id).learnset)
+  const list = learnsetsOf(id).flatMap(learnset => Object.entries(learnset))
     .filter(([sid, sources]) => tmIndex.has(ourId[sid]) && sources.some(src => /^\dM$/.test(src)))
     .map(([sid]) => tmIndex.get(ourId[sid]));
   tms[id] = [...new Set(list)].sort((a, b) => a - b);
@@ -249,6 +270,9 @@ const lines = [
   ...Object.entries(tms).map(([id, list]) => `    ${id}: ${JSON.stringify(list)},`),
   '  };',
   '  for (const [id, list] of Object.entries(TMS)) PG.SPECIES[id].tms = list.map(i => PG.TM_MOVES[i]);',
+  '  // chiêu Pokémon nhận khi đổi sang dạng này, thay chỗ chiêu của dạng cũ (Rotom-Heat: Overheat; features/pokemon/pokemon.js changeForm)',
+  `  const FORM_MOVES = ${JSON.stringify(formMoves)};`,
+  '  for (const [id, moves] of Object.entries(FORM_MOVES)) PG.SPECIES[id].formMoves = moves;',
   '})();',
   '',
 ];

@@ -29,3 +29,15 @@
   .catch-modal .catch-balls .trade-info > * { line-height: 1.15; }
   .catch-modal .catch-berries .trade-grid { grid-template-columns: 1fr; }
 }
+
+/* Bảng chọn dạng (pickForm trong ui.js) dùng chung sân khấu này: tên dạng dài như "Necrozma (Dusk-Mane)" kèm lời nhắc,
+   nên ô dạng một cột khi điện thoại dựng đứng, hai cột khi nằm ngang */
+.rank-popup .trade-grid.form-picks { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+/* màn thấp (điện thoại nằm ngang): Pokémon hiện tại thu thành một hàng nhỏ để các dạng nằm ngay trên màn, không phải cuộn */
+@media (max-height: 500px) {
+  .form-pick-stage { grid-template-columns: auto 1fr; justify-items: start; align-items: center; column-gap: 12px; margin-top: 8px; padding: 8px 14px; text-align: left; }
+  .form-pick-stage .catch-target { grid-row: span 2; }
+  .form-pick-stage .catch-target, .form-pick-stage .catch-target > img { width: 56px; height: 56px; }
+  .form-pick-stage b { align-self: end; font-size: 24px; }
+  .form-pick-stage small { align-self: start; }
+}

@@ -124,4 +124,21 @@ export const SHOWDOWN_SPECIES = [
   'Maushold (Four)', 'Dudunsparce (Three-Segment)',
   // GĐ 4: nhánh tiến hoá còn thiếu (import-evolution-data.mjs): Kubfu đọc Scroll of Waters, Rockruff tiến hoá lúc hoàng hôn
   'Urshifu (Rapid-Strike)', 'Lycanroc (Dusk)',
+  // GĐ 5: dạng đổi được ngoài trận (Showdown changesFrom; features/pokemon/form-rules.js), không gặp như loài riêng.
+  // Đổi bằng đồ quan trọng (đồ điện cho Rotom, Meteorite...), mật hoa (Oricorio), món cầm (Plate, Memory, Drive, mặt nạ, Griseous Core...),
+  // ghép với Pokémon khác (DNA Splicers, N-Solarizer / N-Lunarizer, Reins of Unity) hay biết chiêu (Keldeo biết Secret Sword)
+  'Rotom (Heat)', 'Rotom (Wash)', 'Rotom (Frost)', 'Rotom (Fan)', 'Rotom (Mow)',
+  'Deoxys (Attack)', 'Deoxys (Defense)', 'Deoxys (Speed)', 'Shaymin (Sky)', 'Hoopa (Unbound)', 'Zygarde (10%)',
+  'Tornadus (Therian)', 'Thundurus (Therian)', 'Landorus (Therian)', 'Enamorus (Therian)',
+  'Kyurem (Black)', 'Kyurem (White)', 'Necrozma (Dusk-Mane)', 'Necrozma (Dawn-Wings)', 'Calyrex (Ice)', 'Calyrex (Shadow)',
+  'Oricorio (Pom-Pom)', 'Oricorio (Pa\'u)', 'Oricorio (Sensu)',
+  'Dialga (Origin)', 'Palkia (Origin)', 'Giratina (Origin)', 'Keldeo (Resolute)',
+  'Arceus (Bug)', 'Arceus (Dark)', 'Arceus (Dragon)', 'Arceus (Electric)', 'Arceus (Fairy)', 'Arceus (Fighting)', 'Arceus (Fire)',
+  'Arceus (Flying)', 'Arceus (Ghost)', 'Arceus (Grass)', 'Arceus (Ground)', 'Arceus (Ice)', 'Arceus (Poison)', 'Arceus (Psychic)',
+  'Arceus (Rock)', 'Arceus (Steel)', 'Arceus (Water)',
+  'Silvally (Bug)', 'Silvally (Dark)', 'Silvally (Dragon)', 'Silvally (Electric)', 'Silvally (Fairy)', 'Silvally (Fighting)',
+  'Silvally (Fire)', 'Silvally (Flying)', 'Silvally (Ghost)', 'Silvally (Grass)', 'Silvally (Ground)', 'Silvally (Ice)',
+  'Silvally (Poison)', 'Silvally (Psychic)', 'Silvally (Rock)', 'Silvally (Steel)', 'Silvally (Water)',
+  'Genesect (Douse)', 'Genesect (Shock)', 'Genesect (Burn)', 'Genesect (Chill)',
+  'Ogerpon (Wellspring)', 'Ogerpon (Hearthflame)', 'Ogerpon (Cornerstone)',
 ];

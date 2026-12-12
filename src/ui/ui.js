@@ -368,9 +368,11 @@
 
   // Món trong túi có dùng/đưa được cho Pokémon này không: món cầm khi tay còn trống (đá Mega chỉ cho đúng loài của nó), đá cho loài tiến hoá bằng nó, thuốc khi còn thiếu máu, Revive khi đã gục,
   // thuốc chữa khi đang dính đúng trạng thái, Rare Candy và kẹo kinh nghiệm khi chưa cấp 100, đĩa TM cho loài học được mà chưa biết chiêu đó,
-  // vitamin / lông vũ / quả mọng giảm điểm nỗ lực khi còn đổi được, Mint khi khác tính cách hiện tại, Bottle Cap khi đủ cấp và còn IV chưa tối đa.
+  // vitamin / lông vũ / quả mọng giảm điểm nỗ lực khi còn đổi được, Mint khi khác tính cách hiện tại, Bottle Cap khi đủ cấp và còn IV chưa tối đa,
+  // đồ đổi dạng (đồ điện cho Rotom, mật hoa...) khi con đó có dạng đổi sang được.
   // give: đưa cho cầm thay vì dùng ngay; quả hồi máu / chữa trạng thái làm được cả hai, mặc định là dùng ngay
-  function canUseItemOn(id, mon, give = !ITEMS[id].use) {
+  // party: đội hiện tại (đồ ghép như DNA Splicers chỉ có tác dụng khi Pokémon ghép cũng ở trong đội)
+  function canUseItemOn(id, mon, give = !ITEMS[id].use, party) {
     const item = ITEMS[id], effect = item.berry || item;   // quả mọng ghi hiệu ứng trong berry
     if (item.tm) return (mon.data.tms || []).includes(item.tm) && !mon.moves.includes(item.tm);
     if (item.mega) return !mon.item && SPECIES[item.mega].megaFrom === mon.species;
@@ -379,12 +381,23 @@
     if (item.reviveRatio) return mon.fainted;
     if (effect.cures) return effect.cures.includes(mon.status);
     if (item.evolution) return !!mon.itemEvolution(id);
+    if (item.forms) return listPickableForms(party, mon, id).length > 0;
     if (item.effort) return mon.canTrainEffort(item.effort.stat, item.effort.amount);
     if (item.mint) return mon.nature !== item.mint;
     if (item.ivTraining) return mon.canHyperTrain();
     if (id === 'rare_candy' || item.xp) return mon.level < 100;
     if (item.treat) return mon.friendship < PG.MAX_FRIENDSHIP;
     return false;
+  }
+
+  // Pokémon trong đội ghép được với mon để thành dạng into (Zekrom cho Kyurem-Black); cả hai phải ở trong đội như bản gốc, null nếu không có
+  function findFusionPartner(party, mon, into) {
+    const partnerId = SPECIES[into].fusePartner;
+    return (party.includes(mon) && party.find(other => other !== mon && other.species === partnerId)) || null;
+  }
+  // Dạng đổi sang được bằng món itemId lúc này: dạng ghép chỉ khi Pokémon ghép đang ở trong đội, thiếu thì món không có tác dụng như bản gốc
+  function listPickableForms(party, mon, itemId) {
+    return mon.itemForms(itemId).filter(form => !SPECIES[form].fusePartner || findFusionPartner(party, mon, form));
   }
 
   // Kẹo cho XP (Rare Candy và Exp. Candy), theo thứ tự trong túi
@@ -954,7 +967,7 @@
       // chỉ hiện món đang có, xếp theo ngăn túi
       const bag = Object.entries(PG.POCKETS).map(([pocket, title]) => {
         const rows = Object.entries(ITEMS).filter(([id, it]) => it.pocket === pocket && ownedCount(s, id)).map(([id, it]) =>
-          `<div class="bag-item"><span class="icon">${itemIcon(id)}</span><span><b>${it.name}</b><small>${it.desc}</small></span><span class="qty">${it.key ? PG.t('Owned') : '×' + ownedCount(s, id)}</span><span class="bag-actions">${it.use && s.party.some(m => canUseItemOn(id, m, false)) ? `<button class="btn sm" data-act="use-item" data-id="${id}">${PG.t('Use')}</button>` : ''}${it.hold && s.party.some(m => canUseItemOn(id, m, true)) ? `<button class="btn sm" data-act="use-item" data-id="${id}" data-give="1">${PG.t('Give')}</button>` : ''}</span></div>`).join('');
+          `<div class="bag-item"><span class="icon">${itemIcon(id)}</span><span><b>${it.name}</b><small>${it.desc}</small></span><span class="qty">${it.key ? PG.t('Owned') : '×' + ownedCount(s, id)}</span><span class="bag-actions">${it.use && s.party.some(m => canUseItemOn(id, m, false, s.party)) ? `<button class="btn sm" data-act="use-item" data-id="${id}">${PG.t('Use')}</button>` : ''}${it.hold && s.party.some(m => canUseItemOn(id, m, true, s.party)) ? `<button class="btn sm" data-act="use-item" data-id="${id}" data-give="1">${PG.t('Give')}</button>` : ''}</span></div>`).join('');
         return rows ? `<h3>${title}</h3><div class="bag">${rows}</div>` : '';
       }).join('') || `<p class="muted">${PG.t('Your bag is empty. Buy items at the Poké Mart.')}</p>`;
       const tab = this.menuTab || 'party';
@@ -1086,8 +1099,24 @@
           : PG.t('Full friendship: it can Mega Evolve without a Mega Stone.')}</small></span>
         <button class="btn sm" data-act="mega">${mon.megaFrom ? PG.t('Change back') : PG.t('Mega Evolve')}</button>
       </div>`;
+      // Đổi dạng bằng đồ quan trọng đang có (đồ điện cho Rotom, DNA Splicers...): mỗi món một nút như khi cho ăn kẹo; mật hoa và món cầm
+      // thì dùng / đưa từ túi. Thiếu Pokémon để ghép trong đội (Zekrom, Reshiram cho Kyurem) thì nút mờ kèm lời nhắc cần con nào
+      const formItems = mon.formKeyItems().filter(id => s.items[id] && mon.itemForms(id).length);
+      const isFormReady = id => listPickableForms(s.party, mon, id).length > 0;
+      const fusionPartners = [...new Set(formItems.flatMap(id => mon.itemForms(id)).map(form => SPECIES[form].fusePartner).filter(Boolean))];
+      const formNote = mon.fusedWith ? PG.t('Fused with {partner}.', { partner: escapeHtml(mon.fusedWith.name) })
+        : formItems.some(isFormReady) ? PG.t('Form: {form}', { form: mon.data.name })
+        : PG.t('Needs {partner} in your party', { partner: fusionPartners.map(partnerId => SPECIES[partnerId].name).join(' / ') });
+      const formBlock = !formItems.length ? '' : `<div class="pd-candy">
+        ${itemIcon(formItems[0])}
+        <span><b>${mon.fusedWith ? PG.t('Separate') : PG.t('Change form')}</b><small>${formNote}</small></span>
+      </div>
+      <div class="pd-candy-list">${formItems.map(id => `<button class="btn sm" data-act="form" data-id="${id}" title="${ITEMS[id].name}: ${ITEMS[id].desc}" ${isFormReady(id) ? '' : 'disabled'}>${itemIcon(id)} ${ITEMS[id].name}</button>`).join('')}</div>`;
+      // dạng không có dòng tiến hoá riêng (Silvally hệ Lửa, Maushold bốn con) hiện dòng tiến hoá của loài gốc
+      const hasOwnLine = SPECIES[mon.baseSpecies].evolutions || evolutionRoot(mon.baseSpecies) !== mon.baseSpecies;
+      const lineSpecies = hasOwnLine ? mon.baseSpecies : SPECIES[mon.baseSpecies].formOf || mon.baseSpecies;
       // loài chưa gặp lần nào thì hiện bóng đen và ???, như Pokédex (dòng tiến hoá, bảng chiêu theo loài gốc khi đang Mega)
-      const known = id => id === mon.baseSpecies || s.seen.includes(id) || s.caught.includes(id);
+      const known = id => id === lineSpecies || s.seen.includes(id) || s.caught.includes(id);
       // bước tiến hoá: vật phẩm cần dùng hoặc cấp, kèm ký hiệu điều kiện phụ (title ghi đủ chữ)
       const evolutionStep = (evolution) => {
         const { item, level } = evolution;
@@ -1099,7 +1128,7 @@
           : `<div class="pd-evo-step" title="${title(level && `Lv ${level}`)}"><span>➜</span><small>${label(level && `Lv ${level}`)}</small></div>`;
       };
       const evolutionStage = id => `
-        <div class="pd-evo-stage ${id === mon.baseSpecies ? 'on' : ''} ${known(id) ? '' : 'unknown'}">
+        <div class="pd-evo-stage ${id === lineSpecies ? 'on' : ''} ${known(id) ? '' : 'unknown'}">
           ${portraitImg(id)}<b>${known(id) ? SPECIES[id].name : '???'}</b><small>#${String(SPECIES[id].dex).padStart(3, '0')}</small>
         </div>`;
       // cả họ tiến hoá từ dạng đầu: dòng một nhánh nằm trên một hàng; loài nhiều nhánh xếp mỗi nhánh một hàng,
@@ -1110,7 +1139,7 @@
           ? `<div class="pd-evo-branches">${evolutions.map(evolution => `${evolutionStep(evolution)}<div class="pd-evo-line">${evolutionTree(evolution.into)}</div>`).join('')}</div>`
           : evolutions.map(evolution => evolutionStep(evolution) + evolutionTree(evolution.into)).join(''));
       };
-      const evolutionRootId = evolutionRoot(mon.baseSpecies);
+      const evolutionRootId = evolutionRoot(lineSpecies);
       const evolutionHtml = SPECIES[evolutionRootId].evolutions ? evolutionTree(evolutionRootId)
         : `<p class="muted small">${PG.t('This Pokémon does not evolve.')}</p>`;
       // mọi chiêu học theo cấp của cả dòng tiến hoá, mỗi chiêu lấy cấp sớm nhất
@@ -1177,6 +1206,7 @@
             ${ownedCandies.length ? `<div class="pd-candy-list">${ownedCandies.map(id => `<button class="btn sm" data-act="feed" data-id="${id}" title="${ITEMS[id].name}: ${ITEMS[id].desc}" ${canFeed ? '' : 'disabled'}>${itemIcon(id)} ×${s.items[id]}</button>`).join('')}</div>` : ''}
             ${careBlock()}
             ${megaBlock}
+            ${formBlock}
             <div class="pd-foot"><span>Pokédex <b>#${String(mon.data.dex).padStart(3, '0')}</b></span><span>${PG.t('Level')} <b>${mon.level}</b></span></div>
           </section>
           <div class="pd-col">
@@ -1260,6 +1290,7 @@
           }
           // kẹo: dùng đúng luồng lên cấp sẵn có (có thể học chiêu, tiến hoá), xong mở lại trang này
           case 'feed':
+          case 'form':
             this.useItem(game, b.dataset.id, mon).then(() => { game.save(); this.updateWorldHud(game); reopen(); });
             return;
           // chăm sóc chỉ thay khối độ thân thiết tại chỗ (không dựng lại cả hộp) và thả một trái tim lên ảnh Pokémon
@@ -1315,13 +1346,22 @@
       s.items[id]--;
       mon.item = id;
       this.toast(PG.t('{name} is now holding the {item}.', { name: mon.name, item: ITEMS[id].name }));
+      this.syncHeldForm(game, mon);
+    },
+
+    // Sau khi đổi món cầm: Arceus, Silvally, Giratina... mang dạng của món mới (form-rules.js); dạng mới vào Pokédex
+    syncHeldForm(game, mon) {
+      const before = mon.name;
+      if (!mon.syncForm()) return;
+      game.markCaught(mon.species);
+      this.toast(PG.t('{name} changed into {form}!', { name: before, form: mon.data.name }));
     },
 
     // Chọn Pokémon trong đội để dùng một món trong túi (give: đưa cho cầm); xong quay lại túi
     openItemTarget(game, id, give = !ITEMS[id].use) {
       const s = game.state;
       const backToBag = () => { this.menuTab = 'bag'; this.openMenu(game); };
-      const cards = s.party.map((m, i) => (canUseItemOn(id, m, give)
+      const cards = s.party.map((m, i) => (canUseItemOn(id, m, give, s.party)
         ? `<div class="card-link" data-act="target" data-i="${i}" title="${PG.t('Use on {name}', { name: m.name })}">${monCard(m)}</div>`
         : `<div class="card-disabled">${monCard(m)}</div>`)).join('');
       const box = this.modal(`
@@ -1335,14 +1375,14 @@
         await this.useItem(game, id, s.party[+b.dataset.i], give);
         game.save();
         this.updateWorldHud(game);
-        if (ownedCount(s, id) && s.party.some(m => canUseItemOn(id, m, give))) this.openItemTarget(game, id, give);
+        if (ownedCount(s, id) && s.party.some(m => canUseItemOn(id, m, give, s.party))) this.openItemTarget(game, id, give);
         else backToBag();
       };
     },
 
     async useItem(game, id, mon, give = !ITEMS[id].use) {
       const s = game.state, item = ITEMS[id], effect = item.berry || item;
-      if (!s.items[id] || !canUseItemOn(id, mon, give)) return;
+      if (!s.items[id] || !canUseItemOn(id, mon, give, s.party)) return;
       if (give) { this.giveItem(game, mon, id); return; }
       if (item.tm) {
         // đĩa chỉ mất khi Pokémon học được chiêu; bỏ qua chiêu mới thì giữ đĩa
@@ -1358,6 +1398,15 @@
         if (!(await this.confirmEvolve(mon, into))) return;
         if (!item.key) s.items[id]--;
         await this.evolveMon(game, mon, into);
+        return;
+      }
+      if (item.forms) {
+        // đổi dạng: chọn dạng (DNA Splicers ghép với Zekrom hoặc Reshiram); đồ quan trọng còn nguyên, mật hoa uống là hết; đóng bảng chọn thì giữ món
+        this.closeModal();
+        const into = await this.pickForm(game, mon, id);
+        if (!into) return;
+        if (!item.key) s.items[id]--;
+        await this.changeMonForm(game, mon, into);
         return;
       }
       if (item.ivTraining === 'one') {
@@ -1423,10 +1472,11 @@
       mon.item = null;
       // bỏ đá thì hết dạng Mega hoá ngoài trận, trừ khi thân thiết tối đa (vẫn hoá được không cần đá)
       if (mon.megaFrom && mon.megaForm() !== mon.species) mon.revertMega();
+      this.syncHeldForm(game, mon);
     },
 
     // Thả Pokémon về tự nhiên: hỏi lại bằng thẻ kiểu Trainer Card (thay chỗ cửa sổ đang mở, cùng khung với màn bắt Pokémon);
-    // thả thì nhận lại quả bóng đã bắt nó và món nó đang cầm. Đội luôn còn ít nhất một con.
+    // thả thì nhận lại quả bóng đã bắt nó, món nó đang cầm và Pokémon đang ghép vào nó. Đội luôn còn ít nhất một con.
     // after(released): mở lại màn trước, released là đã thả hay giữ lại.
     releaseMon(game, mon, after) {
       const s = game.state;
@@ -1442,7 +1492,8 @@
           <p class="catch-note">${PG.t('It goes back to the wild and cannot be brought back.')}</p>
         </section>
         ${sectionHead(PG.t('You get back'))}
-        <div class="trade-grid">${itemChip(mon.ball, 1)}${mon.item ? itemChip(mon.item, 1) : ''}</div>`,
+        <div class="trade-grid">${itemChip(mon.ball, 1)}${mon.item ? itemChip(mon.item, 1) : ''}${mon.fusedWith ? `<div class="trade-chip" style="--c:${TYPES[mon.fusedWith.types[0]].color}">
+          ${portraitImg(mon.fusedWith.species, mon.fusedWith)}<span class="trade-info"><b>${escapeHtml(mon.fusedWith.name)}</b><small>Lv ${mon.fusedWith.level}</small></span></div>` : ''}</div>`,
       `<button class="btn" data-act="keep">${PG.t('Keep it')}</button><button class="btn primary" data-act="release">${PG.t('Release')}</button>`),
       { cls: 'tcard-modal trade-modal rank-popup' });
       box.onclick = (ev) => {
@@ -1451,6 +1502,7 @@
         const released = b.dataset.act === 'release';
         if (released) {
           if (mon.item) s.items[mon.item] = (s.items[mon.item] || 0) + 1;
+          if (mon.fusedWith) game.receivePokemon(mon.unfuse());
           list.splice(list.indexOf(mon), 1);
           s.balls[mon.ball] = game.ballCount(mon.ball) + 1;
           game.save();
@@ -1598,7 +1650,7 @@
           [mon.moves[i], mon.moves[j]] = [mon.moves[j], mon.moves[i]];
         }
         if (b.dataset.act === 'forget') {
-          const old = mon.moves.splice(+b.dataset.i, 1)[0];
+          const old = mon.forgetMove(+b.dataset.i);
           this.toast(PG.t('{name} forgot {move}.', { name: mon.name, move: MOVES[old].name }));
         }
         if (b.dataset.act === 'learn') {
@@ -2191,6 +2243,7 @@
     async evolveMon(game, mon, into) {
       const before = mon.name;
       const offers = mon.evolve(into);
+      game.markCaught(mon.species);
       game.state.stats.evolutions++;
       await this.message(PG.t('Congratulations! {name} evolved into {species}!', { name: before, species: SPECIES[mon.species].name }), mon.species);
       for (const m of offers) await this.offerMove(mon, m);
@@ -2210,6 +2263,56 @@
           else if (ev.target.closest('[data-cancel]')) { this.closeModal(); res(null); }
         };
       });
+    },
+
+    // Chọn dạng đổi sang bằng món itemId, trên thẻ kiểu Trainer Card như màn thả Pokémon. Dạng ghép chỉ có khi Pokémon ghép đang
+    // trong đội (Zekrom cho Kyurem-Black). Trả về dạng đã chọn, null nếu đóng.
+    pickForm(game, mon, itemId) {
+      const { tradeHead, tradeView, sectionHead } = UI.markup;
+      const note = (id) => {
+        const partnerId = SPECIES[id].fusePartner;
+        if (mon.fusedWith) return PG.t('{name} comes back to your party.', { name: escapeHtml(mon.fusedWith.name) });
+        return partnerId ? PG.t('Fuses with {partner}', { partner: SPECIES[partnerId].name }) : SPECIES[id].types.map(type => TYPES[type].name).join(' · ');
+      };
+      const formChip = (id) => `<button class="trade-chip" data-act="form" data-id="${id}" style="--c:${TYPES[SPECIES[id].types[0]].color}">${portraitImg(id, mon)}
+        <span class="trade-info"><b>${SPECIES[id].name}</b><small>${note(id)}</small></span></button>`;
+      return new Promise(res => {
+        const box = this.modal(tradeView(tradeHead(PG.t('Change form'), { closeAct: 'cancel', closeLabel: PG.t('Cancel') }), `
+          <section class="catch-stage form-pick-stage" style="--c:${TYPES[mon.types[0]].color}">
+            <div class="catch-target">${portraitImg(mon.species, mon)}</div>
+            <b>${escapeHtml(mon.name)}${nameMarks(mon)}</b>
+            <small>${mon.data.name}</small>
+          </section>
+          ${sectionHead(`${itemIcon(itemId)} ${ITEMS[itemId].name}`)}
+          <div class="trade-grid form-picks">${listPickableForms(game.state.party, mon, itemId).map(formChip).join('')}</div>`), { cls: 'tcard-modal trade-modal rank-popup' });
+        box.onclick = (ev) => {
+          const b = ev.target.closest('[data-act]');
+          if (!b) return;
+          this.closeModal();
+          res(b.dataset.act === 'form' ? b.dataset.id : null);
+        };
+      });
+    },
+
+    // Đổi con mon sang dạng into: ghép thì Pokémon ghép rời đội vào trong nó, tách ra thì Pokémon đó về đội (đội đầy thì vào Box);
+    // dạng mới vào Pokédex; chiêu của dạng mới không còn ô thì người chơi chọn như khi học chiêu
+    async changeMonForm(game, mon, into) {
+      const s = game.state, before = mon.name;
+      let offers = [];
+      if (SPECIES[into].fusePartner) {
+        const partner = findFusionPartner(s.party, mon, into);
+        s.party.splice(s.party.indexOf(partner), 1);
+        offers = mon.fuse(partner, into);
+      } else if (mon.fusedWith) {
+        const partner = mon.unfuse();
+        if (!game.receivePokemon(partner)) this.toast(PG.t('{name} was sent to the Box.', { name: partner.name }));
+      } else {
+        offers = mon.changeForm(into);
+      }
+      game.markCaught(mon.species);
+      PG.Audio.sfx('levelUp');
+      this.toast(PG.t('{name} changed into {form}!', { name: before, form: mon.data.name }));
+      for (const move of offers) await this.offerMove(mon, move);
     },
 
     confirmEvolve(mon, into) {
