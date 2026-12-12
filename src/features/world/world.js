@@ -9,6 +9,7 @@ import { buildCave } from './cave-builder.js';
 import { BLOCKED, DOORS, HOME_SPAWN_OFFSET, TILE, buildRegion, hash2 } from './region-builder.js';
 import { REGION_BLUEPRINTS } from './region-blueprints.js';
 import { findEncounterTable, rollEncounter } from './encounter-rules.js';
+import { assignAreaRosters, collectEncounterAreas, findAreaKey } from './encounter-areas.js';
 import { OverworldWeather } from './overworld-weather.js';
 import { WEATHER, findWeather } from './weather-rules.js';
 import { TRAINER_HEIGHT_M, findMapHeightRatio } from '../pokemon/size-rules.js';
@@ -24,6 +25,9 @@ import { follower } from './follower.js';
     const evolution = SPECIES[speciesId].evolves;
     return findWildLevelBand(PG.EVOLUTION_STAGES[speciesId], evolution && evolution.level);
   }
+  // Bộ loài theo khu của từng vùng (encounter-areas.js): mã vùng -> Map khu -> bộ loài. Dựng một lần khi dựng bản đồ vùng;
+  // các tầng hang dùng bộ của vùng chứa hang
+  const regionRosters = {};
 
   // Overworld camera: the classic flat top-down view, or an optional 2.5D view (tilted ground, things stand up). V toggles it.
   PG.VIEW = { d25: false };
@@ -175,6 +179,11 @@ import { follower } from './follower.js';
       this.player.x = (map.home.x + HOME_SPAWN_OFFSET.x + 0.5) * T;
       this.player.y = (map.home.y + HOME_SPAWN_OFFSET.y + 0.5) * T;
       this.computeWaterDepth();
+      const areas = collectEncounterAreas(this, (x, y) => !!this.townAt(x, y), (x, y) => this.zoneLevel(x, y),
+        (cave, floor) => this.caveZoneLevel(this.zoneLevel(cave.x, cave.y + 1), floor));
+      regionRosters[this.region.id] = assignAreaRosters(SPECIES, areas, {
+        regionId: this.region.id, regionIds: Object.keys(PG.REGIONS).map(Number), seed: this.seed, levelBandOf: wildLevelBand,
+      });
     }
 
     // Một tầng hang (cave-builder.js): không có thị trấn; người chơi đứng ở chỗ vào của tầng
@@ -252,7 +261,7 @@ import { follower } from './follower.js';
 
     // Wild level grows with distance from the starting town.
     zoneLevel(tx, ty) {
-      if (this.cave) return Math.min(this.region.maxZone, this.cave.baseLevel + this.cave.floor * CAVE_FLOOR_LEVEL_STEP);
+      if (this.cave) return this.caveZoneLevel(this.cave.baseLevel, this.cave.floor);
       const d = Math.hypot(tx - this.center.x, ty - this.center.y);
       if (this.region.id === 1) return Math.max(2, Math.min(this.region.maxZone, Math.round(2 + d * 0.5)));
       // Johto: wild levels follow the nearest gym, so the area around each gym suits that gym's challenge.
@@ -261,6 +270,11 @@ import { follower } from './follower.js';
       if (best === null) return Math.max(2, Math.round(2 + d * 0.3));
       const team = this.gyms[best].team, gymLv = team.reduce((a, [, l]) => a + l, 0) / team.length - 3;
       return Math.max(2, Math.min(this.region.maxZone, Math.round(3 + (gymLv - 3) * (d / (d + bd + 0.001)))));
+    }
+
+    // cấp của tầng floor trong hang có cấp ở miệng hang là baseLevel: mỗi tầng sâu hơn mạnh hơn một bậc
+    caveZoneLevel(baseLevel, floor) {
+      return Math.min(this.region.maxZone, baseLevel + floor * CAVE_FLOOR_LEVEL_STEP);
     }
 
     // swim: a party Pokémon knows Swim, so open water can be crossed.
@@ -279,16 +293,18 @@ import { follower } from './follower.js';
     // Loài gặp ở sinh cảnh biome, vùng cấp zoneLevel, địa hình terrain ('ground', 'tallgrass', 'water'), theo bảng tỉ lệ của
     // encounter-rules.js (môi trường, địa hình, giờ, thời tiết, vùng, độ hiếm). null ở nơi không có Pokémon hoang dã (thị trấn).
     // Huyền thoại không theo dạng tiến hoá: luôn ở Lv 95-100 (makeWild).
-    pickWildSpecies(biome, zoneLevel, terrain = 'ground') {
+    // (tx, ty): ô gặp, để biết khu và bộ loài của khu (encounter-areas.js)
+    pickWildSpecies(biome, zoneLevel, terrain = 'ground', tx = 0, ty = 0) {
       const place = { biome, terrain, zoneLevel, regionId: this.region.id, weather: this.weather, hour: this.hour };
-      return rollEncounter(findEncounterTable(SPECIES, place, wildLevelBand, PG.SPECIES_HEIGHT_M), this.spawnRng);
+      const rosters = regionRosters[this.region.id], roster = rosters && rosters.get(findAreaKey(this.cave, tx, ty, biome));
+      return rollEncounter(findEncounterTable(SPECIES, place, wildLevelBand, PG.SPECIES_HEIGHT_M, roster), this.spawnRng);
     }
 
     // biome: override the tile's biome (e.g. 'ocean' while swimming); terrain: địa hình chỗ gặp (pickWildSpecies).
     makeWild(tx, ty, biome, terrain) {
       biome = biome || this.biome[this.idx(tx, ty)];
       const zoneLevel = this.zoneLevel(tx, ty);
-      const id = this.pickWildSpecies(biome, zoneLevel, terrain);
+      const id = this.pickWildSpecies(biome, zoneLevel, terrain, tx, ty);
       if (!id) return null;
       // legendaries are always formidable, wherever they turn up: Lv 95-100
       const [lo, hi] = CONFIG.LEGENDARY_LEVEL;
