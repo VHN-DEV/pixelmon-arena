@@ -186,6 +186,8 @@ import {
     get baseSpecies() { return this.megaFrom || this.species; }
     get name() { return this.nickname || this.data.name; }
     get types() { return this.data.types; }
+    // hệ các chiêu đang biết (nhánh tiến hoá cần biết chiêu hệ nào đó: Sylveon)
+    get moveTypes() { return this.moves.map(id => MOVES[id].type); }
     get fainted() { return this.hp <= 0; }
     // dữ liệu món đang cầm (PG.ITEMS), không cầm gì thì null
     get heldItem() { return this.item ? ITEMS[this.item] : null; }

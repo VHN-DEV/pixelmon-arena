@@ -6,7 +6,9 @@
 //     { item } chỉ tiến hoá khi dùng vật phẩm đó từ túi (đá tiến hoá, món trao đổi; trao đổi không cần món gì thì Linking Cord);
 //     { friendship } tự tiến hoá khi lên cấp lúc đủ thân thiết (growth-rules.js, EVOLVE_FRIENDSHIP);
 //     thêm { time: 'day' | 'night' } nếu nhánh không dùng vật phẩm chỉ xảy ra vào giờ đó,
-//     và { gender: 'male' | 'female' } nếu chỉ một giới tiến hoá theo nhánh này (Gallade, Froslass).
+//     và { gender: 'male' | 'female' } nếu chỉ một giới tiến hoá theo nhánh này (Gallade, Froslass);
+//     { atkVsDef: 1 | -1 | 0 } khi Tấn công lớn hơn / nhỏ hơn / bằng Phòng thủ (Tyrogue); { natures } chỉ các tính cách đó (Toxel);
+//     { moveType } khi biết một chiêu hệ đó (Sylveon); { extra } nhánh xuất hiện kèm nhánh tiến hoá chính (Shedinja cạnh Ninjask).
 // Nguồn: evos/evoType/evoItem/evoCondition trong dữ liệu Showdown của D:\Projects\pokemon (vendor/pokemon-showdown/dist/data/pokedex.js);
 // loài đích tìm như tools/showdown-data.mjs (bỏ qua dạng giữa game chưa có, dạng vùng miền chỉ từ dạng cùng vùng).
 // Thêm loài mới vào game thì chạy lại công cụ này. Gặp cách tiến hoá chưa hiểu, hay hai nhánh cùng điều kiện, thì công cụ dừng.
@@ -30,6 +32,22 @@ const FRIENDSHIP_EVO_TYPE = 'levelFriendship';
 // điều kiện giờ của Showdown -> giờ trong ngày của game (PG.timeOfDay period)
 const TIME_CONDITIONS = { 'during the day': 'day', 'at night': 'night' };
 const GENDERS = { M: 'male', F: 'female' };
+// Tyrogue: điều kiện Showdown -> dấu của (Tấn công - Phòng thủ) lúc lên cấp
+const STAT_CONDITIONS = { 'with an Atk stat > its Def stat': 1, 'with an Atk stat < its Def stat': -1, 'with an Atk stat equal to its Def stat': 0 };
+// Sylveon: đủ thân thiết (bản gốc là hai bậc Affection) và biết một chiêu hệ Tiên
+const MOVE_TYPE_CONDITIONS = { 'with a Fairy-type move and two levels of Affection': 'fairy' };
+// Toxel thành dạng Toxtricity theo tính cách như game gốc (Showdown không ghi điều kiện này)
+const NATURE_EVOLUTIONS = {
+  Toxtricity: ['hardy', 'brave', 'adamant', 'naughty', 'docile', 'impish', 'lax', 'hasty', 'jolly', 'naive', 'rash', 'sassy', 'quirky'],
+  'Toxtricity-Low-Key': ['lonely', 'bold', 'relaxed', 'timid', 'serious', 'modest', 'mild', 'quiet', 'bashful', 'calm', 'gentle', 'careful'],
+};
+// Nhánh xuất hiện cùng nhánh chính chứ không thay nó: Nincada thành Ninjask, đội còn chỗ và có Poké Ball thì có thêm Shedinja
+const EXTRA_EVOLUTIONS = new Set(['Shedinja']);
+// Đích tiến hoá Showdown ghi nhưng game chỉ cho gặp ngoài tự nhiên: Burmy cái thành Wormadam theo áo của nó (lá, cát, rác: nơi đánh
+// trận cuối); game chưa có áo của Burmy nên Burmy cái luôn thành Wormadam áo lá
+const WILD_ONLY_FORMES = new Set(['Wormadam-Sandy', 'Wormadam-Trash']);
+// Nhánh được xét trước các nhánh khác của cùng loài: Eevee đủ thân thiết và biết chiêu hệ Tiên thành Sylveon, không thành Espeon/Umbreon (từ Gen 8)
+const FIRST_BRANCHES = new Set(['Sylveon']);
 
 const Pokedex = loadPokedex(process.argv[2]);
 
@@ -65,6 +83,8 @@ function findRule(fromId, into, stages) {
     assert.ok(PG.ITEMS[rule.item] && PG.ITEMS[rule.item].evolution, `${fromId} -> ${rule.into}: add the evolution item ${rule.item} to game-data.js`);
   } else if (into.evoType === FRIENDSHIP_EVO_TYPE) {
     rule.friendship = true;
+  } else if (into.evoCondition in MOVE_TYPE_CONDITIONS) {
+    Object.assign(rule, { friendship: true, moveType: MOVE_TYPE_CONDITIONS[into.evoCondition] });
   } else if (LEVEL_EVO_TYPES.has(into.evoType)) {
     rule.level = EVOLVE_LEVEL_BY_STAGE[stages[fromId]];
     assert.ok(rule.level, `${fromId} -> ${rule.into}: no evolve level for stage ${stages[fromId]}`);
@@ -78,6 +98,9 @@ function findRule(fromId, into, stages) {
   // roster.js không ghi female khi nửa nửa; null là không có giới tính
   const femaleRatio = 'female' in PG.SPECIES[fromId] ? PG.SPECIES[fromId].female : 0.5;
   if (GENDERS[into.gender] && femaleRatio > 0 && femaleRatio < 1) rule.gender = GENDERS[into.gender];
+  if (into.evoCondition in STAT_CONDITIONS) rule.atkVsDef = STAT_CONDITIONS[into.evoCondition];
+  if (NATURE_EVOLUTIONS[into.name]) rule.natures = NATURE_EVOLUTIONS[into.name];
+  if (EXTRA_EVOLUTIONS.has(into.name)) rule.extra = true;
   return rule;
 }
 
@@ -85,7 +108,8 @@ const stages = {};
 for (const [id, entry] of Object.entries(entries)) stages[id] = findStage(entry);
 const evolutions = {};
 for (const [id, entry] of Object.entries(entries)) {
-  const rules = findEvolutionTargets(Pokedex, entry, (target) => idOfEntry.has(target)).map((into) => findRule(id, into, stages));
+  const rules = findEvolutionTargets(Pokedex, entry, (target) => idOfEntry.has(target) && !WILD_ONLY_FORMES.has(target.name))
+    .sort((a, b) => FIRST_BRANCHES.has(b.name) - FIRST_BRANCHES.has(a.name)).map((into) => findRule(id, into, stages));
   if (!rules.length) continue;
   // hai nhánh cùng điều kiện thì game không biết chọn nhánh nào (Tyrogue, Wurmple...): cần thêm điều kiện riêng cho loài đó
   const conditions = rules.map(({ into, ...condition }) => JSON.stringify(condition));
@@ -99,7 +123,9 @@ fs.writeFileSync(OUT_DATA, `// Generated by tools/import-evolution-data.mjs from
 // EVOLUTION_STAGES: dạng tiến hoá thật của loài (1, 2, 3); 0 là loài không thuộc dòng tiến hoá nào.
 // EVOLUTIONS: loài -> mọi nhánh tiến hoá { into, ...điều kiện } (pokemon.js gắn vào SPECIES[id].evolutions):
 //   { level } tự tiến hoá khi tới cấp đó; { item } chỉ tiến hoá khi dùng vật phẩm đó từ túi;
-//   { friendship } tự tiến hoá khi lên cấp lúc đủ thân thiết; time: chỉ vào giờ đó; gender: chỉ giới đó.
+//   { friendship } tự tiến hoá khi lên cấp lúc đủ thân thiết; time: chỉ vào giờ đó; gender: chỉ giới đó;
+//   atkVsDef: dấu của Tấn công - Phòng thủ; natures: chỉ các tính cách đó; moveType: biết chiêu hệ đó;
+//   extra: không thay nhánh chính mà xuất hiện thêm cạnh nó (Shedinja). Nhánh đứng trước được xét trước.
 window.PG = window.PG || {};
 
 PG.EVOLUTION_STAGES = {

@@ -12,6 +12,12 @@ export function loadPokedex(showdownDataDir = DEFAULT_SHOWDOWN_DATA) {
 
 export const toShowdownId = (name) => name.toLowerCase().replace(/[^a-z0-9]/g, '');
 
+// Tên ảnh trong kho sprite Showdown: "charizard-megax", "mrmime-galar", "toxtricity-lowkey"
+export function showdownSpriteName(entry) {
+  const base = toShowdownId(entry.baseSpecies || entry.name);
+  return entry.forme ? `${base}-${toShowdownId(entry.forme)}` : base;
+}
+
 // Mục Showdown của một loài trong game theo tên: game ghi dạng vùng miền "Raichu (Alola)", Showdown ghi "Raichu-Alola"
 export function findEntry(pokedex, name) {
   return pokedex[toShowdownId(name.replace(/ \((.+)\)$/, '-$1'))];
