@@ -16,14 +16,18 @@
   // Các mốc thời gian dưới đây khớp với hoạt ảnh cùng tên trong intro.css
   const SCENE_FADE_MS = 800;           // tối dần rồi sáng lại khi đổi cảnh (intro-cover-fade)
   const FLASH_MS = 500;                // chớp trắng khi bóng bật mở và khi thu Pokémon vào bóng (intro-cover-flash)
-  const PEDESTAL_APPEAR_MS = 300;      // các bệ hiện ra trước, bóng mới bắt đầu rơi (intro-pedestal-in)
+  const PEDESTAL_APPEAR_MS = 300;      // bệ đầu tiên nở ra rồi bóng mới bắt đầu rơi (intro-pedestal-in)
+  const PEDESTAL_STAGGER_MS = 100;     // các bệ nở lần lượt từ trái sang phải
   const BALL_DROP_STAGGER_MS = 300;    // các quả bóng rơi xuống bệ lần lượt chứ không cùng lúc
-  const BALL_DROP_MS = 600;            // intro-ball-drop
+  const BALL_DROP_MS = 1000;           // intro-ball-drop: rơi xuống rồi nảy ba nhịp
   const BALL_OPEN_PAUSE_MS = 300;      // bóng nằm yên một chút trên bệ rồi mới bật mở
-  const REVEAL_ANIMATION_MS = 800;     // bóng trắng hiện màu thành Pokémon (intro-reveal)
+  const BALL_OPEN_STAGGER_MS = 330;    // các quả bóng bật mở lần lượt (intro-ball-open)
+  const REVEAL_ANIMATION_MS = 900;     // Pokémon trắng vươn lên từ quả bóng rồi hiện màu (intro-reveal)
   const CENTER_SLIDE_MS = 400;         // bệ được chọn trượt vào giữa hàng
-  const RECALL_ANIMATION_MS = 1100;    // intro-recall + intro-ball-pop, chạy sau khi bệ trượt xong
+  const BALL_APPEAR_MS = 400;          // quả bóng hiện ra phía trên Pokémon, ánh sáng tụ vào nó (intro-ball-appear)
+  const RECALL_ANIMATION_MS = 1000;    // Pokémon hoá cột sáng bay vào bóng (intro-recall)
   const BALL_WOBBLE_MS = 600;          // intro-ball-wobble
+  const BALL_ZOOM_MS = 500;            // bóng lao về phía màn hình rồi biến mất (intro-ball-zoom)
   const CARD_MODAL = 'tcard-modal trade-modal rank-popup catch-modal';
 
   const wait = (durationMs) => new Promise(resolve => setTimeout(resolve, durationMs));
@@ -219,7 +223,7 @@
     });
   }
 
-  // Sân khấu tối: các bệ hiện ra, Poké Ball rơi xuống từng quả rồi cùng bật mở trong một chớp sáng.
+  // Sân khấu tối: các bệ hiện ra, Poké Ball rơi xuống nảy tưng tưng từng quả rồi lần lượt bật mở triệu hồi Pokémon.
   // Bấm một Pokémon để xem, bấm Choose để nhận nó.
   async function pickStarter(stage, dialog, panel, professor) {
     await changeScene(stage, () => {
@@ -228,12 +232,13 @@
     });
     dialog.show(PG.t('Which *Pokémon* will be your partner?'), { waitForTap: false });
     const starterIds = professor.starters();
-    // --type-color: màu hệ chính, dùng cho quầng sáng khi Pokémon được chọn
+    // --type-color: màu hệ chính, dùng cho quầng sáng khi Pokémon được chọn; các --*-delay xếp lượt từng bệ
     panel.innerHTML = `
       <div class="intro-pedestals">${starterIds.map((id, index) => `
         <button class="intro-pedestal" type="button" data-id="${id}" aria-label="${SPECIES[id].name}"
-          style="--drop-delay:${PEDESTAL_APPEAR_MS + index * BALL_DROP_STAGGER_MS}ms; --type-color:${TYPES[SPECIES[id].types[0]].color}">
-          <i class="pb"></i><i class="intro-burst"></i>${animatedPortraitImg(id)}
+          style="--appear-delay:${index * PEDESTAL_STAGGER_MS}ms; --drop-delay:${PEDESTAL_APPEAR_MS + index * BALL_DROP_STAGGER_MS}ms;
+            --open-delay:${index * BALL_OPEN_STAGGER_MS}ms; --type-color:${TYPES[SPECIES[id].types[0]].color}">
+          <i class="intro-beam"></i><i class="pb"></i><i class="intro-burst"></i>${animatedPortraitImg(id)}
         </button>`).join('')}
       </div>
       <button class="intro-confirm" type="button" data-enter hidden disabled></button>`;
@@ -242,10 +247,11 @@
 
     const lastBallLandedMs = PEDESTAL_APPEAR_MS + (starterIds.length - 1) * BALL_DROP_STAGGER_MS + BALL_DROP_MS;
     await wait(lastBallLandedMs + BALL_OPEN_PAUSE_MS);
+    // Chỉ chớp trắng cả màn một lần ở quả đầu; các quả sau tự loé sáng tại chỗ (nhiều chớp cả màn liên tiếp dễ gây chói mắt)
     coverScreen(stage, 'is-flash', FLASH_MS);
-    PG.Audio.sfx('sendOut');
+    starterIds.forEach((id, index) => setTimeout(() => PG.Audio.sfx('sendOut'), index * BALL_OPEN_STAGGER_MS));
     pedestals.classList.add('is-open', 'is-opening');
-    await wait(REVEAL_ANIMATION_MS);
+    await wait((starterIds.length - 1) * BALL_OPEN_STAGGER_MS + REVEAL_ANIMATION_MS);
     pedestals.classList.remove('is-opening');
 
     let pickedPedestal = null;
@@ -263,8 +269,8 @@
     };
     await waitForClick(panel, '.intro-confirm');
 
-    // Đã chọn: các bệ khác biến mất, bệ được chọn trượt vào giữa hàng, Pokémon loé trắng thu vào bóng,
-    // rồi bóng chớp sáng và lắc như lúc bắt được Pokémon
+    // Đã chọn: các bệ khác tan đi, bệ được chọn trượt vào giữa hàng, một quả bóng hiện ra phía trên,
+    // Pokémon hoá cột sáng bay vào bóng, bóng chớp sáng, lắc rồi lao về phía màn hình
     const pickedId = pickedPedestal.dataset.id;
     pedestals.onclick = null;
     chooseButton.hidden = true;
@@ -275,12 +281,17 @@
     const centerShift = rowBox.left + rowBox.width / 2 - (pickedBox.left + pickedBox.width / 2);
     pickedPedestal.style.setProperty('--center-shift', `${centerShift}px`);
     pedestals.classList.add('is-chosen');
-    const youChoseLine = dialog.show(PG.t('You chose *{name}*!', { name: SPECIES[pickedId].name }));
-    await wait(CENTER_SLIDE_MS + RECALL_ANIMATION_MS);
+    // dòng này gõ xong trong lúc hoạt ảnh chạy nên không bắt bấm; bóng bay đi xong là sang thẻ Pokémon ngay
+    const youChoseLine = dialog.show(PG.t('You chose *{name}*!', { name: SPECIES[pickedId].name }), { waitForTap: false });
+    await wait(CENTER_SLIDE_MS);
+    PG.Audio.sfx('throwBall');
+    await wait(BALL_APPEAR_MS + RECALL_ANIMATION_MS);
     coverScreen(stage, 'is-flash', FLASH_MS);
     pedestals.classList.add('is-sealing');
     PG.Audio.sfx('caught');
-    await Promise.all([youChoseLine, wait(BALL_WOBBLE_MS)]);
+    await wait(BALL_WOBBLE_MS);
+    pedestals.classList.add('is-sent');
+    await Promise.all([youChoseLine, wait(BALL_ZOOM_MS)]);
     return pickedId;
   }
 
