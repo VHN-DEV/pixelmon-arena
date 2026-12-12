@@ -337,6 +337,7 @@ export default {
   'Show': 'Hiện',
   'Region': 'Vùng',
   'All regions': 'Mọi vùng',
+  'Evolves one of {count} ways': 'Tiến hóa theo 1 trong {count} hướng',
   'Results': 'Kết quả',
   'Page {page} / {pages}': 'Trang {page} / {pages}',
   'Seen. Catch one to learn its Mega Evolutions and looks.': 'Đã thấy. Bắt một con để biết các dạng Mega và ngoại hình.',

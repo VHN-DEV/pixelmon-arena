@@ -212,10 +212,13 @@
       <div class="pd-evo-stage ${id === lineSpecies ? 'on' : ''} ${known(id) ? '' : 'unknown'}">
         ${portraitImg(id)}<b>${known(id) ? SPECIES[id].name : '???'}</b><small>#${String(SPECIES[id].dex).padStart(3, '0')}</small>
       </div>`;
+    // loài nhiều nhánh: dòng "tiến hoá theo 1 trong n hướng" (chỉ hiện khi xếp dọc) rồi mỗi nhánh một khung, để các nhánh
+    // đọc ra là các lựa chọn ngang hàng chứ không phải các cấp nối tiếp nhau
     const evolutionTree = (id) => {
       const evolutions = SPECIES[id].evolutions || [];
       return evolutionStage(id) + (evolutions.length > 1
-        ? `<div class="pd-evo-branches">${evolutions.map(evolution => `<div class="pd-evo-branch">${evolutionStep(evolution)}<div class="pd-evo-line">${evolutionTree(evolution.into)}</div></div>`).join('')}</div>`
+        ? `<div class="pd-evo-step pd-evo-split"><span>➜</span><small>${PG.t('Evolves one of {count} ways', { count: evolutions.length })}</small></div>
+          <div class="pd-evo-branches">${evolutions.map(evolution => `<div class="pd-evo-branch">${evolutionStep(evolution)}<div class="pd-evo-line">${evolutionTree(evolution.into)}</div></div>`).join('')}</div>`
         : evolutions.map(evolution => evolutionStep(evolution) + evolutionTree(evolution.into)).join(''));
     };
     const rootId = evolutionRoot(lineSpecies);

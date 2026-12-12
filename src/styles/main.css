@@ -706,9 +706,10 @@ button.dex-card:not(:disabled):hover { filter: brightness(1.12); }
 .pd-evo-branches { display: grid; grid-template-columns: max-content auto; align-items: center; gap: 8px 6px; }
 .pd-evo-branch { display: contents; }
 .pd-evo-branch > .pd-evo-line { justify-content: flex-start; }
+.pd-evo-split { display: none; }
 /* bảng hẹp (điện thoại dọc, nửa màn ngang): dòng ba loài nằm ngang không vừa, xuống hàng lộn xộn, nên xếp dọc như dòng thời gian:
-   mỗi loài một hàng (hình, tên, số), giữa hai hàng là mũi tên chỉ xuống ngay dưới hình kèm cấp hay vật phẩm; các nhánh thụt vào
-   dưới hình của loài gốc, có vạch dọc nối. Ngưỡng 440px là bề ngang dòng ba loài (3 ô 104px, 2 bước 52px và khoảng cách) */
+   mỗi loài một hàng (hình, tên, số), giữa hai hàng là mũi tên chỉ xuống ngay dưới hình kèm cấp hay vật phẩm; các nhánh thành
+   lưới thẻ bên dưới. Ngưỡng 440px là bề ngang dòng ba loài (3 ô 104px, 2 bước 52px và khoảng cách) */
 .pd-panel:has(> .pd-evo-line) { container: pd-evo / inline-size; }
 @container pd-evo (max-width: 440px) {
   .pd-evo-line { flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: 4px; }
@@ -723,10 +724,20 @@ button.dex-card:not(:disabled):hover { filter: brightness(1.12); }
   .pd-evo-line .pd-evo-step.item::before { content: '➜'; }
   .pd-evo-line .pd-evo-step .item-icon.large { width: 28px; height: 28px; }
   .pd-evo-line .pd-evo-step small { font-size: 13px; color: #c9d1e6; white-space: nowrap; }
-  /* vạch nối nằm dưới giữa hình loài gốc: lề ô 8px + nửa hình 24px - nửa vạch 1px = 31px */
-  .pd-evo-line .pd-evo-branches { display: flex; flex-direction: column; align-items: stretch; gap: 8px; margin-left: 31px; padding-left: 10px;
-    border-left: 2px solid rgba(255,255,255,0.14); }
-  .pd-evo-line .pd-evo-branch { display: flex; flex-direction: column; gap: 4px; }
+  /* nhiều nhánh: dòng "tiến hoá theo 1 trong n hướng" rồi mỗi nhánh một thẻ, các thẻ xếp lưới hai cột ngang hàng nhau (như các
+     dạng tiến hoá của Eevee trong Pokémon GO); cách tiến hoá ở đầu thẻ, không có mũi tên nối từ thẻ này sang thẻ kia, để không
+     đọc nhầm thành các cấp nối tiếp. Nhánh còn tiến hoá tiếp (Silcoon → Beautifly) thì dòng tiếp nằm trong thẻ */
+  .pd-evo-line .pd-evo-split { display: flex; }
+  .pd-evo-line .pd-evo-branches { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: 8px; }
+  .pd-evo-line .pd-evo-branch { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 8px 6px;
+    border-radius: 14px; background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.08); }
+  .pd-evo-line .pd-evo-branch .pd-evo-step { justify-content: center; flex-wrap: wrap; gap: 2px 6px; min-height: 0; padding: 0; text-align: center; }
+  .pd-evo-line .pd-evo-branch > .pd-evo-step { padding-bottom: 6px; border-bottom: 1px solid rgba(255,255,255,0.08); }
+  .pd-evo-line .pd-evo-branch > .pd-evo-step span, .pd-evo-line .pd-evo-branch > .pd-evo-step.item::before { display: none; }
+  .pd-evo-line .pd-evo-branch .pd-evo-stage { flex-direction: column; gap: 2px; padding: 4px; }
+  .pd-evo-line .pd-evo-branch .pd-evo-stage:not(.on) { background: none; }
+  .pd-evo-line .pd-evo-branch .pd-evo-stage img { width: 56px; height: 56px; }
+  .pd-evo-line .pd-evo-branch .pd-evo-stage b { flex: none; max-width: 100%; text-align: center; overflow: hidden; text-overflow: ellipsis; }
 }
 
 /* bảng chiêu theo cấp: dùng lại kiểu .pd-move, chiêu chưa tới cấp thì mờ */
