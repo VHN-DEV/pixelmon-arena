@@ -46,7 +46,8 @@ import {
     fire: { icon: '🔥', color: '#ff8c3a', sfx: 'burn' },
     electric: { icon: '⚡', color: '#ffe14a', sfx: 'hit' },
   };
-  const THROW_T = 0.6, RECALL_T = 0.5;   // Poké Ball flight when sending out; red-beam recall
+  const THROW_T = 0.6, RECALL_T = 0.7;   // Poké Ball flight when sending out; red-beam recall
+  const RECALL_SHOOT_SHARE = 0.3;   // phần đầu của lúc thu về: tia đỏ bắn từ bóng tới Pokémon, phần còn lại kéo Pokémon về
   // Bóng đặc biệt như trong phim: hệ số bắt khi đúng hoàn cảnh lấy theo bản gốc, sai hoàn cảnh thì chỉ như Poké Ball.
   // Trận ở đây diễn ra liên tục nên "lượt đầu" và "số lượt" của bản gốc được đổi thành số giây.
   // Bóng chỉ ném ở màn bắt sau khi hạ Pokémon hoang dã, nên thời gian là lúc trận vừa đánh xong.
@@ -2810,19 +2811,61 @@ import {
         this.drawBall(ctx, { x: hx + (f.x - hx) * k, y: hy + (f.y - hy) * k, z: Math.sin(k * Math.PI) * 110, spin: k * 14 * (f.side === 'player' ? 1 : -1) });
       }
       for (const r of this.recalls) {
-        const k = r.t / RECALL_T, [hx, hy] = hand(r.tr), m = k * k;
-        const x = r.x + (hx - r.x) * m, y = r.y - 8 + (hy - r.y + 8) * m;   // pulled into the ball, shrinking
-        // the Pokémon turns red: drawn on a scratch canvas and painted over
+        const k = r.t / RECALL_T, [hx, hy] = hand(r.tr), tx = r.x, ty = r.y - 8;
+        // Như trong phim: tia đỏ bắn từ bóng tới Pokémon, Pokémon hoá đỏ rực rồi bị hút dọc theo tia vào bóng
+        const shoot = Math.min(1, k / RECALL_SHOOT_SHARE), pull = Math.max(0, (k - RECALL_SHOOT_SHARE) / (1 - RECALL_SHOOT_SHARE)), m = pull * pull;
+        // tia cong vồng lên chứ không thẳng tắp; u = 0 ở bóng, u = 1 ở chỗ Pokémon đứng
+        const cx = (hx + tx) / 2, cy = Math.min(hy, ty) - 40;
+        const along = (u) => [(1 - u) * (1 - u) * hx + 2 * u * (1 - u) * cx + u * u * tx, (1 - u) * (1 - u) * hy + 2 * u * (1 - u) * cy + u * u * ty];
+        this.drawRecallBeam(ctx, along, pull > 0 ? 1 - m : shoot, r.t);
+        const [x, y] = along(1 - m), scale = 1 - m;
+        // the Pokémon turns red as the beam reaches it: drawn on a scratch canvas and painted over
         const tc = this.tintCv || (this.tintCv = document.createElement('canvas')), g = tc.getContext('2d');
         tc.width = tc.height = 200;
         // Pokémon đã ngã thì giữ nguyên tư thế gục (nằm nghiêng: xoay quanh chân, thấp hơn tâm hình 32 px) khi bị kéo về
         if (r.tilt) { g.translate(100, 142); g.rotate(r.tilt); g.translate(-100, -142); }
         PG.drawBattleMon(g, r.species, 100, 110, 104, r.flipK < 0, r.mon, r.fainted);
         g.setTransform(1, 0, 0, 1, 0, 0);
-        g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(255,45,45,0.8)'; g.fillRect(0, 0, 200, 200);
-        ctx.drawImage(tc, x - 100 * (1 - k), y - 110 * (1 - k), 200 * (1 - k), 200 * (1 - k));
+        g.globalCompositeOperation = 'source-atop'; g.fillStyle = `rgba(255,45,45,${0.85 * shoot})`; g.fillRect(0, 0, 200, 200);
+        ctx.save();
+        ctx.shadowColor = 'rgba(255,60,60,0.9)'; ctx.shadowBlur = 18 * shoot;
+        ctx.drawImage(tc, x - 100 * scale, y - 110 * scale, 200 * scale, 200 * scale);
+        ctx.restore();
         this.drawBall(ctx, { x: hx, y: hy });
       }
+    }
+
+    // Tia thu hồi từ along(0) (bóng) tới along(reach): hai dải đỏ xoắn quanh lõi sáng, quầng đỏ, đốm sáng chạy về bóng
+    drawRecallBeam(ctx, along, reach, time) {
+      if (reach <= 0) return;
+      const STEPS = 28, [bx, by] = along(0), [ex, ey] = along(1);
+      const chord = Math.hypot(ex - bx, ey - by) || 1, nx = -(ey - by) / chord, ny = (ex - bx) / chord;
+      // sóng chạy về phía bóng, nhỏ dần ở hai đầu tia
+      const strand = (phase, amplitude) => {
+        ctx.beginPath();
+        for (let i = 0; i <= STEPS; i++) {
+          const [px, py] = along(reach * i / STEPS);
+          const wave = Math.sin(Math.PI * i / STEPS) * amplitude * Math.sin(i * 0.8 + time * 32 + phase);
+          ctx.lineTo(px + nx * wave, py + ny * wave);
+        }
+        ctx.stroke();
+      };
+      ctx.save();
+      ctx.lineCap = ctx.lineJoin = 'round';
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = 'rgba(255,40,40,0.35)'; ctx.lineWidth = 20; strand(0, 3);
+      const glow = ctx.createRadialGradient(bx, by, 0, bx, by, 26);
+      glow.addColorStop(0, 'rgba(255,210,210,0.95)'); glow.addColorStop(1, 'rgba(255,40,40,0)');
+      ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(bx, by, 26, 0, Math.PI * 2); ctx.fill();
+      ctx.globalCompositeOperation = 'source-over';   // dải đỏ vẽ thường để vẫn rõ trên nền sáng (tuyết, cát)
+      ctx.strokeStyle = '#ff3b30'; ctx.lineWidth = 3.5; strand(0, 7); strand(Math.PI, 7);
+      ctx.strokeStyle = '#ffe0dc'; ctx.lineWidth = 1.5; strand(Math.PI / 2, 2);
+      ctx.fillStyle = '#fff';
+      for (let i = 0; i < 6; i++) {
+        const [px, py] = along(reach * (1 - ((i / 6 + time * 2.5) % 1)));
+        ctx.beginPath(); ctx.arc(px, py, 1.8, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
     }
 
     // Poké Ball trainer thả Pokémon ra sân
