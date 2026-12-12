@@ -64,6 +64,24 @@ for (const [id, region] of Object.entries(REGIONS)) {
     for (const town of map.towns) assert.ok(Object.values(BIOME_OF_CODE).includes(town.biome), `${town.name} lies in ${town.biome}`);
   });
 
+  test(`region ${id}: every door leads along paved tiles to its town's main street`, () => {
+    for (const b of map.buildings) {
+      const town = map.towns.find(t => Math.abs(b.x + b.w / 2 - t.x) <= t.w / 2 && Math.abs(b.y + b.h / 2 - t.y) <= t.h / 2);
+      const start = (b.doorY + 1) * map.W + b.doorX, seen = new Set([start]), queue = [start];
+      let reachesStreet = false;
+      while (queue.length && !reachesStreet) {
+        const i = queue.pop(), x = i % map.W, y = (i - x) / map.W;
+        reachesStreet = y === town.y;
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const j = (y + dy) * map.W + x + dx;
+          if (!seen.has(j) && map.tiles[j] === TILE.TOWN) { seen.add(j); queue.push(j); }
+        }
+      }
+      assert.equal(map.tiles[start], TILE.TOWN, `${b.kind} at ${b.doorX},${b.doorY} has paving in front of its door`);
+      assert.ok(reachesStreet, `${b.kind} at ${b.doorX},${b.doorY} is paved to the main street`);
+    }
+  });
+
   test(`region ${id}: every biome of the legend appears, with its signature ground`, () => {
     const biomes = new Set(map.biome);
     for (const biome of new Set(Object.values(BIOME_OF_CODE))) assert.ok(biomes.has(biome), biome);

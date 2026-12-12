@@ -49,7 +49,8 @@ import { TRAINER_HEIGHT_M, findMapHeightRatio } from '../pokemon/size-rules.js';
   const TERRAIN_OF_TILE = {
     [TILE.WATER]: 'water', [TILE.BRIDGE]: 'water', [TILE.SAND]: 'sand', [TILE.ROCK]: 'rock', [TILE.PATH]: 'path',
     [TILE.LAVA]: 'lava', [TILE.MARSH]: 'marsh', [TILE.CLIFF]: 'cliff',
-    ...Object.fromEntries(TOWN_TILES.map(t => [t, 'town'])),
+    // nhà đứng trên bãi cỏ: chỉ phố, lối đi và cửa được lát đá
+    ...Object.fromEntries([TILE.TOWN, ...DOORS].map(t => [t, 'town'])),
   };
   // Ô lân cận thuộc nhóm này thì không vẽ mép ở phía đó. Cát coi nước là liền (mép cát của nước nối vào),
   // đường đất nối thẳng vào cầu và thị trấn (thị trấn vẫn có viền lát ở phía giáp đường).
@@ -93,6 +94,7 @@ import { TRAINER_HEIGHT_M, findMapHeightRatio } from '../pokemon/size-rules.js';
     cavewater: { habitats: ['water'], favours: ['water'], shuns: ['grass', 'fire', 'bug'] },   // hồ ngầm: Pokémon gặp khi bơi trong hang
   };
   const FAVOURED_TYPE_WEIGHT = 3;
+  const FLOWER_SHARE = { grass: 0.03, town: 0.12 };   // phần ô cỏ nền có hoa theo sinh cảnh
   // Dung nham phát sáng ban đêm: mỗi ô (cách một ô) là một đốm sáng; chỉ xét các ô trong chừng này ô quanh người chơi
   const LAVA_LIGHT_RANGE = 22, LAVA_LIGHT_RADIUS = 56, LAVA_LIGHT_STRENGTH = 0.3;   // nhiều ô dung nham chồng sáng lên nhau nên mỗi ô chỉ soi nhẹ
   // Hang động: cấp Pokémon hoang dã tăng chừng này mỗi tầng sâu hơn; mỗi bước trên nền hang có chừng này cơ hội gặp Pokémon
@@ -159,7 +161,8 @@ import { TRAINER_HEIGHT_M, findMapHeightRatio } from '../pokemon/size-rules.js';
       this.lamps = [];
       for (const b of this.buildings) for (const dx of b.kind === 'house' ? [] : [-1.4, 1.4]) {
         const lx = (b.doorX + 0.5 + dx) * T, ly = (b.doorY + 1.15) * T;
-        if (this.tile(Math.floor(lx / T), Math.floor(ly / T)) === TILE.TOWN) this.lamps.push({ x: lx, y: ly });
+        const lampX = Math.floor(lx / T), lampY = Math.floor(ly / T);
+        if (this.biome[this.idx(lampX, lampY)] === 'town' && this.walkable(lampX, lampY)) this.lamps.push({ x: lx, y: ly });
       }
       this.puffs = [];   // footstep dust / grass rustle
       this.stepT = 0;
@@ -324,7 +327,7 @@ import { TRAINER_HEIGHT_M, findMapHeightRatio } from '../pokemon/size-rules.js';
         const tx = Math.floor(ptx + Math.cos(ang) * dist), ty = Math.floor(pty + Math.sin(ang) * dist);
         if (!this.inBounds(tx, ty) || !this.walkable(tx, ty)) continue;
         const t = this.tile(tx, ty);
-        if (t === TILE.TOWN || t === TILE.PATH || t === TILE.BRIDGE || DOORS.has(t) || PASSAGES.has(t)) continue;
+        if (this.biome[this.idx(tx, ty)] === 'town' || t === TILE.PATH || t === TILE.BRIDGE || DOORS.has(t) || PASSAGES.has(t)) continue;
         const mon = this.makeWild(tx, ty);
         if (!mon) continue;
         this.roamers.push({ mon, x: (tx + 0.5) * T, y: (ty + 0.5) * T, vx: 0, vy: 0, timer: 0, bob: this.spawnRng() * 6 });
@@ -424,7 +427,7 @@ import { TRAINER_HEIGHT_M, findMapHeightRatio } from '../pokemon/size-rules.js';
         const nx = r.x + r.vx * dt, ny = r.y + r.vy * dt;
         const ntx = Math.floor(nx / T), nty = Math.floor(ny / T);
         const nt = this.tile(ntx, nty);
-        if (this.walkable(ntx, nty) && nt !== TILE.TOWN && nt !== TILE.PATH) { r.x = nx; r.y = ny; }
+        if (this.walkable(ntx, nty) && this.biome[this.idx(ntx, nty)] !== 'town' && nt !== TILE.PATH) { r.x = nx; r.y = ny; }
         else r.timer = 0;
         if (p.immune <= 0 && Math.hypot(r.x - p.x, r.y - p.y) < 26) {
           this.roamers = this.roamers.filter(o => o !== r);
@@ -859,10 +862,10 @@ import { TRAINER_HEIGHT_M, findMapHeightRatio } from '../pokemon/size-rules.js';
       return GROUND_TILES[(info && info.tallGrass) || 'tallGrass'];
     }
 
-    // Cỏ nền: phần lớn trơn, thỉnh thoảng một búi cỏ; đồng cỏ có ô hoa.
+    // Cỏ nền: phần lớn trơn, thỉnh thoảng một búi cỏ; đồng cỏ có ô hoa, bãi cỏ trong thị trấn nhiều hoa hơn.
     grassTileAt(x, y) {
-      const h = this.variant(x, y);
-      if (h < 0.03 && this.biome[this.idx(x, y)] === 'grass') return GROUND_TILES.grassFlowers;
+      const h = this.variant(x, y), biome = this.biome[this.idx(x, y)];
+      if (h < (FLOWER_SHARE[biome] || 0)) return GROUND_TILES.grassFlowers;
       if (h > 0.9) return GROUND_TILES.grassTuft;
       return GROUND_TILES.grass;
     }

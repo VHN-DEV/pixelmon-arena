@@ -35,6 +35,7 @@ const TOWN_LAYOUTS = {
   gym: { w: 14, h: 11, buildings: [['center', -6, -4], ['mart', -6, 1], ['gym', 1, -4], ['house', -2, 1], ['house', 2, 1]] },
   league: { w: 16, h: 11, buildings: [['center', -7, -4], ['mart', -7, 1], ['league', 0, -5]] },
 };
+const MAIN_STREET_ROWS = 2;     // phố chính rộng chừng này hàng, hàng dưới cùng đi qua tâm thị trấn
 // Người chơi bắt đầu (và về lại khi thua) ở ô này so với tâm thị trấn nhà
 export const HOME_SPAWN_OFFSET = { x: 0, y: 3 };
 
@@ -158,15 +159,28 @@ export function buildRegion(region, blueprint) {
     const { w, h, buildings } = TOWN_LAYOUTS[layout];
     const x0 = cx - Math.floor(w / 2), y0 = cy - Math.floor(h / 2);
     map.towns.push({ x: cx, y: cy, w, h, name, biome: surroundingBiome(x0, y0, w, h) });
-    // lát nền, và dọn một vòng quanh thị trấn: không để cây, vách đá hay dung nham sát mép
+    // thị trấn là bãi cỏ (không có cỏ cao), dọn một vòng quanh thị trấn: không để cây, vách đá hay dung nham sát mép
     for (let y = y0 - 1; y <= y0 + h; y++) for (let x = x0 - 1; x <= x0 + w; x++) {
       if (!inside(x, y)) continue;
-      if (x >= x0 && y >= y0 && x < x0 + w && y < y0 + h) { setTile(x, y, TILE.TOWN); map.biome[idx(x, y)] = 'town'; }
+      if (x >= x0 && y >= y0 && x < x0 + w && y < y0 + h) { setTile(x, y, TILE.GRASS); map.biome[idx(x, y)] = 'town'; }
       else if (BLOCKED.has(tileAt(x, y)) && tileAt(x, y) !== TILE.WATER) setTile(x, y, TILE.GRASS);
     }
+    // phố chính lát đá: hai hàng qua tâm chạy hết bề ngang thị trấn (nhà dãy trên mở cửa ra phố)
+    for (let x = x0; x < x0 + w; x++) for (let y = cy - MAIN_STREET_ROWS + 1; y <= cy; y++) setTile(x, y, TILE.TOWN);
+    const firstBuilding = map.buildings.length;
     for (const [kind, dx, dy] of buildings) placeBuilding(cx + dx, cy + dy, kind, kind === 'gym' ? gymIndex : null);
+    for (const building of map.buildings.slice(firstBuilding)) paveDoorPath(building, cy);
     if (layout === 'gym') map.gymSpots[gymIndex] = { x: cx + 3, y: cy };
     return { x: cx, y: cy };
+  };
+  // Lối lát đá từ cửa ra phố chính. Nhà dãy dưới quay cửa xuống dưới: lối đi ngang sang cạnh nhà (phía gần tâm thị trấn) rồi lên phố.
+  const paveDoorPath = (building, streetY) => {
+    const frontY = building.doorY + 1;
+    if (frontY <= streetY) return;   // cửa nhìn thẳng ra phố
+    const centerX = map.towns[map.towns.length - 1].x;
+    const sideX = building.doorX < centerX ? building.x + building.w : building.x - 1;
+    for (let x = building.doorX; x !== sideX; x += Math.sign(sideX - x)) setTile(x, frontY, TILE.TOWN);
+    for (let y = frontY; y > streetY; y--) setTile(sideX, y, TILE.TOWN);
   };
   // Sinh cảnh trên cạn gặp nhiều nhất quanh thị trấn (thời tiết trong thị trấn theo nó); thị trấn giữa biển thì là biển
   const surroundingBiome = (x0, y0, w, h) => {
@@ -204,11 +218,13 @@ export function buildRegion(region, blueprint) {
   for (const [from, to] of blueprint.routes) {
     for (const i of findRoute(map, markers[from], markers[to], seed)) {
       const x = i % W, y = (i - x) / W;
+      // trong thị trấn chỉ lát đá một ô theo đường giữa tới phố chính, không xẻ đường đất qua bãi cỏ
+      if (map.biome[i] === 'town') { if (tileAt(x, y) === TILE.GRASS) setTile(x, y, TILE.TOWN); continue; }
       for (const [ox, oy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
         const tx = x + ox, ty = y + oy;
         if (!inside(tx, ty)) continue;
         const t = tileAt(tx, ty);
-        if (t === TILE.TOWN || t === TILE.BUILDING || t === TILE.CAVE || DOORS.has(t)) continue;
+        if (t === TILE.TOWN || t === TILE.BUILDING || t === TILE.CAVE || DOORS.has(t) || map.biome[idx(tx, ty)] === 'town') continue;
         setTile(tx, ty, t === TILE.WATER || t === TILE.BRIDGE ? TILE.BRIDGE : TILE.PATH);
       }
     }

@@ -895,6 +895,16 @@ img[src*="/sprites/pokemon/"] { image-rendering: pixelated; }
 .area-ico { width: 34px; height: 34px; display: grid; place-items: center; font-size: 19px; border-radius: 12px; background: rgba(255,255,255,0.08); }
 .area-ico .ui-ico { width: 20px; height: 20px; }
 .area-ico .ribbon-ico { height: 28px; }
+/* bảng tên nơi chốn khi tới nơi mới (ui.js announceArea): thẻ tối phẳng giữa màn hình, trượt xuống rồi mờ đi */
+.area-banner { position: absolute; top: max(96px, 20vh); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px;
+  background: rgba(18,22,36,0.94); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 14px;
+  padding: 8px 20px 8px 10px; box-shadow: 0 12px 30px rgba(0,0,0,0.4); white-space: nowrap;
+  animation: area-banner-in 0.35s cubic-bezier(.2,.9,.3,1.2); transition: opacity 0.45s, transform 0.45s; }
+.area-banner > span:last-child { display: flex; flex-direction: column; line-height: 1.2; }
+.area-banner b { font-size: 18px; letter-spacing: 0.02em; }
+.area-banner small { font-size: 12px; color: var(--accent); font-weight: 600; }
+.area-banner.out { opacity: 0; transform: translate(-50%, -10px); }
+@keyframes area-banner-in { from { opacity: 0; transform: translate(-50%, -14px); } }
 .hud-status { display: flex; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
   backdrop-filter: var(--glass); box-shadow: 0 6px 18px rgba(0,0,0,0.25); overflow: hidden; }
 .hud-status span { padding: 8px 12px; font-size: 13px; font-weight: 700; white-space: nowrap; }

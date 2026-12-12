@@ -2,6 +2,8 @@
 // Open with M (or N) or the 🗺️ HUD button. Drag to pan, wheel / + − to zoom.
 (function () {
   const PX = 6; // pixels per tile in the pre-rendered map image
+  // màu mái theo loại nhà; gym lấy màu hệ của gym
+  const ROOF_COLORS = { center: '#e2524a', mart: '#3d7be0', league: '#d4a017', house: '#a86a3c' };
 
   // Pre-render the world once at PX px per tile, with a little texture per terrain.
   function renderDetail(world) {
@@ -58,7 +60,7 @@
     }
     // buildings in their roof colours
     for (const b of world.buildings) {
-      const col = b.kind === 'center' ? '#e2524a' : b.kind === 'mart' ? '#3d7be0' : b.kind === 'league' ? '#d4a017' : PG.TYPES[world.gyms[b.gymIndex].type].color;
+      const col = b.kind === 'gym' ? PG.TYPES[world.gyms[b.gymIndex].type].color : ROOF_COLORS[b.kind];
       c.fillStyle = 'rgba(0,0,0,0.25)'; c.fillRect(b.x * PX + 2, b.y * PX + 2, b.w * PX, b.h * PX);
       c.fillStyle = col; c.fillRect(b.x * PX, b.y * PX, b.w * PX, b.h * PX);
       c.fillStyle = 'rgba(255,255,255,0.3)'; c.fillRect(b.x * PX, b.y * PX, b.w * PX, 2);

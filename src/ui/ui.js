@@ -40,6 +40,8 @@
     sun: { icon: '🔆', label: PG.t('Harsh sun') }, rain: { icon: '🌧️', label: PG.t('Rain') }, storm: { icon: '⛈️', label: PG.t('Storm') },
     snow: { icon: '🌨️', label: PG.t('Snow') }, sandstorm: { icon: '🌪️', label: PG.t('Sandstorm') }, fog: { icon: '🌫️', label: PG.t('Fog') },
   };
+  // Bảng tên nơi chốn (announceArea): chờ ở nơi mới chừng này rồi mới hiện, hiện chừng này lâu, mờ dần chừng này
+  const AREA_BANNER_DELAY_MS = 900, AREA_BANNER_MS = 2400, AREA_BANNER_FADE_MS = 450;
   // huy hiệu gym chính thức có ảnh (tools/import-ui-icons.mjs); huy hiệu game tự đặt dùng ký hiệu hệ của gym
   const BADGE_ART = new Set(['boulder', 'cascade', 'thunder', 'rainbow', 'soul', 'marsh', 'volcano', 'earth',
     'zephyr', 'hive', 'plain', 'fog', 'storm', 'mineral', 'glacier', 'rising']);
@@ -778,8 +780,10 @@
       if (weather) parts.push(`${weather.icon} ${weather.label}`);
       // từng cụm không gãy giữa chừng: màn hẹp thì mỗi cụm xuống một dòng
       const sky = parts.map((part, i) => `<span>${part}${i < parts.length - 1 ? ' ·' : ''}</span>`).join(' ');
-      const areaHtml = `<span class="area-ico">${icon}</span><span><b>${p.swimming ? PG.t('Open Water') : area.name}</b><small>${sky}</small></span>`;
+      const areaName = p.swimming ? PG.t('Open Water') : area.name;
+      const areaHtml = `<span class="area-ico">${icon}</span><span><b>${areaName}</b><small>${sky}</small></span>`;
       if ($('#hud-area').dataset.k !== areaHtml) { $('#hud-area').dataset.k = areaHtml; $('#hud-area').innerHTML = areaHtml; }
+      this.announceArea(areaName, `<span class="area-ico">${icon}</span><span><b>${areaName}</b><small>${parts[0]}</small></span>`);
       const balls = game.state.balls;
       $('#hud-balls').innerHTML = `${itemIcon('poke_ball')} ${game.totalBalls()}`;
       $('#hud-balls').title = PG.BALL_IDS.map(id => `${ITEMS[id].name}: ${balls[id] || 0}`).join('\n');
@@ -787,6 +791,21 @@
       $('#hud-badges').innerHTML = `${badgeIcon(PG.gyms()[0])} ${regionBadges(game.state)}/${PG.gyms().length}`;
       $('#hud-badges').title = PG.t('Gym badges');
       if ($('#hud-bike')) $('#hud-bike').classList.toggle('on', !!game.world.player.biking);
+    },
+
+    // Bảng tên nơi chốn hiện lên giữa màn hình một lúc khi tới thị trấn, vùng hay tầng hang mới, như biển tên trong game gốc.
+    // Phải ở nơi mới đủ AREA_BANNER_DELAY_MS để đi men ranh giới hai vùng không làm bảng nhấp nháy. Bảng nằm trong #hud
+    // nên đổi cảnh (vào nhà, vào trận) là bảng mất theo.
+    announceArea(name, html) {
+      const now = performance.now();
+      if (name !== this.pendingArea) { this.pendingArea = name; this.pendingAreaSince = now; return; }
+      if (name === this.shownArea || now - this.pendingAreaSince < AREA_BANNER_DELAY_MS) return;
+      this.shownArea = name;
+      document.querySelectorAll('.area-banner').forEach(old => old.remove());
+      const banner = el('div', 'area-banner', html);
+      $('#hud').appendChild(banner);
+      setTimeout(() => banner.classList.add('out'), AREA_BANNER_MS);
+      setTimeout(() => banner.remove(), AREA_BANNER_MS + AREA_BANNER_FADE_MS);
     },
 
     // ---------- trainer card: mặt trước (hồ sơ), mặt sau (số liệu), khung avatar ----------
