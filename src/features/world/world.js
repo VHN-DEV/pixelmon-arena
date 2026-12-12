@@ -12,6 +12,7 @@ import { findRegionSpawnWeight } from './spawn-weights.js';
 import { OverworldWeather } from './overworld-weather.js';
 import { WEATHER, findWeather, findWeatherSpawnWeight } from './weather-rules.js';
 import { TRAINER_HEIGHT_M, findMapHeightRatio } from '../pokemon/size-rules.js';
+import { Townsfolk } from './townsfolk.js';
 
 (function () {
   const { CONFIG, SPECIES } = PG;
@@ -99,7 +100,7 @@ import { TRAINER_HEIGHT_M, findMapHeightRatio } from '../pokemon/size-rules.js';
   const LAVA_LIGHT_RANGE = 22, LAVA_LIGHT_RADIUS = 56, LAVA_LIGHT_STRENGTH = 0.3;   // nhiều ô dung nham chồng sáng lên nhau nên mỗi ô chỉ soi nhẹ
   // Hang động: cấp Pokémon hoang dã tăng chừng này mỗi tầng sâu hơn; mỗi bước trên nền hang có chừng này cơ hội gặp Pokémon
   const CAVE_FLOOR_LEVEL_STEP = 4, CAVE_ENCOUNTER_CHANCE = 0.04;
-  // Nhà dân (interior.js): số kiểu nhà (sàn, thảm, người dân, câu mẹo) chọn theo vị trí cửa
+  // Nhà dân: số kiểu nhà chọn theo vị trí cửa (houseVariant: sàn, thảm, giường ở interior.js; người ở và câu mẹo ở townsfolk.js)
   const HOUSE_VARIANTS = 1000, HOUSE_VARIANT_SALT = 31;
   const ROAMERS = 14, CAVE_ROAMERS = 6;   // số Pokémon hoang dã đi lại quanh người chơi; hang hẹp nên ít hơn
   // Trong hang luôn tối, tầng càng sâu càng tối. Pokémon hệ Lửa hay Điện trong đội soi sáng rộng quanh người chơi (như Pikachu, Charmander trong phim)
@@ -157,6 +158,7 @@ import { TRAINER_HEIGHT_M, findMapHeightRatio } from '../pokemon/size-rules.js';
       this.cave = cave;
       this.generate();
       this.minimap = this.renderMinimap();
+      this.townsfolk = cave ? null : new Townsfolk(this);   // người dân thị trấn đi lại theo giờ
       // street lamps beside every building door (purely decorative)
       this.lamps = [];
       for (const b of this.buildings) for (const dx of b.kind === 'house' ? [] : [-1.4, 1.4]) {
@@ -221,6 +223,11 @@ import { TRAINER_HEIGHT_M, findMapHeightRatio } from '../pokemon/size-rules.js';
 
     townAt(tx, ty) {
       return this.towns.find(t => Math.abs(tx - t.x) <= t.w / 2 + 1 && Math.abs(ty - t.y) <= t.h / 2 + 1);
+    }
+
+    // Kiểu nhà dân có cửa ở ô (doorX, doorY), cố định theo vị trí: interior.js chọn sàn, thảm, giường; townsfolk.js chọn người ở
+    houseVariant(doorX, doorY) {
+      return Math.floor(hash2(doorX, doorY, HOUSE_VARIANT_SALT) * HOUSE_VARIANTS);
     }
 
     // Name of the area the player is standing in, for the HUD.
@@ -346,11 +353,12 @@ import { TRAINER_HEIGHT_M, findMapHeightRatio } from '../pokemon/size-rules.js';
       p.moving = !!(a.x || a.y);
       if (a.x || a.y) {
         const nx = p.x + a.x * speed * dt;
-        if (!this.collides(nx, p.y, 11, swim)) p.x = nx;
+        // không đi xuyên qua người dân (townsfolk.js)
+        if (!this.collides(nx, p.y, 11, swim) && !this.townsfolk?.blocksPlayer(nx, p.y)) p.x = nx;
         // bumping into water without a swimmer: say how to get across
         else if (!swim && this.tile(Math.floor((nx + a.x * 12) / T), Math.floor(p.y / T)) === TILE.WATER) this.waterHint(game);
         const ny = p.y + a.y * speed * dt;
-        if (!this.collides(p.x, ny, 11, swim)) p.y = ny;
+        if (!this.collides(p.x, ny, 11, swim) && !this.townsfolk?.blocksPlayer(p.x, ny)) p.y = ny;
         else if (!swim && this.tile(Math.floor(p.x / T), Math.floor((ny + a.y * 12) / T)) === TILE.WATER) this.waterHint(game);
         p.walk += dt * (p.biking ? 14 : 10);
         this.stepT -= dt;
@@ -380,10 +388,11 @@ import { TRAINER_HEIGHT_M, findMapHeightRatio } from '../pokemon/size-rules.js';
           p.onDoor = true;
           if (PASSAGES.has(t)) { this.usePassage(game, t, tx, ty); return; }
           p.y = (ty + 1.5) * T; // step back out so it doesn't retrigger
-          if (t === TILE.DOOR_CENTER) game.enterBuilding('center');
-          else if (t === TILE.DOOR_MART) game.enterBuilding('mart');
-          else if (t === TILE.DOOR_LEAGUE) game.enterBuilding('league');
-          else if (t === TILE.DOOR_HOUSE) game.enterBuilding('house', Math.floor(hash2(tx, ty, HOUSE_VARIANT_SALT) * HOUSE_VARIANTS));   // mỗi nhà một kiểu cố định
+          const door = { x: tx, y: ty };   // toà nhà nào: kiểu nhà dân và người dân đang ở trong (interior.js)
+          if (t === TILE.DOOR_CENTER) game.enterBuilding('center', door);
+          else if (t === TILE.DOOR_MART) game.enterBuilding('mart', door);
+          else if (t === TILE.DOOR_LEAGUE) game.enterBuilding('league', door);
+          else if (t === TILE.DOOR_HOUSE) game.enterBuilding('house', door);
           else {
             const b = this.buildings.find(b => b.doorX === tx && b.doorY === ty);
             game.enterGym(b.gymIndex);
@@ -412,6 +421,7 @@ import { TRAINER_HEIGHT_M, findMapHeightRatio } from '../pokemon/size-rules.js';
         }
       }
 
+      if (this.townsfolk) this.townsfolk.update(dt, game);
       this.spawnRoamers();
       for (const r of this.roamers) {
         r.timer -= dt;
@@ -506,6 +516,7 @@ import { TRAINER_HEIGHT_M, findMapHeightRatio } from '../pokemon/size-rules.js';
         ents.push({ y: l.y + 4, draw: () => this.drawLamp(ctx, l.x, l.y) });
       }
       for (const r of this.roamers) ents.push({ y: r.y + 12, draw: () => this.drawRoamer(ctx, r, time) });
+      for (const person of this.townsfolk ? this.townsfolk.findStreetPeople() : []) ents.push({ y: person.y + 12, draw: () => this.townsfolk.drawPerson(ctx, person) });
       ents.push({ y: p.y + 12, draw: () => (p.swimming ? this.drawSwimmer(ctx, time) : this.drawPlayer(ctx, time)) });
       ents.sort((a, b) => a.y - b.y);
       for (const e of ents) e.draw();
@@ -627,6 +638,9 @@ import { TRAINER_HEIGHT_M, findMapHeightRatio } from '../pokemon/size-rules.js';
       const tod = this.lightingAt(time);
       for (const l of this.lamps) if (onScreen(l.x, l.y, 20, 45)) ents.push({ ax: l.x, ay: l.y + 3, draw: () => this.drawLamp(ctx, l.x, l.y) });
       for (const r of this.roamers) if (onScreen(r.x, r.y, 60, 80)) ents.push({ ax: r.x, ay: r.y + 8, draw: () => this.drawRoamer(ctx, r, time) });
+      for (const person of this.townsfolk ? this.townsfolk.findStreetPeople() : []) {
+        if (onScreen(person.x, person.y, 30, 60)) ents.push({ ax: person.x, ay: person.y + 12, draw: () => this.townsfolk.drawPerson(ctx, person) });
+      }
       ents.push({ ax: p.x, ay: p.y + 12, draw: () => (p.swimming ? this.drawSwimmer(ctx, time) : this.drawPlayer(ctx, time)) });
       ents.sort((a, b) => a.ay - b.ay);
       ctx.imageSmoothingEnabled = false;
@@ -1302,13 +1316,14 @@ import { TRAINER_HEIGHT_M, findMapHeightRatio } from '../pokemon/size-rules.js';
   // Day/night: one full day every CONFIG.DAY_LENGTH seconds of play, starting mid-morning.
   // dark = night overlay strength, warm = sunrise/sunset tint.
   PG.timeOfDay = function (time) {
-    const phase = ((time / (CONFIG.DAY_LENGTH || 720)) + 0.3) % 1; // 0 = midnight, 0.5 = noon
+    const days = time / (CONFIG.DAY_LENGTH || 720) + 0.3;   // ngày thứ mấy (day: người dân mỗi ngày một lịch, townsfolk.js) và giờ
+    const day = Math.floor(days), phase = days % 1; // 0 = midnight, 0.5 = noon
     const sun = Math.cos((phase - 0.5) * Math.PI * 2);
     const dark = Math.max(0, Math.min(0.5, (0.12 - sun) * 0.42));
     const warm = Math.max(0, 1 - Math.abs(sun) * 3.2) * 0.22;
     // period dùng cho luật chơi (Dusk Ball), label đã dịch chỉ để hiển thị
     const period = sun > 0.25 ? 'day' : sun > -0.25 ? (phase < 0.5 ? 'dawn' : 'dusk') : 'night';
-    return { phase, dark, warm, period, label: TIME_OF_DAY[period].label, icon: TIME_OF_DAY[period].icon };
+    return { day, phase, dark, warm, period, label: TIME_OF_DAY[period].label, icon: TIME_OF_DAY[period].icon };
   };
   const TIME_OF_DAY = {
     day: { label: PG.t('Day'), icon: '☀️' },

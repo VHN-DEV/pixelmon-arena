@@ -1,11 +1,14 @@
 // Walk-in building interiors (Poké Center, Poké Mart, Pokémon League lobby, town houses). The player walks around and uses
 // stations: the nurse counter heals, the PC manages storage, the Pokédex terminal shows progress.
 // Vẽ bằng bộ gạch Gen 4 (indoor-tiles.js); ảnh chưa nạp xong thì chỉ tô sàn và tường màu phẳng.
+// Người dân đang ở trong toà nhà (townsfolk.js: ở nhà, đi mua sắm, ghé Trung tâm) đi lại trong phòng, ra vào bằng cửa.
 import {
   COUNTER_HEIGHT, INDOOR_ATLAS, INDOOR_SCALE,
   drawIndoorCounter, drawIndoorRect, fillIndoorPattern, isIndoorSheetReady,
 } from './indoor-tiles.js';
-import { drawNpc } from './npc-sprites.js';
+import { NPC_SCALE, createNpcPortrait, drawNpc, findNpcWalkFrame } from './npc-sprites.js';
+import { findFacing } from './townsfolk.js';
+import { findTilePath } from './townsfolk-schedule.js';
 
 (function () {
   const TS = 40;                 // tile size inside buildings
@@ -20,23 +23,18 @@ import { drawNpc } from './npc-sprites.js';
   const HUD_GAP = 6;             // khoảng hở giữa thanh HUD trên cùng và mép trên phòng
   const HEAL_SECONDS = 1.6;
   const HEAL_BALL_SECONDS = 0.18;      // mỗi quả Poké Ball đặt lên máy hồi máu cách nhau chừng này
-
-  // Lời người dân trong nhà: mẹo về thế giới, mỗi nhà một câu cố định theo vị trí nhà
-  const HOUSE_TIPS = [
-    PG.t('Caves are pitch dark. A Fire- or Electric-type Pokémon in your party lights the way.'),
-    PG.t('Rain brings Water-type Pokémon out, and snowfields are full of Ice types.'),
-    PG.t('Some Pokémon only come out at night. Try the tall grass after dark!'),
-    PG.t('Ghost-type Pokémon love the fog over the marshes.'),
-    PG.t('The deeper you go into a cave, the stronger the wild Pokémon get.'),
-    PG.t('Leave two Pokémon at the Day Care in the Poké Center. Sometimes they find an Egg!'),
-    PG.t('Gym trainers guard the way to their leader. Beat them first!'),
-    PG.t('My Pokémon likes this sofa more than its Poké Ball.'),
-  ];
-  // Người dân (npc-sprites.js): dân phố đủ mọi lứa tuổi
-  const RESIDENTS = [
-    'grandma', 'oldManCane', 'youngWoman', 'farmer', 'strawHatWoman', 'greyHairMan', 'vestMan', 'pinkHairGirl',
-    'curlyGirl', 'blondBoy', 'capBoy', 'lady', 'gentleman', 'baker', 'schoolKid', 'sunHatGirl', 'bride', 'groom',
-  ];
+  // Người dân trong phòng: đi từ ô này sang ô khác (lưới COLS x ROWS), ra vào ở ô cửa giữa tường dưới
+  const DOOR_CELL = { x: 7, y: ROWS - 1 };
+  const PERSON_WALK_SPEED = 60;         // px/giây trong phòng, thong thả như ngoài phố
+  const PERSON_WALK_FRAMES_PER_SECOND = 6;
+  const PERSON_IDLE_SECONDS = [3, 7];   // đứng một chỗ (bên bếp, cạnh kệ hàng...) rồi đi chỗ khác
+  const PERSON_BODY_GAP = 26;           // px: người dân không bước sát người chơi hơn chừng này, người chơi cũng không đi xuyên qua
+  const PERSON_GIVE_UP_SECONDS = 2.5;   // bị chắn đường lâu quá thì đi chỗ khác (trừ lúc ra cửa: chờ người chơi tránh)
+  const PERSON_CROWD_COST = 8;          // giá bước qua ô có người đang đứng: tìm đường vòng nếu được
+  const PERSON_FOOT_Y = 22;             // chân NPC dưới điểm giữa thân (drawNpc với NPC_SCALE), dùng để vẽ theo chiều sâu
+  const TALK_PROMPT_LIFT = 0.3;         // mũi tên gợi ý vẽ trên đầu người dân như trên một chỗ dùng
+  const randomBetween = ([min, max]) => min + Math.random() * (max - min);
+  const isStanding = (roomPerson) => !roomPerson.path.length || roomPerson.wait > 0 || roomPerson.isTalking;
   // mỗi nhà một kiểu: sàn, thảm, giường
   const HOUSE_FLOORS = ['floorPlanks', 'floorParquet', 'floorWood'];
   const HOUSE_RUGS = ['rugPink', 'rugBlue', 'rugGreen', 'rugBrown'];
@@ -129,30 +127,30 @@ import { drawNpc } from './npc-sprites.js';
   };
 
   class Interior {
-    // variant: số cố định theo từng nhà dân (vị trí cửa), chọn sàn, thảm, giường, người dân và câu mẹo
-    constructor(kind, game, variant = 0) {
+    // door: ô cửa ngoài trời ({ x, y }) của toà nhà, chọn kiểu nhà dân (World.houseVariant) và người dân đang ở trong; null khi không vào
+    // từ cửa (về lại sảnh Liên đoàn sau giải đấu)
+    constructor(kind, game, door = null) {
       this.kind = kind;
       this.L = LAYOUTS[kind];
       this.stations = this.L.stations.slice();
       this.floorTiles = this.L.floorTiles;
       this.floorDecor = this.L.floorDecor;
       this.furniture = this.L.furniture;
-      this.residents = [];
       if (kind === 'league') this.L = { ...this.L, title: PG.region().leagueName };
       if (kind === 'house') {
+        const variant = door ? game.world.houseVariant(door.x, door.y) : 0;
         this.floorTiles = HOUSE_FLOORS[variant % HOUSE_FLOORS.length];
         this.floorDecor = [...this.L.floorDecor, [HOUSE_RUGS[variant % HOUSE_RUGS.length], 6, 3.6]];
         this.furniture = [...this.L.furniture, [HOUSE_BEDS[variant % HOUSE_BEDS.length], 11.5, 2.1]];
-        const resident = { npc: RESIDENTS[variant % RESIDENTS.length], x: 4.9, y: 6.6, tip: HOUSE_TIPS[variant % HOUSE_TIPS.length] };
-        this.residents.push(resident);
-        this.stations.push({ id: 'talk', resident, x: resident.x, y: resident.y + 0.3, icon: '💬', label: PG.t('Talk') });
       }
+      this.building = door ? game.world.buildings.find(b => b.doorX === door.x && b.doorY === door.y) || null : null;
+      this.townsfolk = this.building ? game.world.townsfolk : null;
       // Region portal at the Poké Center: Kanto → Johto once you are Kanto Champion, Johto → Kanto always.
       if (kind === 'center' && game && (PG.currentRegion === 2 || (game.state.champions && game.state.champions[1]))) {
         const to = PG.currentRegion === 1 ? 2 : 1;
         this.stations.push({ id: 'portal', to, x: 10.4, y: 6.3, icon: '🌀', label: PG.t('Portal to {region} ({town})', { region: PG.REGIONS[to].name, town: PG.REGIONS[to].home }) });
       }
-      // đồ đạc chặn đường bằng phần dưới khung (quầy Mart có vùng chặn riêng); quầy chặn cả mặt trước; người dân chặn chỗ đứng
+      // đồ đạc chặn đường bằng phần dưới khung (quầy Mart có vùng chặn riêng); quầy chặn cả mặt trước
       this.solids = [
         ...this.L.solid,
         ...this.L.counters.map(([x, y, width]) => [x, y + 0.2, width, COUNTER_DEPTH - 0.4]),
@@ -160,8 +158,30 @@ import { drawNpc } from './npc-sprites.js';
           const [, , w, h] = INDOOR_ATLAS[name], tilesW = w / ATLAS_TILE, tilesH = h / ATLAS_TILE;
           return [x, y + tilesH * (1 - FURNITURE_SOLID_SHARE), tilesW, tilesH * FURNITURE_SOLID_SHARE];
         }),
-        ...this.residents.map(r => [r.x - 0.35, r.y - 0.2, 0.7, 0.5]),
       ];
+      // ô người dân đi qua được: giữa ô không vướng tường hay đồ đạc, và không ở sau quầy (chỗ của y tá, người bán hàng)
+      const counterFronts = [...this.L.counters, ...this.L.solid];
+      const isBehindCounter = (x, y) => counterFronts.some(([rx, ry, rw]) => x + 0.5 > rx && x + 0.5 < rx + rw && y + 0.5 < ry);
+      this.isOpenCell = (x, y) => x >= 0 && x < COLS && y >= WALL_BOTTOM && y < ROWS
+        && !this.solidAt((x + 0.5) * TS, (y + 0.5) * TS) && !isBehindCounter(x, y);
+      // ô đứng chơi: thêm điều kiện không khuất sau phần trên của đồ đạc hay quầy (giường, kệ cao che mất người); hàng cửa chỉ để ra vào
+      const coverRects = [
+        ...this.L.counters.map(([x, y, width]) => [x, y, width, COUNTER_DEPTH]),
+        ...this.furniture.map(([name, x, y]) => {
+          const [, , w, h] = INDOOR_ATLAS[name];
+          return [x, y, w / ATLAS_TILE, h / ATLAS_TILE];
+        }),
+      ];
+      const isCovered = (x, y) => coverRects.some(([rx, ry, rw, rh]) => x + 0.5 > rx && x + 0.5 < rx + rw && y + 0.5 > ry && y + 0.5 < ry + rh);
+      this.standCells = [];
+      for (let y = WALL_BOTTOM; y < DOOR_CELL.y; y++) for (let x = 0; x < COLS; x++) {
+        if (this.isOpenCell(x, y) && !isCovered(x, y)) this.standCells.push({ x, y });
+      }
+      // người đã ở sẵn trong phòng lúc bước vào thì đứng đâu đó trong phòng; người vào sau đi vào từ cửa (updatePeople)
+      this.roomPeople = new Map();
+      for (const person of this.townsfolk ? this.townsfolk.findPeopleInside(this.building) : []) {
+        this.roomPeople.set(person, this.createRoomPerson(this.pickStandCell()));
+      }
       this.p = { x: 7.5 * TS, y: 8.6 * TS, dir: 'up', walk: 0, moving: false };
       this.time = 0;
       this.near = null;
@@ -193,21 +213,28 @@ import { drawNpc } from './npc-sprites.js';
       if (p.moving) {
         const sp = 170;
         const nx = p.x + a.x * sp * dt, ny = p.y + a.y * sp * dt;
-        if (!this.solidAt(nx, p.y)) p.x = nx;
-        if (!this.solidAt(p.x, ny)) p.y = ny;
+        if (!this.solidAt(nx, p.y) && !this.isPersonInWay(nx, p.y)) p.x = nx;
+        if (!this.solidAt(p.x, ny) && !this.isPersonInWay(p.x, ny)) p.y = ny;
         p.walk += dt * 12;
         if (Math.abs(a.x) > Math.abs(a.y)) p.dir = a.x > 0 ? 'right' : 'left';
         else p.dir = a.y > 0 ? 'down' : 'up';
       }
       // leaving through the door
       if (p.y > H - TS * 0.35) { game.enterWorld(); return; }
+      this.updatePeople(dt);
 
-      // chỗ dùng gần nhất trong tầm với (máy PC và máy Pokédex đứng sát nhau)
+      // chỗ dùng hoặc người dân gần nhất trong tầm với (máy PC và máy Pokédex đứng sát nhau)
       this.near = null;
       let nearest = REACH;
       for (const s of this.stations) {
         const distance = Math.hypot(s.x * TS - p.x, s.y * TS - p.y);
         if (distance < nearest) { nearest = distance; this.near = s; }
+      }
+      for (const [person, roomPerson] of this.roomPeople) {
+        const distance = Math.hypot(roomPerson.x - p.x, roomPerson.y - p.y);
+        if (distance >= nearest) continue;
+        nearest = distance;
+        this.near = { id: 'talk', person, roomPerson, x: roomPerson.x / TS, y: roomPerson.y / TS + TALK_PROMPT_LIFT, icon: 'talk', label: PG.t('Talk') };
       }
       PG.UI.setInteriorPrompt(this.near && this.healT <= 0 ? this.near : null);
       if (I.consume('interact') && this.near && this.cooldown <= 0) this.use(this.near, game);
@@ -229,12 +256,13 @@ import { drawNpc } from './npc-sprites.js';
         case 'shop': game.openMart(); break;
         case 'league': game.openLeague(); break;
         case 'talk': {
-          // người dân quay sang nhìn người chơi trong lúc nói
-          const resident = st.resident;
-          resident.dir = Math.abs(this.p.x - resident.x * TS) > Math.abs(this.p.y - resident.y * TS)
-            ? (this.p.x > resident.x * TS ? 'right' : 'left') : (this.p.y > resident.y * TS ? 'down' : 'up');
+          // người dân dừng lại, quay sang nhìn người chơi trong lúc nói
+          const { person, roomPerson } = st;
+          roomPerson.dir = findFacing(this.p.x - roomPerson.x, this.p.y - roomPerson.y);
+          roomPerson.isTalking = true;
           this.cooldown = 0.6;
-          PG.Dialogue.say([resident.tip]).then(() => { resident.dir = 'down'; this.cooldown = 0.3; });
+          PG.UI.setInteriorPrompt(null);   // nút Nói chuyện không nằm chồng trên hộp thoại
+          PG.Dialogue.say([person.tip], person.name, createNpcPortrait(person.npc)).then(() => { roomPerson.isTalking = false; this.cooldown = 0.3; });
           break;
         }
         case 'portal': {
@@ -250,6 +278,125 @@ import { drawNpc } from './npc-sprites.js';
           break;
         }
       }
+    }
+
+    // ---------- người dân trong phòng ----------
+
+    // roomPerson: chỗ đứng (px, giữa thân như người chơi), hướng nhìn, các ô sắp bước, thời gian còn đứng yên
+    createRoomPerson(cell) {
+      return {
+        x: (cell.x + 0.5) * TS, y: (cell.y + 0.5) * TS, dir: 'down', path: [], walk: 0, wait: 0,
+        timer: randomBetween(PERSON_IDLE_SECONDS), isLeaving: false, isTalking: false,
+      };
+    }
+
+    // Ai vừa vào toà nhà thì hiện ở cửa rồi đi vào; ai hết việc (townsfolk.js đặt wantsOut) thì đi ra cửa rồi mới ra phố
+    updatePeople(dt) {
+      if (!this.townsfolk) return;
+      for (const person of this.townsfolk.findPeopleInside(this.building)) {
+        if (this.roomPeople.has(person)) continue;
+        const roomPerson = this.createRoomPerson(DOOR_CELL);
+        this.roomPeople.set(person, roomPerson);
+        this.walkRoomPerson(roomPerson, this.pickStandCell());
+      }
+      for (const [person, roomPerson] of this.roomPeople) {
+        if (person.inside !== this.building) {
+          this.roomPeople.delete(person);
+          continue;
+        }
+        if (roomPerson.isTalking) continue;
+        if (person.wantsOut && !roomPerson.isLeaving) {
+          roomPerson.isLeaving = true;
+          this.walkRoomPerson(roomPerson, DOOR_CELL);
+        }
+        if (roomPerson.path.length) this.stepRoomPerson(roomPerson, dt);
+        else if (roomPerson.isLeaving) {
+          this.roomPeople.delete(person);
+          this.townsfolk.leaveBuilding(person);
+        } else {
+          roomPerson.timer -= dt;
+          if (roomPerson.timer <= 0) this.walkRoomPerson(roomPerson, this.pickStandCell());
+        }
+      }
+    }
+
+    // Ô đứng còn trống: không trùng chỗ người khác đang đứng hay đang đi tới, để hai người không chồng lên nhau
+    pickStandCell() {
+      const taken = new Set();
+      for (const roomPerson of this.roomPeople.values()) {
+        const end = roomPerson.path[roomPerson.path.length - 1] || { x: Math.floor(roomPerson.x / TS), y: Math.floor(roomPerson.y / TS) };
+        taken.add(`${end.x},${end.y}`);
+      }
+      const freeCells = this.standCells.filter(cell => !taken.has(`${cell.x},${cell.y}`));
+      const cells = freeCells.length ? freeCells : this.standCells;
+      return cells[Math.floor(Math.random() * cells.length)];
+    }
+
+    // Tìm đường tới ô goal, vòng qua chỗ người khác đang đứng; không có đường thì đứng thêm một lúc rồi chọn chỗ khác
+    walkRoomPerson(roomPerson, goal) {
+      const start = { x: Math.floor(roomPerson.x / TS), y: Math.floor(roomPerson.y / TS) };
+      const standingCells = new Set();
+      for (const other of this.roomPeople.values()) {
+        if (other !== roomPerson && isStanding(other)) standingCells.add(`${Math.floor(other.x / TS)},${Math.floor(other.y / TS)}`);
+      }
+      const cellCost = (x, y) => {
+        if (!this.isOpenCell(x, y)) return Infinity;
+        return standingCells.has(`${x},${y}`) ? PERSON_CROWD_COST : 1;
+      };
+      roomPerson.path = findTilePath(cellCost, start, goal) || [];
+      roomPerson.timer = randomBetween(PERSON_IDLE_SECONDS);
+      roomPerson.wait = 0;
+    }
+
+    // Đi sang giữa ô kế tiếp; người chơi hoặc người đang đứng chắn đường thì đứng chờ (người ra cửa chỉ chờ người chơi,
+    // đi lướt qua người khác, để người vào và người ra ở ô cửa hẹp không chờ nhau mãi)
+    stepRoomPerson(roomPerson, dt) {
+      const next = roomPerson.path[0];
+      const dx = (next.x + 0.5) * TS - roomPerson.x, dy = (next.y + 0.5) * TS - roomPerson.y, distance = Math.hypot(dx, dy);
+      const stepLength = Math.min(distance, PERSON_WALK_SPEED * dt);
+      const ratio = distance > 0 ? stepLength / distance : 0;
+      const nextX = roomPerson.x + dx * ratio, nextY = roomPerson.y + dy * ratio;
+      if (distance > 0) roomPerson.dir = findFacing(dx, dy);
+      const isBlocked = this.isTooCloseToPlayer(roomPerson, nextX, nextY)
+        || (!roomPerson.isLeaving && this.isTooCloseToStandingPerson(roomPerson, nextX, nextY));
+      if (isBlocked) {
+        roomPerson.wait += dt;
+        // lùi về giữa ô đang đứng rồi chọn chỗ khác; đang ra cửa thì cứ chờ người chơi tránh
+        if (roomPerson.wait > PERSON_GIVE_UP_SECONDS && !roomPerson.isLeaving) {
+          roomPerson.path = [{ x: Math.floor(roomPerson.x / TS), y: Math.floor(roomPerson.y / TS) }];
+          roomPerson.wait = 0;
+        }
+        return;
+      }
+      roomPerson.x = nextX;
+      roomPerson.y = nextY;
+      roomPerson.wait = 0;
+      roomPerson.walk += dt * PERSON_WALK_FRAMES_PER_SECOND;
+      if (stepLength >= distance) roomPerson.path.shift();
+    }
+
+    // Bước tới (x, y) có làm người đó sát người chơi hơn PERSON_BODY_GAP không (đã sát thì vẫn được bước ra xa)
+    isTooCloseToPlayer(roomPerson, x, y) {
+      const after = Math.hypot(x - this.p.x, y - this.p.y);
+      return after < PERSON_BODY_GAP && after < Math.hypot(roomPerson.x - this.p.x, roomPerson.y - this.p.y);
+    }
+
+    isTooCloseToStandingPerson(roomPerson, x, y) {
+      for (const other of this.roomPeople.values()) {
+        if (other === roomPerson || !isStanding(other)) continue;
+        const after = Math.hypot(x - other.x, y - other.y);
+        if (after < PERSON_BODY_GAP && after < Math.hypot(roomPerson.x - other.x, roomPerson.y - other.y)) return true;
+      }
+      return false;
+    }
+
+    // Người chơi bước tới (x, y) có đâm vào người dân không
+    isPersonInWay(x, y) {
+      for (const roomPerson of this.roomPeople.values()) {
+        const after = Math.hypot(x - roomPerson.x, y - roomPerson.y);
+        if (after < PERSON_BODY_GAP && after < Math.hypot(this.p.x - roomPerson.x, this.p.y - roomPerson.y)) return true;
+      }
+      return false;
     }
 
     // ---------- drawing ----------
@@ -289,7 +436,11 @@ import { drawNpc } from './npc-sprites.js';
           pieces.push({ footY: y * TS + rect[3] * INDOOR_SCALE, draw: () => drawIndoorRect(ctx, rect, x * TS, y * TS) });
         }
       }
-      for (const r of this.residents) pieces.push({ footY: r.y * TS + 22, draw: () => drawNpc(ctx, r.npc, r.x * TS, r.y * TS, r.dir) });
+      for (const [person, roomPerson] of this.roomPeople) {
+        const isStepping = roomPerson.path.length > 0 && roomPerson.wait === 0 && !roomPerson.isTalking;
+        const frame = isStepping ? findNpcWalkFrame(person.npc, roomPerson.walk) : undefined;
+        pieces.push({ footY: roomPerson.y + PERSON_FOOT_Y, draw: () => drawNpc(ctx, person.npc, roomPerson.x, roomPerson.y, roomPerson.dir, NPC_SCALE, frame) });
+      }
       const p = this.p;
       pieces.push({
         footY: p.y + 12,

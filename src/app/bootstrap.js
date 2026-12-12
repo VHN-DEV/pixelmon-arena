@@ -315,11 +315,11 @@
       UI.showWorldHud(this);
     },
 
-    // Walk into a Poké Center, Poké Mart, the League lobby or a house (variant: kiểu nhà, xem interior.js).
-    enterBuilding(kind, variant) {
+    // Walk into a Poké Center, Poké Mart, the League lobby or a house (door: ô cửa ngoài trời của toà nhà, xem interior.js).
+    enterBuilding(kind, door) {
       PG.Audio.sfx('door');
       this.scene = 'interior';
-      this.interior = new PG.Interior(kind, this, variant);
+      this.interior = new PG.Interior(kind, this, door);
       PG.Input.clear();
       UI.showInteriorHud(this);
     },
@@ -471,14 +471,11 @@
       await UI.message(PG.t('You received a Mystery Egg! Open Eggs in the Menu to put it in an incubator.'));
     },
 
-    // Gọi mỗi giây khi đang ngoài thế giới hoặc trong nhà: lồng Daily Adventure nhận trứng tặng khi sang ngày,
-    // trứng ấp xong thì nở ngay (trứng ấp theo giờ thật nên có thể xong cả lúc tắt game)
+    // Gọi mỗi giây khi đang ngoài thế giới hoặc trong nhà: lồng Daily Adventure nhận trứng tặng khi sang ngày (lặng lẽ, không
+    // hiện thông báo che màn hình; xem ở màn Trứng), trứng ấp xong thì nở ngay (trứng ấp theo giờ thật nên có thể xong cả lúc tắt game)
     checkEggs() {
       const now = Date.now();
-      if (PG.Eggs.refreshIncubators(this.state, now)) {
-        UI.toast(PG.t('Your Daily Adventure Incubator started a new Egg for today!'));
-        this.save();
-      }
+      if (PG.Eggs.refreshIncubators(this.state, now)) this.save();
       const ready = PG.Eggs.findReadyIncubator(this.state, now);
       if (ready >= 0) UI.hatchEgg(this, ready);
     },
@@ -851,7 +848,7 @@
       if ((this.scene === 'world' || this.scene === 'interior') && isNewSecond) this.checkEggs();
       if (this.scene === 'world') {
         if (PG.Input.consume('menu')) { UI.openMenu(this); return; }
-        PG.Input.consume('interact');
+        if (PG.Input.consume('interact')) this.world.townsfolk?.talk();   // nói chuyện với người dân đứng cạnh
         if (PG.Input.consume('bike')) this.toggleBike();
         if (PG.Input.consume('map')) { PG.MapView.open(this); return; }
         if (PG.Input.consume('view')) {
@@ -867,6 +864,7 @@
       } else if (this.scene === 'interior' && this.interior) {
         if (PG.Input.consume('menu')) { UI.openMenu(this); return; }
         if (PG.Input.consume('map')) { PG.MapView.open(this); return; }
+        this.world.townsfolk?.update(dt, this);   // người dân ngoài phố vẫn đi lại, ra vào toà nhà trong lúc người chơi ở trong nhà
         this.interior.update(dt, this);
       } else if (this.scene === 'battle' && this.battle) {
         this.battle.update(dt);

@@ -60,6 +60,7 @@
     swords: '<polyline points="14.5 17.5 3 6 3 3 6 3 17.5 14.5"/><line x1="13" x2="19" y1="19" y2="13"/><line x1="16" x2="20" y1="16" y2="20"/><line x1="19" x2="21" y1="21" y2="19"/><polyline points="14.5 6.5 18 3 21 3 21 6 17.5 9.5"/><line x1="5" x2="9" y1="14" y2="18"/><line x1="7" x2="4" y1="17" y2="20"/><line x1="3" x2="5" y1="19" y2="21"/>',
     download: '<path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/>',
     pencil: '<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>',
+    talk: '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>',
     languages: '<path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/>',
   };
   // Ngôi sao 4 cánh cạnh cong: biểu tượng shiny như trong game gốc. Vẽ SVG để máy nào cũng hiện giống nhau, không phụ thuộc font của ký tự ✦
@@ -688,10 +689,15 @@
           </div>
           <canvas class="hud-minimap" id="hud-minimap"></canvas>
         </div>
-        <div class="party-bar" id="party-bar"></div>`;
+        <div class="party-bar" id="party-bar"></div>
+        <button class="btn interact-btn above-party hidden" id="interact-btn"></button>`;
       $('#hud-menu').onclick = () => this.openMenu(game);
       if ($('#hud-bike')) $('#hud-bike').onclick = () => PG.Input.trigger('bike');
       $('#hud-map').onclick = () => PG.MapView.open(game);
+      // nút Nói chuyện khi đứng cạnh người dân (townsfolk.js gọi setWorldPrompt)
+      $('#interact-btn').addEventListener('pointerdown', (ev) => { ev.preventDefault(); ev.stopPropagation(); PG.Input.trigger('interact'); });
+      this.interiorGame = game;
+      this.promptId = undefined;
       $('#party-bar').addEventListener('pointerdown', (ev) => {
         const slot = ev.target.closest('.slot');
         if (!slot) return;
@@ -720,7 +726,7 @@
             <button class="btn menu-btn" id="hud-menu" aria-label="${PG.t('Menu')}"><i class="pb"></i><span>${PG.t('Menu')}</span></button>
           </div>
         </div>
-        <button class="btn primary interact-btn hidden" id="interact-btn"></button>`;
+        <button class="btn interact-btn hidden" id="interact-btn"></button>`;
       $('#hud-menu').onclick = () => this.openMenu(game);
       $('#hud-leave').onclick = () => { if (!this.modalOpen && !(game.interior && game.interior.busy)) game.enterWorld(); };
       $('#interact-btn').addEventListener('pointerdown', (ev) => { ev.preventDefault(); ev.stopPropagation(); PG.Input.trigger('interact'); });
@@ -744,7 +750,13 @@
       if (id === this.promptId) return;
       this.promptId = id;
       btn.classList.toggle('hidden', !st);
-      if (st) btn.innerHTML = `<span>${st.icon}</span> ${st.label} <kbd>Enter</kbd>`;
+      // icon: tên biểu tượng hệ thống (UI_ICONS) hoặc một ký tự emoji
+      if (st) btn.innerHTML = `<span>${UI_ICONS[st.icon] ? uiIcon(st.icon) : st.icon}</span> ${st.label} <kbd>Enter</kbd>`;
+    },
+
+    // Ngoài trời: gọi mỗi khung hình nhưng chỉ đụng tới DOM khi đổi giữa có và không có người để nói chuyện
+    setWorldPrompt(st) {
+      if ((st ? st.id : null) !== this.promptId) this.setInteriorPrompt(st);
     },
 
     // Make party[i] the lead by swapping it with slot 0, so the rest of the order stays put.
@@ -1598,7 +1610,7 @@
         missing: (id) => !s.seen.includes(id),
         legendary: (id, sp) => sp.legendary,
         kanto: (id, sp) => sp.dex <= 151,
-        johto: (id, sp) => sp.dex > 151,
+        johto: (id, sp) => sp.dex > 151 && sp.dex <= 251,
       }[filter];
       const shown = list.filter(([id, sp]) => keep(id, sp));
       const box = this.modal(`

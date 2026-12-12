@@ -21,6 +21,7 @@ const SHEETS = {
   valet: { file: 'assets/sprites/npcs/valet.png', ...SINGLE_32, framesPerDirection: 1, standFrame: 0, directions: ['down'] },   // chỉ có dáng quay mặt xuống
 };
 const images = {};
+const portraits = {};   // ảnh hộp thoại của từng nhân vật (createNpcPortrait), vẽ một lần
 
 // Nhân vật: [sheet, cột, hàng] trong lưới 4 x 4 của sheet
 export const NPCS = {
@@ -60,15 +61,41 @@ function npcImage(name) {
 // nạp sẵn mọi sheet (vài chục KB mỗi cái) để NPC không hiện muộn lúc vừa bước vào nhà
 Object.keys(SHEETS).forEach(npcImage);
 
+// Góc trên-trái của khung frame, hướng dir (sheet không có hướng đó thì quay xuống) của nhân vật id trong sheet
+function findFrameOrigin(id, dir, frame) {
+  const [sheetName, column, row] = NPCS[id];
+  const sheet = SHEETS[sheetName], directionRow = Math.max(0, sheet.directions.indexOf(dir));
+  return [(column * sheet.framesPerDirection + frame) * sheet.frameW, (row * sheet.directions.length + directionRow) * sheet.frameH];
+}
+
+// Ảnh nhân vật id đứng quay mặt ra (data URL, cỡ một khung) cho khung ảnh hộp thoại; null khi sheet chưa nạp xong
+export function createNpcPortrait(id) {
+  if (portraits[id]) return portraits[id];
+  const sheet = SHEETS[NPCS[id][0]], image = npcImage(NPCS[id][0]);
+  if (!image) return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = sheet.frameW;
+  canvas.height = sheet.frameH;
+  const [sourceX, sourceY] = findFrameOrigin(id, 'down', sheet.standFrame);
+  canvas.getContext('2d').drawImage(image, sourceX, sourceY, sheet.frameW, sheet.frameH, 0, 0, sheet.frameW, sheet.frameH);
+  portraits[id] = canvas.toDataURL();
+  return portraits[id];
+}
+
+// Khung đang bước theo nhịp walk (tăng dần khi đi, mỗi đơn vị một khung): đứng, bước một chân, đứng, bước chân kia như người chơi.
+// Sheet 4 khung đã xếp sẵn theo nhịp đó; sheet 1 khung thì đứng yên.
+export function findNpcWalkFrame(id, walk) {
+  const sheet = SHEETS[NPCS[id][0]], step = Math.floor(walk) & 3;
+  if (sheet.framesPerDirection === 3) return [sheet.standFrame, 0, sheet.standFrame, 2][step];
+  return step % sheet.framesPerDirection;
+}
+
 // Vẽ NPC id quay mặt dir (sheet không có hướng đó thì quay xuống); (x, y) là giữa thân như người chơi (World.drawPlayer),
 // chân ở y + 13 * scale. frame: khung trong hướng đó (mặc định đứng yên). Sheet chưa nạp thì chưa vẽ gì.
 export function drawNpc(ctx, id, x, y, dir = 'down', scale = NPC_SCALE, frame) {
-  const [sheetName, column, row] = NPCS[id];
-  const sheet = SHEETS[sheetName], image = npcImage(sheetName);
+  const sheet = SHEETS[NPCS[id][0]], image = npcImage(NPCS[id][0]);
   if (!image) return;
-  const directionRow = Math.max(0, sheet.directions.indexOf(dir));
-  const sourceX = (column * sheet.framesPerDirection + (frame ?? sheet.standFrame)) * sheet.frameW;
-  const sourceY = (row * sheet.directions.length + directionRow) * sheet.frameH;
+  const [sourceX, sourceY] = findFrameOrigin(id, dir, frame ?? sheet.standFrame);
   ctx.save();
   ctx.translate(x, y); ctx.scale(scale, scale);
   ctx.fillStyle = 'rgba(0,0,0,0.25)';

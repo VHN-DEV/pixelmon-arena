@@ -273,20 +273,24 @@ import { CAVE_ROCK_SPRITES, drawSpriteAtFoot, isTileSheetReady } from '../world/
   const PAD_COLORS = { X: '#ff7ac8', Y: '#7ad3ff', Z: '#ffd35a', V: '#9cff7a', U: '#c49cff' };
 
   // ---------- dialogue & quiz boxes ----------
-  // lines: strings or { who, text }. Resolves when the last line is dismissed (click / Enter / Space).
-  function say(lines, who) {
+  // lines: strings or { who, text, face }. Resolves when the last line is dismissed (click / Enter / Space).
+  // face: ảnh người nói (URL, như createNpcPortrait của người dân) hiện trong khung bên trái hộp thoại
+  function say(lines, who, face) {
     const UI = PG.UI;
-    lines = lines.map(l => typeof l === 'string' ? { who, text: l } : l);
+    lines = lines.map(l => typeof l === 'string' ? { who, text: l, face } : l);
     return new Promise(res => {
       let i = 0, shown = 0, timer = 0;
-      const box = UI.modal(`<div class="dlg-who"></div><p class="dlg-text"></p>
+      const box = UI.modal(`<div class="dlg-who"></div><img class="dlg-face" alt=""><p class="dlg-text"></p>
         <button class="btn primary dlg-next" data-enter>▼ <kbd>Enter</kbd></button>`, { cls: 'dialog' });
       document.getElementById('modal-root').classList.add('dialog-root');
       const whoEl = box.querySelector('.dlg-who'), textEl = box.querySelector('.dlg-text'), btn = box.querySelector('.dlg-next');
+      const faceEl = box.querySelector('.dlg-face');
       const show = () => {
         const l = lines[i];
         whoEl.textContent = l.who || '';
         whoEl.style.display = l.who ? '' : 'none';
+        box.classList.toggle('has-face', !!l.face);
+        if (l.face) faceEl.src = l.face;
         shown = 0; clearInterval(timer);
         timer = setInterval(() => {
           shown = Math.min(l.text.length, shown + 2);

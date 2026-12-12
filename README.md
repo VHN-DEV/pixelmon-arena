@@ -233,6 +233,8 @@ pixelmon/
 │   │   ├── world/
 │   │   │   ├── world.js
 │   │   │   ├── interior.js
+│   │   │   ├── townsfolk.js
+│   │   │   ├── townsfolk-schedule.js
 │   │   │   └── map-view.js
 │   │   ├── gyms/
 │   │   │   └── gym-system.js
@@ -374,7 +376,7 @@ Mỗi vùng có bốn hang động (`caves` trong bản thiết kế, miệng ha
 
 Bản đồ ngoài trời vẽ bằng bộ gạch "Pokémon Tileset from Public Tiles" (32x32) của chaoticcherrycake (DeviantArt), tổng hợp từ các tác giả của dự án Public Tiles; bản gốc và các bộ gạch tham khảo khác nằm trong `docs/map`. Toạ độ từng ô gạch ở `src/features/world/overworld-tiles.js`.
 
-Bên trong Pokémon Center, Poké Mart, sảnh Liên đoàn, nhà dân và các gym (`src/features/world/interior.js`, `src/features/gyms/gym-system.js`) vẽ bằng bộ "4th gen Indoor Tileset" của Akizakura16, lấy từ dự án Pokémon Burning Scales của Benitex (GitHub, giấy phép CC BY-NC-SA 4.0: chỉ dùng phi thương mại, ghi công và chia sẻ cùng giấy phép). `tools/pack-indoor-atlas.mjs` cắt những ô dùng tới từ ảnh gốc trong `docs/map/gen4-indoor` thành `public/assets/map/indoor-gen4.png`. Nhà dân có người ở kể mẹo về thế giới; mỗi nhà một kiểu sàn, thảm và giường. NPC trong nhà và trong gym dùng sprite đi bộ của bộ OpenMon trong `docs/trainers` (`src/features/world/npc-sprites.js`), thêm y tá Joy, cô dâu, chú rể và người gác cửa.
+Bên trong Pokémon Center, Poké Mart, sảnh Liên đoàn, nhà dân và các gym (`src/features/world/interior.js`, `src/features/gyms/gym-system.js`) vẽ bằng bộ "4th gen Indoor Tileset" của Akizakura16, lấy từ dự án Pokémon Burning Scales của Benitex (GitHub, giấy phép CC BY-NC-SA 4.0: chỉ dùng phi thương mại, ghi công và chia sẻ cùng giấy phép). `tools/pack-indoor-atlas.mjs` cắt những ô dùng tới từ ảnh gốc trong `docs/map/gen4-indoor` thành `public/assets/map/indoor-gen4.png`. Mỗi nhà một kiểu sàn, thảm và giường. Người dân thị trấn sống theo giờ (`src/features/world/townsfolk.js`; lịch sinh hoạt và tìm đường có test ở `townsfolk-schedule.js`): mỗi nhà ba người, sáng ra phố dạo, đứng trò chuyện, ghé Mart và Pokémon Center, chiều tối về nhà; có hôm ở nhà cả ngày, có hôm đi vắng khỏi thị trấn. Trong nhà và cửa hàng chỉ thấy những ai đang thật sự ở đó, họ đi lại trong phòng và ra vào bằng cửa. Đứng cạnh người dân thì nói chuyện được: hộp thoại có tên và ảnh người nói, mỗi người một mẹo về thế giới. NPC trong nhà và trong gym dùng sprite đi bộ của bộ OpenMon trong `docs/trainers` (`src/features/world/npc-sprites.js`), thêm y tá Joy, cô dâu, chú rể và người gác cửa.
 
 ### 9.3. Hệ thống chiến đấu
 

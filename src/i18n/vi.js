@@ -1348,7 +1348,6 @@ export default {
   '{name} hatched from the Egg!': '{name} đã nở ra từ quả trứng!',
   'Lv {level} · {count} perfect IVs': 'Lv {level} · {count} chỉ số IV hoàn hảo',
   'You received a Mystery Egg! Open Eggs in the Menu to put it in an incubator.': 'Bạn nhận được một Mystery Egg! Mở mục Trứng trong Menu để đặt nó vào lồng ấp.',
-  'Your Daily Adventure Incubator started a new Egg for today!': 'Lồng Daily Adventure vừa bắt đầu ấp quả trứng của hôm nay!',
   'A random Pokémon is inside. Put it in an incubator from Eggs in the Menu: it hatches at Lv 1 with at least 3 perfect IVs.': 'Bên trong là một Pokémon ngẫu nhiên. Đặt vào lồng ấp ở mục Trứng trong Menu: nở ra ở Lv 1 với ít nhất 3 chỉ số IV hoàn hảo.',
   'An extra incubator, so more Eggs can hatch at the same time. It breaks after {count} Eggs.': 'Thêm một lồng ấp để ấp nhiều trứng cùng lúc. Hỏng sau khi ấp {count} quả.',
   'Hatches Eggs {speed}× faster than other incubators. It breaks after {count} Eggs.': 'Ấp trứng nhanh gấp {speed} lần các lồng khác. Hỏng sau khi ấp {count} quả.',
