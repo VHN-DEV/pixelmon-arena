@@ -4,6 +4,8 @@
   const SPECIES_TYPE = (o) => PG.SPECIES[o.team[0][0]].types[0];
   const SAVE_KEY = 'pg-save-v1';
   const RANKED_BATTLE_NAME = PG.t('Ranked Battle');
+  // Thẻ HLV: Pokémon bạn đồng hành đứng bên phải HLV, cả khi đứng trước (nhỏ hơn người) lẫn đứng sau (to hơn người)
+  const DEFAULT_PARTNER_SIDES = { front: 'right', behind: 'right' };
   // ở lại phòng thêm chút sau trận PvP để máy đối thủ (có thể chậm hơn vài bước) nhận đủ lệnh và tự kết thúc trận
   const PVP_END_WAIT_MS = 3000;
   // bản đồ nhỏ rộng chừng này phần cạnh ngắn màn hình, kẹp giữa hai cỡ (px CSS)
@@ -27,7 +29,7 @@
     scene: 'title',
     world: new PG.World(1),
     battle: null,
-    state: { playerName: '', party: [], box: [], balls: { poke_ball: CONFIG.START_BALLS }, badges: [], money: CONFIG.START_MONEY, items: {}, seen: [], caught: [], fixes: { raichuReverted: true }, gymProgress: {}, region: 1, stash: {}, champions: {}, stats: PG.TrainerCard.newStats(), frame: 'rookie', rankRewardTier: 0, rankRewardSeason: 0, seasonRewardSeason: 0 },
+    state: { playerName: '', party: [], box: [], balls: { poke_ball: CONFIG.START_BALLS }, badges: [], money: CONFIG.START_MONEY, items: {}, seen: [], caught: [], fixes: { raichuReverted: true }, gymProgress: {}, region: 1, stash: {}, champions: {}, stats: PG.TrainerCard.newStats(), frame: 'rookie', background: 'lab', partnerSides: { ...DEFAULT_PARTNER_SIDES }, rankRewardTier: 0, rankRewardSeason: 0, seasonRewardSeason: 0 },
     time: 0,
     saveTimer: 0,
     adventureTipsShown: false,   // mẹo chơi chỉ hiện ở lần vào Phiêu lưu đầu tiên mỗi phiên
@@ -60,6 +62,8 @@
         playerName: this.state.playerName || '',
         stats,
         frame: this.state.frame,
+        background: this.state.background,
+        partnerSides: this.state.partnerSides,
         rankRewardTier: this.state.rankRewardTier,
         rankRewardSeason: this.state.rankRewardSeason,
         seasonRewardSeason: this.state.seasonRewardSeason,
@@ -126,6 +130,10 @@
         // Đồng hồ trong game chạy cùng giờ chơi, nên mở lại game thì giờ trong ngày và lịch của người dân chạy tiếp thay vì quay về buổi sáng.
         this.time = this.state.stats.playTime;
         this.state.frame = d.frame || 'rookie';
+        // nền cảnh và bên đứng của Pokémon bạn đồng hành trên Thẻ HLV
+        this.state.background = typeof d.background === 'string' ? d.background : 'lab';
+        this.state.partnerSides = Object.fromEntries(Object.entries(DEFAULT_PARTNER_SIDES)
+          .map(([place, side]) => [place, ['left', 'right'].includes(d.partnerSides?.[place]) ? d.partnerSides[place] : side]));
         // bậc rank cao nhất đã nhận thưởng mốc (giveRankRewards)
         this.state.rankRewardTier = Number.isInteger(d.rankRewardTier) && d.rankRewardTier >= 0 ? d.rankRewardTier : 0;
         // mùa của rankRewardTier; save từ trước khi có mùa chỉ có thể là mùa đầu tiên

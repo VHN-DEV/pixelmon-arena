@@ -115,3 +115,17 @@ test('in a narrow scene a giant partner is made narrower so the trainer is not p
   assert.ok(trainerFigureLeft(layout) >= 0, `the trainer starts at ${trainerFigureLeft(layout)}, off the scene`);
   assert.ok(partnerFigureRight(layout, WIDE_FIGURE) <= narrowScene.sceneWidth + 0.01, `the partner ends at ${partnerFigureRight(layout, WIDE_FIGURE)}, off the scene`);
 });
+
+test('a partner on the left is the mirror image of a partner on the right', () => {
+  // Ash nhìn gần như thẳng: lật ảnh thì hình gần như giữ chỗ; để kiểm tra phép lật dùng hình HLV lệch hẳn sang trái ô
+  const scene = { ...PHONE_SCENE, trainerFigure: { left: 0.1, right: 0.4, top: 0.1, bottom: 0.95 } };
+  const mirroredScene = { ...scene, trainerFigure: { left: 0.6, right: 0.9, top: 0.1, bottom: 0.95 } };
+  for (const [figure, heightM] of [[UPRIGHT_FIGURE, 0.4], [ONIX_FIGURE, 8.8]]) {
+    const onLeft = findCardSceneLayout({ ...scene, partnerFigure: figure, heightRatio: findMapHeightRatio(heightM), isPartnerOnLeft: true });
+    const onRight = findCardSceneLayout({ ...mirroredScene, partnerFigure: figure, heightRatio: findMapHeightRatio(heightM) });
+    close(onLeft.trainerLeft, scene.sceneWidth - onRight.trainerLeft - onRight.trainerWidth, 0.01);
+    close(onLeft.partnerLeft, scene.sceneWidth - onRight.partnerLeft - onRight.partnerSize, 0.01);
+    assert.deepEqual([onLeft.partnerBottom, onLeft.partnerSize, onLeft.scale], [onRight.partnerBottom, onRight.partnerSize, onRight.scale]);
+    assert.ok(onLeft.partnerLeft < onLeft.trainerLeft, 'the partner is on the left');
+  }
+});

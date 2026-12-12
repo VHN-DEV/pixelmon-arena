@@ -44,8 +44,19 @@ export function findFigureShape(isOpaque, width, height) {
 //   trainerWidth, trainerHeight      cỡ ô ảnh HLV khi chưa thu nhỏ
 //   trainerFigure, partnerFigure     hình trong ô ảnh, như findFigureShape trả về; ảnh Pokémon là ô vuông
 //   heightRatio                      chiều cao Pokémon chia chiều cao HLV
+//   isPartnerOnLeft                  Pokémon đứng bên trái HLV; ảnh Pokémon khi đó được lật ngang cho quay mặt vào HLV
 // Trả về { scale, trainerLeft, trainerWidth, partnerLeft, partnerBottom, partnerSize, isPartnerBehind }.
 export function findCardSceneLayout(scene) {
+  // Pokémon bên trái: xếp như bên phải trong cảnh soi gương rồi lật vị trí lại. Trong gương ảnh Pokémon (đã lật) trở về hình gốc,
+  // còn ảnh HLV (không lật) thành hình lật
+  if (scene.isPartnerOnLeft) {
+    const mirrored = findCardSceneLayout({ ...scene, isPartnerOnLeft: false, trainerFigure: mirrorFigure(scene.trainerFigure) });
+    return {
+      ...mirrored,
+      trainerLeft: scene.sceneWidth - mirrored.trainerLeft - mirrored.trainerWidth,
+      partnerLeft: scene.sceneWidth - mirrored.partnerLeft - mirrored.partnerSize,
+    };
+  }
   // Pokémon cao hơn người: ưu tiên HLV đứng hẳn trước thân Pokémon; cặp khi đó chỉ rộng bằng Pokémon nên cảnh hẹp vẫn vẽ Pokémon to
   return (scene.heightRatio > 1 && placePair(scene, true)) || placePair(scene, false);
 }
@@ -108,6 +119,11 @@ function placePair({ sceneWidth, sceneHeight, trainerBottom, trainerWidth, train
     partnerSize,
     isPartnerBehind,
   };
+}
+
+// hình của ảnh lật ngang
+function mirrorFigure(figure) {
+  return { ...figure, left: 1 - figure.right, right: 1 - figure.left, headBottoms: figure.headBottoms && [...figure.headBottoms].reverse() };
 }
 
 // Pokémon đứng sau lưng: HLV bước lên trước thân Pokémon, xa nhất tới giữa hình Pokémon, miễn hình HLV không phủ lên phần đầu nó.

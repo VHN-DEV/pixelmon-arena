@@ -154,7 +154,8 @@ import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-s
   // Mặt trước Thẻ HLV: đặt HLV và Pokémon bạn đồng hành theo card-scene-rules.js (to nhỏ theo chiều cao thật, Pokémon lớn đứng sau lưng).
   // Chạy khi cả hai ảnh đã tải và mỗi lần cảnh đổi cỡ (xoay máy); trước đó hai hình ẩn đi để không thấy chúng nhảy chỗ.
   // Đo không được (ảnh lỗi, ảnh trống) thì hiện theo vị trí CSS sẵn có.
-  function placeCardScene(hero, lead) {
+  // partnerSides: bên đứng người chơi chọn, { front, behind } là 'left' hoặc 'right'; Pokémon bên trái được lật cho quay mặt vào HLV
+  function placeCardScene(hero, lead, partnerSides) {
     const trainerBox = hero.querySelector('.tcard-art, .tcard-trainer');
     const partner = hero.querySelector('.tcard-partner');
     const trainerImage = trainerBox && (trainerBox.tagName === 'IMG' ? trainerBox : trainerBox.querySelector('img'));
@@ -164,6 +165,8 @@ import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-s
     }
     const isWalkSheet = trainerImage !== trainerBox;
     const heightRatio = findMapHeightRatio(PG.SPECIES_HEIGHT_M[lead.species] ?? TRAINER_HEIGHT_M);
+    // to hơn người thì đứng sau (card-scene-rules.js)
+    const isPartnerOnLeft = partnerSides[heightRatio > 1 ? 'behind' : 'front'] === 'left';
     const showWithCss = () => hero.classList.add('scene-ready');
     const layoutScene = () => {
       if (!hero.isConnected) {
@@ -184,12 +187,13 @@ import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-s
         sceneWidth: hero.clientWidth, sceneHeight: hero.clientHeight,
         trainerBottom: parseFloat(getComputedStyle(trainerBox).bottom),
         trainerWidth: trainerBox.offsetWidth, trainerHeight: trainerBox.offsetHeight,
-        trainerFigure, partnerFigure, heightRatio,
+        trainerFigure, partnerFigure, heightRatio, isPartnerOnLeft,
       });
       Object.assign(trainerBox.style, { left: `${layout.trainerLeft}px`, width: `${layout.trainerWidth}px`, transform: 'none', zIndex: layout.isPartnerBehind ? 2 : 1 });
       Object.assign(partner.style, {
         left: `${layout.partnerLeft}px`, right: 'auto', bottom: `${layout.partnerBottom}px`,
         width: `${layout.partnerSize}px`, height: `${layout.partnerSize}px`, zIndex: layout.isPartnerBehind ? 1 : 2,
+        transform: isPartnerOnLeft ? 'scaleX(-1)' : 'none',
       });
       hero.classList.add('scene-ready');
     };
@@ -202,6 +206,8 @@ import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-s
   }
 
   const PIXEL_FRAME_CSS_BASE = `${import.meta.env.BASE_URL}assets/frames/`;
+  // ảnh nền cảnh Thẻ HLV (tools/import-card-backgrounds.mjs)
+  const CARD_BACKGROUND_BASE = `${import.meta.env.BASE_URL}assets/backgrounds/`;
   const loadedPixelFrames = new Set();
   function loadPixelFrameCss(pixelId) {
     if (loadedPixelFrames.has(pixelId)) return;
@@ -1007,9 +1013,11 @@ import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-s
 
     // ---------- trainer card: mặt trước (hồ sơ), mặt sau (số liệu), khung avatar ----------
     // frameGroup: thẻ đang mở trong danh sách khung; mặc định là nhóm của khung đang đeo
+    // side 'scene': nền cảnh và bên đứng của Pokémon bạn đồng hành, mở bằng nút bút chì trên cảnh
     openTrainerCard(game, back, side = 'front', frameGroup) {
       const s = game.state, TC = PG.TrainerCard, r = TC.record(s), frames = TC.frames(s), worn = TC.equipped(s);
-      const shownGroup = frameGroup || worn.group;
+      const backgrounds = TC.backgrounds(s), background = TC.background(s);
+      const shownGroup = frameGroup || (side === 'scene' ? background : worn).group;
       const lead = s.party[0], art = s.trainer && PG.trainerArt(s.trainer);
       const hours = Math.floor(r.playTime / 3600), minutes = Math.floor((r.playTime % 3600) / 60);
       const dexPercent = Math.floor((r.caught / r.total) * 100);
@@ -1024,13 +1032,33 @@ import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-s
         for (let start = 0; start < region.gyms.length; start += BADGES_PER_BOX) badgeBoxes.push(region.gyms.slice(start, start + BADGES_PER_BOX));
       }
       const badgeSlot = (g) => `<span class="${s.badges.includes(g.id) ? 'got' : ''}" title="${s.badges.includes(g.id) ? g.badge : '???'}"><i>${badgeIcon(g)}</i></span>`;
+      // nền cảnh: phòng lab theo vùng đang ở (main.css .region-N), nền khác là ảnh đã chọn
+      const sceneAttrs = (classes, id) => id === 'lab'
+        ? `class="${classes} region-${PG.currentRegion}"`
+        : `class="${classes} custom-bg" style="--scene-bg: url('${CARD_BACKGROUND_BASE}${id}.webp')"`;
+      const hero = (canEdit) => `
+            <div ${sceneAttrs(`tcard-hero ${lead ? 'with-partner' : ''}`, background.id)}>
+              ${art ? `<img class="tcard-art" src="${art}" alt="">` : s.trainer ? `<span class="tcard-trainer"><img src="${PG.trainerUrl(s.trainer)}" alt=""></span>` : ''}
+              ${lead ? portraitImg(lead.species, lead, 'class="tcard-partner"') : ''}
+              ${canEdit ? `<button class="tcard-edit tcard-scene-edit" data-act="side" data-side="scene" title="${PG.t('Change scene')}" aria-label="${PG.t('Change scene')}">${uiIcon('pencil')}</button>` : ''}
+            </div>`;
+      // một dòng trong danh sách khung hay nền: chạm cả dòng để dùng, không đặt nút trên dòng;
+      // đang dùng hoặc chưa mở thì dòng bị khoá và hiện biểu tượng trạng thái
+      const unlockRow = (item, isWorn, act, picture) => {
+        const canUse = item.unlocked && !isWorn;
+        const state = isWorn ? `<span class="frame-state worn" title="${PG.t('Equipped')}" aria-label="${PG.t('Equipped')}">${uiIcon('check')}</span>`
+          : item.unlocked ? '' : `<span class="frame-state" title="${PG.t('Locked')}" aria-label="${PG.t('Locked')}">${uiIcon('lock')}</span>`;
+        return `<button class="frame-row ${item.unlocked ? '' : 'locked'} ${isWorn ? 'worn' : ''}" data-act="${act}" data-id="${item.id}" ${canUse ? '' : 'disabled'}>
+            ${picture}
+            <span class="frame-info"><b>${item.name}</b><small>${item.desc}</small>
+              <span class="frame-progress"><span class="bar"><i style="width:${(item.have / item.need) * 100}%"></i></span><small>${item.have} / ${item.need}</small></span></span>
+            ${state}
+          </button>`;
+      };
       const front = `
         <div class="tcard-front">
           <div class="tcard-left">
-            <div class="tcard-hero region-${PG.currentRegion} ${lead ? 'with-partner' : ''}">
-              ${art ? `<img class="tcard-art" src="${art}" alt="">` : s.trainer ? `<span class="tcard-trainer"><img src="${PG.trainerUrl(s.trainer)}" alt=""></span>` : ''}
-              ${lead ? portraitImg(lead.species, lead, 'class="tcard-partner"') : ''}
-            </div>
+            ${hero(true)}
             ${lead ? `<div class="tcard-partner-name" title="${PG.t('Partner: {name}', { name: escapeHtml(lead.name) })}">${itemIcon('poke_ball')}<span>${PG.t('Partner {name}', { name: escapeHtml(lead.name) })}</span></div>` : ''}
           </div>
           <div class="tcard-info">
@@ -1080,18 +1108,24 @@ import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-s
       const framesSide = `
         <div class="tcard-toggle frame-groups">${frameGroups.map(([k, l]) => `<button class="${k === shownGroup ? 'on' : ''}" data-act="group" data-group="${k}">${l}</button>`).join('')}</div>
         <p class="muted small">${PG.t('Unlocked {count} / {total} · tap an unlocked frame to wear it', { count: frames.filter(f => f.unlocked).length, total: frames.length })}</p>
-        <div class="frame-list">${frames.filter(f => f.group === shownGroup).map(f => {
-          // chạm cả thẻ để đeo, không đặt nút trên thẻ; khung đang đeo hoặc chưa mở thì thẻ bị khoá và hiện biểu tượng trạng thái
-          const isWorn = f.id === worn.id, canEquip = f.unlocked && !isWorn;
-          const state = isWorn ? `<span class="frame-state worn" title="${PG.t('Equipped')}" aria-label="${PG.t('Equipped')}">${uiIcon('check')}</span>`
-            : f.unlocked ? '' : `<span class="frame-state" title="${PG.t('Locked')}" aria-label="${PG.t('Locked')}">${uiIcon('lock')}</span>`;
-          return `<button class="frame-row ${f.unlocked ? '' : 'locked'} ${isWorn ? 'worn' : ''}" data-act="equip" data-id="${f.id}" ${canEquip ? '' : 'disabled'}>
-            ${trainerAvatar(s, f)}
-            <span class="frame-info"><b>${f.name}</b><small>${f.desc}</small>
-              <span class="frame-progress"><span class="bar"><i style="width:${(f.have / f.need) * 100}%"></i></span><small>${f.have} / ${f.need}</small></span></span>
-            ${state}
-          </button>`;
-        }).join('')}</div>`;
+        <div class="frame-list">${frames.filter(f => f.group === shownGroup).map(f => unlockRow(f, f.id === worn.id, 'equip', trainerAvatar(s, f))).join('')}</div>`;
+      // Pokémon nhỏ hơn người đứng trước, to hơn người đứng sau (card-scene-rules.js); mỗi trường hợp chọn bên trái hay phải
+      const sideToggle = (place, label) => `<div class="scene-side"><span>${label}</span><div class="tcard-toggle">${[['left', PG.t('Left')], ['right', PG.t('Right')]]
+        .map(([value, text]) => `<button class="${s.partnerSides[place] === value ? 'on' : ''}" data-act="partner-side" data-place="${place}" data-value="${value}">${text}</button>`).join('')}</div></div>`;
+      const sceneSide = `
+        <div class="tcard-scene">
+          <div class="tcard-left">
+            ${hero(false)}
+            <div class="scene-sides">${sideToggle('front', PG.t('In front:'))}${sideToggle('behind', PG.t('Behind:'))}</div>
+          </div>
+          <div>
+            <div class="tcard-toggle frame-groups">${frameGroups.filter(([k]) => backgrounds.some(b => b.group === k))
+              .map(([k, l]) => `<button class="${k === shownGroup ? 'on' : ''}" data-act="scene-group" data-group="${k}">${l}</button>`).join('')}</div>
+            <p class="muted small">${PG.t('Unlocked {count} / {total} · tap an unlocked background to use it', { count: backgrounds.filter(b => b.unlocked).length, total: backgrounds.length })}</p>
+            <div class="frame-list">${backgrounds.filter(b => b.group === shownGroup)
+              .map(b => unlockRow(b, b.id === background.id, 'background', `<span ${sceneAttrs('scene-thumb', b.id)}></span>`)).join('')}</div>
+          </div>
+        </div>`;
       // hai mặt của thẻ; danh sách khung mở bằng nút bút chì cạnh tên.
       // 'Back side' chứ không phải 'Back' vì 'Back' (nút quay lại) dịch khác hẳn 'mặt sau'
       const sides = [['front', PG.t('Front side')], ['back', PG.t('Back side')]];
@@ -1099,8 +1133,8 @@ import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-s
         <div class="modal-head"><h2>${PG.t('Trainer Card')}</h2>
           <div class="tcard-toggle">${sides.map(([k, l]) => `<button class="${k === side ? 'on' : ''}" data-act="side" data-side="${k}">${l}</button>`).join('')}</div>
           <button class="tcard-close" data-act="close" aria-label="${PG.t('Close')}">${uiIcon('close')}</button></div>
-        ${{ front, back: backSide, frames: framesSide }[side]}`, { cls: 'wide tcard-modal' });
-      if (side === 'front' && lead) placeCardScene(box.querySelector('.tcard-hero'), lead);
+        ${{ front, back: backSide, frames: framesSide, scene: sceneSide }[side]}`, { cls: 'wide tcard-modal' });
+      if ((side === 'front' || side === 'scene') && lead) placeCardScene(box.querySelector('.tcard-hero'), lead, s.partnerSides);
       box.onclick = (ev) => {
         const b = ev.target.closest('[data-act]');
         if (!b) return;
@@ -1109,6 +1143,9 @@ import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-s
         if (b.dataset.act === 'side') this.openTrainerCard(game, back, b.dataset.side);
         if (b.dataset.act === 'group') this.openTrainerCard(game, back, 'frames', b.dataset.group);
         if (b.dataset.act === 'equip') { s.frame = b.dataset.id; game.save(); this.openTrainerCard(game, back, 'frames', shownGroup); }
+        if (b.dataset.act === 'scene-group') this.openTrainerCard(game, back, 'scene', b.dataset.group);
+        if (b.dataset.act === 'background') { s.background = b.dataset.id; game.save(); this.openTrainerCard(game, back, 'scene', shownGroup); }
+        if (b.dataset.act === 'partner-side') { s.partnerSides[b.dataset.place] = b.dataset.value; game.save(); this.openTrainerCard(game, back, 'scene', shownGroup); }
       };
     },
 

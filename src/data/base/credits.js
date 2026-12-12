@@ -11,6 +11,8 @@ PG.CREDITS = [
   { use: PG.t('Pokémon, move and item data; type and item icons'), source: 'Pokémon Showdown', license: 'MIT', url: 'github.com/smogon/pokemon-showdown' },
   { use: PG.t('Item icons, gym badges and some animated Pokémon'), source: 'PokéAPI sprites', url: 'github.com/PokeAPI/sprites' },
   { use: PG.t('Battle arenas, trainers and move effects'), source: 'pbranked', url: 'pbranked.com' },
+  { use: PG.t('Trainer Card backgrounds'), source: 'Pokémon Showdown', note: PG.t('Battle backgrounds from Pokémon X, Y, Omega Ruby and Alpha Sapphire by Game Freak.'),
+    url: 'play.pokemonshowdown.com/fx' },
   { use: PG.t('Outdoor map tiles'), source: 'Public Tiles', by: 'chaoticcherrycake' },
   { use: PG.t('Building interiors'), source: '4th gen Indoor Tileset', by: 'Akizakura16', note: PG.t('From the Pokémon Burning Scales project.'),
     url: 'github.com/Benitex/Pokemon-Burning-Scales' },

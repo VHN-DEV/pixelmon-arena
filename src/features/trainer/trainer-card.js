@@ -27,8 +27,9 @@
   const ALL_BADGES = Object.values(PG.REGIONS).reduce((sum, region) => sum + region.gyms.length, 0);
   const KANTO = 1;
   const JOHTO = 2;
-  // Gym của Giovanni (trùm Team Rocket) là gym Viridian
+  // Gym của Giovanni (trùm Team Rocket) là gym Viridian, gym hệ Nước của Misty là gym Cerulean
   const GIOVANNI_GYM = 'viridian';
+  const MISTY_GYM = 'cerulean';
 
   // Số hệ có trong game (18), cho khung Cầu vồng
   const TYPE_COUNT = new Set(Object.values(SPECIES).flatMap(species => species.types)).size;
@@ -69,7 +70,7 @@
       frame('bloc2', 'collection', PG.t('Gourmet'), reach(PG.t('Catch Pokémon of {count} different types.', { count: 12 }), (r) => [r.typesCaught, 12])),
       frame('bloc3', 'collection', PG.t('Rainbow'), reach(PG.t('Catch Pokémon of all {count} types.', { count: TYPE_COUNT }), (r) => [r.typesCaught, TYPE_COUNT])),
       frame('friends', 'collection', PG.t('Best Friends'), reach(PG.t('Have {count} Pokémon at max friendship.', { count: 5 }), (r) => [r.maxFriendship, 5])),
-      frame('vein', 'collection', PG.t('Gem Vein'), reach(PG.t('Catch {count} different Rock-type Pokémon.', { count: 30 }), (r) => [r.rockCaught, 30])),
+      frame('vein', 'collection', PG.t('Gem Vein'), reach(PG.t('Catch {count} different Rock-type Pokémon.', { count: 30 }), (r) => [r.caughtByType.rock || 0, 30])),
       frame('mega', 'collection', PG.t('Mega Evolution'), reach(PG.t('Catch {count} different Pokémon that can Mega Evolve.', { count: 40 }), (r) => [r.megaCapableCaught, 40])),
       frame('megashiny', 'collection', PG.t('Shiny Mega'), reach(PG.t('Own {count} shiny Pokémon that can Mega Evolve.', { count: 10 }), (r) => [r.shinyMegaCapable, 10])),
 
@@ -131,6 +132,50 @@
     ...createPixelFrames(),
   ];
   const DEFAULT_FRAME = FRAMES[0];
+
+  // Nền cảnh ở mặt trước Thẻ HLV, mở theo thành tích như khung; group là thẻ lọc trong danh sách nền.
+  // 'lab' là phòng lab của giáo sư vùng đang ở (ảnh của màn mở đầu); các nền khác là ảnh public/assets/backgrounds/<id>.webp
+  // (tools/import-card-backgrounds.mjs). Nền mở bằng cách bắt Pokémon hệ hợp với nơi đó: rừng hệ Bọ, bãi biển hệ Nước...
+  function createBackgrounds() {
+    const background = (id, group, name, unlock) => ({ id, group, name, ...unlock });
+    const reach = (desc, goal) => ({ desc, goal });
+    const catchOfType = (type, count) => reach(
+      PG.t('Catch {count} different {type}-type Pokémon.', { count, type: PG.t(type[0].toUpperCase() + type.slice(1)) }),
+      (r) => [r.caughtByType[type] || 0, count]);
+    return [
+      background('lab', 'battle', PG.t("Professor's Lab"), reach(PG.t('Every trainer starts with this one.'), () => [1, 1])),
+      background('meadow', 'battle', PG.t('Meadow'), reach(PG.t('Every trainer starts with this one.'), () => [1, 1])),
+      background('city', 'battle', PG.t('City'), reach(PG.t('Win {count} battles.', { count: 25 }), (r) => [r.wins, 25])),
+      background('darkcity', 'battle', PG.t('City at Night'), reach(PG.t('Win {count} battles.', { count: 100 }), (r) => [r.wins, 100])),
+      background('aquacordetown', 'battle', PG.t('Town Square'), reach(PG.t('Earn 4 gym badges.'), (r) => [r.badges, 4])),
+      background('leaderwallace', 'battle', PG.t('Water Gym'), reach(PG.t('Defeat Misty at the Cerulean Gym.'), (r, s) => [s.badges.includes(MISTY_GYM) ? 1 : 0, 1])),
+      background('elite4drake', 'battle', PG.t('Dragon Arena'), reach(PG.t('Become the Kanto Champion.'), (r, s) => [s.champions[KANTO] ? 1 : 0, 1])),
+
+      background('library', 'collection', PG.t('Library'), reach(PG.t('See {count} different Pokémon.', { count: 200 }), (r) => [r.seen, 200])),
+      background('forest', 'collection', PG.t('Forest'), catchOfType('bug', 15)),
+      background('darkmeadow', 'collection', PG.t('Meadow at Night'), catchOfType('dark', 10)),
+      background('beach', 'collection', PG.t('Beach'), catchOfType('water', 20)),
+      // bãi biển dưới trăng: Clefairy và họ hàng hệ Tiên nhảy múa dưới trăng
+      background('darkbeach', 'collection', PG.t('Beach at Night'), catchOfType('fairy', 15)),
+      background('desert', 'collection', PG.t('Desert'), catchOfType('ground', 15)),
+      background('earthycave', 'collection', PG.t('Rocky Cave'), catchOfType('rock', 15)),
+      background('dampcave', 'collection', PG.t('Damp Cave'), catchOfType('poison', 15)),
+      background('icecave', 'collection', PG.t('Ice Cave'), catchOfType('ice', 10)),
+
+      background('skypillar', 'species', 'Sky Pillar', catchAll(['rayquaza'])),
+      // đồi cát Route 111, nơi Trapinch sống
+      background('orasdesert', 'species', PG.t('Sand Dunes'), catchAll(['trapinch', 'vibrava', 'flygon'])),
+      background('orassea', 'species', PG.t('Open Sea'), catchAll(['lapras', 'wailord'])),
+      background('deepsea', 'species', PG.t('Deep Sea'), catchAll(['kyogre'])),
+    ];
+  }
+  const BACKGROUNDS = createBackgrounds();
+  const DEFAULT_BACKGROUND = BACKGROUNDS[0];
+  // kèm tiến độ: goal(record, save) trả về [đã đạt, cần đạt]
+  const withProgress = (list, r, s) => list.map(item => {
+    const [have, need] = item.goal(r, s);
+    return { ...item, have: Math.min(have, need), need, unlocked: have >= need };
+  });
   // Khoảng số Pokédex quốc gia của từng vùng, cho mục "Pokédex theo vùng" (dạng vùng như Raichu Alola tính theo số của loài gốc)
   const REGION_DEX = { 1: [1, 151], 2: [152, 251] };
 
@@ -149,6 +194,9 @@
       const unownShapes = new Set(owned.filter(m => m.species === 'unown').map(m => m.look || 'base'));
       const vivillonPatterns = new Set(owned.filter(m => m.species === 'vivillon').map(m => m.look || 'base'));
       const caughtSpecies = s.caught.map(id => SPECIES[id]).filter(Boolean);
+      // số loài đã bắt theo từng hệ
+      const caughtByType = {};
+      for (const species of caughtSpecies) for (const type of species.types) caughtByType[type] = (caughtByType[type] || 0) + 1;
       return {
         ...s.stats,
         // save có từ trước khi đếm bestRankTier vẫn còn bậc của mùa đang chơi
@@ -157,8 +205,8 @@
         unownShapesTotal: 1 + Object.keys(PG.SPECIES_LOOKS.unown.looks).length,
         vivillonPatterns: vivillonPatterns.size,
         maxFriendship: owned.filter(m => m.friendship >= PG.MAX_FRIENDSHIP).length,
-        typesCaught: new Set(caughtSpecies.flatMap(species => species.types)).size,
-        rockCaught: caughtSpecies.filter(species => species.types.includes('rock')).length,
+        caughtByType,
+        typesCaught: Object.keys(caughtByType).length,
         megaCapableCaught: s.caught.filter(id => MEGA_CAPABLE_SPECIES.has(id)).length,
         // Pokémon đang hoá Mega vẫn tính theo loài gốc
         shinyMegaCapable: owned.filter(m => m.shiny && MEGA_CAPABLE_SPECIES.has(m.megaFrom || m.species)).length,
@@ -182,16 +230,22 @@
 
     // Mọi khung kèm tiến độ; khung đang đeo nằm trong s.frame.
     frames(s) {
-      const r = this.record(s);
-      return FRAMES.map(f => {
-        const [have, need] = f.goal(r, s);
-        return { ...f, have: Math.min(have, need), need, unlocked: have >= need };
-      });
+      return withProgress(FRAMES, this.record(s), s);
     },
 
     // Khung đang đeo; khung đã mất điều kiện (ví dụ thả con shiny duy nhất) thì quay về khung mặc định.
     equipped(s) {
       return this.frames(s).find(f => f.id === s.frame && f.unlocked) || DEFAULT_FRAME;
+    },
+
+    // Mọi nền cảnh kèm tiến độ; nền đang dùng nằm trong s.background.
+    backgrounds(s) {
+      return withProgress(BACKGROUNDS, this.record(s), s);
+    },
+
+    // Nền đang dùng; nền đã mất điều kiện thì quay về phòng lab.
+    background(s) {
+      return this.backgrounds(s).find(b => b.id === s.background && b.unlocked) || DEFAULT_BACKGROUND;
     },
   };
 })();
