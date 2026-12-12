@@ -237,6 +237,8 @@ pixelmon/
 │   │   │   ├── interior.js
 │   │   │   ├── townsfolk.js
 │   │   │   ├── townsfolk-schedule.js
+│   │   │   ├── follower.js
+│   │   │   ├── follow-trail.js
 │   │   │   └── map-view.js
 │   │   ├── gyms/
 │   │   │   └── gym-system.js
@@ -379,6 +381,8 @@ Mỗi vùng có bốn hang động (`caves` trong bản thiết kế, miệng ha
 Bản đồ ngoài trời vẽ bằng bộ gạch "Pokémon Tileset from Public Tiles" (32x32) của chaoticcherrycake (DeviantArt), tổng hợp từ các tác giả của dự án Public Tiles; bản gốc và các bộ gạch tham khảo khác nằm trong `docs/map`. Toạ độ từng ô gạch ở `src/features/world/overworld-tiles.js`.
 
 Bên trong Pokémon Center, Poké Mart, sảnh Liên đoàn, nhà dân và các gym (`src/features/world/interior.js`, `src/features/gyms/gym-system.js`) vẽ bằng bộ "4th gen Indoor Tileset" của Akizakura16, lấy từ dự án Pokémon Burning Scales của Benitex (GitHub, giấy phép CC BY-NC-SA 4.0: chỉ dùng phi thương mại, ghi công và chia sẻ cùng giấy phép). `tools/pack-indoor-atlas.mjs` cắt những ô dùng tới từ ảnh gốc trong `docs/map/gen4-indoor` thành `public/assets/map/indoor-gen4.png`. Mỗi nhà một kiểu sàn, thảm và giường. Người dân thị trấn sống theo giờ (`src/features/world/townsfolk.js`; lịch sinh hoạt và tìm đường có test ở `townsfolk-schedule.js`): mỗi nhà ba người, sáng ra phố dạo, đứng trò chuyện, ghé Mart và Pokémon Center, chiều tối về nhà; có hôm ở nhà cả ngày, có hôm đi vắng khỏi thị trấn. Trong nhà và cửa hàng chỉ thấy những ai đang thật sự ở đó, họ đi lại trong phòng và ra vào bằng cửa. Khuya thì người nhà ngủ trên giường đôi và sofa, sáng ra mới dậy. Thị trấn Liên đoàn không có nhà dân nên có các huấn luyện viên đến dự giải, ở trọ và ngủ ở Pokémon Center. Y tá và người bán hàng nhìn quanh, quay sang khi người chơi lại gần. Đồng hồ trong game chạy theo giờ chơi đã lưu, nên mở lại game thì giờ trong ngày chạy tiếp. Đứng cạnh người dân thì nói chuyện được: hộp thoại có tên và ảnh người nói, câu chào theo giờ, thời tiết hay nơi đang ở, rồi tới một mẹo về thế giới; mỗi người ba mẹo, kể lần lượt, người đang ngủ thì nói mớ. NPC trong nhà và trong gym dùng sprite đi bộ của bộ OpenMon trong `docs/trainers` (`src/features/world/npc-sprites.js`), thêm y tá Joy, cô dâu, chú rể và người gác cửa.
+
+Pokémon trong đội đi theo người chơi được (`src/features/world/follower.js`; lối đi theo có test ở `follow-trail.js`). Chạm một ô trong thanh đội hình: người chơi tung đúng quả bóng đã bắt Pokémon đó ra trước mặt, bóng mở ra, Pokémon bung ra rồi đi theo sau đúng lối người chơi vừa qua. Chạm lần nữa để thu về bằng tia đỏ như trong trận, chạm con khác thì đổi con. Giữ lâu một ô để xem chi tiết; con đã ngất thì chạm là xem chi tiết. Ô của con đang ở ngoài hiện quả bóng nhỏ của nó. Quả bóng vẽ bằng icon vật phẩm của chính loại bóng đó (`src/rendering/ball-sprite.js`), cả lúc tung ra và thu về trong trận đấu.
 
 ### 9.3. Hệ thống chiến đấu
 

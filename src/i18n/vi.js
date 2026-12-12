@@ -161,7 +161,7 @@ export default {
   'Leave the building': 'Rời khỏi tòa nhà',
   'Leave': 'Ra ngoài',
   '{name} is now leading!': '{name} giờ dẫn đầu đội hình!',
-  '{name} — view summary (press {key} to make lead)': '{name} — xem chi tiết (nhấn {key} để cho dẫn đầu)',
+  '{name}: tap to send out or call back, hold for summary (press {key} to make lead)': '{name}: chạm để gọi ra hoặc thu về, giữ để xem chi tiết (nhấn {key} để cho dẫn đầu)',
   'LEAD': 'DẪN ĐẦU',
   'Open Water': 'Vùng nước sâu',
   'Wild Lv ~{level}': 'Hoang dã Lv ~{level}',

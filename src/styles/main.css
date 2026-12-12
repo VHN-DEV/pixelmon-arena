@@ -400,6 +400,7 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
   .slot { width: 50px; }
   .slot img { width: 36px; height: 36px; }
   .slot-status { top: 26px; }
+  .slot .slot-ball { top: 22px; }   /* luật .slot-ball nằm sau trong file nên cần cụ thể hơn */
   .slot kbd { display: none; }
   .party-bar { gap: 4px; padding: 4px; left: auto; right: max(8px, env(safe-area-inset-right)); transform: none; }
   .moves { grid-template-columns: 1fr; }
@@ -445,6 +446,10 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
 .btn.xs { padding: 2px 8px; font-size: 11px; border-radius: 8px; }
 .ok-note { background: rgba(76,217,100,0.12); border: 1px solid rgba(76,217,100,0.35); border-radius: 10px; padding: 8px 12px; color: #b9f5c6; }
 .slot-item { position: absolute; top: 3px; right: 4px; color: #7cd1ff; font-size: 13px; text-shadow: 0 0 6px rgba(124,209,255,0.8); }
+/* quả bóng đã bắt Pokémon, ở góc dưới ảnh: chỉ hiện khi nó đang đi theo ngoài bản đồ (follower.js) */
+.slot-ball { display: none; position: absolute; top: 30px; right: 3px; }
+.slot.out .slot-ball { display: block; }
+.slot-ball .item-icon.inline { width: 22px; height: 22px; margin: -4px; }
 .share-tag { font-size: 11px; color: #7cd1ff; border: 1px solid rgba(124,209,255,0.5); border-radius: 6px; padding: 0 5px; }
 
 

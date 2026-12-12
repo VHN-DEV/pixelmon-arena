@@ -13,6 +13,7 @@ import { OverworldWeather } from './overworld-weather.js';
 import { WEATHER, findWeather } from './weather-rules.js';
 import { TRAINER_HEIGHT_M, findMapHeightRatio } from '../pokemon/size-rules.js';
 import { Townsfolk } from './townsfolk.js';
+import { follower } from './follower.js';
 
 (function () {
   const { CONFIG, SPECIES } = PG;
@@ -394,6 +395,7 @@ import { Townsfolk } from './townsfolk.js';
       }
 
       if (this.townsfolk) this.townsfolk.update(dt, game);
+      follower.update(dt, this, game);   // Pokémon đi theo người chơi (gọi ra từ thanh đội hình)
       this.spawnRoamers();
       for (const r of this.roamers) {
         r.timer -= dt;
@@ -489,9 +491,11 @@ import { Townsfolk } from './townsfolk.js';
       }
       for (const r of this.roamers) ents.push({ y: r.y + 12, draw: () => this.drawRoamer(ctx, r, time) });
       for (const person of this.townsfolk ? this.townsfolk.findStreetPeople() : []) ents.push({ y: person.y + 12, draw: () => this.townsfolk.drawPerson(ctx, person) });
+      if (follower.isVisible(this)) ents.push({ y: follower.y + 12, draw: () => follower.draw(ctx, this) });
       ents.push({ y: p.y + 12, draw: () => (p.swimming ? this.drawSwimmer(ctx, time) : this.drawPlayer(ctx, time)) });
       ents.sort((a, b) => a.y - b.y);
       for (const e of ents) e.draw();
+      follower.drawEffects(ctx, this);
 
       this.drawPuffs(ctx, time);
       this.drawCritters(ctx, camX, camY, vw, vh, time, tod);
@@ -613,10 +617,12 @@ import { Townsfolk } from './townsfolk.js';
       for (const person of this.townsfolk ? this.townsfolk.findStreetPeople() : []) {
         if (onScreen(person.x, person.y, 30, 60)) ents.push({ ax: person.x, ay: person.y + 12, draw: () => this.townsfolk.drawPerson(ctx, person) });
       }
+      if (follower.isVisible(this) && onScreen(follower.x, follower.y, 60, 80)) ents.push({ ax: follower.x, ay: follower.y + 8, draw: () => follower.draw(ctx, this) });
       ents.push({ ax: p.x, ay: p.y + 12, draw: () => (p.swimming ? this.drawSwimmer(ctx, time) : this.drawPlayer(ctx, time)) });
       ents.sort((a, b) => a.ay - b.ay);
       ctx.imageSmoothingEnabled = false;
       for (const e of ents) this.standAt(ctx, e.ax, e.ay, e.draw);
+      this.standAt(ctx, follower.x, follower.y + 8, () => follower.drawEffects(ctx, this));
       ctx.imageSmoothingEnabled = true;   // ánh sáng và sương phía sau cần làm mờ
 
       this.drawPuffs(ctx, time);
@@ -1244,6 +1250,10 @@ import { Townsfolk } from './townsfolk.js';
     if (!sprite) return heightPx / MON_TYPICAL_FILL;
     return heightPx * Math.max(MON_TYPICAL_SIZE / sprite.vis, 1 / MON_GIANT_CAP);
   }
+
+  // follower.js vẽ Pokémon đi theo cùng cỡ với Pokémon hoang dã
+  PG.mapMonHeight = (speciesId) => TRAINER_VISIBLE_PX * mapHeightRatio(speciesId);
+  PG.mapMonSize = monSizeForHeight;
 
   // Seconds one play of an animation lasts (durations are in 1/60 s).
   PG.monAnimLength = (speciesId, anim, mon) => PG.spriteForAnim(speciesId, anim, mon).sprite[anim][2].reduce((a, b) => a + b, 0) / 60;

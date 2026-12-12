@@ -4,6 +4,7 @@ import {
   HELD_ITEM_TICK_SECONDS, GEM_POWER, WEATHER_ROCK_DURATION, findStatMultiplier, findPowerMultiplier, findCritMultiplier,
   findEffectiveness, findTickHpRatio, shouldEndure, findCooldownMultiplier, shouldEatResistBerry, RESIST_BERRY_DAMAGE,
 } from './held-item-rules.js';
+import { drawBallSprite } from '../../rendering/ball-sprite.js';
 
 (function () {
   const { CONFIG, MOVES } = PG;
@@ -49,6 +50,7 @@ import {
   const THROW_T = 0.6, RECALL_T = 0.8;   // Poké Ball flight when sending out; red-beam recall
   // Tung bóng như pbranked: trainer ngả người lấy đà (bóng còn trong tay) rồi ném; bóng chạm đất mở ra, lơ lửng một chút
   const THROW_WINDUP_T = 10 / 60, OPEN_BALL_T = 8 / 60, THROW_ARC_HEIGHT = 138, BALL_SPIN_SPEED = 30;
+  const BALL_SIZE = 27;   // đường kính quả bóng trên sân (bằng quả bóng pixel vẽ tay trước đây)
   const SPAWN_T = 16 / 60;   // Pokémon bung ra thành bóng trắng mờ rồi hiện màu thật (cả khi Mega / Nguyên thuỷ)
   // thu về: tia đỏ gấp khúc bắn tới Pokémon trong 20% đầu, chạm vào thì duỗi thẳng (6%), Pokémon đỏ rực một lúc rồi từ 45% co lại và bị hút vào bóng
   const RECALL_BEAM_SHARE = 0.2, RECALL_STRAIGHTEN_SHARE = 0.06, RECALL_PULL_START = 0.45;
@@ -2823,7 +2825,7 @@ import {
           const [hx, hy] = hand(this.trainers[f.side]), spinDirection = f.side === 'player' ? 1 : -1;
           const ballAt = (t) => {
             const k = (t - THROW_WINDUP_T) / (THROW_T - THROW_WINDUP_T);
-            return { x: hx + (f.x - hx) * k, y: hy + (f.y - hy) * k, z: Math.sin(k * Math.PI) * THROW_ARC_HEIGHT, spin: (t - THROW_WINDUP_T) * BALL_SPIN_SPEED * spinDirection };
+            return { x: hx + (f.x - hx) * k, y: hy + (f.y - hy) * k, z: Math.sin(k * Math.PI) * THROW_ARC_HEIGHT, spin: (t - THROW_WINDUP_T) * BALL_SPIN_SPEED * spinDirection, ball: f.mon.ball };
           };
           // vệt lấp lánh trắng nhỏ dần sau bóng
           ctx.save(); ctx.fillStyle = '#fff';
@@ -2838,7 +2840,7 @@ import {
           this.drawBall(ctx, ballAt(s.t));
         }
         // bóng vừa chạm đất mở ra, lơ lửng chỗ Pokémon bung ra
-        if (f.openBallT > 0) this.drawBall(ctx, { x: f.x, y: f.y, open: true });
+        if (f.openBallT > 0) this.drawBall(ctx, { x: f.x, y: f.y, open: true, ball: f.mon.ball });
       }
       // thu về: bóng giơ thẳng tay ra trước ngực, không che mặt trainer
       const holdOut = (tr) => [tr.x + (tr.side === 'player' ? 40 : -40), tr.y - 36];
@@ -2884,7 +2886,7 @@ import {
         ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = orb;
         ctx.beginPath(); ctx.arc(x, y, orbRadius, 0, Math.PI * 2); ctx.fill(); ctx.restore();
       }
-      this.drawBall(ctx, { x: hx, y: hy, open: k < 0.95 });
+      this.drawBall(ctx, { x: hx, y: hy, open: k < 0.95, ball: r.mon.ball });
       // cầu sáng vào tới bóng: bóng loé sáng
       const flash = Math.max(0, (k - 0.85) / 0.15);
       if (flash > 0) {
@@ -2933,22 +2935,14 @@ import {
       ctx.restore();
     }
 
-    // Poké Ball vẽ kiểu pixel như pbranked (1 pixel trainer = 3 đơn vị sân): viền tối, nửa trên đỏ, nửa dưới trắng, đai và nút vuông;
-    // open: nửa dưới tụt xuống hở khe
+    // Quả bóng đã bắt Pokémon (b.ball, ball-sprite.js) ở (x, y) cao z; open: tách đôi hở khe
     drawBall(ctx, b) {
-      const px = 3, radius = 3.5 * px;
-      ctx.save();
-      ctx.translate(Math.round(b.x), Math.round(b.y - (b.z || 0))); ctx.rotate(b.spin || 0);
-      ctx.fillStyle = '#15151b'; ctx.beginPath(); ctx.arc(0, 0, radius + px, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = PG.ITEMS.poke_ball.color; ctx.beginPath(); ctx.arc(0, 0, radius, Math.PI, 0); ctx.fill();
-      ctx.fillStyle = '#f4f4f6'; ctx.beginPath(); ctx.arc(0, b.open ? 1.5 * px : 0, radius, 0, Math.PI); ctx.fill();
-      ctx.fillStyle = '#15151b'; ctx.fillRect(-radius, -0.6 * px, radius * 2, 1.2 * px);
-      ctx.fillStyle = '#f4f4f6'; ctx.fillRect(-px, -px, 2 * px, 2 * px);
-      ctx.restore();
+      drawBallSprite(ctx, b.ball, Math.round(b.x), Math.round(b.y - (b.z || 0)), BALL_SIZE, { spin: b.spin, open: b.open });
     }
   }
 
   PG.Battle = Battle;
+  PG.drawRecallBeam = Battle.prototype.drawRecallBeam;   // ngoài bản đồ thu Pokémon đi theo về bằng cùng tia đỏ (follower.js)
   Battle.localControls = localControls;   // pvp-session.js đọc bàn phím / cảm ứng qua đây rồi gửi lệnh cho máy bên kia
   Battle.requestSwitch = (index) => { pendingSwitchTo = index; };   // nút đổi nhanh trên HUD
   PG.moveCooldown = moveCooldown;

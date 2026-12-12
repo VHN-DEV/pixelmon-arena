@@ -4,6 +4,7 @@
   const regionBadges = (s) => PG.gyms().filter(g => s.badges.includes(g.id)).length;
   const $ = (sel) => document.querySelector(sel);
   const ITEM_ICON_BASE = `${import.meta.env.BASE_URL}assets/items/`;
+  const LONG_PRESS_MS = 450;   // giữ ô Pokémon lâu chừng này thì mở trang chi tiết thay vì gọi ra / thu về
   // icon 32×32 viền đậm cho các mục của Menu (tools/import-ui-icons.mjs, lấy từ menu của PokéCatch Online);
   // bag.png và options.png vẽ riêng cho game theo cùng phong cách vì PokéCatch không có
   const MENU_ICON_BASE = `${import.meta.env.BASE_URL}assets/icons/menu/`;
@@ -698,12 +699,28 @@
       $('#interact-btn').addEventListener('pointerdown', (ev) => { ev.preventDefault(); ev.stopPropagation(); PG.Input.trigger('interact'); });
       this.interiorGame = game;
       this.promptId = undefined;
-      $('#party-bar').addEventListener('pointerdown', (ev) => {
+      // chạm ô: tung Pokémon ra đi theo hoặc thu về (follower.js); giữ lâu: xem chi tiết; con đã ngất thì chạm cũng xem chi tiết
+      let press = null;
+      const cancelPress = () => { clearTimeout(press?.timer); press = null; };
+      const bar = $('#party-bar');
+      bar.addEventListener('pointerdown', (ev) => {
         const slot = ev.target.closest('.slot');
         if (!slot) return;
         ev.preventDefault(); ev.stopPropagation();
-        this.openSummary(game, game.state.party[+slot.dataset.i]);
+        cancelPress();
+        const mon = game.state.party[+slot.dataset.i];
+        press = { mon, timer: setTimeout(() => { press = null; this.openSummary(game, mon); }, LONG_PRESS_MS) };
       });
+      bar.addEventListener('pointerup', (ev) => {
+        if (!press) return;
+        ev.stopPropagation();
+        const { mon } = press;
+        cancelPress();
+        if (mon.fainted) this.openSummary(game, mon);
+        else { PG.follower.toggle(game, mon); this.updateWorldHud(game); }
+      });
+      bar.addEventListener('pointercancel', cancelPress);
+      bar.addEventListener('pointerleave', cancelPress);
       this.partyKey = null;
       this.updateWorldHud(game);
     },
@@ -778,12 +795,13 @@
       if (key !== this.partyKey) {
         this.partyKey = key;
         bar.innerHTML = party.map((m, i) => `
-          <button class="slot ${i === 0 ? 'lead' : ''}" style="--c:${TYPES[m.types[0]].color}" data-i="${i}" title="${PG.t('{name} — view summary (press {key} to make lead)', { name: m.name, key: i + 1 })}">
+          <button class="slot ${i === 0 ? 'lead' : ''}" style="--c:${TYPES[m.types[0]].color}" data-i="${i}" title="${PG.t('{name}: tap to send out or call back, hold for summary (press {key} to make lead)', { name: m.name, key: i + 1 })}">
             ${i === 0 ? `<span class="lead-tag">${PG.t('LEAD')}</span>` : ''}
             ${m.item ? `<span class="slot-item" title="${ITEMS[m.item].name}">${itemIcon(m.item)}</span>` : ''}
             <kbd>${i + 1}</kbd>
             ${portraitImg(m.species, m)}
             ${m.status ? `<span class="chip slot-status status-${m.status}" title="${STATUS_NAMES[m.status]}">${STATUS_SHORT_NAMES[m.status]}</span>` : ''}
+            <span class="slot-ball">${itemIcon(m.ball)}</span>
             <span class="slot-lv">Lv${m.level}</span>
             <span class="bar hp"><i></i></span>
             <span class="bar xp"><i></i></span>
@@ -797,6 +815,7 @@
         hpBar.style.background = hpColor(hp);
         el.querySelector('.xp i').style.width = m.xpProgress() * 100 + '%';
         el.classList.toggle('fainted', m.fainted);
+        el.classList.toggle('out', PG.follower.isOut(m));   // đang đi theo ngoài bản đồ: hiện quả bóng của nó
       });
       const p = game.world.player;
       const area = game.world.areaName(Math.floor(p.x / CONFIG.TILE), Math.floor(p.y / CONFIG.TILE));
