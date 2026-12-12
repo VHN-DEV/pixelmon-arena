@@ -48,7 +48,7 @@ import { INCUBATOR_TYPES, DAYCARE_CAPACITY, countPerfectIvs, findHatchTier } fro
     const minutes = Math.floor((totalSeconds % SECONDS_PER_HOUR) / 60), seconds = totalSeconds % 60;
     if (days) return PG.t('{days} d {hours} h', { days, hours });
     if (hours) return minutes ? PG.t('{hours} h {minutes} min', { hours, minutes }) : PG.t('{hours} h', { hours });
-    if (minutes) return PG.t('{minutes} min {seconds} s', { minutes, seconds });
+    if (minutes) return seconds ? PG.t('{minutes} min {seconds} s', { minutes, seconds }) : PG.t('{minutes} min', { minutes });
     return PG.t('{seconds} s', { seconds });
   }
 
@@ -162,8 +162,8 @@ import { INCUBATOR_TYPES, DAYCARE_CAPACITY, countPerfectIvs, findHatchTier } fro
         ${spares ? `${sectionHead(PG.t('New incubators'))}<div class="trade-grid egg-grid">${spares}</div>` : ''}
         ${sectionHead(PG.t('Eggs to incubate'), mysteryCount + s.eggs.length)}
         ${waiting ? `<div class="trade-grid egg-grid">${waiting}</div>` : `<p class="muted">${PG.t('No Eggs yet. Buy a Mystery Egg at the Poké Mart, win Gym and League battles, or leave two Pokémon at the Day Care in any Poké Center.')}</p>`}
-        ${waiting && !openSlots ? `<p class="muted small">${PG.t('Every incubator is busy. Set up a new one, or buy one at the Poké Mart.')}</p>` : ''}`,
-      `<p class="muted small">${PG.t('Eggs hatch in real time, even while the game is closed. Hatched Pokémon start at Lv 1 with at least 3 perfect IVs.')}</p>`), { cls: EGG_MODAL });
+        ${waiting && !openSlots ? `<p class="muted small">${PG.t('Every incubator is busy. Set up a new one, or buy one at the Poké Mart.')}</p>` : ''}
+        <p class="muted small">${PG.t('Eggs hatch in real time, even while the game is closed. Hatched Pokémon start at Lv 1 with at least 3 perfect IVs.')}</p>`), { cls: EGG_MODAL });
       // thời gian còn lại chạy theo từng giây; quả nào vừa ấp xong thì vẽ lại để hiện nút Nở
       eggTimer = setInterval(() => {
         if (!box.isConnected) { clearInterval(eggTimer); return; }

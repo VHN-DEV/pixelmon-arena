@@ -4,15 +4,19 @@
 .egg-modal img.egg-art { image-rendering: auto; object-fit: contain; }
 .egg-modal .trade-chip > img.egg-art { padding: 2px; }
 
-/* Lồng ấp: thẻ dọc phẳng, ảnh lồng có quả trứng đặt trên đế */
-.egg-incubators { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+/* Lồng ấp: hàng ngang như ô trứng bên dưới, ảnh lồng bên trái, chữ bên phải, để tên dài (Daily Adventure Incubator) không rớt dòng;
+   màn rộng chia hai cột cho kín bề ngang */
+.egg-incubators { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; }
 .egg-incubator {
-  display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 10px; text-align: center;
+  display: grid; grid-template-columns: 60px minmax(0, 1fr); column-gap: 12px; row-gap: 3px; align-content: center; align-items: center;
+  padding: 10px 14px 10px 10px; text-align: left;
   background: rgba(255, 255, 255, 0.05); border: 2px solid rgba(255, 255, 255, 0.06); border-radius: 14px;
 }
+.egg-incubator > :not(.egg-incubator-art) { grid-column: 2; min-width: 0; }
 .egg-incubator > b { font-size: 16px; line-height: 1.15; }
 .egg-incubator > small { font-size: 13px; line-height: 1.25; }
-.egg-incubator > .btn { margin-top: 4px; }
+.egg-incubator > b, .egg-incubator > small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.egg-incubator > .btn { justify-self: start; margin-top: 4px; }
 .egg-incubator.ready { border-color: #5fd47a; box-shadow: 0 0 18px rgba(95, 212, 122, 0.22); }
 .egg-incubator.empty .egg-time { color: var(--muted); }
 .egg-time { color: #e6eaf5; }
@@ -20,7 +24,7 @@
 .egg-bar > div { background: linear-gradient(90deg, #5fd47a, #b6f07a); }
 
 /* --egg-bottom: chỗ đặt trứng, đo từ đáy khung tới giữa đế của từng ảnh lồng */
-.egg-incubator-art { --egg-bottom: 16%; position: relative; width: 84px; height: 112px; margin-bottom: 4px; }
+.egg-incubator-art { --egg-bottom: 16%; position: relative; grid-column: 1; grid-row: 1 / span 5; width: 60px; height: 80px; }
 .egg-incubator-art .incubator { width: 100%; height: 100%; }
 .egg-incubator-art .inside { position: absolute; left: 50%; bottom: var(--egg-bottom); width: 56%; transform: translateX(-50%); }
 .egg-incubator-art.basic { --egg-bottom: 10%; }
@@ -35,6 +39,8 @@
 /* Ô trứng, lồng mới và bố mẹ ở nhà trẻ có thêm nút bên phải nên cần cột rộng hơn ô trao đổi để tên không bị cắt */
 .egg-grid { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
 .egg-card > .btn { flex: none; }
+/* ô ảnh mọi quả trứng cùng cỡ (ảnh Mystery Egg là icon vật phẩm cỡ lớn, vốn to hơn) để chữ các hàng thẳng mép */
+.trade-chip.egg-card > img { width: 52px; height: 52px; }
 
 /* Đang chọn lồng cho một quả trứng */
 .egg-choose { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 10px; color: #ffd84a; }
@@ -80,7 +86,5 @@
 }
 
 @media (max-width: 560px) {
-  .egg-incubators { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
-  .egg-incubator-art { width: 72px; height: 96px; }
-  .egg-grid { grid-template-columns: 1fr; }
+  .egg-incubators, .egg-grid { grid-template-columns: 1fr; }
 }
