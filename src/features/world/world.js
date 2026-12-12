@@ -495,12 +495,12 @@ import { follower } from './follower.js';
       ents.push({ y: p.y + 12, draw: () => (p.swimming ? this.drawSwimmer(ctx, time) : this.drawPlayer(ctx, time)) });
       ents.sort((a, b) => a.y - b.y);
       for (const e of ents) e.draw();
-      follower.drawEffects(ctx, this);
 
       this.drawPuffs(ctx, time);
       this.drawCritters(ctx, camX, camY, vw, vh, time, tod);
       this.drawClouds(ctx, camX, camY, vw, vh, time);
       ctx.restore();
+      follower.drawEffects(ctx, this);   // bóng, tia thu về: trên toạ độ màn hình như toScreen
       this.drawLighting(ctx, camX, camY, vw, vh, time, tod);
       this.weatherView.draw(ctx, vw, vh, this.cam, time, tod.dark);
     }
@@ -622,7 +622,7 @@ import { follower } from './follower.js';
       ents.sort((a, b) => a.ay - b.ay);
       ctx.imageSmoothingEnabled = false;
       for (const e of ents) this.standAt(ctx, e.ax, e.ay, e.draw);
-      this.standAt(ctx, follower.x, follower.y + 8, () => follower.drawEffects(ctx, this));
+      follower.drawEffects(ctx, this);
       ctx.imageSmoothingEnabled = true;   // ánh sáng và sương phía sau cần làm mờ
 
       this.drawPuffs(ctx, time);

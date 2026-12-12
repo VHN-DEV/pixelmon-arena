@@ -9,6 +9,7 @@ import {
 import { NPC_SCALE, createNpcPortrait, drawLyingNpc, drawNpc, findNpcWalkFrame } from './npc-sprites.js';
 import { findFacing } from './townsfolk.js';
 import { findTilePath } from './townsfolk-schedule.js';
+import { follower } from './follower.js';
 
 (function () {
   const TS = 40;                 // tile size inside buildings
@@ -221,7 +222,8 @@ import { findTilePath } from './townsfolk-schedule.js';
       this.healT = 0;          // healing machine animation
       this.cooldown = 0.3;     // ignore input for a moment after entering
       this.hudInsetTop = 0;    // đáy thanh HUD trên cùng (ui.js đo), phòng vẽ bên dưới để không bị che
-      this.drawProxy = { player: this.p, tile: () => -1, drawTallGrass() {} };
+      // spriteScale: Pokémon đi theo (follower.js) vẽ to như người chơi cho vừa ô phòng
+      this.drawProxy = { player: this.p, tile: () => -1, drawTallGrass() {}, spriteScale: INDOOR_SCALE };
     }
 
     solidAt(x, y) {
@@ -256,6 +258,7 @@ import { findTilePath } from './townsfolk-schedule.js';
       if (p.y > H - TS * 0.35) { game.enterWorld(); return; }
       this.updatePeople(dt);
       this.updateStaff(dt);
+      follower.update(dt, this.drawProxy, game);   // Pokémon đi theo người chơi vào nhà
 
       // chỗ dùng hoặc người dân gần nhất trong tầm với (máy PC và máy Pokédex đứng sát nhau)
       this.near = null;
@@ -572,6 +575,7 @@ import { findTilePath } from './townsfolk-schedule.js';
         const frame = isStepping ? findNpcWalkFrame(person.npc, roomPerson.walk) : undefined;
         pieces.push({ footY: roomPerson.y + PERSON_FOOT_Y, draw: () => drawNpc(ctx, person.npc, roomPerson.x, roomPerson.y, roomPerson.dir, NPC_SCALE, frame) });
       }
+      if (follower.isVisible(this.drawProxy)) pieces.push({ footY: follower.y + 12, draw: () => follower.draw(ctx, this.drawProxy) });
       const p = this.p;
       pieces.push({
         footY: p.y + 12,

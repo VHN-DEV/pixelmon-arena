@@ -13,6 +13,7 @@
 import { INDOOR_ATLAS, INDOOR_SCALE, drawIndoorRect, fillIndoorPattern, isIndoorSheetReady } from '../world/indoor-tiles.js';
 import { drawNpc } from '../world/npc-sprites.js';
 import { CAVE_ROCK_SPRITES, drawSpriteAtFoot, isTileSheetReady } from '../world/overworld-tiles.js';
+import { follower } from '../world/follower.js';
 
 (function () {
   const { SPECIES } = PG;
@@ -360,7 +361,8 @@ import { CAVE_ROCK_SPRITES, drawSpriteAtFoot, isTileSheetReady } from '../world/
         }
       }
       this.p = { x: (this.exit.x + 0.5) * TS, y: (this.exit.y - 0.5) * TS, dir: 'up', walk: 0, moving: false };
-      this.drawProxy = { player: this.p, tile: () => -1, drawTallGrass() {} };
+      // spriteScale: Pokémon đi theo (follower.js) vẽ to như người chơi cho vừa ô phòng
+      this.drawProxy = { player: this.p, tile: () => -1, drawTallGrass() {}, spriteScale: INDOOR_SCALE };
       this.game = game;
       // saved progress for this gym
       const all = game.state.gymProgress || (game.state.gymProgress = {});
@@ -425,6 +427,7 @@ import { CAVE_ROCK_SPRITES, drawSpriteAtFoot, isTileSheetReady } from '../world/
       }
       // leave through the door
       if (p.y > (this.exit.y + 0.6) * TS) { game.enterWorld(); return; }
+      follower.update(dt, this.drawProxy, game);   // Pokémon đi theo người chơi vào gym
 
       // warp pads
       const here = this.tileAt(p.x, p.y);
@@ -724,7 +727,8 @@ import { CAVE_ROCK_SPRITES, drawSpriteAtFoot, isTileSheetReady } from '../world/
         }
       }
 
-      // you
+      // Pokémon đi theo rồi tới bạn
+      if (follower.isVisible(this.drawProxy)) follower.draw(ctx, this.drawProxy);
       const p = this.p;
       ctx.save(); ctx.translate(p.x, p.y); ctx.scale(1.25, 1.25); ctx.translate(-p.x, -p.y);
       game.world.drawPlayer.call(this.drawProxy, ctx, this.time);
