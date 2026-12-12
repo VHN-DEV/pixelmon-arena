@@ -925,7 +925,7 @@ import {
               vx: Math.cos(a) * mv.speed, vy: Math.sin(a) * mv.speed, size: mv.size || 10, life: 2.5,
               homing: mv.homing, powerScale: 1 / Math.sqrt(n), dist: 0, touched: new Set(),
             };
-            this.fx.projectileSpawned(pr);
+            this.fx.projectileSpawned(pr, target);
             this.projectiles.push(pr);
           }
           break;

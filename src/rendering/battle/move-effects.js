@@ -470,21 +470,39 @@
     ctx.beginPath(); ctx.moveTo(x - width, y); ctx.lineTo(tipX, tipY); ctx.lineTo(x - width * 0.1, y); ctx.closePath(); ctx.fill();
   }
 
-  // vị trí viên đạn theo đơn vị pbranked: toạ độ, vận tốc mỗi tick, hướng bay, kích thước
+  // Chân ảnh trận đấu nằm dưới toạ độ Pokémon bao nhiêu đơn vị sân (battle-engine vẽ ảnh 104 với tâm ở f.y - 8, chân thấp hơn 104/4)
+  const SPRITE_FEET_OFFSET = 18;
+  // Mục tiêu đứng sát quá thì vẫn tính như cách chừng này (đơn vị sân), để đường từ đầu không dốc đứng
+  const MIN_AIM_DISTANCE = 120;
+
+  // đầu Pokémon (chỗ phóng đạn) theo toạ độ sân, quay về phía nó đang nhìn; null khi ảnh chưa tải
+  function getHeadPoint(f) {
+    const head = PG.battleHead(f.mon.species, f.mon);
+    if (!head) return null;
+    const facing = Math.cos(f.facing) > 0 ? 1 : -1;
+    return { x: f.x + facing * head.forward, y: f.y + SPRITE_FEET_OFFSET - head.up };
+  }
+
+  // vị trí viên đạn theo đơn vị pbranked: toạ độ, vận tốc mỗi tick, hướng bay, kích thước.
+  // Đường bay thật đi ngang thân; hình vẽ lệch về phía đầu, độ lệch giảm dần tới 0 ở chỗ mục tiêu đứng lúc bắn
+  // (bay quá thì lệch ngược), nên trông như bắn thẳng từ đầu tới thân mục tiêu.
   function getProjectileGeometry(pr) {
     const size = pr.size / SPRITE_SCALE;
+    const fade = 1 - Math.hypot(pr.x - pr.ox, pr.y - pr.oy) / pr.aimDistance, fadeRate = Math.hypot(pr.vx, pr.vy) / pr.aimDistance;
+    const x = pr.x + pr.headDx * fade, y = pr.y + pr.headDy * fade;
+    const vx = pr.vx - pr.headDx * fadeRate, vy = pr.vy - pr.headDy * fadeRate;
     return {
-      x: pr.x / SPRITE_SCALE,
-      y: pr.y / SPRITE_SCALE,
-      vx: pr.vx / SPRITE_SCALE / TICKS_PER_SECOND,
-      vy: pr.vy / SPRITE_SCALE / TICKS_PER_SECOND,
-      speed: Math.hypot(pr.vx, pr.vy) / SPRITE_SCALE / TICKS_PER_SECOND,
-      angle: Math.atan2(pr.vy, pr.vx),
+      x: x / SPRITE_SCALE,
+      y: y / SPRITE_SCALE,
+      vx: vx / SPRITE_SCALE / TICKS_PER_SECOND,
+      vy: vy / SPRITE_SCALE / TICKS_PER_SECOND,
+      speed: Math.hypot(vx, vy) / SPRITE_SCALE / TICKS_PER_SECOND,
+      angle: Math.atan2(vy, vx),
       size,
       // 6 = cỡ một cụm lửa Flamethrower của pbranked; các công thức phóng to/thu nhỏ hiệu ứng theo tỉ lệ này
       sizeScale: size / 6,
-      // Quãng đã bay, để vệt và tia không dài hơn đoạn đường viên đạn thực sự đi qua
-      traveled: Math.hypot(pr.x - pr.ox, pr.y - pr.oy) / SPRITE_SCALE,
+      // Quãng đã bay tính từ đầu, để vệt và tia không dài hơn đoạn đường viên đạn thực sự đi qua
+      traveled: Math.hypot(x - pr.ox - pr.headDx, y - pr.oy - pr.headDy) / SPRITE_SCALE,
     };
   }
 
@@ -1666,7 +1684,8 @@
       switch (mv.kind) {
         case 'projectile': {
           // lấy đà: hạt bị hút vào miệng, rồi loé sáng khi bắn
-          const mx = c.x + Math.cos(ang) * 14, my = c.y + Math.sin(ang) * 14, pal = getTypePalette(mv.type);
+          const head = getHeadPoint(f), pal = getTypePalette(mv.type);
+          const mx = head ? head.x / SPRITE_SCALE : c.x + Math.cos(ang) * 14, my = head ? head.y / SPRITE_SCALE : c.y + Math.sin(ang) * 14;
           for (let i = 0; i < 8; i++) { const a = random.range(0, TAU), d = random.range(10, 18); this.add({ x: mx + Math.cos(a) * d, y: my + Math.sin(a) * d, vx: -Math.cos(a) * d / 10, vy: -Math.sin(a) * d / 10, life: 10, size: 1.5, size1: 0.5, stops: pal, shape: 'px', glow: 3 }); }
           this.add({ x: mx, y: my, life: 10, size: 3, size1: mv.power >= 100 ? 14 : 9, stops: typeRamp(rgb), shape: 'glow' });
           this.light(mx, my, 22, rgb, 0.8, 6);
@@ -1693,9 +1712,13 @@
       }
     },
 
-    projectileSpawned(pr) {
+    projectileSpawned(pr, target) {
       pr.look = PROJECTILE_LOOK[pr.move.id] || PROJECTILE_LOOK_BY_TYPE[pr.move.type] || 'orb';
       pr.age = 0; pr.acc = 0; pr.seed = Math.random() * 6; pr.ox = pr.x; pr.oy = pr.y;
+      // hình viên đạn bắt đầu ở đầu người bắn (xem getProjectileGeometry)
+      const head = target ? getHeadPoint(pr.owner) : null;
+      pr.headDx = head ? head.x - pr.x : 0; pr.headDy = head ? head.y - pr.y : 0;
+      pr.aimDistance = target ? Math.max(MIN_AIM_DISTANCE, Math.hypot(target.x - pr.x, target.y - pr.y)) : MIN_AIM_DISTANCE;
     },
     projectileTick(pr, dt) {
       const look = PROJECTILE_RECIPES[pr.look];

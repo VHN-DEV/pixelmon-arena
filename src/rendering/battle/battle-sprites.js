@@ -10,6 +10,9 @@
   // GIF ghi thời lượng khung bằng 0 hoặc quá ngắn: trình duyệt coi như 100 ms, ta làm giống vậy
   const MIN_FRAME_MS = 20, DEFAULT_FRAME_MS = 100;
   const cache = {};
+  // Ảnh Gen 5 nhìn chéo về phía người xem nên không dò được miệng thật. Lấy vùng đầu: cách đỉnh thân một phần
+  // chiều cao, lệch khỏi giữa thân về phía trước một phần bề ngang
+  const HEAD_DROP = 0.3, HEAD_FORWARD = 0.2;
 
   async function decodeFrames(entry, url) {
     const decoder = new ImageDecoder({ data: await (await fetch(url)).arrayBuffer(), type: 'image/gif' });
@@ -38,6 +41,36 @@
     };
     entry.img.src = url;
     return entry;
+  };
+
+  // Tìm vùng đầu trên khung đầu (ảnh quay trái) theo khung bao các điểm ảnh có màu.
+  // Trả về { forward, up }: cách tâm ảnh về phía trước và cao hơn chân bao nhiêu điểm ảnh gốc (= đơn vị sân)
+  function findHead(img) {
+    const width = img.width, height = img.height;
+    const canvas = document.createElement('canvas');
+    canvas.width = width; canvas.height = height;
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    context.drawImage(img, 0, 0);
+    const pixels = context.getImageData(0, 0, width, height).data;
+    let left = width, right = -1, top = height, bottom = -1;
+    for (let row = 0; row < height; row++) {
+      for (let column = 0; column < width; column++) {
+        if (pixels[(row * width + column) * 4 + 3] === 0) continue;
+        left = Math.min(left, column); right = Math.max(right, column);
+        top = Math.min(top, row); bottom = Math.max(bottom, row);
+      }
+    }
+    if (right < 0) return null;
+    const headX = (left + right) / 2 - (right - left) * HEAD_FORWARD, headY = top + (bottom - top) * HEAD_DROP;
+    return { forward: width / 2 - headX, up: height - headY };
+  }
+
+  // Vùng đầu của Pokémon trên ảnh trận đấu (chỗ phóng đạn), null khi ảnh chưa tải xong
+  PG.battleHead = function (speciesId, mon) {
+    const entry = PG.loadBattleMon(speciesId, mon);
+    if (!entry.ok) return null;
+    if (entry.head === undefined) entry.head = findHead(entry.img);
+    return entry.head;
   };
 
   // Vẽ như PG.drawMon: (x, y) là tâm, mặc định quay trái (flip: quay phải). Chân đặt ở y + size/4, đúng chỗ
