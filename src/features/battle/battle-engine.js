@@ -98,6 +98,8 @@
   // Protect / Detect chặn hết đòn trong PROTECT_SECONDS (pbranked không ghi; gấp đôi Guard vì tốn lượt chiêu và chờ lâu hơn).
   // Dùng xong phải chờ PROTECT_WAIT giây, mỗi lần dùng tiếp trong cùng lượt ra sân chờ thêm PROTECT_WAIT_STEP (pbranked)
   const PROTECT_SECONDS = 1, PROTECT_WAIT = 7, PROTECT_WAIT_STEP = 3;
+  // Bị làm khựng (Bite, Rock Slide, Fake Out...): đứng hình chừng này giây và mất chiêu đang gồng; gấp đôi cú choáng của đòn tiếp xúc
+  const FLINCH_SECONDS = 0.8;
   // Thời tiết (pbranked): chiêu gọi thời tiết phủ cả sân WEATHER_SECONDS giây, gọi lại thì tính lại từ đầu.
   // Mưa / nắng: chiêu hệ Nước / Lửa mạnh gấp rưỡi, hệ ngược lại còn một nửa (như bản gốc). Bão cát / mưa đá: mỗi
   // WEATHER_TICK_SECONDS giây, Pokémon không thuộc hệ chịu được (chipImmune) mất 1/16 máu; bão cát còn cho hệ Đá Sp. Def ×1.5.
@@ -869,14 +871,9 @@
         }
         case 'buff':
         case 'debuff': {
-          // đổi một hay nhiều chỉ số cùng lúc (Dragon Dance: Attack và Speed; Shell Smash tăng ba, giảm hai), mỗi chỉ số trong ±4 bậc
-          const who = mv.kind === 'buff' ? f : target;
+          // đổi một hay nhiều chỉ số cùng lúc (Dragon Dance: Attack và Speed; Shell Smash tăng ba, giảm hai)
           if (mv.kind === 'buff') f.buffUses++;
-          const label = Object.entries(mv.boosts).map(([stat, stages]) => {
-            who.stages[stat] = Math.max(-4, Math.min(4, who.stages[stat] + stages));
-            return `${stat.toUpperCase()} ${stages > 0 ? '↑' : '↓'}`;
-          }).join(' ');
-          this.floatText(who.x, who.y - 30, label, mv.kind === 'buff' ? '#7fdc7f' : '#ff8080');
+          this.changeStages(mv.kind === 'buff' ? f : target, mv.boosts);
           break;
         }
         case 'heal': {
@@ -984,7 +981,32 @@
       }
       if (dmg > 0 && target.mon.status === 'freeze' && mv.type === 'fire') this.thaw(target);
       else if (dmg > 0 && mv.status && this.rng() < mv.status.chance) this.inflictStatus(target, mv.status.kind, mv.status.toxic);
+      if (dmg > 0) this.sideEffects(attacker, target, mv, guarded);
       if (target.mon.fainted) this.onFaint(target);
+    }
+
+    // Hiệu ứng phụ của đòn trúng (dữ liệu Showdown): làm khựng, đổi chỉ số đối thủ, đổi chỉ số mình.
+    // Đỡ (Guard) thì không bị khựng, như đỡ cũng không bị choáng vì đòn tiếp xúc.
+    sideEffects(attacker, target, mv, guarded) {
+      const targetUp = !target.mon.fainted;
+      if (targetUp && mv.flinch && !guarded && this.rng() < mv.flinch) this.flinch(target);
+      if (targetUp && mv.foeStats && this.rng() < mv.foeStats.chance) this.changeStages(target, mv.foeStats.boosts);
+      if (!attacker.mon.fainted && mv.selfStats && this.rng() < mv.selfStats.chance) this.changeStages(attacker, mv.selfStats.boosts);
+    }
+
+    flinch(f) {
+      f.stagger = Math.max(f.stagger, FLINCH_SECONDS);
+      f.dash = null; f.charge = null;
+      this.floatText(f.x, f.y - 60, PG.t('Flinched!'), '#ffd27f');
+    }
+
+    // mỗi chỉ số trong ±4 bậc; chữ xanh khi có chỉ số tăng, đỏ khi chỉ giảm
+    changeStages(who, boosts) {
+      const label = Object.entries(boosts).map(([stat, stages]) => {
+        who.stages[stat] = Math.max(-4, Math.min(4, who.stages[stat] + stages));
+        return `${stat.toUpperCase()} ${stages > 0 ? '↑' : '↓'}`;
+      }).join(' ');
+      this.floatText(who.x, who.y - 30, label, Object.values(boosts).some(stages => stages > 0) ? '#7fdc7f' : '#ff8080');
     }
 
     onFaint(f) {

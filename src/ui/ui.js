@@ -167,6 +167,20 @@
   const MOVE_REACH = { melee: PG.t('Short'), dash: PG.t('Charge'), projectile: PG.t('Long'), strike: PG.t('Long'), area: PG.t('Around'), buff: PG.t('Self'), heal: PG.t('Self'), protect: PG.t('Self'), weather: PG.t('Whole field'), debuff: PG.t('Foe'), none: '—' };
   const MULTIPLIER_LABEL = { 4: '×4', 2: '×2', 0.5: '×½', 0.25: '×¼', 0: '×0' };
 
+  // Đổi chỉ số kèm đòn: các chỉ số đổi cùng số bậc gộp một câu (Close Combat: "Defense, Sp. Def")
+  function statChangeLines(effect, whose) {
+    if (!effect) return [];
+    const byStages = {};
+    for (const [stat, stages] of Object.entries(effect.boosts)) (byStages[stages] = byStages[stages] || []).push(STAT_NAMES[stat]);
+    const chance = Math.round(effect.chance * 100);
+    return Object.entries(byStages).map(([stages, names]) => {
+      const values = { stat: names.join(', '), stages: Math.abs(stages), chance };
+      if (whose === 'target') return chance < 100 ? PG.t("{chance}% chance to lower the target's {stat} by {stages}.", values) : PG.t("Lowers the target's {stat} by {stages}.", values);
+      if (stages > 0) return chance < 100 ? PG.t("{chance}% chance to raise the user's {stat} by {stages}.", values) : PG.t("Raises the user's {stat} by {stages}.", values);
+      return PG.t("Lowers the user's {stat} by {stages}.", values);
+    });
+  }
+
   // Mô tả chiêu ghép từ chính dữ liệu chiêu (game-data.js), để chiêu mới tự có mô tả
   function moveDetails(m) {
     const lines = [{
@@ -206,6 +220,8 @@
         confusion: PG.t('{chance}% chance to confuse the target.', chance),
       }[m.status.kind]);
     }
+    if (m.flinch) lines.push(PG.t('{chance}% chance to make the target flinch.', { chance: Math.round(m.flinch * 100) }));
+    lines.push(...statChangeLines(m.foeStats, 'target'), ...statChangeLines(m.selfStats, 'user'));
     if (m.powder) lines.push(PG.t('Grass-type Pokémon are immune.'));
     if (m.critRatio) lines.push(m.critRatio >= 20 ? PG.t('Always lands a critical hit.') : PG.t('High chance of a critical hit.'));
     if (m.hazard) {

@@ -3,7 +3,8 @@
 //     (game-data.js, johto.js, learnsets.js) giữ nguyên cách chỉnh tay; chỉ chiêu mới được tự xếp loại ở đây.
 //   - PG.SPECIES[id].learnset: chiêu học theo cấp của đời game mới nhất có loài đó (thường là Gen 9).
 //   - PG.TM_MOVES: chiêu có đĩa TM ở Gen 9; PG.SPECIES[id].tms: chiêu loài đó học được bằng đĩa TM (pokemon.js tạo vật phẩm đĩa)
-// Chiêu trạng thái cần cơ chế game chưa có (Protect, thời tiết, bẫy trên sân, Substitute...) bị bỏ qua: không vào MOVES
+// Hiệu ứng phụ của đòn (khựng, đổi chỉ số) lấy cho cả chiêu mới lẫn chiêu chỉnh tay (SIDE_EFFECTS trong file sinh ra).
+// Chiêu trạng thái cần cơ chế game chưa có (bẫy trên sân, Substitute...) bị bỏ qua: không vào MOVES
 // và không vào bảng học chiêu. Chạy từ thư mục gốc: node tools/import-showdown-moves.mjs [showdown-data-dir]
 import fs from 'node:fs';
 import path from 'node:path';
@@ -74,6 +75,22 @@ function statusOf(m) {
   return null;
 }
 
+// Hiệu ứng phụ khi đòn trúng: làm khựng (flinch), đổi chỉ số đối thủ (foeStats: Psychic giảm Sp. Def 10%), đổi chỉ số mình
+// (selfStats: chắc chắn như Close Combat tự giảm Def / Sp. Def, hoặc theo tỉ lệ như Charge Beam). Độ chính xác / né tránh không có nên bỏ.
+function sideEffectsOf(m) {
+  const out = {};
+  for (const s of m.secondaries || (m.secondary ? [m.secondary] : [])) {
+    const chance = (s.chance || 100) / 100;
+    if (s.volatileStatus === 'flinch') out.flinch = chance;
+    const foe = boostsOf(s.boosts), self = boostsOf(s.self && s.self.boosts);
+    if (foe) out.foeStats = { chance, boosts: foe };
+    if (self) out.selfStats = { chance, boosts: self };
+  }
+  const self = boostsOf((m.self && m.self.boosts) || (m.selfBoost && m.selfBoost.boosts));
+  if (self) out.selfStats = { chance: 1, boosts: self };
+  return out;
+}
+
 // Chiêu trạng thái: hồi máu, gây trạng thái (bắn ra, né được), tăng chỉ số mình, giảm chỉ số đối thủ. null: game chưa có cơ chế
 function statusMove(id, m) {
   if (SELF_HEALS.has(id)) return { kind: 'heal', amount: 0.3, recharge: 2, pp: 5 };
@@ -104,8 +121,10 @@ function attackMove(m) {
   else if (m.flags.contact) shape = m.priority > 0 || m.recoil || power >= 100 ? { kind: 'dash', dashSpeed: m.priority > 0 ? 1000 : 800 } : { kind: 'melee' };
   else if (m.type === 'Psychic' && !m.flags.bullet && !m.flags.pulse) shape = { kind: 'strike', radius: 80, delay: 0.7 };
   else shape = { kind: 'projectile', speed: m.priority > 0 ? 650 : 480, size: projectileSize(power), ...(hits > 1 && { count: hits, spread: 0.12 }) };
-  // phải nghỉ lâu: chiêu cần nạp lại như Hyper Beam; chiêu rất mạnh hay chiêu vùng mạnh (thay cho cái giá của bản gốc như tụt chỉ số)
-  const recharge = m.flags.recharge ? 1.6 : power >= 110 || (shape.kind === 'area' && power >= 85) ? 1.4 : null;
+  // phải nghỉ lâu: chiêu cần nạp lại như Hyper Beam; chiêu rất mạnh hay chiêu vùng mạnh, trừ khi đã có cái giá riêng là tự giảm chỉ số
+  const effects = sideEffectsOf(m);
+  const paysWithStats = effects.selfStats && effects.selfStats.chance === 1 && Object.values(effects.selfStats.boosts).some(stages => stages < 0);
+  const recharge = m.flags.recharge ? 1.6 : !paysWithStats && (power >= 110 || (shape.kind === 'area' && power >= 85)) ? 1.4 : null;
   const status = statusOf(m);
   return {
     power, ...shape,
@@ -115,6 +134,7 @@ function attackMove(m) {
     // tự nổ (Explosion): người dùng mất máu bằng sát thương gây ra thay vì ngất luôn
     ...((m.recoil || m.selfdestruct) && { recoil: m.recoil ? ratio(m.recoil) : 1 }),
     ...(status && { status }),
+    ...effects,
     // tỉ lệ chí mạng nhân lên; chiêu luôn chí mạng (Frost Breath) nhân đủ để chắc chắn
     ...((m.willCrit || m.critRatio > 1) && { critRatio: m.willCrit ? 20 : m.critRatio }),
   };
@@ -142,6 +162,14 @@ for (const [sid, m] of Object.entries(Moves)) {
   ourId[sid] = id;
 }
 for (const move of Object.values(added)) assert.ok(PG.TYPES[move.type], `${move.name}: unknown type ${move.type}`);
+
+// chiêu chỉnh tay (game-data.js, johto.js, learnsets.js) giữ sức mạnh và kiểu đánh, chỉ thêm hiệu ứng phụ của bản gốc
+const sideEffects = {};
+for (const [sid, id] of Object.entries(ourId)) {
+  if (added[id] || Moves[sid].category === 'Status') continue;
+  const effects = sideEffectsOf(Moves[sid]);
+  if (Object.keys(effects).length) sideEffects[id] = effects;
+}
 
 // ---------------------------------------------------------------- bảng học chiêu
 const prevo = {};
@@ -200,6 +228,11 @@ const lines = [
   '  Object.assign(PG.MOVES, {',
   ...Object.entries(added).map(([id, m]) => `    ${id}: ${JSON.stringify(m)},`),
   '  });',
+  '  // hiệu ứng phụ (khựng, đổi chỉ số) cho chiêu chỉnh tay',
+  '  const SIDE_EFFECTS = {',
+  ...Object.entries(sideEffects).map(([id, effects]) => `    ${id}: ${JSON.stringify(effects)},`),
+  '  };',
+  '  for (const [id, effects] of Object.entries(SIDE_EFFECTS)) Object.assign(PG.MOVES[id], effects);',
   '  const LEARNSETS = {',
   ...Object.entries(learnsets).map(([id, list]) => `    ${id}: ${JSON.stringify(list)},`),
   '  };',
