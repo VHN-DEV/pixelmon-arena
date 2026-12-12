@@ -370,6 +370,8 @@ Mỗi vùng được vẽ tay thành một bản thiết kế ASCII trong `src/f
 
 Mỗi sinh cảnh có thời tiết riêng (`src/features/world/weather-rules.js`): tuyết ở đồng tuyết, bão cát ở sa mạc, sương mù ở đầm lầy và rừng sâu, mưa, giông và nắng gắt ở nơi khác; ban đêm không có nắng gắt. Mỗi đợt thời tiết kéo dài 1/3 ngày chơi và được tính lại từ vùng và giờ chơi, nên không cần lưu. Thời tiết hiện trên HUD, vẽ hạt mưa, tuyết, cát trên bản đồ (`overworld-weather.js`), đi vào trận hoang dã và kéo dài cả trận (mưa, nắng, bão cát, mưa đá), và làm loài hợp với nó xuất hiện gấp đôi (hệ Nước khi mưa, hệ Băng khi tuyết, hệ Ma khi sương mù...).
 
+Mỗi vùng có bốn hang động (`caves` trong bản thiết kế, miệng hang là ô `a b c e`). Mỗi tầng hang do `src/features/world/cave-builder.js` dựng từ seed: hang đá, hang băng hoặc hang dung nham, có thang lên xuống giữa các tầng, hồ ngầm hoặc vũng dung nham, tảng đá và pha lê nép vách. Trong hang luôn tối như đêm, tầng càng sâu càng tối và Pokémon càng mạnh (+4 cấp mỗi tầng); có Pokémon hệ Lửa hoặc Điện trong đội thì vùng sáng quanh người chơi rộng hơn. Mỗi bước trên nền hang đều có thể gặp Pokémon; bơi trong hồ ngầm gặp loài nước riêng. Lưu game trong hang thì lần sau mở lại sẽ đứng trước miệng hang.
+
 Bản đồ ngoài trời vẽ bằng bộ gạch "Pokémon Tileset from Public Tiles" (32x32) của chaoticcherrycake (DeviantArt), tổng hợp từ các tác giả của dự án Public Tiles; bản gốc và các bộ gạch tham khảo khác nằm trong `docs/map`. Toạ độ từng ô gạch ở `src/features/world/overworld-tiles.js`.
 
 ### 9.3. Hệ thống chiến đấu

@@ -752,9 +752,13 @@
       const tod = PG.timeOfDay(game.time);
       // thời tiết nơi đang đứng (World.weather) hiện sau giờ trong ngày; trời quang thì thôi
       const weather = WEATHER_HUD[game.world.weather];
-      const sky = `<span>${tod.icon} ${tod.label}${weather ? ' ·' : ''}</span>${weather ? ` <span>${weather.icon} ${weather.label}</span>` : ''}`;
+      // trong hang không có ngày đêm hay thời tiết
+      const parts = [area.level ? PG.t('Wild Lv ~{level}', { level: area.level }) : PG.t('Safe town')];
+      if (!game.world.cave) parts.push(`${tod.icon} ${tod.label}`);
+      if (weather) parts.push(`${weather.icon} ${weather.label}`);
       // từng cụm không gãy giữa chừng: màn hẹp thì mỗi cụm xuống một dòng
-      const areaHtml = `<span class="area-ico">${icon}</span><span><b>${p.swimming ? PG.t('Open Water') : area.name}</b><small><span>${area.level ? PG.t('Wild Lv ~{level}', { level: area.level }) : PG.t('Safe town')} ·</span> ${sky}</small></span>`;
+      const sky = parts.map((part, i) => `<span>${part}${i < parts.length - 1 ? ' ·' : ''}</span>`).join(' ');
+      const areaHtml = `<span class="area-ico">${icon}</span><span><b>${p.swimming ? PG.t('Open Water') : area.name}</b><small>${sky}</small></span>`;
       if ($('#hud-area').dataset.k !== areaHtml) { $('#hud-area').dataset.k = areaHtml; $('#hud-area').innerHTML = areaHtml; }
       const balls = game.state.balls;
       $('#hud-balls').innerHTML = `${itemIcon('poke_ball')} ${game.totalBalls()}`;

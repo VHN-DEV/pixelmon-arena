@@ -6,10 +6,12 @@ export const TILE = {
   WATER: 0, SAND: 1, GRASS: 2, TALL: 3, TREE: 4, ROCK: 5, BOULDER: 6,
   PATH: 7, TOWN: 8, BUILDING: 9, DOOR_CENTER: 10, DOOR_GYM: 11, BRIDGE: 12, DOOR_MART: 13, DOOR_LEAGUE: 14,
   LAVA: 15, MARSH: 16, CLIFF: 17,
+  // hang động (cave-builder.js): CAVE là miệng hang ngoài trời và lối ra trong hang, CAVE_WALL vách hang, CRYSTAL khối pha lê
+  CAVE: 18, CAVE_WALL: 19, LADDER_DOWN: 20, LADDER_UP: 21, CRYSTAL: 22,
 };
 export const DOORS = new Set([TILE.DOOR_CENTER, TILE.DOOR_GYM, TILE.DOOR_MART, TILE.DOOR_LEAGUE]);
 // Không đi bộ qua được; nước thì bơi qua được khi có Pokémon biết Swim (World.walkable)
-export const BLOCKED = new Set([TILE.WATER, TILE.TREE, TILE.BOULDER, TILE.BUILDING, TILE.LAVA, TILE.CLIFF]);
+export const BLOCKED = new Set([TILE.WATER, TILE.TREE, TILE.BOULDER, TILE.BUILDING, TILE.LAVA, TILE.CLIFF, TILE.CAVE_WALL, TILE.CRYSTAL]);
 
 export const CELL = 4;
 // Ký tự bản thiết kế -> sinh cảnh. '^' và 'A' là đỉnh núi (phần lớn là vách đá) của núi đá và núi tuyết.
@@ -40,6 +42,7 @@ const TOWN_SURROUNDINGS = 6;    // xét sinh cảnh trong chừng này ô quanh 
 const OPEN_WATER_BIOMES = new Set(['ocean', 'water']);
 const EDGE_WARP = 7;            // biên độ (ô) uốn mép giữa các khối sinh cảnh để không lộ lưới 4x4
 const ROCKY_BIOMES = new Set(['rock', 'snow', 'volcano', 'desert']);   // viền bản đồ ở đây là vách đá thay vì cây
+const CAVE_SEED_STEP = 131;     // mỗi hang một seed riêng theo ký hiệu của nó
 
 // Chi phí đi qua từng loại ô khi vạch đường nối hai thị trấn: đường mòn ưu tiên cỏ, vòng qua rừng, chỉ bắc cầu hay xẻ núi khi phải.
 const ROUTE_COST = {
@@ -114,6 +117,9 @@ function findMarkers(rows) {
 // region: { seed, home, leagueTown, gyms: [{ city }] } (PG.REGIONS); blueprint: { rows, routes } (region-blueprints.js)
 export function buildRegion(region, blueprint) {
   const { rows } = blueprint;
+  const caves = blueprint.caves || {};
+  // khối có ký hiệu miệng hang mang sinh cảnh quanh hang (caves[].code), không thành đồng cỏ như khối thị trấn
+  const terrainRows = rows.map(row => [...row].map(code => (caves[code] ? caves[code].code : code)).join(''));
   const W = rows[0].length * CELL, H = rows.length * CELL, seed = region.seed;
   const map = { W, H, tiles: new Uint8Array(W * H), biome: new Array(W * H), towns: [], buildings: [], gymSpots: [] };
   const idx = (x, y) => y * W + x;
@@ -125,7 +131,7 @@ export function buildRegion(region, blueprint) {
   for (let y = 0; y < H; y++) {
     for (let x = 0; x < W; x++) {
       const warpX = (fbm(x / 11, y / 11, seed + 11) - 0.5) * EDGE_WARP, warpY = (fbm(x / 11, y / 11, seed + 23) - 0.5) * EDGE_WARP;
-      const code = codeAt(rows, Math.floor((x + warpX) / CELL), Math.floor((y + warpY) / CELL));
+      const code = codeAt(terrainRows, Math.floor((x + warpX) / CELL), Math.floor((y + warpY) / CELL));
       map.biome[idx(x, y)] = BIOME_OF_CODE[code];
       setTile(x, y, fillTile(code, x, y, seed));
     }
@@ -181,6 +187,18 @@ export function buildRegion(region, blueprint) {
   region.gyms.forEach((gym, i) => makeTown(GYM_MARKERS[i], 'gym', gym.city, i));
   map.league = makeTown(LEAGUE_MARKER, 'league', region.leagueTown, null);
 
+  // 4b. miệng hang ở giữa khối ký hiệu, dọn trống quanh đó; đường đi nối tới ô ngay trước miệng hang
+  map.caves = [];
+  for (const [marker, cave] of Object.entries(caves)) {
+    const { x, y } = markers[marker];
+    for (let yy = y - 1; yy <= y + 2; yy++) for (let xx = x - 1; xx <= x + 1; xx++) {
+      if (BLOCKED.has(tileAt(xx, yy)) && tileAt(xx, yy) !== TILE.WATER) setTile(xx, yy, TILE.GRASS);
+    }
+    setTile(x, y, TILE.CAVE);
+    markers[marker] = { x, y: y + 1 };
+    map.caves.push({ ...cave, id: marker, x, y, seed: seed + marker.charCodeAt(0) * CAVE_SEED_STEP });
+  }
+
   // 5. đường nối các thị trấn: rẻ nhất theo ROUTE_COST, rộng 2 ô; qua nước thành cầu
   for (const [from, to] of blueprint.routes) {
     for (const i of findRoute(map, markers[from], markers[to], seed)) {
@@ -189,7 +207,7 @@ export function buildRegion(region, blueprint) {
         const tx = x + ox, ty = y + oy;
         if (!inside(tx, ty)) continue;
         const t = tileAt(tx, ty);
-        if (t === TILE.TOWN || t === TILE.BUILDING || DOORS.has(t)) continue;
+        if (t === TILE.TOWN || t === TILE.BUILDING || t === TILE.CAVE || DOORS.has(t)) continue;
         setTile(tx, ty, t === TILE.WATER || t === TILE.BRIDGE ? TILE.BRIDGE : TILE.PATH);
       }
     }

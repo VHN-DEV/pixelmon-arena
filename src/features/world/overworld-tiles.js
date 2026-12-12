@@ -38,6 +38,8 @@ export const AUTOTILES = {
   lava: { island: [16, 4560], inner: [208, 4560], innerAtCenter: true },     // hồ dung nham viền đá
   marsh: { island: [112, 4560], inner: [208, 4624], innerAtCenter: true },   // vũng lầy nước đục
   cliff: { island: [112, 5104], inner: [208, 5136], innerAtCenter: true },   // khối núi đá nhô cao, mép dưới là vách
+  cavefloor: { island: [112, 5552], inner: [208, 5600], innerAtCenter: true },  // nền đất hang sáng màu cho nổi trên vách (chỉ dùng phần giữa)
+  cavewall: { island: [112, 5424], inner: [208, 5456], innerAtCenter: true },   // vách hang đá xếp lớp
 };
 
 // Sprite cây: ô 64 rộng; footY = chân gốc cây trong sprite, đặt trùng mép dưới ô bản đồ.
@@ -58,6 +60,21 @@ export const TREE_SPRITES = {
 };
 
 export const BOULDER_SPRITES = [{ x: 0, y: 6272, w: 32, h: 32, footY: 30 }, { x: 32, y: 6272, w: 32, h: 32, footY: 30 }];
+
+// Hang động (cave-builder.js), theo kiểu hang: miệng hang ngoài trời, đá nép vách trong hang; pha lê phát sáng; một đoạn thang gỗ
+export const CAVE_MOUTH_SPRITES = {
+  rock: { x: 205, y: 6440, w: 40, h: 40, footY: 39 },
+  ice: { x: 140, y: 6440, w: 40, h: 40, footY: 39 },
+};
+export const CAVE_ROCK_SPRITES = {
+  rock: [{ x: 0, y: 6305, w: 32, h: 31, footY: 30 }, { x: 0, y: 6338, w: 32, h: 30, footY: 29 }, { x: 64, y: 6304, w: 32, h: 32, footY: 31 }],
+  ice: [{ x: 0, y: 6305, w: 32, h: 31, footY: 30 }, { x: 8, y: 6377, w: 15, h: 15, footY: 14 }, { x: 42, y: 6378, w: 15, h: 15, footY: 14 }],
+  magma: [{ x: 65, y: 6338, w: 30, h: 29, footY: 28 }, { x: 136, y: 6313, w: 16, h: 16, footY: 15 }],
+};
+export const CRYSTAL_SPRITES = [
+  { x: 201, y: 6282, w: 15, h: 15, footY: 14 }, { x: 232, y: 6276, w: 16, h: 25, footY: 24 }, { x: 169, y: 6377, w: 15, h: 16, footY: 15 },
+];
+export const LADDER_PIECE = [0, 9408, 32, 32];   // hai thanh thang: [x, y, rộng, cao]
 export const LAMP_SPRITE = { x: 64, y: 9088, w: 32, h: 64, footY: 62 };
 export const LAMP_HEAD_HEIGHT = 42;   // đèn sáng ở độ cao này phía trên chân cột
 
@@ -81,6 +98,11 @@ export const HOUSE_SPRITES = [
 
 export function drawTile(ctx, [x, y], px, py) {
   ctx.drawImage(sheet, x, y, 32, 32, px, py, 32, 32);
+}
+
+// Một khung chữ nhật bất kỳ của ảnh gạch: [x, y, rộng, cao], vẽ nguyên cỡ tại (px, py)
+export function drawSheetRect(ctx, [x, y, w, h], px, py) {
+  ctx.drawImage(sheet, x, y, w, h, px, py, w, h);
 }
 
 // Vẽ sprite sao cho điểm (footX, footY) của bản đồ là chân sprite (giữa, footY trong sprite); cây tuyết vẽ thêm lớp tuyết.

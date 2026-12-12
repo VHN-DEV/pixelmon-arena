@@ -1,9 +1,11 @@
 // Open world: procedural tile map, towns, gyms, roaming wild Pokemon, player movement.
 import { findWildLevelBand, findWildLevelRange, rollWildLevel } from '../pokemon/growth-rules.js';
 import {
-  AUTOTILES, BOULDER_SPRITES, BUILDING_SPRITES, GROUND_TILES, HOUSE_SPRITES, LAMP_HEAD_HEIGHT, LAMP_SPRITE, TREE_SPRITES,
-  drawAutotile, drawBuildingSprite, drawSpriteAtFoot, drawTallGrassFront, drawTile, isTileSheetReady,
+  AUTOTILES, BOULDER_SPRITES, BUILDING_SPRITES, CAVE_MOUTH_SPRITES, CAVE_ROCK_SPRITES, CRYSTAL_SPRITES, GROUND_TILES, HOUSE_SPRITES,
+  LADDER_PIECE, LAMP_HEAD_HEIGHT, LAMP_SPRITE, TREE_SPRITES,
+  drawAutotile, drawBuildingSprite, drawSheetRect, drawSpriteAtFoot, drawTallGrassFront, drawTile, isTileSheetReady,
 } from './overworld-tiles.js';
+import { buildCave } from './cave-builder.js';
 import { BLOCKED, DOORS, HOME_SPAWN_OFFSET, TILE, buildRegion, hash2 } from './region-builder.js';
 import { REGION_BLUEPRINTS } from './region-blueprints.js';
 import { findRegionSpawnWeight } from './spawn-weights.js';
@@ -37,9 +39,10 @@ import { TRAINER_HEIGHT_M, findMapHeightRatio } from '../pokemon/size-rules.js';
     [TILE.TREE]: '#2f7a3a', [TILE.ROCK]: '#a89a84', [TILE.BOULDER]: '#a89a84', [TILE.PATH]: '#d9c08c',
     [TILE.TOWN]: '#cfc6b4', [TILE.BUILDING]: '#cfc6b4', [TILE.DOOR_CENTER]: '#cfc6b4', [TILE.DOOR_GYM]: '#cfc6b4', [TILE.DOOR_MART]: '#cfc6b4', [TILE.DOOR_LEAGUE]: '#cfc6b4',
     [TILE.BRIDGE]: '#a0703c', [TILE.LAVA]: '#e8542a', [TILE.MARSH]: '#5d6b3a', [TILE.CLIFF]: '#6b6258',
+    [TILE.CAVE]: '#1c1714', [TILE.CAVE_WALL]: '#4a3f37', [TILE.LADDER_DOWN]: '#1c1714', [TILE.LADDER_UP]: '#8a6a3a', [TILE.CRYSTAL]: '#6fc8e8',
   };
   // Màu phẳng của đất nền riêng (BIOMES ground) thay cho màu cỏ: lúc ảnh gạch chưa nạp và trên bản đồ thu nhỏ
-  const GROUND_COLOR = { sand: '#e8d8a0', rock: '#a89a84', snow: '#eef3f7', ash: '#7a4b3c' };
+  const GROUND_COLOR = { sand: '#e8d8a0', rock: '#a89a84', snow: '#eef3f7', ash: '#7a4b3c', cavefloor: '#8c7568' };
   // Autotile (overworld-tiles.js) vẽ cho từng loại ô; ô cỏ, cỏ cao, cây, tảng đá chỉ có nền của sinh cảnh
   // (tảng đá vẫn nằm liền với nền đá xung quanh nhờ TERRAIN_JOINS.rock).
   const TOWN_TILES = [TILE.TOWN, TILE.BUILDING, ...DOORS];
@@ -62,6 +65,8 @@ import { TRAINER_HEIGHT_M, findMapHeightRatio } from '../pokemon/size-rules.js';
     cliff: new Set([TILE.CLIFF]),
     snow: new Set(),
     ash: new Set(),
+    cavefloor: new Set(),
+    cavewall: new Set([TILE.CAVE_WALL]),
   };
 
   // Sinh cảnh (region-builder.js): tên vùng trên HUD, ký hiệu hệ trên HUD (hudType), sàn trận đấu (arena, mặc định trùng tên sinh cảnh),
@@ -80,10 +85,26 @@ import { TRAINER_HEIGHT_M, findMapHeightRatio } from '../pokemon/size-rules.js';
     water: { label: PG.t('Lakeside'), hudType: 'water', trees: 'meadow', habitats: ['water'] },
     ocean: { label: PG.t('Sea'), hudType: 'water', arena: 'ocean', trees: 'palm', habitats: ['ocean'] },
     town: {},
+    // Hang động (cave-builder.js; tên trên HUD là tên hang): vách hang (wall, AUTOTILES), đá nép vách (rocks, CAVE_ROCK_SPRITES).
+    // Trong hang luôn tối như đêm (lightingAt) nên gặp nhiều loài ban đêm, và mỗi bước trên nền hang đều có thể gặp Pokémon.
+    cave: { hudType: 'rock', arena: 'cave', ground: 'cavefloor', wall: 'cavewall', rocks: 'rock', habitats: ['rock'], favours: ['rock', 'ground', 'steel', 'poison'], shuns: ['fire', 'ice', 'grass'] },
+    icecave: { hudType: 'ice', arena: 'snow', ground: 'snow', wall: 'cavewall', rocks: 'ice', habitats: ['rock'], favours: ['ice', 'rock'], shuns: ['fire', 'grass'] },
+    magmacave: { hudType: 'fire', arena: 'volcano', ground: 'ash', wall: 'cavewall', rocks: 'magma', habitats: ['rock'], favours: ['fire', 'rock', 'ground'], shuns: ['water', 'ice', 'grass'] },
+    cavewater: { habitats: ['water'], favours: ['water'], shuns: ['grass', 'fire', 'bug'] },   // hồ ngầm: Pokémon gặp khi bơi trong hang
   };
   const FAVOURED_TYPE_WEIGHT = 3;
   // Dung nham phát sáng ban đêm: mỗi ô (cách một ô) là một đốm sáng; chỉ xét các ô trong chừng này ô quanh người chơi
   const LAVA_LIGHT_RANGE = 22, LAVA_LIGHT_RADIUS = 56, LAVA_LIGHT_STRENGTH = 0.3;   // nhiều ô dung nham chồng sáng lên nhau nên mỗi ô chỉ soi nhẹ
+  // Hang động: cấp Pokémon hoang dã tăng chừng này mỗi tầng sâu hơn; mỗi bước trên nền hang có chừng này cơ hội gặp Pokémon
+  const CAVE_FLOOR_LEVEL_STEP = 4, CAVE_ENCOUNTER_CHANCE = 0.04;
+  const ROAMERS = 14, CAVE_ROAMERS = 6;   // số Pokémon hoang dã đi lại quanh người chơi; hang hẹp nên ít hơn
+  // Trong hang luôn tối, tầng càng sâu càng tối. Pokémon hệ Lửa hay Điện trong đội soi sáng rộng quanh người chơi (như Pikachu, Charmander trong phim)
+  const CAVE_DARKNESS = 0.8, CAVE_DARKNESS_PER_FLOOR = 0.05;
+  const NIGHT_SHADE = '12,20,52', CAVE_SHADE = '4,4,10';
+  const LIGHT_TYPES = new Set(['fire', 'electric']);
+  const PLAYER_LIGHT_RADIUS = 150, CAVE_DIM_LIGHT_RADIUS = 100, CAVE_BRIGHT_LIGHT_RADIUS = 250;
+  const CRYSTAL_LIGHT_RADIUS = 64, DAYLIGHT_RADIUS = 120;   // pha lê toả sáng nhẹ; ánh sáng ban ngày lọt vào ở lối ra
+  const PASSAGES = new Set([TILE.CAVE, TILE.LADDER_DOWN, TILE.LADDER_UP]);   // bước lên là đi qua: vào/ra hang, lên/xuống tầng
   // Thời tiết bay hạt (mưa, tuyết, cát) thì bướm, đom đóm, lá rơi không ra
   const ROUGH_WEATHER = new Set(['rain', 'storm', 'snow', 'sandstorm']);
   // Bụi bốc lên dưới chân theo loại đất (TERRAIN_OF_TILE, hoặc đất nền của sinh cảnh khi đứng trên ô cỏ)
@@ -119,7 +140,8 @@ import { TRAINER_HEIGHT_M, findMapHeightRatio } from '../pokemon/size-rules.js';
 
   class World {
     // regionId: 1 = Kanto, 2 = Johto (see PG.REGIONS).
-    constructor(regionId = 1) {
+    // cave: một tầng hang (map.caves của region-builder.js, thêm floor và baseLevel: cấp vùng trước miệng hang); null là ngoài trời
+    constructor(regionId = 1, cave = null) {
       this.region = PG.REGIONS[regionId];
       this.gyms = this.region.gyms;
       this.seed = this.region.seed;
@@ -128,6 +150,7 @@ import { TRAINER_HEIGHT_M, findMapHeightRatio } from '../pokemon/size-rules.js';
       this.spawnRng = Math.random;
       this.weather = 'clear';   // thời tiết nơi người chơi đứng (weather-rules.js), cập nhật mỗi khung hình
       this.weatherView = new OverworldWeather();
+      this.cave = cave;
       this.generate();
       this.minimap = this.renderMinimap();
       // street lamps beside every building door (purely decorative)
@@ -142,18 +165,32 @@ import { TRAINER_HEIGHT_M, findMapHeightRatio } from '../pokemon/size-rules.js';
 
     idx(x, y) { return y * this.W + x; }
     inBounds(x, y) { return x >= 0 && y >= 0 && x < this.W && y < this.H; }
-    tile(x, y) { return this.inBounds(x, y) ? this.tiles[this.idx(x, y)] : TILE.TREE; }
+    tile(x, y) { return this.inBounds(x, y) ? this.tiles[this.idx(x, y)] : this.cave ? TILE.CAVE_WALL : TILE.TREE; }
 
     // Bản đồ dựng từ bản thiết kế vẽ tay của vùng (region-builder.js, region-blueprints.js)
     generate() {
+      if (this.cave) return this.generateCave();
       const map = buildRegion(this.region, REGION_BLUEPRINTS[this.region.id]);
       Object.assign(this, {
         W: map.W, H: map.H, tiles: map.tiles, biome: map.biome,
-        towns: map.towns, buildings: map.buildings, gymSpots: map.gymSpots, league: map.league,
+        towns: map.towns, buildings: map.buildings, caves: map.caves, gymSpots: map.gymSpots, league: map.league,
         center: map.home,   // cấp Pokémon hoang dã tăng theo khoảng cách tới nhà (zoneLevel); thua trận thì về đây
       });
       this.player.x = (map.home.x + HOME_SPAWN_OFFSET.x + 0.5) * T;
       this.player.y = (map.home.y + HOME_SPAWN_OFFSET.y + 0.5) * T;
+      this.computeWaterDepth();
+    }
+
+    // Một tầng hang (cave-builder.js): không có thị trấn; người chơi đứng ở chỗ vào của tầng
+    generateCave() {
+      const map = buildCave(this.cave, this.cave.floor);
+      Object.assign(this, {
+        W: map.W, H: map.H, tiles: map.tiles, biome: map.biome,
+        towns: [], buildings: [], caves: [], gymSpots: [], league: null, center: map.entry,
+        entry: map.entry, fromBelow: map.fromBelow,
+      });
+      this.player.x = (map.entry.x + 0.5) * T;
+      this.player.y = (map.entry.y + 0.5) * T;
       this.computeWaterDepth();
     }
 
@@ -183,6 +220,10 @@ import { TRAINER_HEIGHT_M, findMapHeightRatio } from '../pokemon/size-rules.js';
 
     // Name of the area the player is standing in, for the HUD.
     areaName(tx, ty) {
+      if (this.cave) {
+        const floorLabel = this.cave.floor ? `B${this.cave.floor}F` : '1F';
+        return { name: `${this.cave.name} ${floorLabel}`, biome: this.biome[this.idx(tx, ty)], type: BIOMES[this.biome[this.idx(tx, ty)]].hudType, level: this.zoneLevel(tx, ty) };
+      }
       const town = this.townAt(tx, ty);
       if (town) return { name: town.name, level: null };
       const biome = this.biome[this.idx(tx, ty)];
@@ -210,6 +251,7 @@ import { TRAINER_HEIGHT_M, findMapHeightRatio } from '../pokemon/size-rules.js';
 
     // Wild level grows with distance from the starting town.
     zoneLevel(tx, ty) {
+      if (this.cave) return Math.min(this.region.maxZone, this.cave.baseLevel + this.cave.floor * CAVE_FLOOR_LEVEL_STEP);
       const d = Math.hypot(tx - this.center.x, ty - this.center.y);
       if (this.region.id === 1) return Math.max(2, Math.min(this.region.maxZone, Math.round(2 + d * 0.5)));
       // Johto: wild levels follow the nearest gym, so the area around each gym suits that gym's challenge.
@@ -273,13 +315,14 @@ import { TRAINER_HEIGHT_M, findMapHeightRatio } from '../pokemon/size-rules.js';
       const ptx = p.x / T, pty = p.y / T;
       this.roamers = this.roamers.filter(r => Math.hypot(r.x / T - ptx, r.y / T - pty) < 26);
       let attempts = 0;
-      while (this.roamers.length < 14 && attempts++ < 40) {
+      const maxRoamers = this.cave ? CAVE_ROAMERS : ROAMERS;
+      while (this.roamers.length < maxRoamers && attempts++ < 40) {
         const ang = this.spawnRng() * Math.PI * 2;
         const dist = 9 + this.spawnRng() * 10;
         const tx = Math.floor(ptx + Math.cos(ang) * dist), ty = Math.floor(pty + Math.sin(ang) * dist);
         if (!this.inBounds(tx, ty) || !this.walkable(tx, ty)) continue;
         const t = this.tile(tx, ty);
-        if (t === TILE.TOWN || t === TILE.PATH || t === TILE.BRIDGE || DOORS.has(t)) continue;
+        if (t === TILE.TOWN || t === TILE.PATH || t === TILE.BRIDGE || DOORS.has(t) || PASSAGES.has(t)) continue;
         const mon = this.makeWild(tx, ty);
         if (!mon) continue;
         this.roamers.push({ mon, x: (tx + 0.5) * T, y: (ty + 0.5) * T, vx: 0, vy: 0, timer: 0, bob: this.spawnRng() * 6 });
@@ -287,7 +330,8 @@ import { TRAINER_HEIGHT_M, findMapHeightRatio } from '../pokemon/size-rules.js';
     }
 
     update(dt, game) {
-      this.period = PG.timeOfDay(game.time).period;   // giờ trong ngày cho loài hoang dã (pickWildSpecies)
+      this.period = this.lightingAt(game.time).period;   // giờ trong ngày cho loài hoang dã (pickWildSpecies); trong hang là đêm
+      this.hasLight = !!(this.cave && this.lightBearer(game.state.party));
       const p = this.player;
       p.immune = Math.max(0, p.immune - dt);
       const a = PG.Input.axis();
@@ -326,9 +370,10 @@ import { TRAINER_HEIGHT_M, findMapHeightRatio } from '../pokemon/size-rules.js';
       if (p.swimming) this.swimmer = game.swimmer();
 
       // Buildings: step onto the door to use it.
-      if (DOORS.has(t)) {
+      if (DOORS.has(t) || PASSAGES.has(t)) {
         if (!p.onDoor) {
           p.onDoor = true;
+          if (PASSAGES.has(t)) { this.usePassage(game, t, tx, ty); return; }
           p.y = (ty + 1.5) * T; // step back out so it doesn't retrigger
           if (t === TILE.DOOR_CENTER) game.enterBuilding('center');
           else if (t === TILE.DOOR_MART) game.enterBuilding('mart');
@@ -346,7 +391,13 @@ import { TRAINER_HEIGHT_M, findMapHeightRatio } from '../pokemon/size-rules.js';
         p.lastTile = tIdx;
         // out on open water: ocean Pokémon, or lake Pokémon on a lake or river
         if (t === TILE.WATER && p.immune <= 0 && Math.random() < 0.06) {
-          const mon = this.makeWild(tx, ty, this.biome[tIdx] === 'water' ? 'water' : 'ocean');
+          const swimBiome = this.cave ? 'cavewater' : this.biome[tIdx] === 'water' ? 'water' : 'ocean';
+          const mon = this.makeWild(tx, ty, swimBiome);
+          if (mon) { game.startWildBattle(mon, null); return; }
+        }
+        // trong hang Pokémon ẩn trong bóng tối: bước nào trên nền hang cũng có thể gặp
+        if (this.cave && t === TILE.GRASS && p.immune <= 0 && Math.random() < CAVE_ENCOUNTER_CHANCE) {
+          const mon = this.makeWild(tx, ty);
           if (mon) { game.startWildBattle(mon, null); return; }
         }
         if ((t === TILE.TALL || t === TILE.MARSH) && p.immune <= 0 && Math.random() < 0.05) {
@@ -380,6 +431,35 @@ import { TRAINER_HEIGHT_M, findMapHeightRatio } from '../pokemon/size-rules.js';
       }
     }
 
+    // Miệng hang, lối ra và thang trong hang: game đổi sang tầng hang khác hoặc ra lại ngoài trời (bootstrap.js)
+    usePassage(game, t, tx, ty) {
+      if (!this.cave) {
+        this.player.y = (ty + 1.5) * T;   // lúc ra khỏi hang thì đứng trước miệng hang
+        game.enterCave(this.caves.find(c => c.x === tx && c.y === ty), 0, 'entry');
+      } else if (t === TILE.CAVE) game.leaveCave();
+      else if (t === TILE.LADDER_DOWN) game.enterCave(this.cave, this.cave.floor + 1, 'entry');
+      else game.enterCave(this.cave, this.cave.floor - 1, 'fromBelow');
+    }
+
+    // Pokémon trong đội soi sáng hang: con hệ Lửa hoặc Điện đầu tiên chưa ngất, hoặc undefined
+    lightBearer(party) {
+      return party.find(m => !m.fainted && m.types.some(type => LIGHT_TYPES.has(type)));
+    }
+
+    // Ánh sáng lúc time: ngoài trời theo giờ trong ngày (PG.timeOfDay), trong hang luôn tối, tầng càng sâu càng tối
+    lightingAt(time) {
+      if (!this.cave) return PG.timeOfDay(time);
+      return { ...PG.timeOfDay(time), dark: CAVE_DARKNESS + this.cave.floor * CAVE_DARKNESS_PER_FLOOR, warm: 0, period: 'night', ...TIME_OF_DAY.night };
+    }
+
+    // Vật đứng trên ô (cây, tảng đá, pha lê), vẽ xen theo chiều sâu với nhân vật; null nếu ô phẳng
+    tileStander(ctx, t, x, y) {
+      if (t === TILE.TREE) return () => this.drawTree(ctx, x, y);
+      if (t === TILE.BOULDER) return () => this.drawBoulder(ctx, x, y);
+      if (t === TILE.CRYSTAL) return () => this.drawCrystal(ctx, x, y);
+      return null;
+    }
+
     // ---------- rendering ----------
     draw(ctx, vw, vh, time) {
       this.view25 = PG.VIEW.d25;
@@ -405,16 +485,16 @@ import { TRAINER_HEIGHT_M, findMapHeightRatio } from '../pokemon/size-rules.js';
       const ents = [];
       for (let y = y0; y <= y1 + 1 && y < this.H; y++) {
         for (let x = x0; x <= x1; x++) {
-          const t = this.tile(x, y);
-          if (t === TILE.TREE) ents.push({ y: (y + 1) * T, draw: () => this.drawTree(ctx, x, y) });
-          else if (t === TILE.BOULDER) ents.push({ y: (y + 1) * T, draw: () => this.drawBoulder(ctx, x, y) });
+          const draw = this.tileStander(ctx, this.tile(x, y), x, y);
+          if (draw) ents.push({ y: (y + 1) * T, draw });
         }
       }
+      for (const c of this.caves) ents.push({ y: (c.y + 1) * T, draw: () => this.drawCaveMouth(ctx, c) });
       for (const b of this.buildings) {
         if ((b.x + b.w) * T < camX - 40 || b.x * T > camX + vw + 40 || (b.y + b.h) * T < camY - 40 || b.y * T > camY + vh + 80) continue;
         ents.push({ y: (b.y + b.h) * T, draw: () => this.drawBuilding(ctx, b) });
       }
-      const tod = PG.timeOfDay(time);
+      const tod = this.lightingAt(time);
       for (const l of this.lamps) {
         if (l.x < camX - 40 || l.x > camX + vw + 40 || l.y < camY - 80 || l.y > camY + vh + 40) continue;
         ents.push({ y: l.y + 4, draw: () => this.drawLamp(ctx, l.x, l.y) });
@@ -523,18 +603,22 @@ import { TRAINER_HEIGHT_M, findMapHeightRatio } from '../pokemon/size-rules.js';
       const onScreen = (ax, ay, w, h) => { const pr = this.project(ax, ay); return pr.s > 0 && pr.x > -w * pr.s && pr.x < vw + w * pr.s && pr.y > -8 && pr.y - h * pr.s < vh; };
       for (let y = gy0 / T; y < gy1 / T + 2; y++) {
         for (let x = gx0 / T; x < gx1 / T; x++) {
-          const t = this.tile(x, y);
-          if (t !== TILE.TREE && t !== TILE.BOULDER) continue;
+          const draw = this.tileStander(ctx, this.tile(x, y), x, y);
+          if (!draw) continue;
           const ax = (x + 0.5) * T, ay = (y + 1) * T;
           if (!onScreen(ax, ay, 40, 70)) continue;
-          ents.push({ ax, ay, draw: t === TILE.TREE ? () => this.drawTree(ctx, x, y) : () => this.drawBoulder(ctx, x, y) });
+          ents.push({ ax, ay, draw });
         }
+      }
+      for (const c of this.caves) {
+        const ax = (c.x + 0.5) * T, ay = (c.y + 1) * T;
+        if (onScreen(ax, ay, 40, 40)) ents.push({ ax, ay, draw: () => this.drawCaveMouth(ctx, c) });
       }
       for (const b of this.buildings) {
         const ax = (b.x + b.w / 2) * T, ay = (b.y + b.h) * T;
         if (onScreen(ax, ay, b.w * T, b.h * T + 20)) ents.push({ ax, ay, draw: () => this.drawBuilding(ctx, b) });
       }
-      const tod = PG.timeOfDay(time);
+      const tod = this.lightingAt(time);
       for (const l of this.lamps) if (onScreen(l.x, l.y, 20, 45)) ents.push({ ax: l.x, ay: l.y + 3, draw: () => this.drawLamp(ctx, l.x, l.y) });
       for (const r of this.roamers) if (onScreen(r.x, r.y, 60, 80)) ents.push({ ax: r.x, ay: r.y + 8, draw: () => this.drawRoamer(ctx, r, time) });
       ents.push({ ax: p.x, ay: p.y + 12, draw: () => (p.swimming ? this.drawSwimmer(ctx, time) : this.drawPlayer(ctx, time)) });
@@ -546,10 +630,12 @@ import { TRAINER_HEIGHT_M, findMapHeightRatio } from '../pokemon/size-rules.js';
       this.drawPuffs(ctx, time);
       this.drawCritters(ctx, gx0, gy0, gx1 - gx0, gy1 - gy0, time, tod);
       this.drawClouds(ctx, gx0, gy0, gx1 - gx0, gy1 - gy0, time);
-      // distance haze: the far rows fade into the sky
-      const hz = ctx.createLinearGradient(0, 0, 0, vh * 0.32);
-      hz.addColorStop(0, `rgba(205,228,250,${0.42 * (1 - tod.dark)})`); hz.addColorStop(1, 'rgba(205,228,250,0)');
-      ctx.fillStyle = hz; ctx.fillRect(0, 0, vw, vh * 0.32);
+      // distance haze: the far rows fade into the sky (không có trời trong hang)
+      if (!this.cave) {
+        const hz = ctx.createLinearGradient(0, 0, 0, vh * 0.32);
+        hz.addColorStop(0, `rgba(205,228,250,${0.42 * (1 - tod.dark)})`); hz.addColorStop(1, 'rgba(205,228,250,0)');
+        ctx.fillStyle = hz; ctx.fillRect(0, 0, vw, vh * 0.32);
+      }
       this.drawLighting(ctx, gx0, gy0, vw, vh, time, tod);
       this.weatherView.draw(ctx, vw, vh, { x: v.fx, y: v.fz }, time, tod.dark);
     }
@@ -579,7 +665,7 @@ import { TRAINER_HEIGHT_M, findMapHeightRatio } from '../pokemon/size-rules.js';
     // Butterflies over meadows, falling leaves in forests, fireflies at night. Stateless: each
     // ~6x6-tile cell may own one critter whose path is a function of time, so nothing needs updating.
     drawCritters(ctx, camX, camY, vw, vh, time, tod) {
-      if (ROUGH_WEATHER.has(this.weather)) return;
+      if (this.cave || ROUGH_WEATHER.has(this.weather)) return;
       const C = 6 * T;
       const cx0 = Math.floor(camX / C) - 1, cy0 = Math.floor(camY / C) - 1;
       const cx1 = Math.floor((camX + vw) / C) + 1, cy1 = Math.floor((camY + vh) / C) + 1;
@@ -642,7 +728,7 @@ import { TRAINER_HEIGHT_M, findMapHeightRatio } from '../pokemon/size-rules.js';
       const g = lc.getContext('2d');
       g.globalCompositeOperation = 'source-over';
       g.clearRect(0, 0, W, H);
-      g.fillStyle = `rgba(12,20,52,${tod.dark})`; g.fillRect(0, 0, W, H);
+      g.fillStyle = `rgba(${this.cave ? CAVE_SHADE : NIGHT_SHADE},${tod.dark})`; g.fillRect(0, 0, W, H);
       g.globalCompositeOperation = 'destination-out';
       const light = (wx, wy, r, a, hgt = 0) => {
         const sp = this.toScreen(wx, wy, hgt), x = sp.x / 2, y = sp.y / 2, rr = r * sp.s / 2;
@@ -652,12 +738,16 @@ import { TRAINER_HEIGHT_M, findMapHeightRatio } from '../pokemon/size-rules.js';
         g.fillStyle = gr; g.beginPath(); g.arc(x, y, rr, 0, Math.PI * 2); g.fill();
       };
       const p = this.player;
-      light(p.x, p.y + 12, 150, 0.85, 18);
+      const playerLight = !this.cave ? PLAYER_LIGHT_RADIUS : this.hasLight ? CAVE_BRIGHT_LIGHT_RADIUS : CAVE_DIM_LIGHT_RADIUS;
+      light(p.x, p.y + 12, playerLight, 0.85, 18);
       for (const l of this.lamps) light(l.x, l.y, 130, 0.9, LAMP_HEAD_HEIGHT);
       for (const b of this.buildings) light((b.doorX + 0.5) * T, (b.doorY + 0.6) * T, 90, 0.7);
       for (const r of this.roamers) if (r.mon.data.legendary) light(r.x, r.y + 8, 110, 0.8, 14);
-      const lava = this.lavaNear(p);
+      const lava = this.tilesNear(p, TILE.LAVA, true);
       for (const [x, y] of lava) light((x + 0.5) * T, (y + 0.5) * T, LAVA_LIGHT_RADIUS, LAVA_LIGHT_STRENGTH);
+      const crystals = this.cave ? this.tilesNear(p, TILE.CRYSTAL) : [];
+      for (const [x, y] of crystals) light((x + 0.5) * T, (y + 0.5) * T, CRYSTAL_LIGHT_RADIUS, 0.55);
+      if (this.cave) for (const [x, y] of this.tilesNear(p, TILE.CAVE)) light((x + 0.5) * T, (y + 1) * T, DAYLIGHT_RADIUS, 0.95);
       ctx.drawImage(lc, 0, 0, vw, vh);
       // warm glow around lamp heads
       ctx.globalCompositeOperation = 'lighter';
@@ -668,22 +758,29 @@ import { TRAINER_HEIGHT_M, findMapHeightRatio } from '../pokemon/size-rules.js';
         gr.addColorStop(0, `rgba(255,200,110,${0.5 * tod.dark})`); gr.addColorStop(1, 'rgba(255,200,110,0)');
         ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(x, y, R, 0, Math.PI * 2); ctx.fill();
       }
-      // quầng đỏ cam trên dung nham
-      for (const [x, y] of lava) {
-        const sp = this.toScreen((x + 0.5) * T, (y + 0.5) * T), R = LAVA_LIGHT_RADIUS * 0.6 * sp.s;
-        if (sp.s <= 0 || sp.x < -R || sp.y < -R || sp.x > vw + R || sp.y > vh + R) continue;
-        const gr = ctx.createRadialGradient(sp.x, sp.y, 0, sp.x, sp.y, R);
-        gr.addColorStop(0, `rgba(255,120,50,${0.35 * tod.dark})`); gr.addColorStop(1, 'rgba(255,120,50,0)');
-        ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(sp.x, sp.y, R, 0, Math.PI * 2); ctx.fill();
-      }
+      // quầng màu toả ra từ các ô: đỏ cam trên dung nham, xanh lam quanh pha lê
+      const glow = (tiles, radius, rgb, strength) => {
+        for (const [x, y] of tiles) {
+          const sp = this.toScreen((x + 0.5) * T, (y + 0.5) * T), R = radius * sp.s;
+          if (sp.s <= 0 || sp.x < -R || sp.y < -R || sp.x > vw + R || sp.y > vh + R) continue;
+          const gr = ctx.createRadialGradient(sp.x, sp.y, 0, sp.x, sp.y, R);
+          gr.addColorStop(0, `rgba(${rgb},${strength * tod.dark})`); gr.addColorStop(1, `rgba(${rgb},0)`);
+          ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(sp.x, sp.y, R, 0, Math.PI * 2); ctx.fill();
+        }
+      };
+      glow(lava, LAVA_LIGHT_RADIUS * 0.6, '255,120,50', 0.35);
+      glow(crystals, CRYSTAL_LIGHT_RADIUS * 0.5, '110,200,255', 0.5);
       ctx.globalCompositeOperation = 'source-over';
     }
 
-    // Ô dung nham quanh người chơi (cách một ô lấy một ô, đủ sáng mà đỡ tốn), cho ánh sáng ban đêm
-    lavaNear(p) {
+    // Ô loại tile quanh người chơi (trong LAVA_LIGHT_RANGE ô), cho ánh sáng trong bóng tối. sparse: cách một ô lấy một ô
+    // (dung nham liền mảng: đủ sáng mà đỡ tốn)
+    tilesNear(p, tile, sparse = false) {
       const cx = Math.floor(p.x / T), cy = Math.floor(p.y / T), out = [];
       for (let y = cy - LAVA_LIGHT_RANGE; y <= cy + LAVA_LIGHT_RANGE; y++) {
-        for (let x = cx - LAVA_LIGHT_RANGE; x <= cx + LAVA_LIGHT_RANGE; x++) if ((x + y) % 2 === 0 && this.tile(x, y) === TILE.LAVA) out.push([x, y]);
+        for (let x = cx - LAVA_LIGHT_RANGE; x <= cx + LAVA_LIGHT_RANGE; x++) {
+          if ((!sparse || (x + y) % 2 === 0) && this.inBounds(x, y) && this.tile(x, y) === tile) out.push([x, y]);
+        }
       }
       return out;
     }
@@ -707,13 +804,40 @@ import { TRAINER_HEIGHT_M, findMapHeightRatio } from '../pokemon/size-rules.js';
         const joins = TERRAIN_JOINS[ground];
         drawAutotile(ctx, AUTOTILES[ground], px, py, (dx, dy) => this.groundAt(x + dx, y + dy) === ground || joins.has(this.tile(x + dx, y + dy)));
       }
-      const terrain = TERRAIN_OF_TILE[t];
+      const terrain = t === TILE.CAVE_WALL ? BIOMES[this.biomeNear(x, y)].wall : TERRAIN_OF_TILE[t];
       if (terrain && terrain !== ground) {
         const joins = TERRAIN_JOINS[terrain];
         drawAutotile(ctx, AUTOTILES[terrain], px, py, (dx, dy) => joins.has(this.tile(x + dx, y + dy)));
       }
       if (t === TILE.BRIDGE) this.drawBridge(ctx, x, y, px, py);
       else if (t === TILE.TALL) drawTile(ctx, this.tallGrassTileAt(x, y), px, py);
+      else if (t === TILE.LADDER_DOWN || t === TILE.LADDER_UP) this.drawLadder(ctx, t, px, py);
+      else if (t === TILE.CAVE && this.cave) this.drawDaylight(ctx, px, py);
+    }
+
+    // Sinh cảnh của ô gần nhất trong bản đồ: vật ngoài rìa (2.5D nhìn thấy) vẽ theo sinh cảnh bên trong
+    biomeNear(x, y) {
+      return this.biome[this.idx(Math.min(this.W - 1, Math.max(0, x)), Math.min(this.H - 1, Math.max(0, y)))];
+    }
+
+    // Thang trong hang: xuống là hố tối có đầu thang nhô lên, lên là thang dựng dẫn vào lỗ tối phía trên
+    drawLadder(ctx, t, px, py) {
+      const [lx, ly, lw] = LADDER_PIECE;
+      ctx.fillStyle = '#0b0806';
+      if (t === TILE.LADDER_DOWN) {
+        ctx.beginPath(); ctx.ellipse(px + T / 2, py + T / 2 + 2, 14, 11, 0, 0, Math.PI * 2); ctx.fill();
+        drawSheetRect(ctx, [lx, ly, lw, 12], px, py + 4);
+      } else {
+        ctx.beginPath(); ctx.ellipse(px + T / 2, py + 6, 13, 7, 0, 0, Math.PI * 2); ctx.fill();
+        drawSheetRect(ctx, [lx, ly, lw, 26], px, py + 6);
+      }
+    }
+
+    // Lối ra trong hang: ánh sáng ban ngày hắt vào từ phía dưới
+    drawDaylight(ctx, px, py) {
+      const light = ctx.createLinearGradient(0, py, 0, py + T);
+      light.addColorStop(0, 'rgba(255,244,214,0)'); light.addColorStop(1, 'rgba(255,244,214,0.8)');
+      ctx.fillStyle = light; ctx.fillRect(px, py, T, T);
     }
 
     // Đất nền của sinh cảnh ở ô (x, y); ngoài bản đồ coi như liền với ô bên cạnh để không vẽ mép ở rìa
@@ -807,9 +931,7 @@ import { TRAINER_HEIGHT_M, findMapHeightRatio } from '../pokemon/size-rules.js';
     // Loại cây theo sinh cảnh (BIOMES trees): đồng cỏ cây tròn nhỏ xen thông, rừng cây lá rộng xen cây thay lá, núi thông nhỏ,
     // tuyết cây phủ tuyết, bãi biển cây cọ, sa mạc xương rồng, đầm lầy và núi lửa cây chết. Cùng loại mọc thành cụm 4x4 ô để rừng không lốm đốm màu.
     treeSpriteAt(x, y) {
-      // cây ngoài rìa bản đồ (2.5D nhìn thấy) theo sinh cảnh của ô gần nhất bên trong
-      const insideX = Math.min(this.W - 1, Math.max(0, x)), insideY = Math.min(this.H - 1, Math.max(0, y));
-      const h = this.variant(x, y), info = BIOMES[this.biome[this.idx(insideX, insideY)]];
+      const h = this.variant(x, y), info = BIOMES[this.biomeNear(x, y)];
       let group = TREE_SPRITES[(info && info.trees) || 'meadow'];
       if (group === TREE_SPRITES.meadow && h > 0.93) group = TREE_SPRITES.pine;
       else if (group === TREE_SPRITES.forest && hash2(x >> 2, y >> 2, 17) > 0.9) group = TREE_SPRITES.autumn;
@@ -818,8 +940,20 @@ import { TRAINER_HEIGHT_M, findMapHeightRatio } from '../pokemon/size-rules.js';
 
     drawBoulder(ctx, x, y) {
       if (!isTileSheetReady()) return;   // mặt đất màu phẳng đã đánh dấu ô đá
-      const sprite = BOULDER_SPRITES[Math.floor(this.variant(x, y) * BOULDER_SPRITES.length)];
-      drawSpriteAtFoot(ctx, sprite, (x + 0.5) * T, (y + 1) * T);
+      const sprites = this.cave ? CAVE_ROCK_SPRITES[BIOMES[this.biomeNear(x, y)].rocks] : BOULDER_SPRITES;
+      drawSpriteAtFoot(ctx, sprites[Math.floor(this.variant(x, y) * sprites.length)], (x + 0.5) * T, (y + 1) * T);
+    }
+
+    drawCrystal(ctx, x, y) {
+      if (!isTileSheetReady()) return;
+      drawSpriteAtFoot(ctx, CRYSTAL_SPRITES[Math.floor(this.variant(x, y) * CRYSTAL_SPRITES.length)], (x + 0.5) * T, (y + 1) * T);
+    }
+
+    // Miệng hang ngoài trời (map.caves): đứng trên ô hang, vào là tới tầng đầu của hang
+    drawCaveMouth(ctx, cave) {
+      const footX = (cave.x + 0.5) * T, footY = (cave.y + 1) * T;
+      if (isTileSheetReady()) drawSpriteAtFoot(ctx, CAVE_MOUTH_SPRITES[cave.theme] || CAVE_MOUTH_SPRITES.rock, footX, footY);
+      else { ctx.fillStyle = TILE_COLOR[TILE.CAVE]; ctx.beginPath(); ctx.arc(footX, footY - T / 2, T / 2, 0, Math.PI * 2); ctx.fill(); }
     }
 
     drawBuilding(ctx, b) {
@@ -1028,6 +1162,7 @@ import { TRAINER_HEIGHT_M, findMapHeightRatio } from '../pokemon/size-rules.js';
 
     // Soft cloud shadows drifting across the map.
     drawClouds(ctx, camX, camY, vw, vh, time) {
+      if (this.cave) return;
       const span = this.W * T + 800;
       ctx.fillStyle = 'rgba(20,40,60,0.07)';
       for (let i = 0; i < 9; i++) {
@@ -1083,15 +1218,17 @@ import { TRAINER_HEIGHT_M, findMapHeightRatio } from '../pokemon/size-rules.js';
         ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5;
         ctx.beginPath(); ctx.arc(x + g.x * scale, y + g.y * scale, 4.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       });
-      // League: a gold star, dimmed until every badge is earned
-      const all = this.gyms.every(g => badges.includes(g.id));
-      ctx.fillStyle = all ? '#ffd700' : '#9a8a55'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      for (let k = 0; k < 10; k++) {
-        const r = k % 2 ? 2.5 : 6, a = -Math.PI / 2 + (k / 10) * Math.PI * 2;
-        ctx.lineTo(x + this.league.x * scale + Math.cos(a) * r, y + this.league.y * scale + Math.sin(a) * r);
+      // League: a gold star, dimmed until every badge is earned (trong hang không có)
+      if (this.league) {
+        const all = this.gyms.every(g => badges.includes(g.id));
+        ctx.fillStyle = all ? '#ffd700' : '#9a8a55'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        for (let k = 0; k < 10; k++) {
+          const r = k % 2 ? 2.5 : 6, a = -Math.PI / 2 + (k / 10) * Math.PI * 2;
+          ctx.lineTo(x + this.league.x * scale + Math.cos(a) * r, y + this.league.y * scale + Math.sin(a) * r);
+        }
+        ctx.closePath(); ctx.fill(); ctx.stroke();
       }
-      ctx.closePath(); ctx.fill(); ctx.stroke();
       const px = x + (this.player.x / T) * scale, py = y + (this.player.y / T) * scale;
       const ang = { up: -Math.PI / 2, down: Math.PI / 2, left: Math.PI, right: 0 }[this.player.dir];
       ctx.translate(px, py); ctx.rotate(ang);

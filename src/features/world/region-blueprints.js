@@ -4,8 +4,11 @@
 //   ~ biển           = hồ, sông        s bãi cát        . đồng cỏ        f rừng          F rừng sâu
 //   m núi đá         ^ đỉnh núi đá     * đồng tuyết     A đỉnh núi tuyết d sa mạc        w đầm lầy      v núi lửa
 //   H thị trấn nhà   L Liên đoàn       0-9 J K N P Q R: thị trấn gym thứ 0..15 (GYM_MARKERS)
+//   a b c e: miệng hang (caves)
 //
-// routes: các cặp thị trấn nối bằng đường đi (đường vòng qua núi, rừng; qua sông, biển thành cầu).
+// routes: các cặp thị trấn (hoặc thị trấn và miệng hang) nối bằng đường đi (đường vòng qua núi, rừng; qua sông, biển thành cầu).
+// caves: hang động ở các ký hiệu a b c e (cave-builder.js): tên, sinh cảnh quanh miệng hang (code), kiểu hang (theme: rock đá,
+// ice băng, magma dung nham), số tầng, có hồ ngầm không (lake).
 
 export const REGION_BLUEPRINTS = {
   // Kanto 56 x 40 khối = 224 x 160 ô. Nhà ở giữa đồng cỏ; tây là biển và đảo núi lửa Cinnabar, tây bắc núi tuyết
@@ -24,9 +27,9 @@ export const REGION_BLUEPRINTS = {
       '*AA**********AAAA==========....wwwww.w..m^^^mfffffFFffFf',
       'AAAAA*******AAAAA*=========.............m^^^mfffffffffff',
       'AAAAA*******AAAAA==.===.=................m^^^mffffffffff',
-      'AAAAA***AAA******=.............f.........m^^^mffffffffff',
+      'AAAAA***AbA******=.............f.........m^^^mffffffffff',
       'AAAAA***AAA**.*..=....1......fffff.......m^^^m....fff...',
-      'AAAAA***AAA*....==...........fffff.......m^^^m..........',
+      'AAAAA***AAA*....==...........fffff.......a^^^m..........',
       '~~~*..*.***.....=............fffff......m^^^^m..====....',
       '~~~~s..........=...............f........m^^^m...=====...',
       '~~~~s.........=.........................mm^mm...=====...',
@@ -42,8 +45,8 @@ export const REGION_BLUEPRINTS = {
       '~~~~~~~~~~~~~s~s.....fffffff....ffffffffff^^m...........',
       '~~~~~~~~~~~~~~s.......fffff.ffffffffffffffffmm..........',
       '~~~~~~~s~s~~~~~s.........f..fffffffffffffffffm..........',
-      '~~~~~ssvvsss~~~~s..........fffffffffffffffffff.......mmm',
-      '~~~~ssvvvvvss~~ss...........ffffffffff3fffffff..ddddmmmm',
+      '~~~~~ssvcsss~~~~s..........fffffffffffffffffff.......mmm',
+      '~~~~ssvvvvvss~~ss...........ffffffffff3fffffff..ddddmemm',
       '~~~~~vvvvvvvs~~~~s..........fffffffffffffffffddddddddmmm',
       '~~~~svvv6vvvs~~ss............fFFFFFFFfffffff.ddddddddddd',
       '~~~~~vvvvvvvs~~s~s...........FFFFFFFFFfffffddddddddddddd',
@@ -54,7 +57,13 @@ export const REGION_BLUEPRINTS = {
       '~~~~~~~~~~~~~~~~ssss~ss~~~~~~~~~~~~~~~ss.s..dddddddddddd',
       '~~~~~~~~~~~~~~~~s~~~~~~~~~~~~~~~~~~~~~~~s~s.s~dddddddddd',
     ],
-    routes: ['H0', 'H1', 'H2', 'H3', '14', '40', '05', '26', '37', '57', '1L'],
+    routes: ['H0', 'H1', 'H2', 'H3', '14', '40', '05', '26', '37', '57', '1L', '0a', '1b', '6c', '7e'],
+    caves: {
+      a: { name: 'Echo Grotto', code: 'm', theme: 'rock', floors: 2 },
+      b: { name: 'Frostfang Cavern', code: '*', theme: 'ice', floors: 2 },
+      c: { name: 'Cinder Depths', code: 'v', theme: 'magma', floors: 2 },
+      e: { name: 'Tidewhisper Cave', code: 'm', theme: 'rock', floors: 1, lake: true },
+    },
   },
   // Johto 64 x 50 khối = 256 x 200 ô. Nhà ở giữa; nam là biển, vịnh Cherrygrove và đảo Cianwood, tây là rừng sâu Ilex
   // và sa mạc tàn tích Alph, bắc là núi Rockvale và rừng tối Shadowmere, tây bắc núi tuyết Silver, đông bắc tuyết Mahogany
@@ -69,12 +78,12 @@ export const REGION_BLUEPRINTS = {
       '***A**L**********m^^^^^^^mmmmmmmmmffFFFFFFFFFfff......mmmmmRmmmm',
       '****************mmmm^^^mmmmmmmmmmmmmfffFFFFffffAAA***..m=mmmmmmm',
       '****************mmmmmmmmmmmmmmmmmmmmffffffffffAAAA*****===mmmmmm',
-      '*****************mmmmmmmmmmm9mmmmmmm.ffffffff**AAA******==mmmmm.',
+      '*****************mmmmmmmmmmm9mmmmmmm.ffffffff**AbA******==mmmmm.',
       '*****************mmmmmmmmmmmmmmmmmmm......f..************.*..m..',
       'AAA*********AAA**.mmmmmm^^mmmmmmm=..........**************......',
       'AAAA*******AAAA....mmmm^^^^^mmmmm==.......f.f******J******......',
       'AAAA********AAA.....mmmm^^^mmmmmm.=......fffffff***********.....',
-      'AAAA********.*..........mmmmmm....=......ffffffff**********.....',
+      'AAAA********.*..........mmammm....=......ffffffff**********.....',
       'AAA********.......................==....fffffffff*********......',
       '...*.*..........f..................=....ff5fffffff*******.......',
       '...........ffffffff................=...ffffffffff.****=======...',
@@ -94,7 +103,7 @@ export const REGION_BLUEPRINTS = {
       '.ddddddddddddd...fffffff.........==...fffff.........f...........',
       '..dddddddddmdd.....ff.....0.....==....fffff.....................',
       '...dddddddmmm...................=...............................',
-      '...ddddddddd...................=.............vvvvvvvv...........',
+      '...ddddddddd...................=.............vcvvvvvv...........',
       '......ddd.....................=.............vvvvvvvvv...........',
       '...ssss.s.................ss.=.............vvvvv6vvvvv..........',
       'sss~~~~s~ss.............ss~~=~s............vvvvvvvvvvvv...w.ww..',
@@ -102,7 +111,7 @@ export const REGION_BLUEPRINTS = {
       '~~~~~~~~~~~~~s.........s~~~~~~~s...........vvvvvvvvvvv.wwwwww=ww',
       '~~~~~~sssss~~~s........s~~~~~~~~s...........vvvvvvvvvvwwwwww===w',
       '~~~~ss.....ss~~ss......s~~~~~~~~s...........vvvvvvvvv.wwwwwww=ww',
-      '~~~~smmm....s~~~~s..8..s~~~~~~~s............vvvvvvvv.wwwwwwwwwww',
+      '~~~~semm....s~~~~s..8..s~~~~~~~s............vvvvvvvv.wwwwwwwwwww',
       '~~~~s...7...s~~~s......s~~~~~~~s.................v...wwwwwPwwwww',
       '~~~~s.......s~~~~s.....s~~~~~~~s......................wwwwwwwwww',
       '~~~~~ss...ss~~~~~~s.....ss~~~ss........................wwwwwwwww',
@@ -112,6 +121,12 @@ export const REGION_BLUEPRINTS = {
       '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~sss~',
       '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~',
     ],
-    routes: ['H0', 'H1', 'H2', 'H4', '23', '3N', '08', '87', '19', '15', '54', '4K', '5J', 'JR', '46', '6P', 'KP', '9Q', 'Q5', '9L', '3L'],
+    routes: ['H0', 'H1', 'H2', 'H4', '23', '3N', '08', '87', '19', '15', '54', '4K', '5J', 'JR', '46', '6P', 'KP', '9Q', 'Q5', '9L', '3L', '1a', 'Jb', '6c', '7e'],
+    caves: {
+      a: { name: 'Whisper Hollow', code: 'm', theme: 'rock', floors: 3, lake: true },
+      b: { name: 'Glacier Grotto', code: '*', theme: 'ice', floors: 2 },
+      c: { name: 'Ember Tunnel', code: 'v', theme: 'magma', floors: 2 },
+      e: { name: 'Mistfall Cavern', code: 'm', theme: 'rock', floors: 1, lake: true },
+    },
   },
 };

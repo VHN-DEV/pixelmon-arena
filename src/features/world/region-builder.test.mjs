@@ -43,6 +43,12 @@ for (const [id, region] of Object.entries(REGIONS)) {
       assert.ok(DOORS.has(map.tiles[b.doorY * map.W + b.doorX]), `${b.kind} door tile`);
       assert.ok(seen[(b.doorY + 1) * map.W + b.doorX], `${b.kind} at ${b.doorX},${b.doorY} is reachable`);
     }
+    // mỗi hang trong bản thiết kế có một miệng hang, đứng ngay trước nó là tới được
+    assert.equal(map.caves.length, Object.keys(blueprint.caves).length);
+    for (const cave of map.caves) {
+      assert.equal(map.tiles[cave.y * map.W + cave.x], TILE.CAVE, `${cave.name} mouth tile`);
+      assert.ok(seen[(cave.y + 1) * map.W + cave.x], `${cave.name} at ${cave.x},${cave.y} is reachable`);
+    }
   });
 
   test(`region ${id}: buildings stay inside their town and never overlap`, () => {

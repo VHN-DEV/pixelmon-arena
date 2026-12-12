@@ -51,6 +51,7 @@
     shrine: { name: 'shrine',   base: '#c9a77a', edge: '#6b3f26', out: '#2a1810' },
     snow:   { name: 'snow',     base: '#d6e2ec', edge: '#8fa6bb', out: '#1c2836' },
     volcano:{ name: 'volcano',  base: '#4a3a36', edge: '#24160f', out: '#160c0a' },
+    cave:   { name: 'mountain', base: '#6b5d4f', edge: '#3b3229', out: '#141110' },
   };
   // Sàn 2D của pbranked đã chụp thành ảnh (tools/bake-pbranked-arenas.mjs): mỗi trận chọn ngẫu nhiên một sàn hợp chủ đề.
   // Chủ đề không có trong bảng (biển khi đang bơi, hồ bơi của gym hệ Nước) giữ sàn vẽ bằng code: pbranked không có sàn nước.
@@ -60,6 +61,7 @@
     shrine: ['belltower', 'templesinnoh'],
     sand: ['sootoisle', 'shamouti'],
     rock: ['stadium', 'stevencave', 'cerulean', 'silverconf'],
+    cave: ['stevencave'],
     snow: ['mtsilver', 'mtsilver2', 'snowpyramid'],
     volcano: ['ceriseisland'],
     water: ['route103', 'sootorim'],

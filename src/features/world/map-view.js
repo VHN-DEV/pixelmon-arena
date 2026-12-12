@@ -48,6 +48,7 @@
           c.fillStyle = '#6b6258'; c.fillRect(px, py, PX, PX);
           c.fillStyle = '#544c44'; c.fillRect(px, py + PX - 2, PX, 2);
           break;
+        case TILE.CAVE: c.fillStyle = '#2a221d'; c.fillRect(px, py, PX, PX); break;   // miệng hang
         case TILE.BRIDGE:
           c.fillStyle = '#a0703c'; c.fillRect(px, py, PX, PX);
           c.fillStyle = '#7d5428'; c.fillRect(px, py + 2, PX, 1);
@@ -67,7 +68,7 @@
 
   const MapView = {
     open(game) {
-      const UI = PG.UI, world = game.world, s = game.state;
+      const UI = PG.UI, world = game.regionWorld(), s = game.state;   // trong hang vẫn xem bản đồ vùng (đứng ở miệng hang)
       if (!world.detailMap) world.detailMap = renderDetail(world);
       const gymTowns = world.gyms.map((g, i) => ({ ...world.gymSpots[i], g, i, beaten: s.badges.includes(g.id) }));
       const places = [
@@ -75,6 +76,7 @@
         ...gymTowns.map(t => ({ name: t.g.city, x: t.x, y: t.y, icon: t.beaten ? '★' : String(t.i + 1),
           sub: `${t.g.leader} · ${t.beaten ? PG.t('{type} gym · beaten', { type: PG.TYPES[t.g.type].name }) : PG.t('{type} gym', { type: PG.TYPES[t.g.type].name })}`, color: PG.TYPES[t.g.type].color, beaten: t.beaten })),
         { name: world.region.leagueTown, x: world.league.x, y: world.league.y, icon: '🏆', sub: world.region.leagueName, color: '#d4a017' },
+        ...world.caves.map(c => ({ name: c.name, x: c.x, y: c.y, icon: '🕳️', sub: PG.t('Cave · {floors} floors', { floors: c.floors }), color: '#6b5d4f' })),
       ];
       places.forEach(p => { p.lv = world.zoneLevel(p.x, p.y); });
       const box = UI.modal(`

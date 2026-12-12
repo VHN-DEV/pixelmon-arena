@@ -32,7 +32,8 @@
 
     save() {
       if (!this.state.party.length) return;
-      const p = this.world.player;
+      // trong hang thì lưu chỗ ngoài trời trước miệng hang: mở lại game là đứng ngoài hang
+      const world = this.regionWorld(), p = world.player;
       // Giờ chơi tăng liên tục nên để ngoài phần so sánh bên dưới: chỉ riêng nó đổi thì không cần ghi lại.
       const { playTime, ...stats } = this.state.stats;
       const data = {
@@ -66,7 +67,7 @@
           daycare: st.daycare || null,
         }])),
         pos: { x: p.x, y: p.y },
-        mapW: this.world.W, mapH: this.world.H,
+        mapW: world.W, mapH: world.H,
       };
       // Không có gì đổi thì khỏi ghi lại. Nhờ vậy lần tự lưu mỗi 15 giây không đẩy lên cloud liên tục khi người chơi đứng yên.
       const body = JSON.stringify(data);
@@ -90,7 +91,7 @@
         // which region you were in (older saves: Kanto)
         PG.currentRegion = d.region === 2 ? 2 : 1;
         this.state.region = PG.currentRegion;
-        if (PG.currentRegion !== 1) this.world = this.getWorld(PG.currentRegion);
+        this.world = this.getWorld(PG.currentRegion);   // cũng đưa ra khỏi hang nếu lúc thoát ra màn hình đầu đang ở trong hang
         // Skip species that no longer exist in the game (e.g. removed in an update).
         const known = (o) => !!PG.SPECIES[o.species];
         this.state.party = d.party.filter(known).map(PG.Pokemon.fromJSON);
@@ -329,6 +330,42 @@
 
     openPC() { UI.openCenter(this); },
 
+    // Bản đồ ngoài trời của vùng đang ở (khi đang trong hang, this.world là một tầng hang)
+    regionWorld() { return this.getWorld(PG.currentRegion); },
+
+    // Vào tầng floor của hang cave (region-builder.js map.caves). arrival: 'entry' khi vào từ ngoài hoặc từ tầng trên xuống,
+    // 'fromBelow' khi leo từ tầng dưới lên. Mỗi tầng dựng một lần rồi giữ lại.
+    enterCave(cave, floor, arrival) {
+      const key = `${PG.currentRegion}:${cave.id}:${floor}`;
+      this.caveWorlds = this.caveWorlds || {};
+      if (!this.caveWorlds[key]) this.caveWorlds[key] = new PG.World(PG.currentRegion, { ...cave, floor, baseLevel: this.regionWorld().zoneLevel(cave.x, cave.y + 1) });
+      const world = this.caveWorlds[key], spot = arrival === 'fromBelow' ? world.fromBelow : world.entry;
+      Object.assign(world.player, {
+        x: (spot.x + 0.5) * CONFIG.TILE, y: (spot.y + 0.5) * CONFIG.TILE, dir: floor === 0 && arrival === 'entry' ? 'up' : 'down',
+        immune: 1.5, biking: this.world.player.biking,
+      });
+      world.roamers = [];
+      const firstStep = floor === 0 && arrival === 'entry';
+      this.world = world;
+      PG.Audio.sfx('door');
+      PG.Input.clear();
+      UI.updateWorldHud(this);
+      if (!firstStep) return;
+      const bearer = world.lightBearer(this.state.party);
+      UI.toast(bearer ? PG.t('{name} lights up the dark cave!', { name: bearer.name }) : PG.t('It is pitch dark in here. A Fire- or Electric-type Pokémon in your party would light the way.'));
+    },
+
+    // Ra khỏi hang: về bản đồ ngoài trời, đứng trước miệng hang (World.usePassage đặt chỗ đó lúc vào)
+    leaveCave() {
+      const region = this.regionWorld();
+      region.player.biking = this.world.player.biking;
+      region.player.immune = 1.5;
+      this.world = region;
+      PG.Audio.sfx('door');
+      PG.Input.clear();
+      UI.updateWorldHud(this);
+    },
+
     getWorld(region) {
       this.worlds = this.worlds || { 1: this.world };
       if (!this.worlds[region]) this.worlds[region] = new PG.World(region);
@@ -483,7 +520,7 @@
       const alt = { grass: ['shrine'], forest: ['shrine'], rock: ['snow', 'volcano'] }[arena];
       if (alt && Math.random() < 0.35) arena = alt[Math.floor(Math.random() * alt.length)];
       // Legendaries fight like gym leaders.
-      this.beginBattle({ kind: 'wild', party: this.state.party, enemies: [mon], aiSkill: mon.data.legendary ? CONFIG.LEGENDARY_AI_SKILL : 0.35, arena, tod: PG.timeOfDay(this.time), weather: this.world.battleWeather() });
+      this.beginBattle({ kind: 'wild', party: this.state.party, enemies: [mon], aiSkill: mon.data.legendary ? CONFIG.LEGENDARY_AI_SKILL : 0.35, arena, tod: this.world.lightingAt(this.time), weather: this.world.battleWeather() });
     },
 
     startGymBattle(gymIndex, team) {
@@ -759,7 +796,8 @@
         // thua Pokémon hoang dã: người chơi bỏ chạy (không hiện thua trận) rồi vẫn về Trung tâm hồi máu như cũ
         if (result === 'lose' && battle.kind === 'wild') await UI.message(PG.t('{name} was too strong, so you got away!', { name: battle.enemy.mon.name }), battle.enemy.mon.species);
         else if (result === 'lose') await UI.message(PG.t('{leader} won this time. Train up and come back!', { leader: battle.opts.gym.leader }));
-        // Back to the starting town, healed.
+        // Back to the starting town, healed (thua trong hang cũng về thị trấn ngoài trời).
+        this.world = this.regionWorld();
         const c = this.world.center;
         this.world.player.x = (c.x + 0.5) * CONFIG.TILE;
         this.world.player.y = (c.y + 3.5) * CONFIG.TILE;
@@ -803,7 +841,7 @@
       PG.Audio.music(this.scene === 'battle' && this.battle
         ? (this.battle.opts.tournament ? 'league' : this.battle.kind === 'gym' ? 'gym' : 'battle')
         : this.scene === 'interior' ? 'town'
-        : this.scene === 'world' ? (PG.timeOfDay(this.time).dark > 0.25 ? 'night' : 'world') : 'town');
+        : this.scene === 'world' ? (this.world.cave || PG.timeOfDay(this.time).dark > 0.25 ? 'night' : 'world') : 'town');
       // Cảnh tiêu đề vẫn chạy khi đang mở hộp thoại đặt tên / chọn Pokémon
       if (this.scene === 'title') { this.titleScene.update(dt); return; }
       // đấu với bạn không dừng được: máy bên kia vẫn đánh tiếp trong lúc mình mở bảng đổi Pokémon
@@ -864,7 +902,9 @@
       ctx.fillRect(0, 0, vw, vh);
       if (this.scene === 'world') {
         // keep the minimap a sensible size whatever the map dimensions
-        const scale = Math.min(vw < 600 ? 0.8 : 1.3, (vw < 600 ? 130 : 210) / this.world.W);
+        // tầng hang nhỏ hơn bản đồ vùng nhiều: phóng to cho bằng khung bản đồ nhỏ thay vì giới hạn số px mỗi ô
+        const frame = (vw < 600 ? 130 : 210) / this.world.W;
+        const scale = this.world.cave ? frame : Math.min(vw < 600 ? 0.8 : 1.3, frame);
         this.world.drawMinimap(ctx, vw - this.world.W * scale - 12, 64, scale, this.state.badges);
       }
     },
