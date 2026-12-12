@@ -184,7 +184,7 @@ npm run apk
 
 File cài đặt: `android/app/build/outputs/apk/debug/app-debug.apk`. Mọi file game nằm sẵn trong APK nên web có sập thì app vẫn chơi được.
 
-Icon app là quả Poké Ball pixel của logo trên nền xanh navy, tạo bằng `node tools/make-app-icon.mjs` (ghi đè các file `mipmap-*` trong `android/app/src/main/res`); đổi màu hay cỡ bóng thì sửa hằng số đầu file rồi chạy lại.
+Icon app và màn hình chờ lúc mở app là quả Poké Ball pixel của logo trên nền xanh navy, tạo bằng `node tools/make-app-icon.mjs` (ghi đè các file `mipmap-*/ic_launcher*` và `drawable-*/splash_logo.png` trong `android/app/src/main/res`; nền màn hình chờ vẽ ở `drawable/splash.xml`); đổi màu hay cỡ bóng thì sửa hằng số đầu file rồi chạy lại.
 
 Đăng nhập Google trong app (để lưu cloud, gỡ app cài lại vẫn còn bản lưu) cần làm một lần:
 

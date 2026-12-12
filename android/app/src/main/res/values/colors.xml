@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- nền màn hình chờ của hệ thống (Android 12 trở lên hiện icon app trên màu này), cùng màu navy của icon -->
+    <color name="splash_background">#1f2766</color>
+</resources>

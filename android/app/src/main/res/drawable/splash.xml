@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Màn hình chờ lúc mở app: nền navy sáng ở giữa như icon, quả Poké Ball pixel ở giữa (splash_logo, tools/make-app-icon.mjs vẽ).
+     Vẽ bằng XML thay cho ảnh splash.png để bóng không bị kéo méo theo tỉ lệ màn hình. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape>
+            <gradient android:type="radial" android:gradientRadius="100%" android:centerY="0.5"
+                android:startColor="#34419c" android:centerColor="#1f2766" android:endColor="#0d1130" />
+        </shape>
+    </item>
+    <item>
+        <bitmap android:gravity="center" android:src="@drawable/splash_logo" android:filter="false" />
+    </item>
+</layer-list>

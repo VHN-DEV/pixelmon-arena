@@ -2,6 +2,8 @@
 // của logo, có quầng sáng sau bóng và bóng đổ dưới bóng. Ghi đè icon mặc định của Capacitor trong android/app/src/main/res:
 //   - mipmap-*/ic_launcher_background.png, ic_launcher_foreground.png: hai lớp của icon thích ứng (Android 8 trở lên), 108dp
 //   - mipmap-*/ic_launcher.png, ic_launcher_round.png: icon kiểu cũ 48dp (Android 7), ô vuông bo góc và hình tròn
+//   - drawable-*/splash_logo.png: quả bóng giữa màn hình chờ lúc mở app (drawable/splash.xml vẽ nền navy rồi đặt ảnh này ở giữa),
+//     cỡ gần bằng bóng trong icon ở màn hình chờ của Android 12 trở lên để lúc chuyển từ icon sang ảnh này không bị nhảy
 // Bóng phóng theo số nguyên lần mỗi mật độ màn hình để từng ô pixel sắc nét, không nhoè.
 // Chạy từ thư mục gốc: node tools/make-app-icon.mjs
 import fs from 'node:fs';
@@ -20,6 +22,8 @@ const LEGACY_DP = 48;
 const LEGACY_BALL_DP = 28;
 const LEGACY_INSET_DP = 2;       // icon kiểu cũ chừa viền trong suốt như icon hệ thống
 const LEGACY_CORNER_SHARE = 0.22;
+const SPLASH_BALL_DP = 116;
+const SPLASH_CANVAS_SHARE = 2;   // ảnh màn hình chờ rộng gấp đôi bóng để quầng sáng và bóng đổ không bị cắt
 // nền: navy sáng ở giữa hơi lệch lên, tối dần ra mép (màu viền chữ logo #1d2456, #0b0f2a)
 const BACKGROUND_STOPS = [[0, '#3d4bb0'], [0.55, '#1f2766'], [1, '#0d1130']];
 const BACKGROUND_CENTER_Y = 0.42;
@@ -47,12 +51,16 @@ function ballLayer(rects, size, pixelScale) {
   return `${shadow}<g shape-rendering="crispEdges">${pixels}</g>`;
 }
 
+// Quầng sáng sau bóng; blurSize: cỡ dùng để tính độ nhoè (cỡ icon, hay cỡ icon tương ứng ở màn hình chờ)
+function haloLayer(size, ballSize, blurSize = size) {
+  return `<filter id="halo" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="${blurSize * HALO.blurShare}"/></filter>
+    <circle cx="${size / 2}" cy="${size / 2}" r="${ballSize * HALO.radiusShare}" fill="${HALO.color}" opacity="${HALO.opacity}" filter="url(#halo)"/>`;
+}
+
 function backgroundLayer(size, ballSize) {
   const stops = BACKGROUND_STOPS.map(([offset, color]) => `<stop offset="${offset}" stop-color="${color}"/>`).join('');
   return `<radialGradient id="sky" cx="50%" cy="${BACKGROUND_CENTER_Y * 100}%" r="${BACKGROUND_RADIUS * 100}%">${stops}</radialGradient>
-    <filter id="halo" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="${size * HALO.blurShare}"/></filter>
-    <rect width="${size}" height="${size}" fill="url(#sky)"/>
-    <circle cx="${size / 2}" cy="${size / 2}" r="${ballSize * HALO.radiusShare}" fill="${HALO.color}" opacity="${HALO.opacity}" filter="url(#halo)"/>`;
+    <rect width="${size}" height="${size}" fill="url(#sky)"/>${haloLayer(size, ballSize)}`;
 }
 
 const svgOf = (size, body) => Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}">${body}</svg>`);
@@ -77,7 +85,13 @@ async function writeIcons() {
     for (const [file, mask] of Object.entries(masks)) {
       await sharp(svgOf(legacySize, legacyBody)).composite([{ input: svgOf(legacySize, mask), blend: 'dest-in' }]).png().toFile(path.join(dir, file));
     }
-    console.log(`${folder}: ${adaptiveSize}px (bóng x${adaptiveScale}), kiểu cũ ${legacySize}px (bóng x${legacyScale})`);
+    // màn hình chờ: nền trong suốt, độ nhoè quầng sáng như icon có bóng cùng cỡ để trông giống icon phóng to
+    const splashScale = pixelScaleFor(SPLASH_BALL_DP, density), splashBall = BALL_PIXELS * splashScale;
+    const splashSize = splashBall * SPLASH_CANVAS_SHARE, splashDir = path.join(RES_DIR, `drawable-${folder}`);
+    fs.mkdirSync(splashDir, { recursive: true });
+    const splashBody = haloLayer(splashSize, splashBall, splashBall * ADAPTIVE_DP / ADAPTIVE_BALL_DP) + ballLayer(rects, splashSize, splashScale);
+    await sharp(svgOf(splashSize, splashBody)).png().toFile(path.join(splashDir, 'splash_logo.png'));
+    console.log(`${folder}: ${adaptiveSize}px (bóng x${adaptiveScale}), kiểu cũ ${legacySize}px (bóng x${legacyScale}), màn hình chờ bóng x${splashScale}`);
   }
 }
 
