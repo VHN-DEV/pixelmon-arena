@@ -13,6 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { ACTIONS, downloadSpriteCollab } from './pmd-sprites.mjs';
+import { findGeneration } from './showdown-data.mjs';
 
 const ROOT = process.cwd();
 const SHOWDOWN_DATA = process.argv[2] || 'D:/Projects/pokemon/vendor/pokemon-showdown/dist/data';
@@ -30,7 +31,6 @@ const FEMALE_FORME = 'f';
 // không phải Pokémon chính thức: CAP, MissingNo (số dex 0 hay âm) và Pokéstar (phim trong game)
 const UNOFFICIAL_TAG = 'Pokestar';
 const REGIONAL_FORME = /^(Alola|Galar|Hisui|Paldea)/;
-const GENERATION_LAST_DEX = [151, 251, 386, 493, 649, 721, 809, 905, 1025];
 
 // thứ tự in các nhóm, như bảng trong kế hoạch
 const GROUPS = ['base', 'regional', 'mega', 'primal', 'switchable', 'battle-only', 'other', 'cosmetic', 'gigantamax', 'totem'];
@@ -136,10 +136,6 @@ function findMissingLineMembers() {
   return [...missing].sort((a, b) => Pokedex[a].num - Pokedex[b].num);
 }
 
-function findGeneration(dex) {
-  return GENERATION_LAST_DEX.findIndex(lastDex => dex <= lastDex) + 1;
-}
-
 const tracker = JSON.parse(fs.readFileSync(await downloadSpriteCollab('tracker.json'), 'utf8'));
 const rows = Object.fromEntries(GROUPS.map(group => [group, { total: 0, inGame: 0, pmdSheets: 0, pmdShiny: 0, gen5Still: 0, gen5Animated: 0, gifOnMap: 0 }]));
 const newSpeciesWithoutSheets = [];
@@ -169,7 +165,7 @@ console.table(Object.fromEntries(GROUPS.map(group => [GROUP_LABELS[group], rows[
 const lineMembers = findMissingLineMembers();
 const byGeneration = {};
 for (const id of lineMembers) {
-  const generation = 'Gen ' + findGeneration(Pokedex[id].num);
+  const generation = 'Gen ' + findGeneration(Pokedex[id]);
   byGeneration[generation] = (byGeneration[generation] || 0) + 1;
 }
 console.log(`\nĐợt 3a: ${lineMembers.length} loài còn thiếu trong các dòng tiến hoá game đã có`, byGeneration);
