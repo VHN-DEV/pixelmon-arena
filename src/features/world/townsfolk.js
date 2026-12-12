@@ -4,6 +4,7 @@
 // Lịch sinh hoạt và tìm đường (logic thuần, có test) ở townsfolk-schedule.js.
 import { NPC_SCALE, createNpcPortrait, drawNpc, findNpcWalkFrame } from './npc-sprites.js';
 import { TILE } from './region-builder.js';
+import { follower } from './follower.js';
 import { findResidentPlan, findTilePath, isBedtime, pickErrand } from './townsfolk-schedule.js';
 
 const T = PG.CONFIG.TILE;
@@ -301,7 +302,7 @@ export class Townsfolk {
     Object.assign(person, { path, arrival, state: 'walking', wait: 0 });
   }
 
-  // Đi từ giữa ô này sang giữa ô kế tiếp trên đường; người chơi chắn đường thì đứng chờ
+  // Đi từ giữa ô này sang giữa ô kế tiếp trên đường; người chơi hoặc Pokémon đi theo người chơi chắn đường thì đứng chờ
   walk(person, dt, game) {
     const next = person.path[0];
     if (!next) {
@@ -313,7 +314,8 @@ export class Townsfolk {
     const ratio = distance > 0 ? stepLength / distance : 0;
     const nextX = person.x + dx * ratio, nextY = person.y + dy * ratio;
     if (distance > 0) person.dir = findFacing(dx, dy);
-    if (game.scene === 'world' && this.isTooCloseToPlayer(person, nextX, nextY)) {
+    if (game.scene === 'world' && (this.isTooCloseToPlayer(person, nextX, nextY)
+      || follower.isInWay(this.world, person.x, person.y, nextX, nextY, BODY_GAP))) {
       this.waitForPlayer(person, dt);
       return;
     }
@@ -324,7 +326,7 @@ export class Townsfolk {
     if (stepLength >= distance) person.path.shift();
   }
 
-  // Chờ người chơi tránh đường; lâu quá thì lùi về giữa ô đang đứng và tính việc khác
+  // Chờ người chơi (hay Pokémon của họ) tránh đường; lâu quá thì lùi về giữa ô đang đứng và tính việc khác
   waitForPlayer(person, dt) {
     person.wait += dt;
     if (person.wait < GIVE_UP_SECONDS) return;

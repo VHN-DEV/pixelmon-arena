@@ -107,6 +107,7 @@ import { follower } from './follower.js';
   const NIGHT_SHADE = '12,20,52', CAVE_SHADE = '4,4,10';
   const LIGHT_TYPES = new Set(['fire', 'electric']);
   const PLAYER_LIGHT_RADIUS = 150, CAVE_DIM_LIGHT_RADIUS = 100, CAVE_BRIGHT_LIGHT_RADIUS = 250;
+  const FOLLOWER_LIGHT_RADIUS = 60;   // vòng sáng nhỏ quanh Pokémon đi theo người chơi: vẫn thấy nó trong hang tối, ban đêm
   const CRYSTAL_LIGHT_RADIUS = 64, DAYLIGHT_RADIUS = 120;   // pha lê toả sáng nhẹ; ánh sáng ban ngày lọt vào ở lối ra
   const PASSAGES = new Set([TILE.CAVE, TILE.LADDER_DOWN, TILE.LADDER_UP]);   // bước lên là đi qua: vào/ra hang, lên/xuống tầng
   // Thời tiết bay hạt (mưa, tuyết, cát) thì bướm, đom đóm, lá rơi không ra
@@ -741,6 +742,7 @@ import { follower } from './follower.js';
       const p = this.player;
       const playerLight = !this.cave ? PLAYER_LIGHT_RADIUS : this.hasLight ? CAVE_BRIGHT_LIGHT_RADIUS : CAVE_DIM_LIGHT_RADIUS;
       light(p.x, p.y + 12, playerLight, 0.85, 18);
+      if (follower.isVisible(this)) light(follower.x, follower.y, FOLLOWER_LIGHT_RADIUS, 0.85);
       for (const l of this.lamps) light(l.x, l.y, 130, 0.9, LAMP_HEAD_HEIGHT);
       for (const b of this.buildings) light((b.doorX + 0.5) * T, (b.doorY + 0.6) * T, 90, 0.7);
       for (const r of this.roamers) if (r.mon.data.legendary) light(r.x, r.y + 8, 110, 0.8, 14);
