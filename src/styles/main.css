@@ -1107,6 +1107,8 @@ img[src*="/sprites/pokemon/"] { image-rendering: pixelated; }
 .tcard-hero.with-partner :is(.tcard-art, .tcard-trainer) { transform: translateX(calc(-50% - 38px)); }
 /* đáy đặt sao cho chân Pokémon ngang chân HLV (ảnh chân dung thường chừa 5/144 khoảng trống dưới chân) */
 .tcard-partner { position: absolute; left: calc(50% + 6px); bottom: 2px; width: 104px; height: 104px; object-fit: contain; image-rendering: pixelated; }
+/* ui.js placeCardScene đặt lại chỗ và cỡ khi ảnh đã tải; ẩn tới lúc đó để hình không nhảy */
+.tcard-hero.with-partner:not(.scene-ready) > :is(.tcard-art, .tcard-trainer, .tcard-partner) { visibility: hidden; }
 .tcard-partner-name { display: flex; align-items: center; gap: 6px; margin-top: 8px; color: #c9d1e6; font-size: 16px; min-width: 0; }
 .tcard-partner-name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tcard-info { display: flex; flex-direction: column; gap: 10px; min-width: 0; }

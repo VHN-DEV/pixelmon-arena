@@ -1,4 +1,7 @@
 // DOM overlays: HUDs, menus, prompts, toasts.
+import { findMapHeightRatio, TRAINER_HEIGHT_M } from '../features/pokemon/size-rules.js';
+import { findCardSceneLayout } from '../features/trainer/card-scene-rules.js';
+
 (function () {
   const { MOVES, SPECIES, TYPES, CONFIG, ITEMS } = PG;
   const regionBadges = (s) => PG.gyms().filter(g => s.badges.includes(g.id)).length;
@@ -130,6 +133,81 @@
     }
     return `<span class="avatar frame-${frame.id}" title="${title}">${faceImage(PG.trainerUrl(s.trainer, true))}</span>`;
   }
+  // Phần có hình (bỏ viền trong suốt) của một khung trong ảnh, theo tỉ lệ khung: { left, right, top, bottom } từ 0 tới 1; ảnh trống thì null.
+  // Ảnh sheet chia frameCount khung xếp ngang, đo khung frameIndex.
+  const figureBoxes = new Map();
+  function measureFigureBox(image, frameCount = 1, frameIndex = 0) {
+    const key = `${image.currentSrc}#${frameIndex}/${frameCount}`;
+    if (figureBoxes.has(key)) return figureBoxes.get(key);
+    const width = Math.floor(image.naturalWidth / frameCount), height = image.naturalHeight;
+    const context = Object.assign(document.createElement('canvas'), { width, height }).getContext('2d', { willReadFrequently: true });
+    context.drawImage(image, frameIndex * width, 0, width, height, 0, 0, width, height);
+    const pixels = context.getImageData(0, 0, width, height).data;
+    let left = width, right = -1, top = height, bottom = -1;
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        if (pixels[(y * width + x) * 4 + 3] === 0) continue;
+        left = Math.min(left, x); right = Math.max(right, x); top = Math.min(top, y); bottom = Math.max(bottom, y);
+      }
+    }
+    const box = right < 0 ? null : { left: left / width, right: (right + 1) / width, top: top / height, bottom: (bottom + 1) / height };
+    figureBoxes.set(key, box);
+    return box;
+  }
+  // sheet đi bộ của HLV không có ảnh toàn thân: 12 khung xếp ngang, Thẻ HLV hiện khung 6 (đứng nhìn xuống), xem .tcard-trainer trong main.css
+  const WALK_SHEET_FRAMES = 12;
+  const WALK_SHEET_SHOWN_FRAME = 6;
+
+  // Mặt trước Thẻ HLV: đặt HLV và Pokémon bạn đồng hành theo card-scene-rules.js (to nhỏ theo chiều cao thật, Pokémon lớn đứng sau lưng).
+  // Chạy khi cả hai ảnh đã tải và mỗi lần cảnh đổi cỡ (xoay máy); trước đó hai hình ẩn đi để không thấy chúng nhảy chỗ.
+  // Đo không được (ảnh lỗi, ảnh trống) thì hiện theo vị trí CSS sẵn có.
+  function placeCardScene(hero, lead) {
+    const trainerBox = hero.querySelector('.tcard-art, .tcard-trainer');
+    const partner = hero.querySelector('.tcard-partner');
+    const trainerImage = trainerBox && (trainerBox.tagName === 'IMG' ? trainerBox : trainerBox.querySelector('img'));
+    if (!trainerImage || !partner) {
+      hero.classList.add('scene-ready');
+      return;
+    }
+    const isWalkSheet = trainerImage !== trainerBox;
+    const heightRatio = findMapHeightRatio(PG.SPECIES_HEIGHT_M[lead.species] ?? TRAINER_HEIGHT_M);
+    const showWithCss = () => hero.classList.add('scene-ready');
+    const layoutScene = () => {
+      if (!hero.isConnected) {
+        resizeObserver.disconnect();
+        return;
+      }
+      if (!trainerImage.complete || !partner.complete) return;
+      const trainerFigure = trainerImage.naturalWidth && measureFigureBox(trainerImage, isWalkSheet ? WALK_SHEET_FRAMES : 1, isWalkSheet ? WALK_SHEET_SHOWN_FRAME : 0);
+      const partnerFigure = partner.naturalWidth && measureFigureBox(partner);
+      if (!trainerFigure || !partnerFigure) {
+        showWithCss();
+        return;
+      }
+      // đo ô ảnh HLV theo cỡ CSS gốc, bỏ cỡ đã đặt ở lần trước
+      trainerBox.removeAttribute('style');
+      partner.removeAttribute('style');
+      const layout = findCardSceneLayout({
+        sceneWidth: hero.clientWidth, sceneHeight: hero.clientHeight,
+        trainerBottom: parseFloat(getComputedStyle(trainerBox).bottom),
+        trainerWidth: trainerBox.offsetWidth, trainerHeight: trainerBox.offsetHeight,
+        trainerFigure, partnerFigure, heightRatio,
+      });
+      Object.assign(trainerBox.style, { left: `${layout.trainerLeft}px`, width: `${layout.trainerWidth}px`, transform: 'none', zIndex: layout.isPartnerBehind ? 2 : 1 });
+      Object.assign(partner.style, {
+        left: `${layout.partnerLeft}px`, right: 'auto', bottom: `${layout.partnerBottom}px`,
+        width: `${layout.partnerSize}px`, height: `${layout.partnerSize}px`, zIndex: layout.isPartnerBehind ? 1 : 2,
+      });
+      hero.classList.add('scene-ready');
+    };
+    const resizeObserver = new ResizeObserver(layoutScene);
+    resizeObserver.observe(hero);
+    trainerImage.addEventListener('load', layoutScene);
+    partner.addEventListener('load', layoutScene);
+    trainerImage.addEventListener('error', showWithCss);
+    partner.addEventListener('error', showWithCss);
+  }
+
   const PIXEL_FRAME_CSS_BASE = `${import.meta.env.BASE_URL}assets/frames/`;
   const loadedPixelFrames = new Set();
   function loadPixelFrameCss(pixelId) {
@@ -1029,6 +1107,7 @@
           <div class="tcard-toggle">${sides.map(([k, l]) => `<button class="${k === side ? 'on' : ''}" data-act="side" data-side="${k}">${l}</button>`).join('')}</div>
           <button class="tcard-close" data-act="close" aria-label="${PG.t('Close')}">${uiIcon('close')}</button></div>
         ${{ front, back: backSide, frames: framesSide }[side]}`, { cls: 'wide tcard-modal' });
+      if (side === 'front' && lead) placeCardScene(box.querySelector('.tcard-hero'), lead);
       box.onclick = (ev) => {
         const b = ev.target.closest('[data-act]');
         if (!b) return;
