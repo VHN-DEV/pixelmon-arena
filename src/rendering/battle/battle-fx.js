@@ -774,11 +774,10 @@
 
   function roundRectPath(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
 
-  // Pixel-art battle view: the world is drawn this many CSS px per art pixel (P toggles it; remembered).
-  const PIXEL = 2;
+  // Pixel-art battle view: the world snaps to the sprite pixel grid (P toggles it; remembered).
   let pixelOn = true;
   try { pixelOn = localStorage.getItem('pg-pixel') !== 'off'; } catch (e) { /* storage blocked: default on */ }
-  PG.battlePixel = () => (pixelOn ? PIXEL : 0);
+  PG.battlePixel = () => pixelOn;
   PG.setBattlePixel = (on) => { pixelOn = on; try { localStorage.setItem('pg-pixel', on ? 'on' : 'off'); } catch (e) { /* not remembered */ } };
   // Font pixel của pbranked cho số sát thương và lời trainer. Tải sẵn vì canvas không tự tải font khai báo bằng CSS
   new FontFace('Press Start 2P', 'url(assets/fonts/press-start-2p.ttf)').load()

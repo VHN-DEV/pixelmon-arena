@@ -1,5 +1,10 @@
 // Real-time arena battle. Both sides move freely; moves have hitboxes you can dodge.
 // After each move a fighter is "tired" for MOVE_COOLDOWN_BASE * (1 + TIREDNESS_FACTOR * missingHp%).
+import {
+  HELD_ITEM_TICK_SECONDS, GEM_POWER, WEATHER_ROCK_DURATION, findStatMultiplier, findPowerMultiplier, findCritMultiplier,
+  findEffectiveness, findTickHpRatio, shouldEndure, findCooldownMultiplier,
+} from './held-item-rules.js';
+
 (function () {
   const { CONFIG, MOVES } = PG;
   const ARENA_W = PG.ARENA.W, ARENA_H = PG.ARENA.H;
@@ -379,17 +384,22 @@
       this.protectT = 0;                   // còn được Protect che bao lâu
       this.protectUses = 0; this.protectReadyAt = 0;   // số lần Protect trong lượt ra sân này; battle.time dùng lại được
       this.enteredAt = 0;   // battle.time lúc ra sân (bringIn ghi lại), để tính thời gian tối thiểu ở sân
+      this.itemTickT = HELD_ITEM_TICK_SECONDS;      // tới lần Leftovers / Black Sludge / Flame Orb... kế tiếp
+      this.choiceMove = null;                       // Choice Band/Specs/Scarf: chiêu đầu tiên dùng trong lượt ra sân này, chỉ được dùng chiêu đó
+      this.repeatMove = null; this.repeatCount = 0; // Metronome: chiêu vừa dùng và số lần dùng liền
     }
-    // món cầm có speedMultiplier (Power Weight, Macho Brace: ×0,5) nhân Tốc độ như game gốc
     get speed() {
-      const held = this.mon.heldItem;
       return (150 + this.mon.spd * 1.1) * stageMult(this.stages.spd) * (this.brawler ? CONFIG.BRAWLER_SPEED : 1) * (this.terrain || 1)
-        * (this.charge ? 0.6 : 1) * (this.mon.status === 'paralysis' ? PARALYSIS_SPEED : 1) * ((held && held.speedMultiplier) || 1);
+        * (this.charge ? 0.6 : 1) * (this.mon.status === 'paralysis' ? PARALYSIS_SPEED : 1) * this.heldStat('spd');
     }
-    get atk() { return this.mon.atk * stageMult(this.stages.atk); }
-    get def() { return this.mon.def * stageMult(this.stages.def); }
-    get spAtk() { return this.mon.spAtk * stageMult(this.stages.spAtk); }
-    get spDef() { return this.mon.spDef * stageMult(this.stages.spDef); }
+    get atk() { return this.mon.atk * stageMult(this.stages.atk) * this.heldStat('atk'); }
+    get def() { return this.mon.def * stageMult(this.stages.def) * this.heldStat('def'); }
+    get spAtk() { return this.mon.spAtk * stageMult(this.stages.spAtk) * this.heldStat('spAtk'); }
+    get spDef() { return this.mon.spDef * stageMult(this.stages.spDef) * this.heldStat('spDef'); }
+    // Pokémon cầm món: loài gốc (món riêng của loài) và còn tiến hoá được không (Eviolite), cho held-item-rules.js
+    get holder() { return { species: this.mon.baseSpecies, canEvolve: Boolean(this.mon.data.evolves) }; }
+    // món cầm nhân chỉ số (Choice Band, Assault Vest, Eviolite, Light Ball, Power Weight...)
+    heldStat(stat) { return findStatMultiplier(this.mon.heldItem, stat, this.holder); }
   }
 
   class Battle {
@@ -737,11 +747,32 @@
 
     // Chiêu hồi máu đã dùng đủ số lần của trận, chiêu tăng chỉ số đã dùng đủ số lần của lượt ra sân này, hay Protect chưa chờ xong
     moveLocked(f, id) {
+      if (this.heldItemLock(f, id)) return true;
       const kind = MOVES[id].kind;
       if (kind === 'heal') return (this.healUses.get(f.mon.uid) || 0) >= HEAL_USES_PER_BATTLE;
       if (kind === 'buff') return f.buffUses >= BUFF_USES_PER_STINT;
       if (kind === 'protect') return this.time < f.protectReadyAt;
       return false;
+    }
+
+    // Món cầm cấm chiêu này không: Choice Band/Specs/Scarf chỉ cho dùng chiêu đầu tiên của lượt ra sân, Assault Vest cấm chiêu không gây sát thương.
+    // Trả về tên món để báo cho người chơi, không cấm thì null.
+    heldItemLock(f, id) {
+      const held = f.mon.heldItem;
+      if (!held) return null;
+      if (held.choiceLock && f.choiceMove && f.choiceMove !== id) return held.name;
+      if (held.noStatusMoves && !MOVES[id].power) return held.name;
+      return null;
+    }
+
+    // Món cầm vừa có tác dụng: tên món hiện trên đầu Pokémon. consume: món dùng một lần (Focus Sash, Gem, Weakness Policy...)
+    // thì mất luôn như quả mọng.
+    showHeldItem(f, consume = false) {
+      const item = f.mon.heldItem;
+      this.floatText(f.x, f.y - 84, item.name, '#ffd27f');
+      if (!consume) return;
+      this.log(PG.t('{name} used up its {item}!', { name: f.mon.name, item: item.name }));
+      f.mon.item = null;
     }
 
     // Morning Sun, Synthesis, Moonlight hồi theo giờ và thời tiết (TIME_HEALS); chiêu hồi máu khác luôn như nhau
@@ -774,7 +805,7 @@
       const pp = this.ppOf(f.mon), struggling = this.outOfPP(f.mon, f);
       if (struggling) id = 'struggle';
       else if (pp[id] <= 0 || this.moveLocked(f, id)) {
-        if (f === this.player) this.floatText(f.x, f.y - 50, pp[id] <= 0 ? PG.t('No PP left!') : PG.t('Used up!'), '#ff8080');
+        if (f === this.player) this.floatText(f.x, f.y - 50, pp[id] <= 0 ? PG.t('No PP left!') : this.heldItemLock(f, id) || PG.t('Used up!'), '#ff8080');
         return false;
       }
       // tê liệt: đôi khi cứng người, chiêu không ra (không mất PP) và đứng khựng một chút
@@ -787,12 +818,19 @@
       // lú lẫn: đòn tấn công có thể quay sang đánh chính mình (không mất PP)
       if (f.confusedT > 0 && MOVES[id].power > 0 && this.rng() < CONFUSE_SELF_HIT_CHANCE) { this.hurtItself(f, MOVES[id]); return true; }
       if (!struggling) pp[id]--;
+      const held = f.mon.heldItem;
+      if (held && held.choiceLock && !struggling && !f.choiceMove) f.choiceMove = id;
+      f.repeatCount = f.repeatMove === id ? f.repeatCount + 1 : 1;
+      f.repeatMove = id;
       let mv = MOVES[id];
       this.trainerCall(f, mv.name);
       const ang = Math.atan2(target.y - f.y, target.x - f.x);
       f.facing = ang;
       f.castT = 0.22; f.castAng = ang;
-      f.cdMax = f.cd = moveCooldown(f.mon, mv) * (1 + 0.35 * charge);
+      // chỉ tung số ngẫu nhiên khi cầm Quick Claw, để trận không có món này giữ nguyên chuỗi ngẫu nhiên
+      const cooldownMultiplier = findCooldownMultiplier(held, held && held.quickClawChance ? this.rng() : 1);
+      if (held && held.quickClawChance && cooldownMultiplier < 1) this.showHeldItem(f);
+      f.cdMax = f.cd = moveCooldown(f.mon, mv) * (1 + 0.35 * charge) * cooldownMultiplier;
       if (charge > 0.15 && mv.power > 0) {
         // a charged move: up to +60% power, bigger hitboxes
         mv = Object.assign({}, mv, {
@@ -875,7 +913,7 @@
         case 'debuff': {
           // đổi một hay nhiều chỉ số cùng lúc (Dragon Dance: Attack và Speed; Shell Smash tăng ba, giảm hai)
           if (mv.kind === 'buff') f.buffUses++;
-          this.changeStages(mv.kind === 'buff' ? f : target, mv.boosts);
+          this.changeStages(mv.kind === 'buff' ? f : target, mv.boosts, mv.kind === 'debuff');
           break;
         }
         case 'heal': {
@@ -886,7 +924,7 @@
           break;
         }
         case 'weather':
-          this.setWeather(mv.weather);
+          this.setWeather(mv.weather, f);
           break;
         case 'protect': {
           f.protectT = PROTECT_SECONDS;
@@ -2154,13 +2192,16 @@
       return { scale, x: vw / 2 - (cx - sx) * scale, y: screenMidY - (cy - sy) * scale };
     }
 
-    // Battles are drawn in two passes: the world (arena, Pokémon, effects) at a low resolution and
+    // Battles are drawn in two passes: the world (arena, Pokémon, effects) on a pixel grid and
     // scaled up with hard pixel edges for a pixel-art look, then text (HP bars, damage numbers,
     // cut-ins) sharp on top. P toggles the pixel look.
     draw(ctx, vw, vh) {
-      const L = this.layout(vw, vh), P = PG.battlePixel();
+      const L = this.layout(vw, vh);
+      // một ô lưới = một điểm ảnh sprite Gen 5 (1 đơn vị sân): lưới thô hơn sẽ bỏ mất điểm ảnh làm Pokémon nhoè.
+      // Không nhỏ hơn một điểm ảnh của canvas, kẻo vẽ thừa
+      const P = PG.battlePixel() ? Math.max(L.scale, 1 / ctx.getTransform().a) : 0;
       this.tagQueue = [];
-      if (P > 1) {
+      if (P > 0) {
         const W = Math.ceil(vw / P), H = Math.ceil(vh / P);
         const c = this.pixCanvas || (this.pixCanvas = document.createElement('canvas'));
         if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
