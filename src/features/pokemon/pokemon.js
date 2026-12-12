@@ -295,7 +295,8 @@ import {
       this.moves[index] = moveId;
     }
 
-    // Evolves and returns moves the new form offers right away (anything in its learnset up to the current level).
+    // Evolves and returns moves the new form offers right away: its evolution moves (level 0) and its moves for exactly this level,
+    // như game gốc. Chiêu cấp thấp hơn của dạng mới (Gyarados có cả chục chiêu cấp 1–16) không hỏi từng cái, vẫn học lại được ở màn Moves.
     evolve() {
       const into = this.data.evolves.into;
       const hpLost = this.maxHp - this.hp;
@@ -305,9 +306,8 @@ import {
       this.recalc();
       this.hp = Math.max(1, this.maxHp - hpLost);
       const offers = [];
-      // Offer every new move the new form knows by now, including ones missed by postponing evolution.
       for (const [lv, m] of SPECIES[into].learnset) {
-        if (lv <= this.level && !unlocked.has(m) && !this.moves.includes(m) && !offers.includes(m)) offers.push(m);
+        if ((lv === 0 || lv === this.level) && !unlocked.has(m) && !this.moves.includes(m) && !offers.includes(m)) offers.push(m);
       }
       return offers;
     }

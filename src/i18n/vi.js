@@ -640,7 +640,7 @@ export default {
   'TMs': 'Đĩa TM',
   'Hold it: eaten in battle as soon as its holder is burned, healing the burn.': 'Cho Pokémon cầm: tự ăn trong trận ngay khi bị bỏng để chữa bỏng.',
   'Hold it: eaten in battle as soon as its holder is frozen, thawing it out.': 'Cho Pokémon cầm: tự ăn trong trận ngay khi bị đóng băng để tan băng.',
-  'Hold it: eaten in battle to cure any status problem at once.': 'Cho Pokémon cầm: tự ăn trong trận để chữa ngay mọi trạng thái bất lợi.',
+  'Hold it: eaten in battle to cure any status problem or confusion at once.': 'Cho Pokémon cầm: tự ăn trong trận để chữa ngay mọi trạng thái bất lợi, kể cả lú lẫn.',
   'A peculiar stone that makes certain Pokémon evolve, like Pikachu into Raichu.': 'Viên đá kỳ lạ giúp một số Pokémon tiến hóa, như Pikachu thành Raichu.',
   'Give it to a Pokémon. It earns full XP from every battle you win, even if it never fought.': 'Cho một Pokémon cầm. Nó nhận đủ XP từ mọi trận bạn thắng, kể cả khi không ra sân.',
   'Ride across the world much faster. Press C or tap 🚲 to get on and off.': 'Đi khắp thế giới nhanh hơn nhiều. Nhấn C hoặc chạm 🚲 để lên và xuống xe.',

@@ -689,11 +689,15 @@
     eatBerry(f) {
       const mon = f.mon, berry = mon.item && PG.ITEMS[mon.item].berry;
       if (!berry || mon.fainted) return;
-      if (berry.cures ? !berry.cures.includes(mon.status) : mon.hp > mon.maxHp * BERRY_EAT_HP_RATIO) return;
+      // lú lẫn không nằm ở mon.status (đi kèm được trạng thái chính) nên xét riêng
+      const curesConfusion = berry.cures && berry.cures.includes('confusion') && f.confusedT > 0;
+      if (berry.cures ? !berry.cures.includes(mon.status) && !curesConfusion : mon.hp > mon.maxHp * BERRY_EAT_HP_RATIO) return;
       this.log(PG.t('{name} ate its {item}!', { name: mon.name, item: PG.ITEMS[mon.item].name }));
       mon.item = null;
       PG.Audio.sfx('heal');
       if (berry.cures) {
+        if (curesConfusion) f.confusedT = 0;
+        if (!berry.cures.includes(mon.status)) return;
         if (mon.status === 'freeze') this.thaw(f);
         else if (mon.status === 'sleep') this.wakeUp(f);
         else mon.status = null;

@@ -161,7 +161,7 @@ for (const [id, s] of Object.entries(SPECIES)) {
     if (!ourId[sid]) continue;
     for (const src of sources) {
       if (!src.startsWith(gen + 'L')) continue;
-      const level = Math.max(1, +src.slice(2));
+      const level = +src.slice(2);   // 0: học lúc tiến hoá (Pokemon.evolve chỉ dạy chiêu này và chiêu đúng cấp)
       levelOf.set(ourId[sid], Math.min(level, levelOf.get(ourId[sid]) ?? Infinity));
     }
   }
@@ -170,9 +170,9 @@ for (const [id, s] of Object.entries(SPECIES)) {
   list.sort((a, b) => a[0] - b[0]);
   assert.ok(list.length, `${id}: no usable level-up moves`);
   // Pokémon mới gặp ở cấp thấp phải có chiêu: chiêu đầu tiên học từ cấp 1, và có chiêu gây sát thương từ cấp 1 (trừ loài như Magikarp chỉ có Splash)
-  list[0][0] = 1;
+  list[0][0] = Math.min(list[0][0], 1);
   const firstAttack = list.find(([, move]) => isAttack(move) && move !== 'swim');
-  if (firstAttack && !list.some(([level, move]) => level === 1 && isAttack(move))) firstAttack[0] = 1;
+  if (firstAttack && !list.some(([level, move]) => level <= 1 && isAttack(move))) firstAttack[0] = 1;
   learnsets[id] = list.sort((a, b) => a[0] - b[0]);
 }
 

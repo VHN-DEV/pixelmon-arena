@@ -85,7 +85,7 @@ PG.ITEMS = {
   aspear_berry: { name: 'Aspear Berry', pocket: 'berries', price: 200, hold: true, berry: { cures: ['freeze'] }, desc: PG.t('Hold it: eaten in battle as soon as its holder is frozen, thawing it out.') },
   cheri_berry:  { name: 'Cheri Berry',  pocket: 'berries', price: 200, hold: true, berry: { cures: ['paralysis'] }, desc: PG.t('Hold it: eaten in battle as soon as its holder is paralyzed, curing it.') },
   chesto_berry: { name: 'Chesto Berry', pocket: 'berries', price: 200, hold: true, berry: { cures: ['sleep'] }, desc: PG.t('Hold it: eaten in battle as soon as its holder falls asleep, waking it up.') },
-  lum_berry:    { name: 'Lum Berry',    pocket: 'berries', price: 800, hold: true, berry: { cures: ['poison', 'burn', 'freeze', 'paralysis', 'sleep'] }, desc: PG.t('Hold it: eaten in battle to cure any status problem at once.') },
+  lum_berry:    { name: 'Lum Berry',    pocket: 'berries', price: 800, hold: true, berry: { cures: ['poison', 'burn', 'freeze', 'paralysis', 'sleep', 'confusion'] }, desc: PG.t('Hold it: eaten in battle to cure any status problem or confusion at once.') },
   // Quả cho ăn: treat.friendship là độ thân thiết tăng khi cho Pokémon của mình ăn (growth-rules.js);
   // treat.catchRate nhân tỉ lệ bắt khi cho Pokémon hoang dã ăn trước lần ném bóng kế tiếp (catch-ui.js), như Razz Berry trong Pokémon GO
   nanab_berry:       { name: 'Nanab Berry',       pocket: 'berries', price: 150,  use: true, treat: { friendship: 0.5, catchRate: 1.2 },
