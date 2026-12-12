@@ -26,3 +26,6 @@ docs/pbranked/
 
 # Cloudflare wrangler dev (trạng thái chạy thử cục bộ)
 .wrangler/
+
+# Documentation
+docs/
