@@ -366,6 +366,8 @@ Các chức năng bao gồm:
 
 Pokémon hoang dã mạnh hơn khi người chơi khám phá những khu vực xa điểm xuất phát.
 
+Bản đồ ngoài trời vẽ bằng bộ gạch "Pokémon Tileset from Public Tiles" (32x32) của chaoticcherrycake (DeviantArt), tổng hợp từ các tác giả của dự án Public Tiles; bản gốc và các bộ gạch tham khảo khác nằm trong `docs/map`. Toạ độ từng ô gạch ở `src/features/world/overworld-tiles.js`.
+
 ### 9.3. Hệ thống chiến đấu
 
 Game sử dụng cơ chế chiến đấu thời gian thực trên đấu trường.

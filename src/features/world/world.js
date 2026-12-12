@@ -1,5 +1,9 @@
 // Open world: procedural tile map, towns, gyms, roaming wild Pokemon, player movement.
 import { findWildLevelBand, findWildLevelRange, rollWildLevel } from '../pokemon/growth-rules.js';
+import {
+  AUTOTILES, BOULDER_SPRITES, BUILDING_SPRITES, GROUND_TILES, LAMP_HEAD_HEIGHT, LAMP_SPRITE, TREE_SPRITES,
+  drawAutotile, drawBuildingSprite, drawSpriteAtFoot, drawTallGrassFront, drawTile, isTileSheetReady,
+} from './overworld-tiles.js';
 
 (function () {
   const { CONFIG, SPECIES } = PG;
@@ -26,6 +30,21 @@ import { findWildLevelBand, findWildLevelRange, rollWildLevel } from '../pokemon
     [TILE.TREE]: '#2f7a3a', [TILE.ROCK]: '#a89a84', [TILE.BOULDER]: '#a89a84', [TILE.PATH]: '#d9c08c',
     [TILE.TOWN]: '#cfc6b4', [TILE.BUILDING]: '#cfc6b4', [TILE.DOOR_CENTER]: '#cfc6b4', [TILE.DOOR_GYM]: '#cfc6b4', [TILE.DOOR_MART]: '#cfc6b4', [TILE.DOOR_LEAGUE]: '#cfc6b4',
     [TILE.BRIDGE]: '#a0703c',
+  };
+  // Autotile (overworld-tiles.js) vẽ cho từng loại ô; ô cỏ, cỏ cao, cây chỉ có cỏ nền.
+  const TOWN_TILES = [TILE.TOWN, TILE.BUILDING, ...DOORS];
+  const TERRAIN_OF_TILE = {
+    [TILE.WATER]: 'water', [TILE.BRIDGE]: 'water', [TILE.SAND]: 'sand', [TILE.ROCK]: 'rock', [TILE.BOULDER]: 'rock', [TILE.PATH]: 'path',
+    ...Object.fromEntries(TOWN_TILES.map(t => [t, 'town'])),
+  };
+  // Ô lân cận thuộc nhóm này thì không vẽ mép ở phía đó. Cát coi nước là liền (mép cát của nước nối vào),
+  // đường đất nối thẳng vào cầu và thị trấn (thị trấn vẫn có viền lát ở phía giáp đường).
+  const TERRAIN_JOINS = {
+    water: new Set([TILE.WATER, TILE.BRIDGE]),
+    sand: new Set([TILE.SAND, TILE.WATER, TILE.BRIDGE]),
+    rock: new Set([TILE.ROCK, TILE.BOULDER]),
+    path: new Set([TILE.PATH, TILE.BRIDGE, ...TOWN_TILES]),
+    town: new Set(TOWN_TILES),
   };
 
   function hash2(x, y, seed) {
@@ -76,12 +95,6 @@ import { findWildLevelBand, findWildLevelRange, rollWildLevel } from '../pokemon
     ctx.arcTo(x, y + h, x, y, r);
     ctx.arcTo(x, y, x + w, y, r);
     ctx.closePath();
-  }
-
-  function shadeHex(hex, amt) {
-    const c = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
-    const out = c.map(v => Math.round(amt >= 0 ? v + (255 - v) * amt : v * (1 + amt)));
-    return `rgb(${out[0]},${out[1]},${out[2]})`;
   }
 
   // Pokémon hoạt động theo giờ: loài đêm (hệ Ma, hệ Bóng tối, và vài loài như dơi, mèo, Clefable dưới trăng) ban ngày hiếm gặp,
@@ -242,22 +255,24 @@ import { findWildLevelBand, findWildLevelRange, rollWildLevel } from '../pokemon
       }
       // Poke Center (left of center), gym (right of center) if this is a gym town.
       if (special === 'league') {
-        this.placeBuilding(cx - 7, cy - 4, 4, 3, 'center', null);
-        this.placeBuilding(cx - 7, cy + 1, 4, 3, 'mart', null);
-        this.placeBuilding(cx, cy - 4, 6, 4, 'league', null);
+        this.placeBuilding(cx - 7, cy - 4, 'center', null);
+        this.placeBuilding(cx - 7, cy + 1, 'mart', null);
+        this.placeBuilding(cx, cy - 5, 'league', null);
         return;
       }
       const pcX = gymIndex === null ? cx - 2 : cx - 6;
-      this.placeBuilding(pcX, cy - 4, 4, 3, 'center', null);
-      if (gymIndex === null) this.placeBuilding(cx + 3, cy - 4, 4, 3, 'mart', null);
-      else this.placeBuilding(cx - 6, cy + 1, 4, 3, 'mart', null);
+      this.placeBuilding(pcX, cy - 4, 'center', null);
+      if (gymIndex === null) this.placeBuilding(cx + 3, cy - 4, 'mart', null);
+      else this.placeBuilding(cx - 6, cy + 1, 'mart', null);
       if (gymIndex !== null) {
-        this.placeBuilding(cx + 1, cy - 4, 5, 4, 'gym', gymIndex);
+        this.placeBuilding(cx + 1, cy - 4, 'gym', gymIndex);
         this.gymSpots[gymIndex] = { x: cx + 3, y: cy };
       }
     }
 
-    placeBuilding(x, y, w, h, kind, gymIndex) {
+    // Kích thước nhà theo sprite của nó (overworld-tiles.js) để thân nhà vẽ ra khớp đúng các ô chắn đường.
+    placeBuilding(x, y, kind, gymIndex) {
+      const { tilesWide: w, tilesHigh: h } = BUILDING_SPRITES[kind];
       for (let yy = y; yy < y + h; yy++) for (let xx = x; xx < x + w; xx++) this.setTile(xx, yy, TILE.BUILDING);
       const doorX = x + Math.floor(w / 2), doorY = y + h - 1;
       this.setTile(doorX, doorY, { gym: TILE.DOOR_GYM, center: TILE.DOOR_CENTER, mart: TILE.DOOR_MART, league: TILE.DOOR_LEAGUE }[kind]);
@@ -465,16 +480,22 @@ import { findWildLevelBand, findWildLevelRange, rollWildLevel } from '../pokemon
       const x1 = Math.min(this.W - 1, Math.ceil((camX + vw) / T)), y1 = Math.min(this.H - 1, Math.ceil((camY + vh) / T) + 1);
 
       ctx.save();
+      ctx.imageSmoothingEnabled = false;   // gạch pixel art: phóng to giữ cạnh sắc
       ctx.translate(-camX, -camY);
-      for (let y = y0; y <= y1; y++) {
-        for (let x = x0; x <= x1; x++) this.drawGround(ctx, x, y, time);
+      // Mặt đất vẽ sẵn theo từng khối CHUNK x CHUNK ô: mỗi ô autotile tốn 5 lần vẽ ảnh, vẽ lại cả màn mỗi khung hình quá nặng trên điện thoại
+      const C = CHUNK * T;
+      for (let cy = Math.floor(y0 / CHUNK); cy <= Math.floor(y1 / CHUNK); cy++) {
+        for (let cx = Math.floor(x0 / CHUNK); cx <= Math.floor(x1 / CHUNK); cx++) ctx.drawImage(this.groundChunk(cx, cy), cx * C, cy * C);
       }
+      this.drawWaterGlints(ctx, x0, y0, x1, y1, time);
 
       // Everything with height is depth-sorted by its base y.
       const ents = [];
       for (let y = y0; y <= y1 + 1 && y < this.H; y++) {
         for (let x = x0; x <= x1; x++) {
-          if (this.tile(x, y) === TILE.TREE) ents.push({ y: (y + 1) * T, draw: () => this.drawTree(ctx, x, y, time) });
+          const t = this.tile(x, y);
+          if (t === TILE.TREE) ents.push({ y: (y + 1) * T, draw: () => this.drawTree(ctx, x, y) });
+          else if (t === TILE.BOULDER) ents.push({ y: (y + 1) * T, draw: () => this.drawBoulder(ctx, x, y) });
         }
       }
       for (const b of this.buildings) {
@@ -484,7 +505,7 @@ import { findWildLevelBand, findWildLevelRange, rollWildLevel } from '../pokemon
       const tod = PG.timeOfDay(time);
       for (const l of this.lamps) {
         if (l.x < camX - 40 || l.x > camX + vw + 40 || l.y < camY - 80 || l.y > camY + vh + 40) continue;
-        ents.push({ y: l.y + 4, draw: () => this.drawLamp(ctx, l.x, l.y, tod.dark) });
+        ents.push({ y: l.y + 4, draw: () => this.drawLamp(ctx, l.x, l.y) });
       }
       for (const r of this.roamers) ents.push({ y: r.y + 12, draw: () => this.drawRoamer(ctx, r, time) });
       ents.push({ y: p.y + 12, draw: () => (p.swimming ? this.drawSwimmer(ctx, time) : this.drawPlayer(ctx, time)) });
@@ -532,31 +553,27 @@ import { findWildLevelBand, findWildLevelRange, rollWildLevel } from '../pokemon
       ctx.save(); ctx.translate(pr.x, pr.y); ctx.scale(pr.s, pr.s); ctx.translate(-x, -y); draw(); ctx.restore();
     }
 
-    // One cached canvas of flat ground. Chunks with water or tall grass are refreshed a few times a second.
-    groundChunk(cx, cy, time) {
+    // One cached canvas of flat ground (static: water sparkles are drawn on top each frame).
+    // Drawn in flat colours until the tile sheet has loaded, then redrawn once with the tiles.
+    groundChunk(cx, cy) {
       const chunks = this.chunks || (this.chunks = new Map());
       const key = cx + ',' + cy;
       let c = chunks.get(key);
       if (c) { chunks.delete(key); chunks.set(key, c); }   // keep the map in least-recently-used order
       else {
-        c = { cv: document.createElement('canvas'), t: -1, anim: false };
+        c = { cv: document.createElement('canvas'), tiled: null };
         c.cv.width = c.cv.height = CHUNK * T;
         chunks.set(key, c);
         if (chunks.size > 72) chunks.delete(chunks.keys().next().value);
       }
-      if (c.t < 0 || (c.anim && time - c.t > 0.25 && this.chunkBudget-- > 0)) {
+      const tiled = isTileSheetReady();
+      if (c.tiled !== tiled) {
         const g = c.cv.getContext('2d'), C = CHUNK * T;
+        g.imageSmoothingEnabled = false;
         g.save(); g.translate(-cx * C, -cy * C);
-        this.noBoulders = true;   // boulders stand up as their own objects
-        let anim = false;
-        for (let y = cy * CHUNK; y < (cy + 1) * CHUNK; y++) for (let x = cx * CHUNK; x < (cx + 1) * CHUNK; x++) {
-          this.drawGround(g, x, y, time);
-          const t = this.tile(x, y);
-          if (t === TILE.WATER || t === TILE.BRIDGE || t === TILE.TALL) anim = true;
-        }
-        this.noBoulders = false;
+        for (let y = cy * CHUNK; y < (cy + 1) * CHUNK; y++) for (let x = cx * CHUNK; x < (cx + 1) * CHUNK; x++) this.drawGround(g, x, y, tiled);
         g.restore();
-        c.anim = anim; c.t = time;
+        c.tiled = tiled;
       }
       return c.cv;
     }
@@ -573,10 +590,13 @@ import { findWildLevelBand, findWildLevelRange, rollWildLevel } from '../pokemon
       const G = this.groundCanvas || (this.groundCanvas = document.createElement('canvas'));
       if (G.width < gx1 - gx0 || G.height < gy1 - gy0) { G.width = Math.max(G.width, gx1 - gx0); G.height = Math.max(G.height, gy1 - gy0); }
       const g = G.getContext('2d'), C = CHUNK * T;
-      this.chunkBudget = 3;
+      g.imageSmoothingEnabled = false;
       for (let cy = Math.floor(gy0 / C); cy <= Math.floor((gy1 - 1) / C); cy++)
         for (let cx = Math.floor(gx0 / C); cx <= Math.floor((gx1 - 1) / C); cx++)
-          g.drawImage(this.groundChunk(cx, cy, time), cx * C - gx0, cy * C - gy0);
+          g.drawImage(this.groundChunk(cx, cy), cx * C - gx0, cy * C - gy0);
+      g.save(); g.translate(-gx0, -gy0);
+      this.drawWaterGlints(g, gx0 / T, gy0 / T, gx1 / T, gy1 / T, time);
+      g.restore();
       // ...painted onto the screen as a tilted plane, a thin band of rows at a time
       const band = 2;
       for (let sy = 0; sy < vh; sy += band) {
@@ -594,7 +614,7 @@ import { findWildLevelBand, findWildLevelRange, rollWildLevel } from '../pokemon
           if (t !== TILE.TREE && t !== TILE.BOULDER) continue;
           const ax = (x + 0.5) * T, ay = (y + 1) * T;
           if (!onScreen(ax, ay, 40, 70)) continue;
-          ents.push({ ax, ay, draw: t === TILE.TREE ? () => this.drawTree(ctx, x, y, time) : () => this.drawBoulder(ctx, x * T, y * T, this.variant(x, y)) });
+          ents.push({ ax, ay, draw: t === TILE.TREE ? () => this.drawTree(ctx, x, y) : () => this.drawBoulder(ctx, x, y) });
         }
       }
       for (const b of this.buildings) {
@@ -602,11 +622,13 @@ import { findWildLevelBand, findWildLevelRange, rollWildLevel } from '../pokemon
         if (onScreen(ax, ay, b.w * T, b.h * T + 20)) ents.push({ ax, ay, draw: () => this.drawBuilding(ctx, b) });
       }
       const tod = PG.timeOfDay(time);
-      for (const l of this.lamps) if (onScreen(l.x, l.y, 20, 45)) ents.push({ ax: l.x, ay: l.y + 3, draw: () => this.drawLamp(ctx, l.x, l.y, tod.dark) });
+      for (const l of this.lamps) if (onScreen(l.x, l.y, 20, 45)) ents.push({ ax: l.x, ay: l.y + 3, draw: () => this.drawLamp(ctx, l.x, l.y) });
       for (const r of this.roamers) if (onScreen(r.x, r.y, 60, 80)) ents.push({ ax: r.x, ay: r.y + 8, draw: () => this.drawRoamer(ctx, r, time) });
       ents.push({ ax: p.x, ay: p.y + 12, draw: () => (p.swimming ? this.drawSwimmer(ctx, time) : this.drawPlayer(ctx, time)) });
       ents.sort((a, b) => a.ay - b.ay);
+      ctx.imageSmoothingEnabled = false;
       for (const e of ents) this.standAt(ctx, e.ax, e.ay, e.draw);
+      ctx.imageSmoothingEnabled = true;   // ánh sáng và sương phía sau cần làm mờ
 
       this.drawPuffs(ctx, time);
       this.drawCritters(ctx, gx0, gy0, gx1 - gx0, gy1 - gy0, time, tod);
@@ -619,12 +641,8 @@ import { findWildLevelBand, findWildLevelRange, rollWildLevel } from '../pokemon
     }
 
     // ---------- atmosphere ----------
-    drawLamp(ctx, x, y, dark) {
-      ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.beginPath(); ctx.ellipse(x, y + 3, 6, 2.5, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#3b3f4a'; ctx.fillRect(x - 1.5, y - 30, 3, 33);
-      ctx.fillRect(x - 4, y + 1, 8, 3);
-      ctx.fillStyle = '#2b2e36'; roundRect(ctx, x - 5, y - 38, 10, 9, 2); ctx.fill();
-      ctx.fillStyle = dark > 0.12 ? '#ffe9a0' : '#d9e3ee'; ctx.fillRect(x - 3.5, y - 36.5, 7, 6);
+    drawLamp(ctx, x, y) {
+      if (isTileSheetReady()) drawSpriteAtFoot(ctx, LAMP_SPRITE, x, y + 2);
     }
 
     drawPuffs(ctx, time) {
@@ -720,14 +738,14 @@ import { findWildLevelBand, findWildLevelRange, rollWildLevel } from '../pokemon
       };
       const p = this.player;
       light(p.x, p.y + 12, 150, 0.85, 18);
-      for (const l of this.lamps) light(l.x, l.y, 130, 0.9, 34);
+      for (const l of this.lamps) light(l.x, l.y, 130, 0.9, LAMP_HEAD_HEIGHT);
       for (const b of this.buildings) light((b.doorX + 0.5) * T, (b.doorY + 0.6) * T, 90, 0.7);
       for (const r of this.roamers) if (r.mon.data.legendary) light(r.x, r.y + 8, 110, 0.8, 14);
       ctx.drawImage(lc, 0, 0, vw, vh);
       // warm glow around lamp heads
       ctx.globalCompositeOperation = 'lighter';
       for (const l of this.lamps) {
-        const sp = this.toScreen(l.x, l.y, 34), x = sp.x, y = sp.y, R = 40 * sp.s;
+        const sp = this.toScreen(l.x, l.y, LAMP_HEAD_HEIGHT), x = sp.x, y = sp.y, R = 40 * sp.s;
         if (sp.s <= 0 || x < -60 || y < -60 || x > vw + 60 || y > vh + 60) continue;
         const gr = ctx.createRadialGradient(x, y, 0, x, y, R);
         gr.addColorStop(0, `rgba(255,200,110,${0.5 * tod.dark})`); gr.addColorStop(1, 'rgba(255,200,110,0)');
@@ -738,212 +756,63 @@ import { findWildLevelBand, findWildLevelRange, rollWildLevel } from '../pokemon
 
     variant(x, y) { return hash2(x, y, 7); }
 
-    isGreen(t) { return t === TILE.GRASS || t === TILE.TALL || t === TILE.TREE; }
-
-    drawGround(ctx, x, y, time) {
+    // Mặt đất một ô. tiled=false: ảnh gạch chưa nạp xong (hoặc nạp lỗi) thì tô màu phẳng theo loại ô.
+    drawGround(ctx, x, y, tiled) {
       const t = this.tile(x, y);
       const px = x * T, py = y * T;
+      if (!tiled) {
+        ctx.fillStyle = TILE_COLOR[t];
+        ctx.fillRect(px, py, T, T);
+        return;
+      }
+      // cỏ nền dưới mọi ô: mép cát, đường, đá, bờ nước trong bộ gạch mờ dần vào cỏ
+      drawTile(ctx, this.grassTileAt(x, y), px, py);
+      const terrain = TERRAIN_OF_TILE[t];
+      if (terrain) {
+        const joins = TERRAIN_JOINS[terrain];
+        drawAutotile(ctx, AUTOTILES[terrain], px, py, (dx, dy) => joins.has(this.tile(x + dx, y + dy)));
+      }
+      if (t === TILE.BRIDGE) this.drawBridge(ctx, x, y, px, py);
+      else if (t === TILE.TALL) drawTile(ctx, GROUND_TILES.tallGrass, px, py);
+    }
+
+    // Cỏ nền: phần lớn trơn, thỉnh thoảng một búi cỏ; đồng cỏ có ô hoa.
+    grassTileAt(x, y) {
       const h = this.variant(x, y);
-      const biome = this.biome[this.idx(x, y)];
-      switch (t) {
-        case TILE.GRASS:
-        case TILE.TREE: {
-          const forest = biome === 'forest' || t === TILE.TREE;
-          ctx.fillStyle = forest ? ['#74bb58', '#70b654', '#77be5b'][Math.floor(hash2(x >> 1, y >> 1, 3) * 3)] : ['#92d36b', '#8ccd66', '#95d66e'][Math.floor(hash2(x >> 1, y >> 1, 3) * 3)];
-          ctx.fillRect(px, py, T + 1, T + 1); // +1 overlap hides seams when zoomed
-          if (h > 0.55) this.drawTuft(ctx, px + 4 + h * 18, py + 8 + (h * 97 % 1) * 16, forest ? '#5fa148' : '#73b955');
-          if (h < 0.08 && !forest) this.drawFlower(ctx, px + 8 + h * 150, py + 10 + h * 120, ['#ff7aa2', '#ffd23f', '#ffffff', '#b89cff'][Math.floor(h * 50) % 4]);
-          break;
-        }
-        case TILE.TALL:
-          ctx.fillStyle = '#62ad4f';
-          ctx.fillRect(px, py, T + 1, T + 1); // +1 overlap hides seams when zoomed
-          this.drawTallGrass(ctx, px, py, x, y, time, false);
-          break;
-        case TILE.SAND:
-          ctx.fillStyle = ['#f2e2ab', '#efdea6', '#f4e5b0'][Math.floor(hash2(x >> 1, y >> 1, 4) * 3)];
-          ctx.fillRect(px, py, T + 1, T + 1); // +1 overlap hides seams when zoomed
-          if (h > 0.6) { ctx.fillStyle = '#ddc88c'; ctx.fillRect(px + h * 24, py + (h * 31 % 1) * 24, 2, 2); ctx.fillRect(px + (h * 13 % 1) * 24, py + h * 20, 2, 2); }
-          if (h < 0.04) this.drawShell(ctx, px + 16, py + 18);
-          break;
-        case TILE.ROCK:
-        case TILE.BOULDER:
-          ctx.fillStyle = ['#bcae94', '#b6a88e', '#b9ab91'][Math.floor(hash2(x >> 1, y >> 1, 6) * 3)];
-          ctx.fillRect(px, py, T + 1, T + 1); // +1 overlap hides seams when zoomed
-          if (h > 0.7) {
-            ctx.strokeStyle = '#9d8f76'; ctx.lineWidth = 1.5;
-            ctx.beginPath(); ctx.moveTo(px + 6, py + 10 + h * 8); ctx.lineTo(px + 14, py + 14 + h * 6); ctx.lineTo(px + 20, py + 12 + h * 10); ctx.stroke();
-          }
-          if (h < 0.25) { ctx.fillStyle = '#a2947b'; ctx.beginPath(); ctx.ellipse(px + 8 + h * 60, py + 22, 3, 2, 0, 0, Math.PI * 2); ctx.fill(); }
-          if (t === TILE.BOULDER && !this.noBoulders) this.drawBoulder(ctx, px, py, h);
-          break;
-        case TILE.PATH:
-          this.drawPath(ctx, x, y, px, py, h);
-          break;
-        case TILE.TOWN:
-        case TILE.BUILDING:
-        case TILE.DOOR_CENTER:
-        case TILE.DOOR_MART:
-        case TILE.DOOR_GYM:
-        case TILE.DOOR_LEAGUE:
-          this.drawCobble(ctx, x, y, px, py, h);
-          break;
-        case TILE.WATER:
-          this.drawWater(ctx, x, y, px, py, time);
-          break;
-        case TILE.BRIDGE:
-          this.drawWater(ctx, x, y, px, py, time);
-          this.drawBridge(ctx, x, y, px, py);
-          break;
-      }
-
-      // Cliff face where high rock ground drops to lower terrain.
-      if ((t === TILE.ROCK || t === TILE.BOULDER)) {
-        const s = this.tile(x, y + 1);
-        if (s !== TILE.ROCK && s !== TILE.BOULDER) {
-          ctx.fillStyle = '#8d7d64'; ctx.fillRect(px, py + T - 9, T, 9);
-          ctx.fillStyle = '#7a6b54'; ctx.fillRect(px, py + T - 3, T, 3);
-          ctx.fillStyle = '#a3937a'; ctx.fillRect(px + 5 + h * 10, py + T - 8, 2, 4);
-        }
-      }
-      // Earth bank where land meets water to the south.
-      if (t !== TILE.WATER && t !== TILE.BRIDGE && this.tile(x, y + 1) === TILE.WATER) {
-        ctx.fillStyle = t === TILE.SAND ? '#d9c487' : '#8f7148';
-        ctx.fillRect(px, py + T - 5, T, 5);
-      }
+      if (h < 0.03 && this.biome[this.idx(x, y)] === 'grass') return GROUND_TILES.grassFlowers;
+      if (h > 0.9) return GROUND_TILES.grassTuft;
+      return GROUND_TILES.grass;
     }
 
-    drawTuft(ctx, x, y, color) {
-      ctx.strokeStyle = color; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(x, y + 5); ctx.lineTo(x - 2, y);
-      ctx.moveTo(x + 2, y + 5); ctx.lineTo(x + 2, y - 1);
-      ctx.moveTo(x + 4, y + 5); ctx.lineTo(x + 6, y + 1);
-      ctx.stroke();
-      ctx.lineCap = 'butt';
-    }
-
-    drawFlower(ctx, x, y, color) {
-      x = Math.min(x, x - (x % T) + T - 6); y = Math.min(y, y - (y % T) + T - 6);
-      ctx.fillStyle = color;
-      for (const [ox, oy] of [[-2, 0], [2, 0], [0, -2], [0, 2]]) { ctx.beginPath(); ctx.arc(x + ox, y + oy, 1.8, 0, Math.PI * 2); ctx.fill(); }
-      ctx.fillStyle = '#f5b400';
-      ctx.beginPath(); ctx.arc(x, y, 1.3, 0, Math.PI * 2); ctx.fill();
-    }
-
-    drawShell(ctx, x, y) {
-      ctx.fillStyle = '#f7c6c0';
-      ctx.beginPath(); ctx.arc(x, y, 4, Math.PI, 0); ctx.fill();
-      ctx.strokeStyle = '#d99a92'; ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - 4); ctx.moveTo(x, y); ctx.lineTo(x - 3, y - 2); ctx.moveTo(x, y); ctx.lineTo(x + 3, y - 2); ctx.stroke();
-    }
-
-    drawBoulder(ctx, px, py, h) {
-      ctx.fillStyle = 'rgba(0,0,0,0.18)';
-      ctx.beginPath(); ctx.ellipse(px + 17, py + 25, 13, 5, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#8b7d68';
-      ctx.beginPath(); ctx.ellipse(px + 16, py + 17, 13, 11, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#a29380';
-      ctx.beginPath(); ctx.ellipse(px + 14, py + 14, 9, 7, -0.3, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#c2b4a0';
-      ctx.beginPath(); ctx.ellipse(px + 11, py + 11, 3.5, 2.2, -0.4, 0, Math.PI * 2); ctx.fill();
-    }
-
-    drawPath(ctx, x, y, px, py, h) {
-      ctx.fillStyle = ['#e4cd98', '#e0c891', '#e2ca94'][Math.floor(hash2(x >> 1, y >> 1, 8) * 3)];
-      ctx.fillRect(px, py, T + 1, T + 1); // +1 overlap hides seams when zoomed
-      if (h > 0.6) { ctx.fillStyle = '#c9b07c'; ctx.beginPath(); ctx.ellipse(px + h * 26, py + (h * 37 % 1) * 26, 2.5, 1.8, 0, 0, Math.PI * 2); ctx.fill(); }
-      const soft = (tt) => tt !== TILE.PATH && tt !== TILE.BRIDGE && tt !== TILE.TOWN && !DOORS.has(tt) && tt !== TILE.BUILDING;
-      const dirs = [[0, -1], [1, 0], [0, 1], [-1, 0]];
-      for (const [dx, dy] of dirs) {
-        const nt = this.tile(x + dx, y + dy);
-        if (!soft(nt)) continue;
-        ctx.fillStyle = '#ccb17a';
-        if (dy === -1) ctx.fillRect(px, py, T, 3);
-        if (dy === 1) ctx.fillRect(px, py + T - 3, T, 3);
-        if (dx === -1) ctx.fillRect(px, py, 3, T);
-        if (dx === 1) ctx.fillRect(px + T - 3, py, 3, T);
-        if (this.isGreen(nt)) {
-          // grass creeping over the path edge
-          ctx.fillStyle = '#86c962';
-          for (let i = 0; i < 4; i++) {
-            const k = 4 + i * 8 + ((h * 10 + i) % 3);
-            ctx.beginPath();
-            if (dy === -1) { ctx.moveTo(px + k - 3, py); ctx.lineTo(px + k, py + 5); ctx.lineTo(px + k + 3, py); }
-            if (dy === 1) { ctx.moveTo(px + k - 3, py + T); ctx.lineTo(px + k, py + T - 5); ctx.lineTo(px + k + 3, py + T); }
-            if (dx === -1) { ctx.moveTo(px, py + k - 3); ctx.lineTo(px + 5, py + k); ctx.lineTo(px, py + k + 3); }
-            if (dx === 1) { ctx.moveTo(px + T, py + k - 3); ctx.lineTo(px + T - 5, py + k); ctx.lineTo(px + T, py + k + 3); }
-            ctx.fill();
-          }
-        }
-      }
-    }
-
-    drawCobble(ctx, x, y, px, py, h) {
-      ctx.fillStyle = '#ddd6c6';
-      ctx.fillRect(px, py, T + 1, T + 1); // +1 overlap hides seams when zoomed
-      ctx.strokeStyle = '#c9c0ac'; ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(px, py + 16.5); ctx.lineTo(px + T, py + 16.5);
-      ctx.moveTo(px, py + 0.5); ctx.lineTo(px + T, py + 0.5);
-      const off = (y & 1) ? 8 : 0;
-      ctx.moveTo(px + 8 + off + 0.5, py); ctx.lineTo(px + 8 + off + 0.5, py + 16);
-      ctx.moveTo(px + 24 - off + 0.5, py + 16); ctx.lineTo(px + 24 - off + 0.5, py + T);
-      ctx.stroke();
-      if (h > 0.85) { ctx.fillStyle = '#e8e2d5'; ctx.fillRect(px + 2, py + 2, 10, 4); }
-      // decorations on open town tiles
-      if (this.tile(x, y) === TILE.TOWN && h < 0.035) this.drawFlowerPot(ctx, px + 16, py + 20);
-    }
-
-    drawFlowerPot(ctx, x, y) {
-      ctx.fillStyle = 'rgba(0,0,0,0.15)'; ctx.beginPath(); ctx.ellipse(x, y + 6, 8, 3, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#b5653b'; ctx.fillRect(x - 6, y - 2, 12, 8);
-      ctx.fillStyle = '#5aa84a'; ctx.beginPath(); ctx.arc(x, y - 4, 6, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#ff6f91'; ctx.beginPath(); ctx.arc(x - 2, y - 6, 2, 0, Math.PI * 2); ctx.arc(x + 3, y - 4, 2, 0, Math.PI * 2); ctx.fill();
-    }
-
-    drawWater(ctx, x, y, px, py, time) {
-      const d = this.depth[this.idx(x, y)] || 1;
-      ctx.fillStyle = d === 1 ? '#56aae8' : d === 2 ? '#4592d8' : '#3a7fc8';
-      ctx.fillRect(px, py, T + 1, T + 1); // +1 overlap hides seams when zoomed
-      const w = Math.sin(time * 1.8 + x * 0.9 + y * 0.6);
-      if (this.variant(x, y) > 0.5) {
-        ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.moveTo(px + 6 + w * 3, py + 14); ctx.quadraticCurveTo(px + 11 + w * 3, py + 11, px + 16 + w * 3, py + 14);
-        ctx.stroke();
-      }
-      // little sun glints that twinkle on and off
-      const gv = hash2(x, y, 13);
-      if (gv > 0.78) {
-        const tw = Math.pow(Math.max(0, Math.sin(time * 2.6 + gv * 40)), 6);
-        if (tw > 0.05) {
-          const gx = px + 6 + gv * 20, gy = py + 8 + (gv * 53 % 1) * 16;
+    // Lấp lánh trên mặt nước sâu, vẽ mỗi khung hình đè lên mặt đất đã cache.
+    drawWaterGlints(ctx, x0, y0, x1, y1, time) {
+      for (let y = Math.max(0, Math.floor(y0)); y <= Math.min(this.H - 1, y1); y++) {
+        for (let x = Math.max(0, Math.floor(x0)); x <= Math.min(this.W - 1, x1); x++) {
+          const i = this.idx(x, y);
+          if (this.tiles[i] !== TILE.WATER || this.depth[i] < 2) continue;
+          const gv = hash2(x, y, 13);
+          if (gv <= 0.78) continue;
+          const tw = Math.pow(Math.max(0, Math.sin(time * 2.6 + gv * 40)), 6);
+          if (tw <= 0.05) continue;
+          const gx = x * T + 6 + gv * 20, gy = y * T + 8 + (gv * 53 % 1) * 16;
           ctx.fillStyle = `rgba(255,255,255,${tw * 0.9})`;
           ctx.beginPath(); ctx.moveTo(gx, gy - 3); ctx.lineTo(gx + 1, gy); ctx.lineTo(gx, gy + 3); ctx.lineTo(gx - 1, gy); ctx.closePath(); ctx.fill();
           ctx.fillRect(gx - 3, gy - 0.5, 6, 1);
         }
       }
-      // foam where water touches land
-      const isLand = (tt) => tt !== TILE.WATER && tt !== TILE.BRIDGE;
-      ctx.fillStyle = 'rgba(235,248,255,0.75)';
-      const f = 3 + Math.sin(time * 2.4 + x + y) * 1.2;
-      if (isLand(this.tile(x, y - 1))) ctx.fillRect(px, py, T, f);
-      if (isLand(this.tile(x, y + 1))) ctx.fillRect(px, py + T - f, T, f);
-      if (isLand(this.tile(x - 1, y))) ctx.fillRect(px, py, f, T);
-      if (isLand(this.tile(x + 1, y))) ctx.fillRect(px + T - f, py, f, T);
     }
 
+    // Cầu gỗ: ván nằm ngang cho cầu đi dọc, xoay 90° cho cầu đi ngang; viền tối ở phía giáp nước.
     drawBridge(ctx, x, y, px, py) {
       const vertical = this.tile(x, y - 1) === TILE.BRIDGE || this.tile(x, y + 1) === TILE.BRIDGE || this.tile(x, y - 1) === TILE.PATH;
-      ctx.fillStyle = '#b07a43';
-      ctx.fillRect(px, py, T + 1, T + 1); // +1 overlap hides seams when zoomed
-      ctx.fillStyle = '#8c5a2c';
-      for (let i = 0; i < 4; i++) {
-        if (vertical) ctx.fillRect(px, py + i * 8 + 7, T, 1.5);
-        else ctx.fillRect(px + i * 8 + 7, py, 1.5, T);
+      if (vertical) drawTile(ctx, GROUND_TILES.bridgeDeck, px, py);
+      else {
+        ctx.save();
+        ctx.translate(px + T / 2, py + T / 2); ctx.rotate(Math.PI / 2);
+        drawTile(ctx, GROUND_TILES.bridgeDeck, -T / 2, -T / 2);
+        ctx.restore();
       }
-      ctx.fillStyle = '#6d4420';
+      ctx.fillStyle = '#4a2d14';
       if (vertical) {
         if (this.tile(x - 1, y) === TILE.WATER) ctx.fillRect(px, py, 3, T);
         if (this.tile(x + 1, y) === TILE.WATER) ctx.fillRect(px + T - 3, py, 3, T);
@@ -953,135 +822,51 @@ import { findWildLevelBand, findWildLevelRange, rollWildLevel } from '../pokemon
       }
     }
 
-    // Blades of tall grass. front=true draws only the lower half (used over entities standing in it).
-    drawTallGrass(ctx, px, py, x, y, time, front) {
-      const cols = ['#3f8f3d', '#4c9f45', '#79c55e'];
-      for (let row = front ? 1 : 0; row < 2; row++) {
-        for (let i = 0; i < 4; i++) {
-          const ox = 2 + i * 8 + (row ? 4 : 0);
-          const base = py + (row ? T : T - 10);
-          const sway = Math.sin(time * 2.2 + x * 0.8 + i + row) * 1.6;
-          ctx.fillStyle = cols[(i + row + x) % 3];
-          ctx.beginPath();
-          ctx.moveTo(px + ox - 4, base);
-          ctx.lineTo(px + ox + sway, base - 14);
-          ctx.lineTo(px + ox + 4, base);
-          ctx.fill();
-        }
-      }
+    // Búi cỏ cao đã nằm trong mặt đất (drawGround); đây vẽ lại nửa dưới đè lên chân ai đang đứng trong cỏ.
+    drawTallGrass(ctx, px, py) {
+      if (isTileSheetReady()) drawTallGrassFront(ctx, px, py);
     }
 
-    drawTree(ctx, x, y, time = 0) {
-      const py = y * T;
-      const h = this.variant(x, y);
-      const pine = this.biome[this.idx(x, y)] === 'rock' || h > 0.82;
-      const sway = Math.sin(time * 1.1 + x * 0.7 + y * 0.4) * 1.3;
-      const px = x * T;
-      ctx.fillStyle = 'rgba(0,0,0,0.22)';
-      ctx.beginPath(); ctx.ellipse(px + 17, py + T - 4, 15, 5, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#6b4526';
-      ctx.fillRect(px + 13, py + 14, 6, T - 16);
-      ctx.fillStyle = '#5a3a1f';
-      ctx.fillRect(px + 16, py + 14, 3, T - 16);
-      if (pine) {
-        const layers = [[py - 18, 10], [py - 8, 14], [py + 4, 17]];
-        layers.forEach(([ty, w], i) => {
-          const tip = px + 16 + sway * (1.2 - i * 0.4);
-          ctx.fillStyle = '#2d6b3c';
-          ctx.beginPath(); ctx.moveTo(tip, ty - 4); ctx.lineTo(px + 16 - w, ty + 16); ctx.lineTo(px + 16 + w, ty + 16); ctx.fill();
-          ctx.fillStyle = '#3d8550';
-          ctx.beginPath(); ctx.moveTo(tip, ty - 4); ctx.lineTo(px + 16 - w, ty + 16); ctx.lineTo(px + 15, ty + 16); ctx.fill();
-        });
-      } else {
-        const s = 0.9 + h * 0.25;
-        // a few forest trees turn autumn colours
-        const autumn = this.biome[this.idx(x, y)] === 'forest' && h > 0.7;
-        const [c0, c1, c2] = autumn ? (h > 0.76 ? ['#b5532a', '#d9732f', '#f0a04b'] : ['#a8862a', '#c9a227', '#e8c75a']) : ['#2f7a3a', '#3b9046', '#58b05c'];
-        const qx = px + sway;
-        ctx.fillStyle = c0;
-        ctx.beginPath(); ctx.arc(qx + 16, py + 2, 17 * s, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = c1;
-        ctx.beginPath();
-        ctx.arc(qx + 10, py - 3, 10 * s, 0, Math.PI * 2);
-        ctx.arc(qx + 22, py - 1, 9 * s, 0, Math.PI * 2);
-        ctx.arc(qx + 16, py - 9, 9 * s, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = c2;
-        ctx.beginPath(); ctx.arc(qx + 11, py - 9, 4.5 * s, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = 'rgba(0,0,0,0.12)';
-        ctx.beginPath(); ctx.arc(qx + 21, py + 8, 9 * s, 0, Math.PI * 2); ctx.fill();
-        if (h < 0.12) {
-          ctx.fillStyle = '#e8463c';
-          ctx.beginPath(); ctx.arc(px + 22, py + 4, 2.5, 0, Math.PI * 2); ctx.arc(px + 9, py + 6, 2.5, 0, Math.PI * 2); ctx.fill();
-        }
+    drawTree(ctx, x, y) {
+      const footX = (x + 0.5) * T, footY = (y + 1) * T;
+      if (!isTileSheetReady()) {
+        ctx.fillStyle = TILE_COLOR[TILE.TREE];
+        ctx.beginPath(); ctx.arc(footX, footY - T * 0.6, T * 0.55, 0, Math.PI * 2); ctx.fill();
+        return;
       }
+      drawSpriteAtFoot(ctx, this.treeSpriteAt(x, y), footX, footY);
+    }
+
+    // Loại cây theo sinh cảnh: núi đá mọc thông, rừng cây lá rộng xen cây thay lá, đồng cỏ cây tròn nhỏ.
+    // Cây cùng loại mọc thành cụm 4x4 ô để rừng không lốm đốm màu.
+    treeSpriteAt(x, y) {
+      const h = this.variant(x, y), biome = this.biome[this.idx(x, y)];
+      let group = TREE_SPRITES.meadow;
+      if (biome === 'rock' || h > 0.93) group = TREE_SPRITES.pine;
+      else if (biome === 'forest') group = hash2(x >> 2, y >> 2, 17) > 0.9 ? TREE_SPRITES.autumn : TREE_SPRITES.forest;
+      return group[Math.floor(hash2(x >> 2, y >> 2, 21) * group.length)];
+    }
+
+    drawBoulder(ctx, x, y) {
+      if (!isTileSheetReady()) return;   // mặt đất màu phẳng đã đánh dấu ô đá
+      const sprite = BOULDER_SPRITES[Math.floor(this.variant(x, y) * BOULDER_SPRITES.length)];
+      drawSpriteAtFoot(ctx, sprite, (x + 0.5) * T, (y + 1) * T);
     }
 
     drawBuilding(ctx, b) {
-      const px = b.x * T, py = b.y * T, w = b.w * T, h = b.h * T;
-      const gym = b.kind === 'gym' || b.kind === 'league';
-      const league = b.kind === 'league';
-      const mart = b.kind === 'mart';
-      const roof = league ? '#c9a227' : gym ? PG.TYPES[this.gyms[b.gymIndex].type].color : mart ? '#3d7be0' : '#e2524a';
-      const wallTop = py + h * 0.42;
-      // shadow
-      ctx.fillStyle = 'rgba(0,0,0,0.22)';
-      roundRect(ctx, px + 6, py + 10, w, h, 6); ctx.fill();
-      // walls
-      ctx.fillStyle = gym ? '#e9e4da' : '#fbf6ec';
-      ctx.fillRect(px, wallTop, w, h - (wallTop - py));
-      ctx.fillStyle = gym ? '#cfc8ba' : '#e8dfcf';
-      ctx.fillRect(px, py + h - 6, w, 6);
-      // roof with shingle rows
-      ctx.fillStyle = shadeHex(roof, -0.25);
-      roundRect(ctx, px - 6, py - 4, w + 12, h * 0.46 + 4, 6); ctx.fill();
-      ctx.fillStyle = roof;
-      roundRect(ctx, px - 6, py - 8, w + 12, h * 0.46, 6); ctx.fill();
-      ctx.strokeStyle = shadeHex(roof, -0.15); ctx.lineWidth = 1.5;
-      for (let ry = py + 2; ry < py + h * 0.46 - 10; ry += 8) {
-        ctx.beginPath(); ctx.moveTo(px - 2, ry); ctx.lineTo(px + w + 2, ry); ctx.stroke();
-      }
-      ctx.fillStyle = 'rgba(255,255,255,0.25)';
-      ctx.fillRect(px - 4, py - 6, w + 8, 3);
-      // windows
-      const winY = wallTop + 8;
-      ctx.fillStyle = '#7fc3ef';
-      ctx.strokeStyle = '#5b6b78'; ctx.lineWidth = 2;
-      for (const wx of [px + 8, px + w - 26]) {
-        ctx.fillRect(wx, winY, 18, 14); ctx.strokeRect(wx, winY, 18, 14);
-        ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.fillRect(wx + 2, winY + 2, 5, 4); ctx.fillStyle = '#7fc3ef';
-      }
-      // door
-      const dx = b.doorX * T, dy = b.doorY * T;
-      ctx.fillStyle = gym ? '#5a4a6a' : '#9fd3f5';
-      roundRect(ctx, dx + 5, dy + 2, T - 10, T - 2, 4); ctx.fill();
-      ctx.strokeStyle = '#4a4a4a'; ctx.lineWidth = 2;
-      roundRect(ctx, dx + 5, dy + 2, T - 10, T - 2, 4); ctx.stroke();
-      if (!gym) { ctx.beginPath(); ctx.moveTo(dx + 16, dy + 3); ctx.lineTo(dx + 16, dy + T); ctx.stroke(); }
-      ctx.fillStyle = '#bdb6a8'; ctx.fillRect(dx + 2, dy + T - 2, T - 4, 4);
-      // emblem on roof
-      const ex = px + w / 2, ey = py + h * 0.2;
-      if (gym || mart) {
-        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(ex, ey, 11, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = roof; ctx.beginPath(); ctx.arc(ex, ey, 7, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#fff'; ctx.font = 'bold 9px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText(mart ? 'M' : league ? '★' : this.gyms[b.gymIndex].type[0].toUpperCase(), ex, ey + 0.5);
-      } else {
-        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(ex, ey, 10, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#e2524a'; ctx.beginPath(); ctx.arc(ex, ey, 10, Math.PI, 0); ctx.fill();
-        ctx.strokeStyle = '#333'; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.arc(ex, ey, 10, 0, Math.PI * 2); ctx.moveTo(ex - 10, ey); ctx.lineTo(ex + 10, ey); ctx.stroke();
-        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(ex, ey, 3, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      }
-      ctx.textBaseline = 'alphabetic';
-      // name plate
-      const label = league ? 'POKéMON LEAGUE' : gym ? this.gyms[b.gymIndex].name.toUpperCase() : mart ? 'POKé MART' : 'POKé CENTER';
+      const centerX = (b.x + b.w / 2) * T, bottomY = (b.y + b.h) * T;
+      if (isTileSheetReady()) drawBuildingSprite(ctx, BUILDING_SPRITES[b.kind], centerX, bottomY);
+      else { ctx.fillStyle = TILE_COLOR[TILE.BUILDING]; ctx.fillRect(b.x * T, b.y * T, b.w * T, b.h * T); }
+      // Poké Center và Mart đã có biển hiệu trong ảnh; gym và League cần biển tên để phân biệt
+      if (b.kind !== 'gym' && b.kind !== 'league') return;
+      const label = b.kind === 'gym' ? this.gyms[b.gymIndex].name.toUpperCase() : 'POKéMON LEAGUE';
       ctx.font = 'bold 11px system-ui, sans-serif';
-      const tw = ctx.measureText(label).width + 14;
+      const plateWidth = ctx.measureText(label).width + 14, plateY = (b.y - 0.2) * T;
       ctx.fillStyle = 'rgba(30,34,48,0.85)';
-      roundRect(ctx, px + w / 2 - tw / 2, wallTop - 9, tw, 16, 8); ctx.fill();
-      ctx.fillStyle = '#fff'; ctx.textAlign = 'center';
-      ctx.fillText(label, px + w / 2, wallTop + 3);
+      roundRect(ctx, centerX - plateWidth / 2, plateY - 8, plateWidth, 16, 8); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(label, centerX, plateY + 0.5);
+      ctx.textBaseline = 'alphabetic';
     }
 
     waterHint(game) {
@@ -1221,7 +1006,7 @@ import { findWildLevelBand, findWildLevelRange, rollWildLevel } from '../pokemon
       }
       // legs hidden by tall grass
       const tx = Math.floor(p.x / T), ty = Math.floor((p.y + 8) / T);
-      if (this.tile(tx, ty) === TILE.TALL) this.drawTallGrass(ctx, tx * T, ty * T, tx, ty, time, true);
+      if (this.tile(tx, ty) === TILE.TALL) this.drawTallGrass(ctx, tx * T, ty * T);
       if (p.immune > 0 && Math.floor(p.immune * 8) % 2 === 0) {
         ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 2;
         ctx.beginPath(); ctx.arc(x, y - 2, 19, 0, Math.PI * 2); ctx.stroke();
@@ -1247,7 +1032,7 @@ import { findWildLevelBand, findWildLevelRange, rollWildLevel } from '../pokemon
       }
       PG.drawMon(ctx, r.mon.species, r.x, r.y - 6 + hop, 56, r.vx > 0, moving ? 'walk' : 'idle', undefined, r.mon);
       const tx = Math.floor(r.x / T), ty = Math.floor((r.y + 8) / T);
-      if (this.tile(tx, ty) === TILE.TALL) this.drawTallGrass(ctx, tx * T, ty * T, tx, ty, time, true);
+      if (this.tile(tx, ty) === TILE.TALL) this.drawTallGrass(ctx, tx * T, ty * T);
       // level pill
       const label = 'Lv' + r.mon.level;
       ctx.font = 'bold 10px system-ui, sans-serif';
