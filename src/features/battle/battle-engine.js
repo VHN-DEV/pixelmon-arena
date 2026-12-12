@@ -50,8 +50,8 @@ import {
   // Tung bóng như pbranked: trainer ngả người lấy đà (bóng còn trong tay) rồi ném; bóng chạm đất mở ra, lơ lửng một chút
   const THROW_WINDUP_T = 10 / 60, OPEN_BALL_T = 8 / 60, THROW_ARC_HEIGHT = 138, BALL_SPIN_SPEED = 30;
   const SPAWN_T = 16 / 60;   // Pokémon bung ra thành bóng trắng mờ rồi hiện màu thật (cả khi Mega / Nguyên thuỷ)
-  // thu về: tia đỏ bắn tới Pokémon trong 20% đầu, Pokémon đỏ rực một lúc rồi từ 45% co lại và bị hút vào bóng
-  const RECALL_BEAM_SHARE = 0.2, RECALL_PULL_START = 0.45;
+  // thu về: tia đỏ gấp khúc bắn tới Pokémon trong 20% đầu, chạm vào thì duỗi thẳng (6%), Pokémon đỏ rực một lúc rồi từ 45% co lại và bị hút vào bóng
+  const RECALL_BEAM_SHARE = 0.2, RECALL_STRAIGHTEN_SHARE = 0.06, RECALL_PULL_START = 0.45;
   // Bóng đặc biệt như trong phim: hệ số bắt khi đúng hoàn cảnh lấy theo bản gốc, sai hoàn cảnh thì chỉ như Poké Ball.
   // Trận ở đây diễn ra liên tục nên "lượt đầu" và "số lượt" của bản gốc được đổi thành số giây.
   // Bóng chỉ ném ở màn bắt sau khi hạ Pokémon hoang dã, nên thời gian là lúc trận vừa đánh xong.
@@ -2850,7 +2850,9 @@ import {
       const redness = Math.min(1, Math.max(0, (k - RECALL_BEAM_SHARE * 0.6) / 0.15));    // tia chạm tới thì đỏ rực dần
       const pull = Math.max(0, (k - RECALL_PULL_START) / (1 - RECALL_PULL_START)), travel = pull * pull;
       const x = tx + (hx - tx) * travel, y = ty + (hy - ty) * travel;
-      this.drawRecallBeam(ctx, hx, hy, hx + (x - hx) * reach, hy + (y - hy) * reach, r.t);
+      // tia gấp khúc khi đang bay tới, chạm Pokémon thì duỗi thẳng căng ra rồi kéo Pokémon về
+      const jaggedness = 1 - Math.min(1, Math.max(0, (k - RECALL_BEAM_SHARE) / RECALL_STRAIGHTEN_SHARE));
+      this.drawRecallBeam(ctx, hx, hy, hx + (x - hx) * reach, hy + (y - hy) * reach, r.t, jaggedness);
       // bóng đỏ của Pokémon: tô kín màu đỏ trên canvas nháp, co lại quanh tâm hình
       const scale = 1 - pull;
       if (scale > 0.02) {
@@ -2888,12 +2890,13 @@ import {
       }
     }
 
-    // Tia thu hồi từ bóng (bx, by) tới (ex, ey): tia chớp đỏ gấp khúc, đổi hình liên tục, quầng đỏ, lõi trắng, đốm sáng chạy về bóng
-    drawRecallBeam(ctx, bx, by, ex, ey, time) {
+    // Tia thu hồi từ bóng (bx, by) tới (ex, ey): tia chớp đỏ gấp khúc (jaggedness 1, đổi hình liên tục) hoặc thẳng (0),
+    // quầng đỏ, lõi trắng, đốm sáng chạy về bóng
+    drawRecallBeam(ctx, bx, by, ex, ey, time, jaggedness) {
       const length = Math.hypot(ex - bx, ey - by);
       if (length < 2) return;
       const nx = -(ey - by) / length, ny = (ex - bx) / length;
-      const segments = Math.max(4, Math.round(length / 16)), amplitude = Math.min(9, length * 0.06);
+      const segments = Math.max(4, Math.round(length / 16)), amplitude = Math.min(9, length * 0.06) * jaggedness;
       const flicker = Math.floor(time * 30);   // tia chớp đổi hình mỗi 2 khung hình
       const noise = (a, b) => { const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return v - Math.floor(v); };
       const bolt = (seed, spread) => {
