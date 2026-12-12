@@ -702,6 +702,7 @@
       // chỉ Rank 1 của mỗi loại bóng có thưởng; các rank khác chỉ được ghi là đã qua
       const s = this.state, reached = PG.Ranked.tiers.slice(s.rankRewardTier + 1, bestTier + 1).filter(tier => tier.reward);
       s.rankRewardTier = Math.max(s.rankRewardTier, bestTier);
+      s.stats.bestRankTier = Math.max(s.stats.bestRankTier, bestTier);
       if (!reached.length) return;
       for (const { reward } of reached) this.addRankReward(reward);
       this.save();

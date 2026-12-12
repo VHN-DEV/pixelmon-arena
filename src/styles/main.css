@@ -1041,6 +1041,33 @@ img[src*="/sprites/pokemon/"] { image-rendering: pixelated; }
 /* Shiny: ngôi sao 4 cánh ở góc trên-phải */
 .avatar.frame-shiny_hunter::after { content: ''; position: absolute; right: -8%; top: -8%; width: 34%; height: 34%; background: #ffd84a;
   clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%); }
+/* Khung rank: viền chia đôi như quả bóng của bậc đó (nửa trên màu bóng, vạch đen giữa, nửa dưới trắng), icon bóng ở góc dưới-phải */
+.avatar[class*="frame-rank_"] { background: linear-gradient(180deg, var(--frame-a) 0 47%, #141826 47% 53%, #f4f6fb 53%); }
+.avatar[class*="frame-rank_"]::after { content: ''; position: absolute; right: -10%; bottom: -10%; width: 40%; height: 40%; border-radius: 50%;
+  background: var(--ball-icon) center / 78% no-repeat, #141826; image-rendering: pixelated; box-shadow: 0 0 0 2px var(--frame-a); }
+.avatar.frame-rank_pokeball { --frame-a: #f0444c; --ball-icon: url(/assets/items/poke_ball.png); }
+.avatar.frame-rank_greatball { --frame-a: #3f86f0; --ball-icon: url(/assets/items/great_ball.png); }
+.avatar.frame-rank_ultraball { --frame-a: #3a3a46; --ball-icon: url(/assets/items/ultra_ball.png); }
+.avatar.frame-rank_ultraball::after { box-shadow: 0 0 0 2px #ffd84a; }
+.avatar.frame-rank_masterball { --frame-a: #9a4fe0; --ball-icon: url(/assets/items/master_ball.png); }
+/* Khung thu thập */
+.avatar.frame-dex_scholar { --frame-a: #8ff0de; --frame-b: #1f7a8c; }
+.avatar.frame-dex_master { --frame-a: #ffe680; --frame-b: #d1402a; }
+.avatar.frame-dex_scholar::before, .avatar.frame-dex_master::before { content: ''; position: absolute; left: -6%; top: -6%; width: 30%; height: 30%; border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #d8f3ff, #2a8cff 55%, #0d3f8f); box-shadow: 0 0 0 2px #fff, 0 0 0 4px #141826; }
+/* Shiny Collector: hai ngôi sao, một lớn góc trên-phải, một nhỏ góc trên-trái */
+.avatar.frame-shiny_collector { --frame-a: #ffd6f0; --frame-b: #7a4fd8; }
+.avatar.frame-shiny_collector::before, .avatar.frame-shiny_collector::after { content: ''; position: absolute; background: #ffd84a;
+  clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%); }
+.avatar.frame-shiny_collector::after { right: -8%; top: -8%; width: 34%; height: 34%; }
+.avatar.frame-shiny_collector::before { left: -4%; top: -4%; width: 22%; height: 22%; background: #fff; }
+/* Bộ ba huyền thoại: dải màu theo hệ của ba con, chim băng → điện → lửa, thú điện → lửa → nước */
+.avatar.frame-legendary_birds { background: linear-gradient(145deg, #d8f6ff, #5ec8ff 30%, #ffd84a 52%, #ff8a3a 74%, #c8202a); }
+.avatar.frame-legendary_beasts { background: linear-gradient(145deg, #fff08a, #f0b400 28%, #d8402a 52%, #3a6ad8 76%, #9be3ff); }
+/* Unown: viền đá xám, con mắt Unown ở góc trên-phải */
+.avatar.frame-unown_scholar { --frame-a: #c8ccda; --frame-b: #2a2d3a; }
+.avatar.frame-unown_scholar::after { content: ''; position: absolute; right: -8%; top: -8%; width: 32%; height: 32%; border-radius: 50%;
+  background: radial-gradient(circle, #141826 0 28%, #fff 30% 62%, #141826 64%); }
 /* Thẻ huấn luyện viên: header đỏ sẫm, nút lật mặt trước/sau kiểu nút pixel, các mục ngăn bằng đường kẻ mảnh */
 .tcard-modal { --tcard-red: #e8434b; border-color: #7a2a35; }
 .tcard-modal .modal-head { flex-wrap: wrap; gap: 10px 12px; padding: 18px 20px 16px; border-bottom: 2px solid #9a2f3a;
@@ -1137,13 +1164,25 @@ img[src*="/sprites/pokemon/"] { image-rendering: pixelated; }
   .tcard-grid.cols-4 .tcard-stat { gap: 10px; padding: 10px 12px; }
   .tcard-grid.cols-4 .tcard-stat small { font-size: 14px; }
 }
+.frame-groups { display: flex; margin-bottom: 12px; }
+.frame-groups button { flex: 1; white-space: nowrap; }
 .frame-list { display: flex; flex-direction: column; gap: 8px; }
-.frame-row { display: flex; align-items: center; gap: 12px; padding: 6px 12px; border-radius: 14px; background: rgba(255,255,255,0.05); border: 2px solid transparent; }
+/* màn ngang và máy tính: hai cột để danh sách khung không phải cuộn nhiều */
+@media (min-width: 700px) { .frame-list { display: grid; grid-template-columns: 1fr 1fr; } }
+.frame-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 6px 12px; border-radius: 14px; background: rgba(255,255,255,0.05); border: 2px solid transparent;
+  font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.frame-row:disabled { cursor: default; }
+.frame-row:not(:disabled):hover { background: rgba(255,255,255,0.09); }
 .frame-row.worn { border-color: var(--accent); }
 .frame-row .avatar { --size: 76px; }
 .frame-row.locked .avatar { filter: grayscale(1) brightness(0.6); }
 .frame-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.frame-info b { font-size: 17px; }
+.frame-info b { font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.frame-progress .bar i { display: block; height: 100%; background: #4cd964; }
+/* trạng thái ở mép phải: dấu tích vàng cho khung đang đeo, ổ khoá cho khung chưa mở */
+.frame-state { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; color: var(--muted); background: rgba(255,255,255,0.06); }
+.frame-state.worn { color: #141826; background: var(--accent); }
+.frame-state .ui-ico { width: 16px; height: 16px; }
 .frame-info small { color: var(--muted); font-size: 12px; }
 .frame-progress { display: flex; align-items: center; gap: 8px; }
 .frame-progress .bar { flex: 1; max-width: 240px; }
@@ -1154,6 +1193,10 @@ img[src*="/sprites/pokemon/"] { image-rendering: pixelated; }
   .tcard-modal .modal-head .tcard-toggle { order: 2; flex-basis: 100%; }
   .tcard-modal .modal-head .tcard-toggle button { flex: 1; }
   .tcard-toggle button { font-size: 15px; padding: 5px 10px; }
+  .frame-groups button { font-size: 13px; letter-spacing: 0.04em; padding: 6px 4px; }
+  .frame-row { gap: 10px; padding: 6px 10px; }
+  .frame-row .avatar { --size: 60px; }
+  .frame-info b { font-size: 15px; }
   /* điện thoại dọc: một cột như thẻ mẫu, ô nhân vật trải đủ ngang thành cảnh nền, thông tin xếp bên dưới */
   .tcard-front { grid-template-columns: 1fr; gap: 12px; }
   /* cỡ ảnh chia chẵn để pixel đều: hình HLV 80px phóng đúng 2 lần, chân dung Pokémon 144px thu đúng một nửa.

@@ -63,6 +63,8 @@
     download: '<path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/>',
     pencil: '<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>',
     talk: '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>',
+    check: '<path d="M20 6 9 17l-5-5"/>',
+    lock: '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
     languages: '<path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/>',
   };
   // Ngôi sao 4 cánh cạnh cong: biểu tượng shiny như trong game gốc. Vẽ SVG để máy nào cũng hiện giống nhau, không phụ thuộc font của ký tự ✦
@@ -919,8 +921,10 @@
     },
 
     // ---------- trainer card: mặt trước (hồ sơ), mặt sau (số liệu), khung avatar ----------
-    openTrainerCard(game, back, side = 'front') {
+    // frameGroup: thẻ đang mở trong danh sách khung; mặc định là nhóm của khung đang đeo
+    openTrainerCard(game, back, side = 'front', frameGroup) {
       const s = game.state, TC = PG.TrainerCard, r = TC.record(s), frames = TC.frames(s), worn = TC.equipped(s);
+      const shownGroup = frameGroup || worn.group;
       const lead = s.party[0], art = s.trainer && PG.trainerArt(s.trainer);
       const hours = Math.floor(r.playTime / 3600), minutes = Math.floor((r.playTime % 3600) / 60);
       const dexPercent = Math.floor((r.caught / r.total) * 100);
@@ -986,16 +990,23 @@
           ${stat(itemIcon('master_ball'), PG.t('Legendary'), `${r.legendsCaught} / ${r.legendsTotal}`)}
           ${stat(itemIcon('thunder_stone'), PG.t('Evolutions'), r.evolutions)}
         </div>`;
+      // chia khung theo nhóm thành thẻ để danh sách không dài phải cuộn nhiều
+      const frameGroups = [['battle', PG.t('Battles')], ['rank', PG.t('Ranked')], ['collection', PG.t('Collection')]];
       const framesSide = `
-        <p class="muted small">${PG.t('Unlocked {count} / {total} · frames are earned through battles, badges and catches', { count: frames.filter(f => f.unlocked).length, total: frames.length })}</p>
-        <div class="frame-list">${frames.map(f => `
-          <div class="frame-row ${f.unlocked ? '' : 'locked'} ${f.id === worn.id ? 'worn' : ''}">
+        <div class="tcard-toggle frame-groups">${frameGroups.map(([k, l]) => `<button class="${k === shownGroup ? 'on' : ''}" data-act="group" data-group="${k}">${l}</button>`).join('')}</div>
+        <p class="muted small">${PG.t('Unlocked {count} / {total} · tap an unlocked frame to wear it', { count: frames.filter(f => f.unlocked).length, total: frames.length })}</p>
+        <div class="frame-list">${frames.filter(f => f.group === shownGroup).map(f => {
+          // chạm cả thẻ để đeo, không đặt nút trên thẻ; khung đang đeo hoặc chưa mở thì thẻ bị khoá và hiện biểu tượng trạng thái
+          const isWorn = f.id === worn.id, canEquip = f.unlocked && !isWorn;
+          const state = isWorn ? `<span class="frame-state worn" title="${PG.t('Equipped')}" aria-label="${PG.t('Equipped')}">${uiIcon('check')}</span>`
+            : f.unlocked ? '' : `<span class="frame-state" title="${PG.t('Locked')}" aria-label="${PG.t('Locked')}">${uiIcon('lock')}</span>`;
+          return `<button class="frame-row ${f.unlocked ? '' : 'locked'} ${isWorn ? 'worn' : ''}" data-act="equip" data-id="${f.id}" ${canEquip ? '' : 'disabled'}>
             ${trainerAvatar(s, f)}
             <span class="frame-info"><b>${f.name}</b><small>${f.desc}</small>
-              <span class="frame-progress"><span class="bar"><div style="width:${(f.have / f.need) * 100}%"></div></span><small>${f.have} / ${f.need}</small></span></span>
-            ${f.id === worn.id ? `<span class="pill gold">${PG.t('Equipped')}</span>`
-              : f.unlocked ? `<button class="btn sm" data-act="equip" data-id="${f.id}">${PG.t('Equip')}</button>` : `<span class="pill">${PG.t('Locked')}</span>`}
-          </div>`).join('')}</div>`;
+              <span class="frame-progress"><span class="bar"><i style="width:${(f.have / f.need) * 100}%"></i></span><small>${f.have} / ${f.need}</small></span></span>
+            ${state}
+          </button>`;
+        }).join('')}</div>`;
       // hai mặt của thẻ; danh sách khung mở bằng nút bút chì cạnh tên.
       // 'Back side' chứ không phải 'Back' vì 'Back' (nút quay lại) dịch khác hẳn 'mặt sau'
       const sides = [['front', PG.t('Front side')], ['back', PG.t('Back side')]];
@@ -1010,7 +1021,8 @@
         PG.Audio.sfx('click');
         if (b.dataset.act === 'close') { this.closeModal(); if (back) back(); }
         if (b.dataset.act === 'side') this.openTrainerCard(game, back, b.dataset.side);
-        if (b.dataset.act === 'equip') { s.frame = b.dataset.id; game.save(); this.openTrainerCard(game, back, 'frames'); }
+        if (b.dataset.act === 'group') this.openTrainerCard(game, back, 'frames', b.dataset.group);
+        if (b.dataset.act === 'equip') { s.frame = b.dataset.id; game.save(); this.openTrainerCard(game, back, 'frames', shownGroup); }
       };
     },
 
