@@ -59,6 +59,18 @@ PG.ITEMS = {
   level_ball:  { name: 'Level Ball',  pocket: 'balls', price: 1000,  ball: 1,   color: '#c9a227', desc: PG.t('Kurt\'s Apricorn ball. Works better the higher your Pokémon\'s level is above the wild one\'s.') },
   lure_ball:   { name: 'Lure Ball',   pocket: 'balls', price: 1000,  ball: 1,   color: '#1e88e5', desc: PG.t('Kurt\'s Apricorn ball. Works especially well on Pokémon met out on the water.') },
   fast_ball:   { name: 'Fast Ball',   pocket: 'balls', price: 1000,  ball: 1,   color: '#f4b400', desc: PG.t('Kurt\'s Apricorn ball. Works especially well on very fast Pokémon.') },
+  heavy_ball:  { name: 'Heavy Ball',  pocket: 'balls', price: 1000,  ball: 1,   color: '#5f6b7a', desc: PG.t('Kurt\'s Apricorn ball. Works better the heavier the wild Pokémon is.') },
+  love_ball:   { name: 'Love Ball',   pocket: 'balls', price: 1000,  ball: 1,   color: '#ff6fa8', desc: PG.t('Kurt\'s Apricorn ball. Works especially well on a Pokémon of the same species as yours but the opposite gender.') },
+  moon_ball:   { name: 'Moon Ball',   pocket: 'balls', price: 1000,  ball: 1,   color: '#3a4a7a', desc: PG.t('Kurt\'s Apricorn ball. Works especially well on Pokémon that evolve with a Moon Stone.') },
+  // catchFriendship: độ thân thiết của Pokémon vừa bắt (bản gốc 200/255); friendshipMultiplier: độ thân thiết tăng nhanh hơn (pokemon.js, gainFriendship)
+  friend_ball: { name: 'Friend Ball', pocket: 'balls', price: 1000,  ball: 1,   color: '#4caf50', catchFriendship: 78, desc: PG.t('Kurt\'s Apricorn ball. The Pokémon it catches starts out friendly.') },
+  luxury_ball: { name: 'Luxury Ball', pocket: 'balls', price: 3000,  ball: 1,   color: '#3b3b3b', friendshipMultiplier: 2, desc: PG.t('A comfy ball: the Pokémon it catches grows friendly twice as fast.') },
+  dive_ball:   { name: 'Dive Ball',   pocket: 'balls', price: 1000,  ball: 1,   color: '#3a7bd5', desc: PG.t('Works especially well on Pokémon met while swimming.') },
+  dream_ball:  { name: 'Dream Ball',  pocket: 'balls', price: 1000,  ball: 1,   color: '#e98fc7', desc: PG.t('Works especially well on a sleeping Pokémon.') },
+  beast_ball:  { name: 'Beast Ball',  pocket: 'balls', price: 1000,  ball: 1,   color: '#2c5eaa', desc: PG.t('Made to catch Ultra Beasts. Works very poorly on any other Pokémon.') },
+  premier_ball: { name: 'Premier Ball', pocket: 'balls', price: 200, ball: 1,   color: '#f5f5f5', desc: PG.t('A rare ball made to commemorate an event. Works like a Poké Ball.') },
+  safari_ball: { name: 'Safari Ball', pocket: 'balls', price: 1000,  ball: 1.5, color: '#7a8f3a', desc: PG.t('A ball from the Safari Zone. A little better than a Poké Ball.') },
+  sport_ball:  { name: 'Sport Ball',  pocket: 'balls', price: 1000,  ball: 1.5, color: '#f08a24', desc: PG.t('A ball from the Bug-Catching Contest. A little better than a Poké Ball.') },
   // Thuốc dùng từ túi ngoài trận (như trong phim: chữa sau trận, không chen vào giữa trận). healHp: máu hồi; reviveRatio: phần máu khi hồi sinh
   potion:       { name: 'Potion',       pocket: 'medicine', price: 200,  use: true, healHp: 20,  desc: PG.t('Restores 20 HP to one Pokémon.') },
   super_potion: { name: 'Super Potion', pocket: 'medicine', price: 700,  use: true, healHp: 60,  desc: PG.t('Restores 60 HP to one Pokémon.') },

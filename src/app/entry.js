@@ -18,6 +18,7 @@ import "../platform/offline/offline-download.js";
 // 3. Additional Pokemon data
 import "../data/pokemon/roster.js";
 import "../data/pokemon/evolution-data.js";
+import "../data/pokemon/species-facts.js";
 import "../data/pokemon/sprite-variants.js";
 import "../data/pokemon/mega-forms.js";
 import "../data/regions/johto.js";

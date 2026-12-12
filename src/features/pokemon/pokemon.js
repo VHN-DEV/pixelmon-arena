@@ -253,8 +253,9 @@ import {
     }
 
     // Soothe Bell (friendshipMultiplier) làm độ thân thiết tăng nhanh hơn
+    // Soothe Bell (món đang cầm) và Luxury Ball (bóng đã bắt nó) làm độ thân thiết tăng nhanh hơn
     gainFriendship(amount) {
-      const multiplier = (this.heldItem && this.heldItem.friendshipMultiplier) || 1;
+      const multiplier = ((this.heldItem && this.heldItem.friendshipMultiplier) || 1) * (ITEMS[this.ball].friendshipMultiplier || 1);
       this.friendship = addFriendship(this.friendship, amount * multiplier);
     }
 

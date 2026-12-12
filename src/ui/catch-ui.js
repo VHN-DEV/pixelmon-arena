@@ -97,6 +97,8 @@
           if (isCaught) {
             PG.Audio.sfx('caught');
             if (ballType === 'heal_ball') mon.heal();
+            // Friend Ball: Pokémon vừa bắt đã thân thiết sẵn
+            if (ITEMS[ballType].catchFriendship) mon.friendship = Math.max(mon.friendship, ITEMS[ballType].catchFriendship);
             mon.ball = ballType;   // thả nó về tự nhiên thì nhận lại đúng quả bóng này
             target.classList.add('caught');
             note.textContent = PG.t('Gotcha! {name} was caught!', { name: mon.name });

@@ -53,6 +53,8 @@ import {
   const QUICK_BALL_SECONDS = 5;          // Quick Ball: mấy giây đầu sau màn giới thiệu
   const TIMER_BALL_FULL_SECONDS = 30;    // Timer Ball tăng dần tới ×4 sau ngần này giây
   const FAST_BALL_MIN_SPEED = 100;       // Fast Ball: loài có chỉ số Tốc gốc từ mức này
+  // Heavy Ball: [cân nặng tối thiểu (kg, species-facts.js), hệ số], xét từ nặng nhất; nhẹ hơn 100 kg thì như Poké Ball
+  const HEAVY_BALL_TIERS = [[300, 4], [200, 3], [100, 2]];
   // Trạng thái như trong phim: chiêu có status { kind, chance } gây ra khi trúng (tỉ lệ của bản gốc), vùng độc/lửa trên sàn cũng có thể gây.
   // Trận diễn ra liên tục nên "mỗi lượt" của bản gốc đổi thành mỗi STATUS_TICK_SECONDS giây. Số liệu theo Guide của pbranked:
   // mỗi lần độc mất 1/10 máu, bỏng 1/16; lossCap: mất tổng chừng này phần máu vì trạng thái đó thì tự khỏi.
@@ -140,6 +142,19 @@ import {
     },
     lure_ball: (battle) => (battle.opts.arena === 'ocean' ? 3 : 1),
     fast_ball: (battle, mon) => (mon.data.base.spd >= FAST_BALL_MIN_SPEED ? 4 : 1),
+    heavy_ball: (battle, mon) => {
+      const tier = HEAVY_BALL_TIERS.find(([minKg]) => (PG.SPECIES_WEIGHT_KG[mon.species] || 0) >= minKg);
+      return tier ? tier[1] : 1;
+    },
+    // cùng loài với Pokémon đang ra sân của mình nhưng khác giới tính
+    love_ball: (battle, mon) => {
+      const own = battle.player.mon;
+      return own.baseSpecies === mon.baseSpecies && own.gender && mon.gender && own.gender !== mon.gender ? 8 : 1;
+    },
+    moon_ball: (battle, mon) => (mon.data.evolves && mon.data.evolves.item === 'moon_stone' ? 4 : 1),
+    dive_ball: (battle) => (battle.opts.arena === 'ocean' ? 3.5 : 1),
+    dream_ball: (battle, mon) => (mon.status === 'sleep' ? 4 : 1),
+    beast_ball: (battle, mon) => (PG.ULTRA_BEASTS.includes(mon.species) ? 5 : 0.1),
   };
   // Lá chắn của huấn luyện viên: chiêu đánh tới chỗ trainer đứng thì bị chặn lại (trainer không có máu, chỉ là hình ảnh).
   const TRAINER_SHIELD_RADIUS = 52;      // đủ bao trọn hình trainer cao 96 px
