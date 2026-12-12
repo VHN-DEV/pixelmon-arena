@@ -36,11 +36,17 @@ const GENDERS = { M: 'male', F: 'female' };
 const STAT_CONDITIONS = { 'with an Atk stat > its Def stat': 1, 'with an Atk stat < its Def stat': -1, 'with an Atk stat equal to its Def stat': 0 };
 // Sylveon: đủ thân thiết (bản gốc là hai bậc Affection) và biết một chiêu hệ Tiên
 const MOVE_TYPE_CONDITIONS = { 'with a Fairy-type move and two levels of Affection': 'fairy' };
-// Toxel thành dạng Toxtricity theo tính cách như game gốc (Showdown không ghi điều kiện này)
+// Toxel thành dạng Toxtricity theo tính cách như game gốc (Showdown không ghi điều kiện này).
+// Wurmple: game gốc chọn ngẫu nhiên theo chỉ số ẩn; ở đây tính cách tăng công / Tốc độ thành Silcoon, tính cách tăng thủ và tính cách
+// không đổi chỉ số thành Cascoon (12/13 trên 25, gần nửa nửa như bản gốc)
 const NATURE_EVOLUTIONS = {
   Toxtricity: ['hardy', 'brave', 'adamant', 'naughty', 'docile', 'impish', 'lax', 'hasty', 'jolly', 'naive', 'rash', 'sassy', 'quirky'],
   'Toxtricity-Low-Key': ['lonely', 'bold', 'relaxed', 'timid', 'serious', 'modest', 'mild', 'quiet', 'bashful', 'calm', 'gentle', 'careful'],
+  Silcoon: ['lonely', 'brave', 'adamant', 'naughty', 'modest', 'mild', 'quiet', 'rash', 'timid', 'hasty', 'jolly', 'naive'],
+  Cascoon: ['bold', 'relaxed', 'impish', 'lax', 'calm', 'gentle', 'sassy', 'careful', 'hardy', 'docile', 'serious', 'bashful', 'quirky'],
 };
+// Cosmoem thành Solgaleo ở bản Sun, Lunala ở bản Moon; game này chỉ có một bản nên theo giờ: ban ngày Solgaleo, ban đêm Lunala
+const TIME_EVOLUTIONS = { Solgaleo: 'day', Lunala: 'night' };
 // Nhánh xuất hiện cùng nhánh chính chứ không thay nó: Nincada thành Ninjask, đội còn chỗ và có Poké Ball thì có thêm Shedinja
 const EXTRA_EVOLUTIONS = new Set(['Shedinja']);
 // Đích tiến hoá Showdown ghi nhưng game chỉ cho gặp ngoài tự nhiên: Burmy cái thành Wormadam theo áo của nó (lá, cát, rác: nơi đánh
@@ -92,7 +98,7 @@ function findRule(fromId, into, stages) {
     throw new Error(`${fromId} -> ${rule.into}: no rule for Showdown evoType "${into.evoType}"`);
   }
   // vật phẩm dùng từ túi lúc nào cũng được, nên chỉ nhánh tự tiến hoá mới đợi đúng giờ
-  const time = TIME_CONDITIONS[into.evoCondition];
+  const time = TIME_CONDITIONS[into.evoCondition] || TIME_EVOLUTIONS[into.name];
   if (time && !rule.item) rule.time = time;
   // chỉ ghi giới tính khi loài trước có cả đực lẫn cái (Nidorina luôn là cái nên lên Nidoqueen không cần ghi)
   // roster.js không ghi female khi nửa nửa; null là không có giới tính

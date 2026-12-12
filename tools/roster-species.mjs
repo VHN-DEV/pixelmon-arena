@@ -45,4 +45,68 @@ export const SHOWDOWN_SPECIES = [
   'Appletun', 'Toxel', 'Toxtricity (Low-Key)', 'Impidimp', 'Morgrem', 'Mr. Rime', 'Dreepy', 'Drakloak',
   // Gen 9
   'Pawmi', 'Pawmo', 'Charcadet', 'Armarouge', 'Tadbulb', 'Capsakid', 'Tinkatink', 'Tinkatuff', 'Dipplin',
+  // GĐ 3b: mọi loài gốc còn lại của Pokédex quốc gia (#1-#1025). Mythical có mythical: true, không gặp ngoài tự nhiên (import-pbranked.mjs).
+  // Gen 1
+  'Weedle', 'Kakuna', 'Beedrill', 'Spearow', 'Fearow', 'Ekans', 'Arbok', 'Sandshrew', 'Sandslash', 'Jigglypuff', 'Wigglytuff',
+  'Oddish', 'Gloom', 'Vileplume', 'Paras', 'Parasect', 'Venonat', 'Venomoth', 'Psyduck', 'Golduck', 'Ponyta', 'Rapidash',
+  'Farfetch’d', 'Voltorb', 'Electrode', 'Cubone', 'Marowak', 'Lickitung', 'Chansey', 'Tangela', 'Kangaskhan', 'Goldeen',
+  'Seaking', 'Pinsir', 'Ditto', 'Kabuto', 'Kabutops', 'Mewtwo', 'Mew',
+  // Gen 2
+  'Sentret', 'Furret', 'Hoothoot', 'Noctowl', 'Ledyba', 'Ledian', 'Spinarak', 'Ariados', 'Igglybuff', 'Natu', 'Xatu',
+  'Bellossom', 'Marill', 'Azumarill', 'Hoppip', 'Skiploom', 'Jumpluff', 'Aipom', 'Sunkern', 'Sunflora', 'Yanma', 'Wooper',
+  'Quagsire', 'Misdreavus', 'Unown', 'Girafarig', 'Pineco', 'Forretress', 'Dunsparce', 'Snubbull', 'Granbull', 'Qwilfish',
+  'Shuckle', 'Slugma', 'Magcargo', 'Corsola', 'Remoraid', 'Octillery', 'Smeargle', 'Miltank', 'Blissey', 'Raikou', 'Entei',
+  'Suicune', 'Lugia', 'Ho-Oh', 'Celebi',
+  // Gen 3
+  'Zigzagoon', 'Linoone', 'Wurmple', 'Silcoon', 'Beautifly', 'Cascoon', 'Dustox', 'Azurill', 'Nosepass', 'Sableye', 'Meditite',
+  'Medicham', 'Volbeat', 'Illumise', 'Gulpin', 'Swalot', 'Spoink', 'Grumpig', 'Spinda', 'Cacnea', 'Cacturne', 'Zangoose',
+  'Seviper', 'Lunatone', 'Kecleon', 'Shuppet', 'Banette', 'Chimecho', 'Clamperl', 'Huntail', 'Gorebyss', 'Regirock', 'Regice',
+  'Registeel', 'Latias', 'Latios', 'Rayquaza', 'Jirachi', 'Deoxys',
+  // Gen 4
+  'Bidoof', 'Bibarel', 'Kricketot', 'Kricketune', 'Cranidos', 'Rampardos', 'Shieldon', 'Bastiodon', 'Combee', 'Vespiquen',
+  'Pachirisu', 'Buizel', 'Floatzel', 'Cherubi', 'Cherrim', 'Ambipom', 'Drifloon', 'Drifblim', 'Mismagius', 'Glameow', 'Purugly',
+  'Chingling', 'Stunky', 'Skuntank', 'Happiny', 'Chatot', 'Hippopotas', 'Hippowdon', 'Finneon', 'Lumineon', 'Snover',
+  'Abomasnow', 'Lickilicky', 'Tangrowth', 'Yanmega', 'Probopass', 'Rotom', 'Uxie', 'Mesprit', 'Azelf', 'Dialga', 'Palkia',
+  'Heatran', 'Regigigas', 'Giratina', 'Cresselia', 'Phione', 'Manaphy', 'Darkrai', 'Shaymin', 'Arceus',
+  // Gen 5
+  'Victini', 'Tepig', 'Pignite', 'Emboar', 'Patrat', 'Watchog', 'Lillipup', 'Herdier', 'Stoutland', 'Purrloin', 'Liepard',
+  'Pansage', 'Simisage', 'Pansear', 'Simisear', 'Munna', 'Musharna', 'Blitzle', 'Zebstrika', 'Roggenrola', 'Boldore', 'Gigalith',
+  'Woobat', 'Swoobat', 'Throh', 'Sawk', 'Sewaddle', 'Swadloon', 'Leavanny', 'Venipede', 'Whirlipede', 'Scolipede', 'Cottonee',
+  'Whimsicott', 'Petilil', 'Lilligant', 'Basculin', 'Maractus', 'Dwebble', 'Crustle', 'Trubbish', 'Garbodor', 'Minccino',
+  'Cinccino', 'Gothita', 'Gothorita', 'Gothitelle', 'Solosis', 'Duosion', 'Reuniclus', 'Ducklett', 'Swanna', 'Deerling',
+  'Sawsbuck', 'Emolga', 'Karrablast', 'Escavalier', 'Foongus', 'Amoonguss', 'Frillish', 'Jellicent', 'Alomomola', 'Joltik',
+  'Galvantula', 'Ferroseed', 'Ferrothorn', 'Elgyem', 'Beheeyem', 'Cubchoo', 'Beartic', 'Cryogonal', 'Stunfisk', 'Bouffalant',
+  'Vullaby', 'Mandibuzz', 'Heatmor', 'Durant', 'Cobalion', 'Tornadus', 'Thundurus', 'Reshiram', 'Zekrom', 'Landorus', 'Kyurem',
+  'Keldeo', 'Meloetta', 'Genesect',
+  // Gen 6
+  'Bunnelby', 'Diggersby', 'Scatterbug', 'Spewpa', 'Vivillon', 'Flabébé', 'Floette', 'Florges', 'Skiddo', 'Gogoat', 'Pancham',
+  'Pangoro', 'Furfrou', 'Spritzee', 'Aromatisse', 'Swirlix', 'Slurpuff', 'Binacle', 'Barbaracle', 'Skrelp', 'Dragalge',
+  'Clauncher', 'Clawitzer', 'Helioptile', 'Heliolisk', 'Dedenne', 'Carbink', 'Klefki', 'Bergmite', 'Avalugg', 'Xerneas',
+  'Yveltal', 'Zygarde', 'Diancie', 'Hoopa',
+  // Gen 7
+  'Popplio', 'Brionne', 'Primarina', 'Pikipek', 'Trumbeak', 'Toucannon', 'Yungoos', 'Gumshoos', 'Grubbin', 'Charjabug',
+  'Vikavolt', 'Oricorio', 'Mareanie', 'Toxapex', 'Mudbray', 'Mudsdale', 'Dewpider', 'Araquanid', 'Fomantis', 'Lurantis',
+  'Morelull', 'Shiinotic', 'Salandit', 'Salazzle', 'Bounsweet', 'Steenee', 'Tsareena', 'Oranguru', 'Passimian', 'Sandygast',
+  'Palossand', 'Pyukumuku', 'Type: Null', 'Silvally', 'Minior', 'Komala', 'Turtonator', 'Togedemaru', 'Bruxish', 'Drampa',
+  'Dhelmise', 'Tapu Koko', 'Tapu Lele', 'Tapu Bulu', 'Tapu Fini', 'Cosmog', 'Cosmoem', 'Solgaleo', 'Lunala', 'Nihilego',
+  'Xurkitree', 'Celesteela', 'Kartana', 'Guzzlord', 'Necrozma', 'Magearna', 'Marshadow', 'Poipole', 'Naganadel', 'Stakataka',
+  'Blacephalon', 'Zeraora', 'Meltan', 'Melmetal',
+  // Gen 8
+  'Skwovet', 'Greedent', 'Blipbug', 'Dottler', 'Orbeetle', 'Nickit', 'Thievul', 'Gossifleur', 'Eldegoss', 'Chewtle', 'Drednaw',
+  'Yamper', 'Boltund', 'Rolycoly', 'Carkol', 'Coalossal', 'Silicobra', 'Sandaconda', 'Cramorant', 'Arrokuda', 'Barraskewda',
+  'Sizzlipede', 'Centiskorch', 'Clobbopus', 'Grapploct', 'Sinistea', 'Polteageist', 'Hatenna', 'Hattrem', 'Hatterene',
+  'Perrserker', 'Cursola', 'Sirfetch’d', 'Runerigus', 'Milcery', 'Alcremie', 'Pincurchin', 'Snom', 'Frosmoth', 'Stonjourner',
+  'Eiscue', 'Indeedee', 'Morpeko', 'Cufant', 'Copperajah', 'Dracozolt', 'Arctozolt', 'Arctovish', 'Zacian', 'Zamazenta',
+  'Eternatus', 'Kubfu', 'Urshifu', 'Zarude', 'Regieleki', 'Regidrago', 'Glastrier', 'Spectrier', 'Calyrex', 'Basculegion',
+  'Overqwil', 'Enamorus',
+  // Gen 9
+  'Sprigatito', 'Floragato', 'Meowscarada', 'Fuecoco', 'Crocalor', 'Skeledirge', 'Quaxly', 'Quaxwell', 'Quaquaval', 'Lechonk',
+  'Oinkologne', 'Tarountula', 'Spidops', 'Nymble', 'Lokix', 'Tandemaus', 'Maushold', 'Fidough', 'Dachsbun', 'Smoliv', 'Dolliv',
+  'Arboliva', 'Squawkabilly', 'Nacli', 'Naclstack', 'Garganacl', 'Wattrel', 'Kilowattrel', 'Maschiff', 'Mabosstiff', 'Shroodle',
+  'Grafaiai', 'Bramblin', 'Brambleghast', 'Toedscool', 'Toedscruel', 'Klawf', 'Rellor', 'Rabsca', 'Flittle', 'Espathra',
+  'Wiglett', 'Wugtrio', 'Bombirdier', 'Finizen', 'Palafin', 'Varoom', 'Revavroom', 'Cyclizar', 'Orthworm', 'Glimmet', 'Glimmora',
+  'Greavard', 'Houndstone', 'Flamigo', 'Cetoddle', 'Cetitan', 'Veluza', 'Dondozo', 'Tatsugiri', 'Clodsire', 'Farigiraf',
+  'Dudunsparce', 'Iron Treads', 'Frigibax', 'Arctibax', 'Baxcalibur', 'Gimmighoul', 'Gholdengo', 'Wo-Chien', 'Chien-Pao',
+  'Ting-Lu', 'Chi-Yu', 'Koraidon', 'Miraidon', 'Walking Wake', 'Iron Leaves', 'Poltchageist', 'Sinistcha', 'Okidogi',
+  'Munkidori', 'Fezandipiti', 'Gouging Fire', 'Raging Bolt', 'Iron Boulder', 'Iron Crown', 'Terapagos', 'Pecharunt',
 ];

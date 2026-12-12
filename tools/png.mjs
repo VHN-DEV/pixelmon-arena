@@ -1,4 +1,4 @@
-// Đọc/ghi PNG không cần thư viện, cho các tool trong thư mục này (ảnh 8 bit RGBA / RGB, bảng màu 1/2/4/8 bit, không xen kẽ).
+// Đọc/ghi PNG không cần thư viện, cho các tool trong thư mục này (ảnh 8 bit RGBA / RGB / xám, bảng màu 1/2/4/8 bit, không xen kẽ).
 import fs from 'node:fs';
 import zlib from 'node:zlib';
 import assert from 'node:assert/strict';
@@ -18,7 +18,7 @@ export function readPng(file) {
   }
   // bảng màu được phép ít hơn 8 bit (sprite shiny Gen 5 của Showdown dùng 4 bit); khi đó vài điểm ảnh chung một byte
   assert.ok(depth === 8 || (ctype === 3 && [1, 2, 4].includes(depth)), `${file}: bit depth ${depth}`);
-  const bpp = { 6: 4, 2: 3, 3: 1 }[ctype];
+  const bpp = { 6: 4, 2: 3, 3: 1, 0: 1 }[ctype];
   assert.ok(bpp, `${file}: colour type ${ctype}`);
   const raw = zlib.inflateSync(Buffer.concat(idat)), stride = Math.ceil(w * bpp * depth / 8), px = Buffer.alloc(stride * h);
   for (let y = 0; y < h; y++) {
@@ -30,8 +30,9 @@ export function readPng(file) {
       px[y * stride + x] = (line[x] + pred) & 255;
     }
   }
-  // ảnh RGB có tRNS: đúng một màu (3 số 16 bit) là trong suốt
+  // ảnh RGB có tRNS: đúng một màu (3 số 16 bit) là trong suốt; ảnh xám (Unown Gen 5 của Showdown): một mức xám (1 số 16 bit)
   const transparentRgb = ctype === 2 && trns ? [trns.readUInt16BE(0), trns.readUInt16BE(2), trns.readUInt16BE(4)] : null;
+  const transparentGray = ctype === 0 && trns ? trns.readUInt16BE(0) : null;
   const rgba = Buffer.alloc(w * h * 4);
   for (let i = 0; i < w * h; i++) {
     if (ctype === 6) px.copy(rgba, i * 4, i * 4, i * 4 + 4);
@@ -39,6 +40,10 @@ export function readPng(file) {
       px.copy(rgba, i * 4, i * 3, i * 3 + 3);
       const isTransparent = transparentRgb && transparentRgb.every((value, channel) => px[i * 3 + channel] === value);
       rgba[i * 4 + 3] = isTransparent ? 0 : 255;
+    }
+    else if (ctype === 0) {
+      rgba.fill(px[i], i * 4, i * 4 + 3);
+      rgba[i * 4 + 3] = px[i] === transparentGray ? 0 : 255;
     }
     else {
       const y = Math.floor(i / w), bit = (i % w) * depth;

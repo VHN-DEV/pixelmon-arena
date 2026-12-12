@@ -125,14 +125,16 @@ function readAnims(dir) {
 }
 
 // Writes one strip per action and icon.png from srcDir into outDir; returns the sprite metadata for roster.js.
-// label: names the species in assertion messages.
-export function exportSheets(srcDir, outDir, label) {
+// label: names the species in assertion messages. variant: sheet của biến thể ngoại hình (sprite-variants.js), chỉ bắt buộc idle;
+// thiếu hành động nào thì game vẽ hành động đó bằng sprite thường (pokemon.js spriteForAnim).
+export function exportSheets(srcDir, outDir, label, variant = false) {
   const get = readAnims(srcDir);
   fs.mkdirSync(outDir, { recursive: true });
   const sprite = {};
   for (const [key, names] of Object.entries({ ...ACTIONS, ...OPTIONAL_ACTIONS })) {
     const a = names.map(get).find(Boolean);
     if (!a && OPTIONAL_ACTIONS[key]) continue;
+    if (!a && variant && key !== 'idle') { console.log(`${label}: no ${names.join('/')} sprite, drawn with the normal one`); continue; }
     assert.ok(a, `${label}: no ${names.join('/')} sprite`);
     const png = readPng(a.file);
     assert.ok(png.w % a.fw === 0 && png.h % a.fh === 0, `${label} ${a.name}: sheet ${png.w}x${png.h} vs frame ${a.fw}x${a.fh}`);

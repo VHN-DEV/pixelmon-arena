@@ -134,7 +134,8 @@ function recolourSheets(srcDir, outDir, { palette, hueShift, flameCore, flameCol
 // loài của pbranked, cộng loài lấy từ Showdown (import-pbranked.mjs): chỉ cần tên và thư mục dex
 const roster = [...JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/pbranked-source/roster.json'), 'utf8')),
   ...SHOWDOWN_SPECIES.map(name => ({ name, dex: String(findEntry(Pokedex, name).num).padStart(4, '0') }))];
-const slug = (name) => name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+// bỏ dấu và dấu nháy trước: Flabébé -> flabebe, Farfetch’d -> farfetchd (id món Leek đang chờ)
+const slug = (name) => name.normalize('NFD').replace(/[\u0300-\u036f’']/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
 const tracker = await loadTracker();
 const child = (node, keys) => keys.reduce((n, k) => n && n.subgroups && n.subgroups[k], node);
 const hasSprite = (node) => node && node.sprite_files && 'Idle' in node.sprite_files;
@@ -145,7 +146,7 @@ for (const x of roster) {
   const id = slug(x.name), dex = x.dex.slice(0, 4), species = tracker[dex];
   if (RECOLOURED_SHINY[id]) {
     const sheets = recolourSheets(await speciesSpriteDir(ROOT, x.name, x.dex), path.join(RECOLOUR_DIR, id, 'shiny'), RECOLOURED_SHINY[id]);
-    found[id] = { shiny: exportSheets(sheets, path.join(OUT_SPRITES, id, 'shiny'), `${id} shiny`) };
+    found[id] = { shiny: exportSheets(sheets, path.join(OUT_SPRITES, id, 'shiny'), `${id} shiny`, true) };
     continue;
   }
   const wanted = Object.entries(VARIANTS).filter(([, keys]) => species &&
@@ -169,7 +170,7 @@ for (const x of roster) {
   for (const [variant, keys] of wanted) {
     const node = child(species, [form, ...keys]);
     if (!hasSprite(node)) continue;
-    const sprite = exportSheets(await downloadSpriteSheets(node, [dex, form, ...keys]), path.join(OUT_SPRITES, id, variant), `${id} ${variant}`);
+    const sprite = exportSheets(await downloadSpriteSheets(node, [dex, form, ...keys]), path.join(OUT_SPRITES, id, variant), `${id} ${variant}`, true);
     (found[id] ||= {})[variant] = sprite;
   }
 }

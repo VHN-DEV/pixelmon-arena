@@ -1,5 +1,5 @@
 // Open world: procedural tile map, towns, gyms, roaming wild Pokemon, player movement.
-import { findWildLevelBand, findWildLevelRange, rollWildLevel } from '../pokemon/growth-rules.js';
+import { findWildLevelBand, rollWildLevel } from '../pokemon/growth-rules.js';
 import {
   AUTOTILES, BOULDER_SPRITES, BUILDING_SPRITES, CAVE_MOUTH_SPRITES, CAVE_ROCK_SPRITES, CRYSTAL_SPRITES, GROUND_TILES, HOUSE_SPRITES,
   LADDER_PIECE, LAMP_HEAD_HEIGHT, LAMP_SPRITE, TREE_SPRITES,
@@ -8,9 +8,9 @@ import {
 import { buildCave } from './cave-builder.js';
 import { BLOCKED, DOORS, HOME_SPAWN_OFFSET, TILE, buildRegion, hash2 } from './region-builder.js';
 import { REGION_BLUEPRINTS } from './region-blueprints.js';
-import { findRegionSpawnWeight } from './spawn-weights.js';
+import { findEncounterTable, rollEncounter } from './encounter-rules.js';
 import { OverworldWeather } from './overworld-weather.js';
-import { WEATHER, findWeather, findWeatherSpawnWeight } from './weather-rules.js';
+import { WEATHER, findWeather } from './weather-rules.js';
 import { TRAINER_HEIGHT_M, findMapHeightRatio } from '../pokemon/size-rules.js';
 import { Townsfolk } from './townsfolk.js';
 
@@ -72,29 +72,27 @@ import { Townsfolk } from './townsfolk.js';
   };
 
   // Sinh cảnh (region-builder.js): tên vùng trên HUD, ký hiệu hệ trên HUD (hudType), sàn trận đấu (arena, mặc định trùng tên sinh cảnh),
-  // đất nền riêng phủ lên cỏ (ground, AUTOTILES), cây và cỏ cao mọc ở đó, và Pokémon gặp được: loài có môi trường sống
-  // (species.habitat) trong habitats, cộng loài thuộc hệ favours ở bất cứ đâu (gặp nhiều hơn FAVOURED_TYPE_WEIGHT lần), trừ loài có hệ trong shuns.
+  // đất nền riêng phủ lên cỏ (ground, AUTOTILES), cây và cỏ cao mọc ở đó. Pokémon gặp được ở từng sinh cảnh: encounter-rules.js (ENVIRONMENTS).
   const BIOMES = {
-    grass: { label: PG.t('Meadow'), hudType: 'grass', trees: 'meadow', habitats: ['grass'] },
-    forest: { label: PG.t('Forest'), hudType: 'bug', trees: 'forest', habitats: ['forest'] },
-    deepforest: { label: PG.t('Deep Forest'), hudType: 'ghost', arena: 'forest', trees: 'forest', habitats: ['forest'], favours: ['bug', 'ghost', 'dark'] },
-    sand: { label: PG.t('Beach'), hudType: 'ground', ground: 'sand', trees: 'palm', habitats: ['sand', 'water'] },
-    desert: { label: PG.t('Desert'), hudType: 'ground', arena: 'sand', ground: 'sand', trees: 'cactus', tallGrass: 'dryGrass', habitats: ['sand'], favours: ['ground', 'rock'], shuns: ['water', 'ice', 'grass'] },
-    rock: { label: PG.t('Mountains'), hudType: 'rock', ground: 'rock', trees: 'smallPine', habitats: ['rock'] },
-    snow: { label: PG.t('Snowfield'), hudType: 'ice', ground: 'snow', trees: 'snow', tallGrass: 'frostedGrass', habitats: ['rock'], favours: ['ice'], shuns: ['fire'] },
-    swamp: { label: PG.t('Marsh'), hudType: 'poison', arena: 'forest', trees: 'dead', tallGrass: 'reeds', habitats: ['water', 'forest'], favours: ['poison'] },
-    volcano: { label: PG.t('Volcano'), hudType: 'fire', ground: 'ash', trees: 'dead', tallGrass: 'dryGrass', habitats: ['rock'], favours: ['fire'], shuns: ['water', 'ice', 'grass'] },
-    water: { label: PG.t('Lakeside'), hudType: 'water', trees: 'meadow', habitats: ['water'] },
-    ocean: { label: PG.t('Sea'), hudType: 'water', arena: 'ocean', trees: 'palm', habitats: ['ocean'] },
+    grass: { label: PG.t('Meadow'), hudType: 'grass', trees: 'meadow' },
+    forest: { label: PG.t('Forest'), hudType: 'bug', trees: 'forest' },
+    deepforest: { label: PG.t('Deep Forest'), hudType: 'ghost', arena: 'forest', trees: 'forest' },
+    sand: { label: PG.t('Beach'), hudType: 'ground', ground: 'sand', trees: 'palm' },
+    desert: { label: PG.t('Desert'), hudType: 'ground', arena: 'sand', ground: 'sand', trees: 'cactus', tallGrass: 'dryGrass' },
+    rock: { label: PG.t('Mountains'), hudType: 'rock', ground: 'rock', trees: 'smallPine' },
+    snow: { label: PG.t('Snowfield'), hudType: 'ice', ground: 'snow', trees: 'snow', tallGrass: 'frostedGrass' },
+    swamp: { label: PG.t('Marsh'), hudType: 'poison', arena: 'forest', trees: 'dead', tallGrass: 'reeds' },
+    volcano: { label: PG.t('Volcano'), hudType: 'fire', ground: 'ash', trees: 'dead', tallGrass: 'dryGrass' },
+    water: { label: PG.t('Lakeside'), hudType: 'water', trees: 'meadow' },
+    ocean: { label: PG.t('Sea'), hudType: 'water', arena: 'ocean', trees: 'palm' },
     town: {},
     // Hang động (cave-builder.js; tên trên HUD là tên hang): vách hang (wall, AUTOTILES), đá nép vách (rocks, CAVE_ROCK_SPRITES).
     // Trong hang luôn tối như đêm (lightingAt) nên gặp nhiều loài ban đêm, và mỗi bước trên nền hang đều có thể gặp Pokémon.
-    cave: { hudType: 'rock', arena: 'cave', ground: 'cavefloor', wall: 'cavewall', rocks: 'rock', habitats: ['rock'], favours: ['rock', 'ground', 'steel', 'poison'], shuns: ['fire', 'ice', 'grass'] },
-    icecave: { hudType: 'ice', arena: 'snow', ground: 'snow', wall: 'cavewall', rocks: 'ice', habitats: ['rock'], favours: ['ice', 'rock'], shuns: ['fire', 'grass'] },
-    magmacave: { hudType: 'fire', arena: 'volcano', ground: 'ash', wall: 'cavewall', rocks: 'magma', habitats: ['rock'], favours: ['fire', 'rock', 'ground'], shuns: ['water', 'ice', 'grass'] },
-    cavewater: { habitats: ['water'], favours: ['water'], shuns: ['grass', 'fire', 'bug'] },   // hồ ngầm: Pokémon gặp khi bơi trong hang
+    cave: { hudType: 'rock', arena: 'cave', ground: 'cavefloor', wall: 'cavewall', rocks: 'rock' },
+    icecave: { hudType: 'ice', arena: 'snow', ground: 'snow', wall: 'cavewall', rocks: 'ice' },
+    magmacave: { hudType: 'fire', arena: 'volcano', ground: 'ash', wall: 'cavewall', rocks: 'magma' },
+    cavewater: { },   // hồ ngầm: Pokémon gặp khi bơi trong hang
   };
-  const FAVOURED_TYPE_WEIGHT = 3;
   const FLOWER_SHARE = { grass: 0.03, town: 0.12 };   // phần ô cỏ nền có hoa theo sinh cảnh
   // Dung nham phát sáng ban đêm: mỗi ô (cách một ô) là một đốm sáng; chỉ xét các ô trong chừng này ô quanh người chơi
   const LAVA_LIGHT_RANGE = 22, LAVA_LIGHT_RADIUS = 56, LAVA_LIGHT_STRENGTH = 0.3;   // nhiều ô dung nham chồng sáng lên nhau nên mỗi ô chỉ soi nhẹ
@@ -130,17 +128,6 @@ import { Townsfolk } from './townsfolk.js';
     ctx.arcTo(x, y + h, x, y, r);
     ctx.arcTo(x, y, x + w, y, r);
     ctx.closePath();
-  }
-
-  // Pokémon hoạt động theo giờ: loài đêm (hệ Ma, hệ Bóng tối, và vài loài như dơi, mèo, Clefable dưới trăng) ban ngày hiếm gặp,
-  // loài ngày (chim, bướm, ong, loài ưa nắng) ban đêm hiếm gặp. Lúc bình minh và hoàng hôn gặp cả hai như thường.
-  const NIGHT_SPECIES = new Set(['crobat', 'noivern', 'clefable', 'gliscor', 'persian']);
-  const DAY_SPECIES = new Set(['espeon', 'butterfree', 'pidgeot', 'swellow', 'staraptor', 'unfezant', 'solrock', 'volcarona', 'roserade', 'lucario', 'ribombee']);
-  const OFF_HOURS_WEIGHT = 0.15;   // ngoài giờ hoạt động chỉ còn chừng này phần cơ hội gặp
-  function activeTimeOf(id) {
-    if (DAY_SPECIES.has(id)) return 'day';
-    if (NIGHT_SPECIES.has(id) || SPECIES[id].types.some(type => type === 'ghost' || type === 'dark')) return 'night';
-    return null;
   }
 
   class World {
@@ -287,34 +274,19 @@ import { Townsfolk } from './townsfolk.js';
       return false;
     }
 
-    // Loài gặp được ở sinh cảnh biome (BIOMES: môi trường sống, hệ được ưu tiên, hệ không sống ở đó), vùng cấp zoneLevel: đúng giờ hoạt động
-    // (activeTimeOf), vùng đủ cấp minLv của loài, và khoảng cấp theo dạng tiến hoá của loài chạm khoảng cấp của vùng.
-    // Huyền thoại không theo dạng tiến hoá: luôn ở Lv 95-100 (makeWild). Loài cùng đời với vùng gặp nhiều hơn (spawn-weights.js).
-    pickWildSpecies(biome, zoneLevel) {
-      const info = BIOMES[biome];
-      if (!info || !info.habitats) return null;   // thị trấn
-      const pool = [];
-      for (const [id, s] of Object.entries(SPECIES)) {
-        if (info.shuns && s.types.some(type => info.shuns.includes(type))) continue;
-        const favoured = info.favours && s.types.some(type => info.favours.includes(type));
-        if ((!favoured && !s.habitat.some(h => info.habitats.includes(h))) || (s.minLv || 1) > zoneLevel) continue;
-        if (!s.legendary && !findWildLevelRange(zoneLevel, wildLevelBand(id))) continue;
-        const offHours = this.period === 'day' || this.period === 'night' ? activeTimeOf(id) && activeTimeOf(id) !== this.period : false;
-        pool.push({ id, w: (s.legendary ? 0.004 : s.rare ? 0.12 : 1) * (offHours ? OFF_HOURS_WEIGHT : 1) * (favoured ? FAVOURED_TYPE_WEIGHT : 1) * findRegionSpawnWeight(s.gen, this.region.id) * findWeatherSpawnWeight(this.weather, s.types) }); // legendaries: roughly 1 in a few hundred spawns
-      }
-      if (!pool.length) return null;
-      let total = pool.reduce((a, p) => a + p.w, 0);
-      let r = this.spawnRng() * total;
-      let id = pool[pool.length - 1].id;
-      for (const p of pool) { r -= p.w; if (r <= 0) { id = p.id; break; } }
-      return id;
+    // Loài gặp ở sinh cảnh biome, vùng cấp zoneLevel, địa hình terrain ('ground', 'tallgrass', 'water'), theo bảng tỉ lệ của
+    // encounter-rules.js (môi trường, địa hình, giờ, thời tiết, vùng, độ hiếm). null ở nơi không có Pokémon hoang dã (thị trấn).
+    // Huyền thoại không theo dạng tiến hoá: luôn ở Lv 95-100 (makeWild).
+    pickWildSpecies(biome, zoneLevel, terrain = 'ground') {
+      const place = { biome, terrain, zoneLevel, regionId: this.region.id, weather: this.weather, hour: this.hour };
+      return rollEncounter(findEncounterTable(SPECIES, place, wildLevelBand, PG.SPECIES_HEIGHT_M), this.spawnRng);
     }
 
-    // biome: override the tile's biome (e.g. 'ocean' while swimming).
-    makeWild(tx, ty, biome) {
+    // biome: override the tile's biome (e.g. 'ocean' while swimming); terrain: địa hình chỗ gặp (pickWildSpecies).
+    makeWild(tx, ty, biome, terrain) {
       biome = biome || this.biome[this.idx(tx, ty)];
       const zoneLevel = this.zoneLevel(tx, ty);
-      const id = this.pickWildSpecies(biome, zoneLevel);
+      const id = this.pickWildSpecies(biome, zoneLevel, terrain);
       if (!id) return null;
       // legendaries are always formidable, wherever they turn up: Lv 95-100
       const [lo, hi] = CONFIG.LEGENDARY_LEVEL;
@@ -342,7 +314,7 @@ import { Townsfolk } from './townsfolk.js';
     }
 
     update(dt, game) {
-      this.period = this.lightingAt(game.time).period;   // giờ trong ngày cho loài hoang dã (pickWildSpecies); trong hang là đêm
+      this.hour = this.cave ? null : PG.timeOfDay(game.time).phase * 24;   // giờ trong ngày cho loài hoang dã (pickWildSpecies); hang không có ngày đêm
       this.hasLight = !!(this.cave && this.lightBearer(game.state.party));
       const p = this.player;
       p.immune = Math.max(0, p.immune - dt);
@@ -407,7 +379,7 @@ import { Townsfolk } from './townsfolk.js';
         // out on open water: ocean Pokémon, or lake Pokémon on a lake or river
         if (t === TILE.WATER && p.immune <= 0 && Math.random() < 0.06) {
           const swimBiome = this.cave ? 'cavewater' : this.biome[tIdx] === 'water' ? 'water' : 'ocean';
-          const mon = this.makeWild(tx, ty, swimBiome);
+          const mon = this.makeWild(tx, ty, swimBiome, 'water');
           if (mon) { game.startWildBattle(mon, null); return; }
         }
         // trong hang Pokémon ẩn trong bóng tối: bước nào trên nền hang cũng có thể gặp
@@ -416,7 +388,7 @@ import { Townsfolk } from './townsfolk.js';
           if (mon) { game.startWildBattle(mon, null); return; }
         }
         if ((t === TILE.TALL || t === TILE.MARSH) && p.immune <= 0 && Math.random() < 0.05) {
-          const mon = this.makeWild(tx, ty);
+          const mon = this.makeWild(tx, ty, null, 'tallgrass');
           if (mon) { game.startWildBattle(mon, null); return; }
         }
       }

@@ -176,8 +176,9 @@ const prevo = {};
 for (const [id, rules] of Object.entries(PG.EVOLUTIONS)) for (const rule of rules) prevo[rule.into] = id;
 const isAttack = (id) => (MOVES[id] || added[id]).power > 0;
 const SWIM_LEVEL = 10;   // Swim còn chở người chơi qua nước (world.js): loài hệ Nước học ở cấp 10, trừ khi dạng trước đã học
-// Loài chỉ học theo cấp chiêu game chưa chạy được: Abra chỉ có Teleport, cho nó Confusion (Kadabra học lúc tiến hoá) để có chiêu đánh
-const LEVEL_UP_FALLBACK = { abra: 'confusion' };
+// Loài chỉ học theo cấp chiêu game chưa chạy được: Abra chỉ có Teleport, cho nó Confusion (Kadabra học lúc tiến hoá) để có chiêu đánh;
+// Ditto chỉ có Transform, Smeargle chỉ có Sketch: tạm một đòn Thường yếu cho tới khi game có hai chiêu đó
+const LEVEL_UP_FALLBACK = { abra: 'confusion', ditto: 'pound', smeargle: 'tackle' };
 
 const learnsets = {};
 for (const [id, s] of Object.entries(SPECIES)) {

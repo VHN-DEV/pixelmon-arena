@@ -10,7 +10,7 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 import { exportSheets, speciesSpriteDir } from './pmd-sprites.mjs';
 import { SHOWDOWN_SPECIES } from './roster-species.mjs';
-import { loadPokedex, findEntry, findFemaleRatio, isLegendary, findEvolutionTargets, findGeneration } from './showdown-data.mjs';
+import { loadPokedex, findEntry, findFemaleRatio, isLegendary, isMythical, findEvolutionTargets, findGeneration } from './showdown-data.mjs';
 
 const ROOT = process.cwd();
 const SRC = path.join(ROOT, 'tools/pbranked-source');
@@ -19,7 +19,8 @@ const OUT_DATA = path.join(ROOT, 'src/data/pokemon/roster.js');
 const Pokedex = loadPokedex(process.argv[2]);
 
 // ---------------------------------------------------------------- species data
-const slug = (name) => name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+// bỏ dấu và dấu nháy trước: Flabébé -> flabebe, Farfetch’d -> farfetchd (id món Leek đang chờ)
+const slug = (name) => name.normalize('NFD').replace(/[\u0300-\u036f’']/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
 
 // Huyền thoại chỉ gặp ở một nơi, ở vùng cấp cao: Kyogre ngoài biển (khi bơi), Groudon trên núi đá
 const LEGEND_SPAWN = { kyogre: { habitat: ['ocean'], minLv: 50 }, groudon: { habitat: ['rock'], minLv: 50 } };
@@ -30,6 +31,39 @@ const HABITAT = {
   psychic: ['grass', 'forest'], bug: ['forest', 'grass'], rock: ['rock'], ghost: ['forest'], dragon: ['water', 'rock'],
   dark: ['forest', 'rock'], steel: ['rock'], fairy: ['grass', 'forest'],
 };
+
+// ---------------------------------------------------------------- đặc điểm sinh thái (features/world/encounter-rules.js)
+// activity: giờ hoạt động. Hệ Ma, Bóng tối tính hai dấu hiệu đêm, mỗi đặc tính trong danh sách tính một dấu hiệu;
+// bên nào nhiều dấu hiệu hơn thì loài hoạt động giờ đó, bằng nhau là lúc nào cũng ra.
+const NIGHT_TYPES = ['ghost', 'dark'], NIGHT_TYPE_SIGNS = 2;
+const NIGHT_ABILITIES = new Set(['Insomnia', 'Infiltrator', 'Frisk', 'Illuminate', 'Bad Dreams']);
+const DAY_ABILITIES = new Set(['Chlorophyll', 'Solar Power', 'Leaf Guard', 'Flower Gift', 'Harvest', 'Drought', 'Early Bird', 'Keen Eye', 'Big Pecks', 'Swarm', 'Flower Veil']);
+// đặc tính không nói lên giờ của loài: dơi, cú, mèo, bướm đêm, đom đóm, dế, Clefairy dưới trăng; chim, bướm ngày, loài của mặt trời
+const ACTIVITY_OVERRIDES = {
+  night: ['zubat', 'golbat', 'crobat', 'woobat', 'swoobat', 'noibat', 'noivern', 'hoothoot', 'noctowl', 'cleffa', 'clefairy', 'clefable',
+    'meowth', 'persian', 'gligar', 'gliscor', 'venonat', 'venomoth', 'oddish', 'gloom', 'volbeat', 'illumise', 'kricketot', 'kricketune', 'lunatone'],
+  day: ['caterpie', 'metapod', 'butterfree', 'pidgey', 'pidgeotto', 'pidgeot', 'taillow', 'swellow', 'starly', 'staravia', 'staraptor',
+    'pidove', 'tranquill', 'unfezant', 'espeon', 'solrock', 'larvesta', 'volcarona', 'roserade', 'lucario', 'cutiefly', 'ribombee'],
+};
+// aquatic: chỉ sống dưới nước, không lên cạn (cá, cá voi: nhóm trứng Water 2; sứa, cá ngựa, đuối... ghi tay); phải là hệ Nước
+// (Inkay thuộc Water 2 nhưng bay lơ lửng trên cạn)
+const AQUATIC_EGG_GROUP = 'Water 2';
+const AQUATIC_SPECIES = new Set(['tentacool', 'tentacruel', 'horsea', 'seadra', 'kingdra', 'lapras', 'mantyke', 'mantine', 'clamperl', 'huntail',
+  'gorebyss', 'frillish', 'jellicent', 'skrelp', 'dragalge', 'kyogre', 'manaphy', 'phione']);
+// likes: thời tiết loài ra nhiều hơn, theo đặc tính của nó
+const WEATHER_ABILITIES = {
+  rain: ['Swift Swim', 'Rain Dish', 'Hydration', 'Dry Skin'],
+  sun: ['Chlorophyll', 'Solar Power', 'Leaf Guard', 'Flower Gift', 'Harvest', 'Protosynthesis', 'Drought', 'Orichalcum Pulse'],
+  sandstorm: ['Sand Veil', 'Sand Rush', 'Sand Force', 'Sand Spit', 'Sand Stream'],
+  snow: ['Snow Cloak', 'Ice Body', 'Slush Rush', 'Snow Warning'],
+};
+
+function findActivity(id, types, abilities) {
+  for (const [activity, ids] of Object.entries(ACTIVITY_OVERRIDES)) if (ids.includes(id)) return activity;
+  const night = types.filter(t => NIGHT_TYPES.includes(t)).length * NIGHT_TYPE_SIGNS + abilities.filter(a => NIGHT_ABILITIES.has(a)).length;
+  const day = abilities.filter(a => DAY_ABILITIES.has(a)).length;
+  return night > day ? 'night' : day > night ? 'day' : undefined;
+}
 
 // Tỉ lệ cái lấy theo Showdown (findFemaleRatio), trừ các loài ghi ở đây.
 // Meowstic để nửa nửa: Showdown tách Meowstic cái thành một dạng riêng, game này dùng ngoại hình cái (import-sprite-variants.mjs).
@@ -70,6 +104,9 @@ for (const [i, x] of roster.entries()) {
   const sprite = spriteDir ? exportSheets(spriteDir, path.join(OUT_SPRITES, id), id) : undefined;
 
   const entry = findEntry(Pokedex, x.name), legendary = isLegendary(Pokedex, entry), evo = evolvesInGame(entry);
+  const abilities = Object.values(entry.abilities), activity = findActivity(id, x.types, abilities);
+  const aquatic = x.types.includes('water') && (entry.eggGroups.includes(AQUATIC_EGG_GROUP) || AQUATIC_SPECIES.has(id));
+  const likes = Object.keys(WEATHER_ABILITIES).filter(weather => WEATHER_ABILITIES[weather].some(a => abilities.includes(a)));
   const sp = {
     dex: x.num, name: x.name, types: x.types, gen: findGeneration(entry),
     // đủ 6 chỉ số như bản gốc; trong game khoá spd là Tốc độ (s.spe), Sp. Def của nguồn (s.spd) thành spDef
@@ -78,7 +115,8 @@ for (const [i, x] of roster.entries()) {
     ...(femaleRatioOf(id, entry) !== 0.5 && { female: femaleRatioOf(id, entry) }),
     habitat: LEGEND_SPAWN[id] ? LEGEND_SPAWN[id].habitat : [...new Set(x.types.flatMap(t => HABITAT[t]))],
     minLv: LEGEND_SPAWN[id] ? LEGEND_SPAWN[id].minLv : legendary ? 40 : wildLevel(bst, evo),
-    ...(legendary ? { legendary: true } : bst >= 570 && { rare: true }),
+    ...(legendary ? { legendary: true, ...(isMythical(Pokedex, entry) && { mythical: true }) } : bst >= 570 && { rare: true }),
+    ...(activity && { activity }), ...(aquatic && { aquatic }), ...(likes.length && { likes }),
     sprite,
   };
   lines.push(`  ${id}: ${JSON.stringify(sp)},`);
@@ -90,6 +128,8 @@ fs.writeFileSync(OUT_DATA, `// Generated by tools/import-pbranked.mjs from tools
 // Không có sprite: SpriteCollab chưa có sheet PMD đủ, game vẽ loài đó bằng ảnh động Gen 5 (assets/portraits, cả ảnh quay lưng -back).
 // female: tỉ lệ cái (null: không có giới tính); không có trường này là nửa đực nửa cái.
 // gen: đời Pokémon (dạng vùng miền theo vùng của nó), để mỗi vùng ưu tiên loài cùng đời (features/world/spawn-weights.js).
+// mythical: chỉ có qua sự kiện, không gặp ngoài tự nhiên. activity: 'day' | 'night', giờ loài hay ra (không có là lúc nào cũng ra);
+// aquatic: chỉ sống dưới nước; likes: thời tiết loài ra nhiều hơn (features/world/encounter-rules.js).
 // Tiến hoá: src/data/pokemon/evolution-data.js (tools/import-evolution-data.mjs).
 // Bảng học chiêu và đĩa TM không nằm ở đây: src/data/pokemon/showdown-moves.js (tools/import-showdown-moves.mjs).
 window.PG = window.PG || {};

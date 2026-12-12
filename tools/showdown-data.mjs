@@ -34,10 +34,12 @@ export function findFemaleRatio(entry) {
 const LEGENDARY_TAGS = ['Sub-Legendary', 'Restricted Legendary', 'Mythical'];
 
 // Dạng của loài (Articuno-Galar) không ghi thẻ riêng nên lấy thẻ của loài gốc
+const tagsOf = (pokedex, entry) => entry.tags || (entry.baseSpecies && pokedex[toShowdownId(entry.baseSpecies)].tags) || [];
 export function isLegendary(pokedex, entry) {
-  const tags = entry.tags || (entry.baseSpecies && pokedex[toShowdownId(entry.baseSpecies)].tags) || [];
-  return tags.some((tag) => LEGENDARY_TAGS.includes(tag));
+  return tagsOf(pokedex, entry).some((tag) => LEGENDARY_TAGS.includes(tag));
 }
+// Mythical (Mew, Celebi...) chỉ có qua sự kiện, không gặp ngoài tự nhiên
+export const isMythical = (pokedex, entry) => tagsOf(pokedex, entry).includes('Mythical');
 
 // số dex cuối của mỗi đời (Gen 1 tới 1, Gen 2 tới 251...)
 const GENERATION_LAST_DEX = [151, 251, 386, 493, 649, 721, 809, 905, 1025];
