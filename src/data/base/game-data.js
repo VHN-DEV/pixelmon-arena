@@ -77,9 +77,11 @@ PG.ITEMS = {
   hyper_potion: { name: 'Hyper Potion', pocket: 'medicine', price: 1500, use: true, healHp: 120, desc: PG.t('Restores 120 HP to one Pokémon.') },
   max_potion:   { name: 'Max Potion',   pocket: 'medicine', price: 2500, use: true, healHp: Infinity, desc: PG.t('Fully restores the HP of one Pokémon.') },
   revive:       { name: 'Revive',       pocket: 'medicine', price: 2000, use: true, reviveRatio: 0.5, desc: PG.t('Revives a fainted Pokémon with half its HP.') },
-  // cures: trạng thái chữa được. Không có Ice Heal và Awakening vì hết trận thì băng tự tan, Pokémon tự tỉnh
+  // cures: trạng thái chữa được. Trạng thái xấu ở lại sau trận (pokemon.js STATUSES) nên mỗi trạng thái có một loại thuốc
   antidote:     { name: 'Antidote',     pocket: 'medicine', price: 200,  use: true, cures: ['poison'], desc: PG.t('Cures one Pokémon of poison.') },
   burn_heal:    { name: 'Burn Heal',    pocket: 'medicine', price: 300,  use: true, cures: ['burn'],   desc: PG.t('Heals one Pokémon of a burn.') },
+  ice_heal:     { name: 'Ice Heal',     pocket: 'medicine', price: 300,  use: true, cures: ['freeze'], desc: PG.t('Thaws out one frozen Pokémon.') },
+  awakening:    { name: 'Awakening',    pocket: 'medicine', price: 300,  use: true, cures: ['sleep'],  desc: PG.t('Wakes up one sleeping Pokémon.') },
   paralyze_heal: { name: 'Paralyze Heal', pocket: 'medicine', price: 300, use: true, cures: ['paralysis'], desc: PG.t('Cures one Pokémon of paralysis.') },
   full_heal:    { name: 'Full Heal',    pocket: 'medicine', price: 600,  use: true, cures: ['poison', 'burn', 'freeze', 'paralysis', 'sleep'], desc: PG.t('Cures one Pokémon of any status problem.') },
   rare_candy: { name: 'Rare Candy', pocket: 'medicine', price: 1200, use: true, desc: PG.t('Instantly raises a Pokémon by one level.') },

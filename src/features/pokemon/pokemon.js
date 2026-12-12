@@ -109,8 +109,8 @@ import {
     careful: { name: PG.t('Careful'), up: 'spDef', down: 'spAtk' },
     quirky: { name: PG.t('Quirky') },
   };
-  // Trạng thái như trong phim: trúng độc và bỏng ở lại sau trận tới khi được chữa, đóng băng tan khi hết trận (battle-engine.js)
-  const STATUSES = ['poison', 'burn', 'freeze'];
+  // Trạng thái xấu như game gốc: còn nguyên sau trận (kể cả khi lưu game) tới khi được chữa ở Trung tâm, bằng thuốc hoặc quả mọng
+  const STATUSES = ['poison', 'burn', 'freeze', 'paralysis', 'sleep'];
 
   const NATURE_BOOST = 1.1;
   const NATURE_DROP = 0.9;

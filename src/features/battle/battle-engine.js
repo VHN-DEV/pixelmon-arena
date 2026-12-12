@@ -1459,7 +1459,7 @@ import {
     finish(result) {
       if (this.state === 'over') return;
       this.state = 'over';
-      for (const mon of [...this.party, ...this.enemies]) if (mon.status === 'freeze' || mon.status === 'sleep') mon.status = null;
+      // trạng thái xấu (cả ngủ, đóng băng) ở lại sau trận: ra trận sau vẫn ngủ / đóng băng vài giây đầu (Fighter) tới khi được chữa
       this.result = result;
       // trainers call back whoever is still standing
       this.recall(this.player);

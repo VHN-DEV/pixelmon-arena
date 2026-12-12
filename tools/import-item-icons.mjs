@@ -45,7 +45,7 @@ const SHEET_ICONS = {
 // id vật phẩm trong game -> tên file PokeAPI
 const POKEAPI_ICONS = {
   potion: 'potion', super_potion: 'super-potion', hyper_potion: 'hyper-potion', max_potion: 'max-potion', revive: 'revive',
-  antidote: 'antidote', burn_heal: 'burn-heal', paralyze_heal: 'paralyze-heal', full_heal: 'full-heal',
+  antidote: 'antidote', burn_heal: 'burn-heal', ice_heal: 'ice-heal', awakening: 'awakening', paralyze_heal: 'paralyze-heal', full_heal: 'full-heal',
   // đĩa TM: một hình cho mỗi hệ, mọi đĩa cùng hệ dùng chung (ITEMS[id].icon)
   tm_normal: 'tm-normal', tm_fire: 'tm-fire', tm_water: 'tm-water', tm_grass: 'tm-grass', tm_electric: 'tm-electric', tm_ice: 'tm-ice',
   tm_fighting: 'tm-fighting', tm_poison: 'tm-poison', tm_ground: 'tm-ground', tm_flying: 'tm-flying', tm_psychic: 'tm-psychic', tm_bug: 'tm-bug',

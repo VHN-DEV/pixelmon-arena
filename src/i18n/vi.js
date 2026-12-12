@@ -641,6 +641,8 @@ export default {
   'Revives a fainted Pokémon with half its HP.': 'Hồi sinh một Pokémon đã gục với một nửa HP.',
   'Cures one Pokémon of poison.': 'Chữa trúng độc cho một Pokémon.',
   'Heals one Pokémon of a burn.': 'Chữa bỏng cho một Pokémon.',
+  'Thaws out one frozen Pokémon.': 'Làm tan băng cho một Pokémon bị đóng băng.',
+  'Wakes up one sleeping Pokémon.': 'Đánh thức một Pokémon đang ngủ.',
   'Cures one Pokémon of any status problem.': 'Chữa mọi trạng thái bất lợi cho một Pokémon.',
   'Instantly raises a Pokémon by one level.': 'Lập tức tăng một cấp cho Pokémon.',
   'Gives a Pokémon {xp} XP.': 'Cho một Pokémon {xp} XP.',
