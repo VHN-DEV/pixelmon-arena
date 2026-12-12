@@ -46,8 +46,12 @@ import {
     fire: { icon: '🔥', color: '#ff8c3a', sfx: 'burn' },
     electric: { icon: '⚡', color: '#ffe14a', sfx: 'hit' },
   };
-  const THROW_T = 0.6, RECALL_T = 0.7;   // Poké Ball flight when sending out; red-beam recall
-  const RECALL_SHOOT_SHARE = 0.3;   // phần đầu của lúc thu về: tia đỏ bắn từ bóng tới Pokémon, phần còn lại kéo Pokémon về
+  const THROW_T = 0.6, RECALL_T = 0.8;   // Poké Ball flight when sending out; red-beam recall
+  // Tung bóng như pbranked: trainer ngả người lấy đà (bóng còn trong tay) rồi ném; bóng chạm đất mở ra, lơ lửng một chút
+  const THROW_WINDUP_T = 10 / 60, OPEN_BALL_T = 8 / 60, THROW_ARC_HEIGHT = 138, BALL_SPIN_SPEED = 30;
+  const SPAWN_T = 16 / 60;   // Pokémon bung ra thành bóng trắng mờ rồi hiện màu thật (cả khi Mega / Nguyên thuỷ)
+  // thu về: tia đỏ bắn tới Pokémon trong 20% đầu, Pokémon đỏ rực một lúc rồi từ 45% co lại và bị hút vào bóng
+  const RECALL_BEAM_SHARE = 0.2, RECALL_PULL_START = 0.45;
   // Bóng đặc biệt như trong phim: hệ số bắt khi đúng hoàn cảnh lấy theo bản gốc, sai hoàn cảnh thì chỉ như Poké Ball.
   // Trận ở đây diễn ra liên tục nên "lượt đầu" và "số lượt" của bản gốc được đổi thành số giây.
   // Bóng chỉ ném ở màn bắt sau khi hạ Pokémon hoang dã, nên thời gian là lúc trận vừa đánh xong.
@@ -374,7 +378,8 @@ import {
       this.faintT = 0;
       this.brawler = isBrawler(mon);
       // purely visual animation state
-      this.spawnT = 0.45;                 // pop-out when sent into battle
+      this.spawnT = SPAWN_T;              // white flash-in when sent into battle
+      this.openBallT = 0;                 // the opened Poké Ball still hovering where it landed
       this.castT = 0; this.castAng = 0;   // lunge toward the target when using a move
       this.hitT = 0; this.hitAng = 0;     // recoil when hit
       this.flipK = side === 'player' ? -1 : 1; // eased facing: -1 faces right, 1 faces left
@@ -622,7 +627,7 @@ import {
       const before = p.mon.name;
       if (!this.canMega(p) || !p.mon.megaEvolve()) return;
       this.sides[p.side].megaUsed = true;
-      p.spawnT = 0.45;
+      p.spawnT = SPAWN_T;
       this.floatText(p.x, p.y - 70, PG.t('MEGA EVOLUTION!'), '#ff7ae0', 'big');
       this.fx.screenFlash('#ffd6fb', 0.45);
       this.fx.statusFx(p.x, p.y, 'shiny');
@@ -1280,7 +1285,7 @@ import {
     primalReversion(f) {
       const before = f.mon.name;
       if (f.mon.megaFrom || !f.mon.megaEvolve(f.mon.primalForm())) return;
-      f.spawnT = 0.45;
+      f.spawnT = SPAWN_T;
       this.floatText(f.x, f.y - 70, PG.t('PRIMAL REVERSION!'), '#ffb347', 'big');
       this.fx.screenFlash('#ffe2b8', 0.45);
       PG.Audio.sfx('levelUp');
@@ -1562,8 +1567,9 @@ import {
           if (s.t <= 0 && s.t + dt > 0) { this.trainers[f.side].throwAt = this.time; PG.Audio.sfx('throwBall'); }
           s.t += dt;
           if (s.t < THROW_T) continue;
-          f.summon = null; f.spawnT = 0.45; this.fx.sendOut(f.x, f.y); this.shinyEntrance(f);
+          f.summon = null; f.spawnT = SPAWN_T; f.openBallT = OPEN_BALL_T; this.fx.sendOut(f.x, f.y); this.shinyEntrance(f);
         }
+        f.openBallT = Math.max(0, f.openBallT - dt);
         f.cd = Math.max(0, f.cd - dt);
         f.flash = Math.max(0, f.flash - dt);
         f.stagger = Math.max(0, f.stagger - dt);
@@ -2726,7 +2732,7 @@ import {
       }
     }
 
-    // The Pokémon itself: pop-out entry, breathing, walk bounce and lean, smooth turning,
+    // The Pokémon itself: white flash-in entry, breathing, walk bounce and lean, smooth turning,
     // attack lunge, hit recoil, and the faint topple.
     drawBody(ctx, f, size, baseY, hop, fk) {
       const t = this.time + f.phase;
@@ -2759,12 +2765,7 @@ import {
       }
       const frozen = f.mon.status === 'freeze' && !fk;
       if (f.stagger > 0 && !frozen) ox += Math.sin(this.time * 40) * 3;
-      let pop = 1;
-      if (f.spawnT > 0) {
-        // grow out of the ball with a little overshoot
-        const k = 1 - f.spawnT / 0.45;
-        pop = k < 0.7 ? (k / 0.7) * 1.15 : 1.15 - ((k - 0.7) / 0.3) * 0.15;
-      }
+      const appear = f.spawnT / SPAWN_T;   // 1 → 0: vừa bung ra là bóng trắng mờ, rồi hiện dần màu thật
       if (f.mon.fainted) {
         // ảnh Gen 5 không có hoạt ảnh gục: đổ nghiêng quanh chân, nhanh dần như rơi tự do, chạm đất nảy nhẹ rồi nằm yên
         const fall = fk < 0.75 ? (fk / 0.75) ** 2 : 1 - Math.sin(((fk - 0.75) / 0.25) * Math.PI) * 0.06;
@@ -2774,14 +2775,19 @@ import {
       ctx.save();
       ctx.translate(f.x + ox, baseY + oy);
       ctx.rotate(rot);
-      ctx.scale(sx * pop * f.flipK, sy * pop);
+      ctx.scale(sx * f.flipK, sy);
+      if (appear > 0) ctx.globalAlpha *= 1 - appear * 0.8;
       if (f.flash > 0) ctx.filter = 'brightness(2.5)';
-      else if (f.spawnT > 0.15) ctx.filter = `brightness(${1 + (f.spawnT - 0.15) * 6})`;
       else if (fk > 0) ctx.filter = `grayscale(${fk}) brightness(${1 - fk * 0.4})`;
       else if (frozen) ctx.filter = 'grayscale(0.5) brightness(1.3) sepia(0.4) hue-rotate(160deg)';
       else if (STATUS_TINT[f.mon.status] && f.statusT > STATUS_TICK_SECONDS - STATUS_TINT_SECONDS) ctx.filter = STATUS_TINT[f.mon.status];
       // bị băng giữ hoặc đã gục: đứng im ở khung đầu
       PG.drawBattleMon(ctx, f.mon.species, 0, -(baseY - (f.y - 8)), size, false, f.mon, frozen || f.mon.fainted);
+      if (appear > 0) {
+        // phủ bóng trắng lên, nhạt dần
+        ctx.filter = 'brightness(0) invert(1)'; ctx.globalAlpha *= appear;
+        PG.drawBattleMon(ctx, f.mon.species, 0, -(baseY - (f.y - 8)), size, false, f.mon, frozen || f.mon.fainted);
+      }
       ctx.restore();
     }
 
@@ -2791,12 +2797,18 @@ import {
       for (const tr of [this.trainers.player, this.trainers.enemy]) {
         const img = tr && PG.trainerImg(tr.key);
         if (!img) continue;
-        const frame = (tr.side === 'player' ? 0 : 3) + (this.time - tr.throwAt < 0.3 ? 1 : 0);
+        // tung bóng: ngả người ra sau lấy đà (khung 1) rồi vung người tới trước lúc ném (khung 2), xoay quanh chân
+        const sinceThrow = this.time - tr.throwAt, towardField = tr.side === 'player' ? 1 : -1;
+        let step = 0, lean = 0;
+        if (sinceThrow < THROW_WINDUP_T) { step = 1; lean = -0.12; }
+        else if (sinceThrow < THROW_T) { step = 2; lean = 0.18; }
+        const frame = (tr.side === 'player' ? 0 : 3) + step;
         ctx.fillStyle = 'rgba(0,0,0,0.3)';
         ctx.beginPath(); ctx.ellipse(tr.x, tr.y - 2, 9 * S, 3.5 * S, 0, 0, Math.PI * 2); ctx.fill();
         ctx.save(); ctx.imageSmoothingEnabled = false;
         const fh = img.naturalHeight;   // khung cao 32px, riêng AZ và Roxie 48px: giữ chân cùng một chỗ, người cao mọc lên trên
-        ctx.drawImage(img, frame * 32, 0, 32, fh, tr.x - 16 * S, tr.y + S - fh * S, 32 * S, fh * S);
+        ctx.translate(tr.x, tr.y + S); ctx.rotate(lean * towardField);
+        ctx.drawImage(img, frame * 32, 0, 32, fh, -16 * S, -fh * S, 32 * S, fh * S);
         ctx.restore();
       }
     }
@@ -2806,79 +2818,124 @@ import {
       const hand = (tr) => [tr.x + (tr.side === 'player' ? 24 : -24), tr.y - 48];
       for (const f of [this.player, this.enemy]) {
         const s = f.summon;
-        if (!s || s.t < 0) continue;
-        const k = s.t / THROW_T, [hx, hy] = hand(this.trainers[f.side]);
-        this.drawBall(ctx, { x: hx + (f.x - hx) * k, y: hy + (f.y - hy) * k, z: Math.sin(k * Math.PI) * 110, spin: k * 14 * (f.side === 'player' ? 1 : -1) });
+        if (s && s.t >= THROW_WINDUP_T) {
+          const [hx, hy] = hand(this.trainers[f.side]), spinDirection = f.side === 'player' ? 1 : -1;
+          const ballAt = (t) => {
+            const k = (t - THROW_WINDUP_T) / (THROW_T - THROW_WINDUP_T);
+            return { x: hx + (f.x - hx) * k, y: hy + (f.y - hy) * k, z: Math.sin(k * Math.PI) * THROW_ARC_HEIGHT, spin: (t - THROW_WINDUP_T) * BALL_SPIN_SPEED * spinDirection };
+          };
+          // vệt lấp lánh trắng nhỏ dần sau bóng
+          ctx.save(); ctx.fillStyle = '#fff';
+          for (let i = 1; i <= 3; i++) {
+            const past = s.t - i * 0.05;
+            if (past < THROW_WINDUP_T) break;
+            const b = ballAt(past), size = 5 * (1 - i / 4);
+            ctx.globalAlpha = 1 - i / 4;
+            ctx.fillRect(b.x - size / 2, b.y - b.z - size / 2, size, size);
+          }
+          ctx.restore();
+          this.drawBall(ctx, ballAt(s.t));
+        }
+        // bóng vừa chạm đất mở ra, lơ lửng chỗ Pokémon bung ra
+        if (f.openBallT > 0) this.drawBall(ctx, { x: f.x, y: f.y, open: true });
       }
-      for (const r of this.recalls) {
-        const k = r.t / RECALL_T, [hx, hy] = hand(r.tr), tx = r.x, ty = r.y - 8;
-        // Như trong phim: tia đỏ bắn từ bóng tới Pokémon, Pokémon hoá đỏ rực rồi bị hút dọc theo tia vào bóng
-        const shoot = Math.min(1, k / RECALL_SHOOT_SHARE), pull = Math.max(0, (k - RECALL_SHOOT_SHARE) / (1 - RECALL_SHOOT_SHARE)), m = pull * pull;
-        // tia cong vồng lên chứ không thẳng tắp; u = 0 ở bóng, u = 1 ở chỗ Pokémon đứng
-        const cx = (hx + tx) / 2, cy = Math.min(hy, ty) - 40;
-        const along = (u) => [(1 - u) * (1 - u) * hx + 2 * u * (1 - u) * cx + u * u * tx, (1 - u) * (1 - u) * hy + 2 * u * (1 - u) * cy + u * u * ty];
-        this.drawRecallBeam(ctx, along, pull > 0 ? 1 - m : shoot, r.t);
-        const [x, y] = along(1 - m), scale = 1 - m;
-        // the Pokémon turns red as the beam reaches it: drawn on a scratch canvas and painted over
+      for (const r of this.recalls) this.drawRecall(ctx, r, hand(r.tr));
+    }
+
+    // Thu Pokémon về như trong phim: bóng hé mở bắn tia đỏ ngoằn ngoèo như tia chớp thẳng tới Pokémon,
+    // Pokémon hoá bóng đỏ rực phát sáng, co lại thành cầu sáng đỏ rồi bị hút dọc theo tia vào bóng, bóng loé lên khi đóng
+    drawRecall(ctx, r, [hx, hy]) {
+      const k = r.t / RECALL_T, tx = r.x, ty = r.y - 8;
+      const reach = Math.min(1, k / RECALL_BEAM_SHARE);                                  // đầu tia đang bay tới Pokémon
+      const redness = Math.min(1, Math.max(0, (k - RECALL_BEAM_SHARE * 0.6) / 0.15));    // tia chạm tới thì đỏ rực dần
+      const pull = Math.max(0, (k - RECALL_PULL_START) / (1 - RECALL_PULL_START)), travel = pull * pull;
+      const x = tx + (hx - tx) * travel, y = ty + (hy - ty) * travel;
+      this.drawRecallBeam(ctx, hx, hy, hx + (x - hx) * reach, hy + (y - hy) * reach, r.t);
+      // bóng đỏ của Pokémon: tô kín màu đỏ trên canvas nháp, co lại quanh tâm hình
+      const scale = 1 - pull;
+      if (scale > 0.02) {
         const tc = this.tintCv || (this.tintCv = document.createElement('canvas')), g = tc.getContext('2d');
         tc.width = tc.height = 200;
         // Pokémon đã ngã thì giữ nguyên tư thế gục (nằm nghiêng: xoay quanh chân, thấp hơn tâm hình 32 px) khi bị kéo về
         if (r.tilt) { g.translate(100, 142); g.rotate(r.tilt); g.translate(-100, -142); }
         PG.drawBattleMon(g, r.species, 100, 110, 104, r.flipK < 0, r.mon, r.fainted);
         g.setTransform(1, 0, 0, 1, 0, 0);
-        g.globalCompositeOperation = 'source-atop'; g.fillStyle = `rgba(255,45,45,${0.85 * shoot})`; g.fillRect(0, 0, 200, 200);
+        g.globalCompositeOperation = 'source-atop'; g.fillStyle = `rgba(255,48,48,${redness})`; g.fillRect(0, 0, 200, 200);
+        const pulse = 0.5 + 0.5 * Math.sin(r.t * 40);
         ctx.save();
-        ctx.shadowColor = 'rgba(255,60,60,0.9)'; ctx.shadowBlur = 18 * shoot;
+        ctx.shadowColor = '#ff2020'; ctx.shadowBlur = 24 * redness;
+        ctx.drawImage(tc, x - 100 * scale, y - 110 * scale, 200 * scale, 200 * scale);
+        ctx.shadowBlur = 0; ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = redness * (0.25 + 0.25 * pulse);
         ctx.drawImage(tc, x - 100 * scale, y - 110 * scale, 200 * scale, 200 * scale);
         ctx.restore();
-        this.drawBall(ctx, { x: hx, y: hy });
+      }
+      // cầu sáng đỏ: hiện ra khi Pokémon co lại, chạy theo tia vào bóng
+      if (pull > 0 && travel < 1) {
+        const orbRadius = 18 * Math.min(1, pull * 3) * (1 - travel * 0.6);
+        const orb = ctx.createRadialGradient(x, y, 0, x, y, orbRadius);
+        orb.addColorStop(0, 'rgba(255,255,255,1)'); orb.addColorStop(0.35, 'rgba(255,120,120,0.95)'); orb.addColorStop(1, 'rgba(255,30,30,0)');
+        ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = orb;
+        ctx.beginPath(); ctx.arc(x, y, orbRadius, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+      }
+      this.drawBall(ctx, { x: hx, y: hy, open: k < 0.95 });
+      // cầu sáng vào tới bóng: bóng loé sáng
+      const flash = Math.max(0, (k - 0.85) / 0.15);
+      if (flash > 0) {
+        const glow = ctx.createRadialGradient(hx, hy, 0, hx, hy, 34);
+        glow.addColorStop(0, `rgba(255,255,255,${Math.sin(flash * Math.PI)})`); glow.addColorStop(1, 'rgba(255,60,60,0)');
+        ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = glow;
+        ctx.beginPath(); ctx.arc(hx, hy, 34, 0, Math.PI * 2); ctx.fill(); ctx.restore();
       }
     }
 
-    // Tia thu hồi từ along(0) (bóng) tới along(reach): hai dải đỏ xoắn quanh lõi sáng, quầng đỏ, đốm sáng chạy về bóng
-    drawRecallBeam(ctx, along, reach, time) {
-      if (reach <= 0) return;
-      const STEPS = 28, [bx, by] = along(0), [ex, ey] = along(1);
-      const chord = Math.hypot(ex - bx, ey - by) || 1, nx = -(ey - by) / chord, ny = (ex - bx) / chord;
-      // sóng chạy về phía bóng, nhỏ dần ở hai đầu tia
-      const strand = (phase, amplitude) => {
-        ctx.beginPath();
-        for (let i = 0; i <= STEPS; i++) {
-          const [px, py] = along(reach * i / STEPS);
-          const wave = Math.sin(Math.PI * i / STEPS) * amplitude * Math.sin(i * 0.8 + time * 32 + phase);
-          ctx.lineTo(px + nx * wave, py + ny * wave);
+    // Tia thu hồi từ bóng (bx, by) tới (ex, ey): tia chớp đỏ gấp khúc, đổi hình liên tục, quầng đỏ, lõi trắng, đốm sáng chạy về bóng
+    drawRecallBeam(ctx, bx, by, ex, ey, time) {
+      const length = Math.hypot(ex - bx, ey - by);
+      if (length < 2) return;
+      const nx = -(ey - by) / length, ny = (ex - bx) / length;
+      const segments = Math.max(4, Math.round(length / 16)), amplitude = Math.min(9, length * 0.06);
+      const flicker = Math.floor(time * 30);   // tia chớp đổi hình mỗi 2 khung hình
+      const noise = (a, b) => { const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return v - Math.floor(v); };
+      const bolt = (seed, spread) => {
+        ctx.beginPath(); ctx.moveTo(bx, by);
+        for (let i = 1; i < segments; i++) {
+          const u = i / segments, offset = (noise(flicker + seed, i) * 2 - 1) * amplitude * spread * Math.sin(Math.PI * u);
+          ctx.lineTo(bx + (ex - bx) * u + nx * offset, by + (ey - by) * u + ny * offset);
         }
-        ctx.stroke();
+        ctx.lineTo(ex, ey); ctx.stroke();
       };
       ctx.save();
       ctx.lineCap = ctx.lineJoin = 'round';
       ctx.globalCompositeOperation = 'lighter';
-      ctx.strokeStyle = 'rgba(255,40,40,0.35)'; ctx.lineWidth = 20; strand(0, 3);
-      const glow = ctx.createRadialGradient(bx, by, 0, bx, by, 26);
-      glow.addColorStop(0, 'rgba(255,210,210,0.95)'); glow.addColorStop(1, 'rgba(255,40,40,0)');
-      ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(bx, by, 26, 0, Math.PI * 2); ctx.fill();
-      ctx.globalCompositeOperation = 'source-over';   // dải đỏ vẽ thường để vẫn rõ trên nền sáng (tuyết, cát)
-      ctx.strokeStyle = '#ff3b30'; ctx.lineWidth = 3.5; strand(0, 7); strand(Math.PI, 7);
-      ctx.strokeStyle = '#ffe0dc'; ctx.lineWidth = 1.5; strand(Math.PI / 2, 2);
+      ctx.strokeStyle = 'rgba(255,40,40,0.35)'; ctx.lineWidth = 18; bolt(0, 1);
+      ctx.strokeStyle = 'rgba(255,110,110,0.7)'; ctx.lineWidth = 1.5; bolt(57, 1.8);
+      for (const [px, py, radius] of [[bx, by, 26], [ex, ey, 14]]) {
+        const glow = ctx.createRadialGradient(px, py, 0, px, py, radius);
+        glow.addColorStop(0, 'rgba(255,220,220,0.95)'); glow.addColorStop(1, 'rgba(255,40,40,0)');
+        ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(px, py, radius, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalCompositeOperation = 'source-over';   // thân tia vẽ thường để vẫn rõ trên nền sáng (tuyết, cát)
+      ctx.strokeStyle = '#ff2b2b'; ctx.lineWidth = 5; bolt(0, 1);
+      ctx.strokeStyle = '#fff0f0'; ctx.lineWidth = 2; bolt(0, 1);
       ctx.fillStyle = '#fff';
-      for (let i = 0; i < 6; i++) {
-        const [px, py] = along(reach * (1 - ((i / 6 + time * 2.5) % 1)));
-        ctx.beginPath(); ctx.arc(px, py, 1.8, 0, Math.PI * 2); ctx.fill();
+      for (let i = 0; i < 5; i++) {
+        const u = 1 - ((i / 5 + time * 3) % 1);
+        ctx.beginPath(); ctx.arc(bx + (ex - bx) * u, by + (ey - by) * u, 1.8, 0, Math.PI * 2); ctx.fill();
       }
       ctx.restore();
     }
 
-    // Poké Ball trainer thả Pokémon ra sân
+    // Poké Ball vẽ kiểu pixel như pbranked (1 pixel trainer = 3 đơn vị sân): viền tối, nửa trên đỏ, nửa dưới trắng, đai và nút vuông;
+    // open: nửa dưới tụt xuống hở khe
     drawBall(ctx, b) {
-      const x = b.x, y = b.y - (b.z || 0), rot = b.spin || 0;
+      const px = 3, radius = 3.5 * px;
       ctx.save();
-      ctx.translate(x, y); ctx.rotate(rot);
-      ctx.fillStyle = PG.ITEMS.poke_ball.color; ctx.beginPath(); ctx.arc(0, 0, 12, Math.PI, 0); ctx.fill();
-      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0, 0, 12, 0, Math.PI); ctx.fill();
-      ctx.strokeStyle = '#222'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(0, 0, 12, 0, Math.PI * 2); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(-12, 0); ctx.lineTo(12, 0); ctx.stroke();
-      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(0, 0, 4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.translate(Math.round(b.x), Math.round(b.y - (b.z || 0))); ctx.rotate(b.spin || 0);
+      ctx.fillStyle = '#15151b'; ctx.beginPath(); ctx.arc(0, 0, radius + px, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = PG.ITEMS.poke_ball.color; ctx.beginPath(); ctx.arc(0, 0, radius, Math.PI, 0); ctx.fill();
+      ctx.fillStyle = '#f4f4f6'; ctx.beginPath(); ctx.arc(0, b.open ? 1.5 * px : 0, radius, 0, Math.PI); ctx.fill();
+      ctx.fillStyle = '#15151b'; ctx.fillRect(-radius, -0.6 * px, radius * 2, 1.2 * px);
+      ctx.fillStyle = '#f4f4f6'; ctx.fillRect(-px, -px, 2 * px, 2 * px);
       ctx.restore();
     }
   }

@@ -1743,6 +1743,8 @@
       x /= SPRITE_SCALE; y /= SPRITE_SCALE;
       for (let i = 0; i < 14; i++) { const a = random.range(0, TAU), v = random.range(1.5, 4); this.add({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, drag: 0.12, life: random.int(10, 18), size: 2, stops: PALETTES.spark, shape: 'streak', stretch: 2.5, glow: 1.5 }); }
       this.add({ x, y, life: 10, size: 4, size1: 22, stops: PALETTES.white, shape: 'glow' });
+      // sao lấp lánh bung ra từ bóng như pbranked
+      for (let i = 0; i < 12; i++) { const a = random.range(0, TAU), v = random.range(0.8, 2.4); this.add({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, drag: 0.06, life: random.int(14, 24), size: random.range(1.5, 3), size1: 0, stops: PALETTES.spark, shape: 'star', rot: a, glow: 1.5 }); }
       this.add({ x, y: y + 10, life: 18, size: 4, size1: 30, stops: PALETTES.white, shape: 'ring', layer: 'ground', width: 2.5 });
       this.light(x, y, 40, [255, 250, 230], 0.9, 10);
     },
