@@ -1116,13 +1116,13 @@ import { RouteLife } from './route-life.js';
       const p = this.player;
       const x = Math.round(p.x), y = Math.round(p.y);
       const biking = !!p.biking;
-      const step = p.moving && !biking ? Math.sin(p.walk) : 0;
       const bob = biking ? -4 : p.moving ? Math.abs(Math.cos(p.walk)) * -1.5 : 0;
       const dir = p.dir;
       ctx.fillStyle = 'rgba(0,0,0,0.25)';
       ctx.beginPath(); ctx.ellipse(x, y + 12, biking && (dir === 'left' || dir === 'right') ? 15 : 9, 3.5, 0, 0, Math.PI * 2); ctx.fill();
       if (biking) this.drawBike(ctx, x, y, dir, p.moving ? p.walk : 0);
       const sheet = trainerSheet();
+      // ảnh nhân vật pixel chưa tải xong thì chỉ có bóng đổ
       if (sheet) {
         // stand, step, stand, other step
         const f = { right: 0, left: 3, down: 6, up: 9 }[dir] + (p.moving && !biking ? [0, 1, 0, 2][Math.floor(p.walk / (Math.PI / 2)) & 3] : 0);
@@ -1132,50 +1132,6 @@ import { RouteLife } from './route-life.js';
         const fh = sheet.naturalHeight;
         ctx.drawImage(sheet, f * 32, 0, 32, fh, x - 16, y + 13 - fh + bob, 32, fh);
         ctx.restore();
-      } else {
-        if (!biking) {
-          // legs
-          ctx.fillStyle = '#2b3a67';
-          ctx.fillRect(x - 5, y + 3 + bob, 4, 7 + step * 1.5);
-          ctx.fillRect(x + 1, y + 3 + bob, 4, 7 - step * 1.5);
-          ctx.fillStyle = '#2a2a2a';
-          ctx.fillRect(x - 5, y + 9 + bob + step * 1.5, 4, 3);
-          ctx.fillRect(x + 1, y + 9 + bob - step * 1.5, 4, 3);
-        }
-        // backpack visible from behind / side
-        if (dir === 'up') { ctx.fillStyle = '#e3a72f'; roundRect(ctx, x - 6, y - 6 + bob, 12, 10, 3); ctx.fill(); }
-        // body
-        ctx.fillStyle = '#3b6fd8';
-        roundRect(ctx, x - 7, y - 6 + bob, 14, 11, 4); ctx.fill();
-        if (dir === 'down') { ctx.fillStyle = '#fff'; ctx.fillRect(x - 0.5, y - 5 + bob, 1, 9); }
-        if (dir === 'left' || dir === 'right') {
-          const s = dir === 'left' ? 1 : -1;
-          ctx.fillStyle = '#e3a72f'; roundRect(ctx, x + s * 5 - 3, y - 5 + bob, 6, 9, 2); ctx.fill();
-        }
-        // arms
-        ctx.fillStyle = '#f6d2ad';
-        ctx.fillRect(x - 9, y - 4 + bob - step * 1.5, 3, 7);
-        ctx.fillRect(x + 6, y - 4 + bob + step * 1.5, 3, 7);
-        // head
-        ctx.fillStyle = '#3a2a1f';
-        ctx.beginPath(); ctx.arc(x, y - 12 + bob, 7.5, 0, Math.PI * 2); ctx.fill();
-        if (dir !== 'up') {
-          ctx.fillStyle = '#f6d2ad';
-          const fx = dir === 'left' ? -1.5 : dir === 'right' ? 1.5 : 0;
-          ctx.beginPath(); ctx.arc(x + fx, y - 11 + bob, 6, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = '#222';
-          if (dir === 'down') { ctx.fillRect(x - 3, y - 11 + bob, 1.6, 2.4); ctx.fillRect(x + 1.5, y - 11 + bob, 1.6, 2.4); }
-          else ctx.fillRect(x + fx * 2.3 - 0.8, y - 11 + bob, 1.6, 2.4);
-        }
-        // cap
-        ctx.fillStyle = '#e03a3a';
-        ctx.beginPath(); ctx.arc(x, y - 14 + bob, 7.8, Math.PI, 0); ctx.fill();
-        ctx.fillStyle = '#fff';
-        ctx.fillRect(x - 3, y - 20 + bob, 6, 3);
-        ctx.fillStyle = '#c42d2d';
-        if (dir === 'down') ctx.fillRect(x - 7, y - 15 + bob, 14, 3);
-        else if (dir === 'left') ctx.fillRect(x - 11, y - 15 + bob, 9, 3);
-        else if (dir === 'right') ctx.fillRect(x + 2, y - 15 + bob, 9, 3);
       }
       // legs hidden by tall grass
       const tx = Math.floor(p.x / T), ty = Math.floor((p.y + 8) / T);
