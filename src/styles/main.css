@@ -57,7 +57,9 @@ canvas#game { position: fixed; inset: 0; display: block; }
 .pill { display: inline-block; background: rgba(255,255,255,0.12); border-radius: 999px; padding: 4px 10px; font-size: 13px; font-weight: 600; }
 .pill.gold { background: #8a6d00; color: #fff3b0; }
 .type { display: inline-block; font-size: 10px; text-transform: uppercase; font-weight: 700; color: #fff;
-  padding: 1px 6px; border-radius: 6px; margin-left: 3px; text-shadow: 0 1px 1px rgba(0,0,0,0.4); vertical-align: middle; }
+  padding: 1px 6px; border-radius: 6px; margin-left: 3px; vertical-align: middle;
+  /* chữ trắng viền tối như chữ trong game: vẫn đọc được trên các hệ màu sáng (Băng, Điện, Cỏ, Đất…) */
+  text-shadow: 0 1px 0 rgba(0,0,0,0.6), 0 -1px 0 rgba(0,0,0,0.45), 1px 0 0 rgba(0,0,0,0.45), -1px 0 0 rgba(0,0,0,0.45); }
 
 /* icon kiểu Pokémon (tools/import-ui-icons.mjs, tools/import-item-icons.mjs) và icon hệ thống Lucide */
 .type .type-ico { width: 12px; height: 12px; margin: 0 3px 0 -2px; vertical-align: -2px; }
@@ -634,7 +636,9 @@ button.dex-card:not(:disabled):hover { filter: brightness(1.12); }
 .pd-stats .bar { margin: 0; }
 .pd-stats b { text-align: right; }
 .pd-stats small { color: var(--muted); font-size: 11px; }
-.pd-stats .pd-total { padding-top: 6px; border-top: 1px solid rgba(255,255,255,0.1); font-weight: 800; color: var(--text) !important; }
+/* một đường kẻ liền trên hàng Tổng: kẻ riêng từng ô thì đứt quãng ở khe giữa cột và lệch cao thấp theo ô */
+.pd-stats .pd-sep { grid-column: 1 / -1; width: 100%; margin: 0; border: 0; border-top: 1px solid rgba(255,255,255,0.1); }
+.pd-stats .pd-total { font-weight: 800; color: var(--text) !important; }
 .pd-stats .nature-up { color: #ff7a6b; }
 .pd-stats .nature-down { color: #6ba8ff; }
 .pd-note { margin: 10px 0 0; font-size: 12px; color: var(--muted); }
@@ -753,11 +757,13 @@ button.dex-card:not(:disabled):hover { filter: brightness(1.12); }
 }
 @media (max-width: 600px) {
   .pd-pane, .pd-pane[data-pane="info"] { grid-template-columns: minmax(0, 1fr); }
-  .detail .tcard-toggle button { font-size: 13px; letter-spacing: 0.04em; padding: 6px 4px; }
+  .detail .tcard-toggle button { font-size: 13px; letter-spacing: 0.04em; padding: 6px 8px; }
 }
 /* máy 320px: tiêu đề nhỏ lại để nút đóng vẫn cùng hàng */
 @media (max-width: 380px) {
   .detail.tcard-modal .modal-head h2 { font-size: 22px; }
+  /* ba thẻ vẫn vừa một hàng mà số chiêu mới không dính sát mép nút */
+  .detail .tcard-toggle button { font-size: 12px; letter-spacing: 0.02em; padding: 6px 7px; }
   .pd-rel-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
@@ -892,7 +898,8 @@ button.dex-card:not(:disabled):hover { filter: brightness(1.12); }
   /* nút nhỏ và thanh chọn cao tối thiểu 36px cho vừa đầu ngón tay */
   .btn.sm, .tcard-toggle button, .tabs button { min-height: 36px; }
 }
-.modal-head { position: sticky; top: 0; z-index: 3; margin: 0 -20px 12px; padding: 16px 20px 12px;
+/* z-index trên mọi thứ trong modal (nút sửa cảnh của Thẻ HLV là 3): cuộn xuống không có gì nổi đè lên tiêu đề */
+.modal-head { position: sticky; top: 0; z-index: 4; margin: 0 -20px 12px; padding: 16px 20px 12px;
   background: linear-gradient(180deg, #1b2136 75%, rgba(27,33,54,0)); }
 .modal-head::before { content: ''; position: absolute; left: 20px; right: 20px; top: 0; height: 3px; border-radius: 0 0 3px 3px;
   background: linear-gradient(90deg, var(--red), var(--accent)); }
@@ -1569,11 +1576,20 @@ button.title-google:hover, button.title-google:focus-visible { border-color: rgb
 .team-slot img { width: 44px; height: 44px; image-rendering: pixelated; }
 .team-pick-info { flex: 1; min-width: 0; }
 .team-pick-info b { display: block; font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.team-pick-info small { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: 13px; }
+.team-pick-info .type:first-child { margin-left: 0; }
+.team-pick-info small { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: 13px; white-space: nowrap; }
 .team-pick-bar .btn { flex: none; padding: 10px 18px; }
 /* màn hẹp mà có từ 3 ô đội hình trở lên: các ô xuống một hàng riêng ở trên, tên và nút ở hàng dưới */
 @media (max-width: 560px) {
   .team-pick-bar:has(.team-slot:nth-child(3)) { flex-wrap: wrap; }
   .team-pick-bar:has(.team-slot:nth-child(3)) .team-slots { flex-basis: 100%; justify-content: center; }
+  /* ô + tên/hệ/cấp chiếm cả hàng trên, các nút xuống hàng dưới chia đều bề ngang: không nút nào tràn mép hay ép chữ rớt dòng */
+  .team-pick-bar { flex-wrap: wrap; row-gap: 10px; }
+  .team-pick-info { flex-basis: calc(100% - 60px); }
+  .team-pick-bar .btn { flex: 1; padding: 10px 12px; }
+}
+/* thẻ 320–360px: hai hệ vẫn vừa một hàng trong thẻ */
+@media (max-width: 360px) {
+  .team-pick .starter .type { padding: 1px 4px; margin-left: 0; }
 }
 

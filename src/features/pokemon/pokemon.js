@@ -231,6 +231,13 @@ import { LOOK_RULES, findCloak, findEvolvedLook, findLook, findLookTable, findTr
       }
     }
 
+    // Phần tính cách cộng/trừ vào một chỉ số (0 nếu tính cách không đụng tới): màn chi tiết ghi "▲ +2", "23 → 25"
+    natureBonus(stat) {
+      if (stat === 'hp') return 0;
+      const mult = this.data.legendary ? CONFIG.LEGENDARY_STAT_MULT : 1;
+      return this[stat] - Math.floor(calculateStat(this.data.base[stat], this.level, this.ivs[stat], this.evs[stat]) * mult);
+    }
+
     // Tính lại chỉ số (lên cấp, thêm điểm nỗ lực): máu tăng thêm đúng phần máu tối đa vừa tăng.
     // Con đã gục thì không vì thế mà hồi sinh.
     recalcKeepingDamage() {

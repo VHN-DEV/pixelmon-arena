@@ -504,11 +504,6 @@ import { drawBallSprite } from '../../rendering/ball-sprite.js';
       this.sendOut(this.player);
       this.sendOut(this.enemy);
       this.legendary = this.kind === 'wild' && !!this.enemy.mon.data.legendary;
-      const enemyName = this.enemy.mon.name;
-      if (this.legendary) this.log(PG.t('A legendary {name} appeared!', { name: enemyName }));
-      else if (this.kind !== 'wild') this.log(PG.t('{trainer} sent out {name}!', { trainer: opts.gym.leader, name: enemyName }));
-      else if (this.enemy.mon.shiny) this.log(PG.t('A wild shiny {name} appeared!', { name: enemyName }));
-      else this.log(PG.t('A wild {name} appeared!', { name: enemyName }));
     }
 
     gainMeter(f, amount) {
@@ -626,7 +621,6 @@ import { drawBallSprite } from '../../rendering/ball-sprite.js';
 
     // Tiến hoá Mega như trong phim: Pokémon loé sáng rồi bung ra trong hình mới, giữ nguyên chỉ số tăng/giảm đang có
     megaEvolve(p) {
-      const before = p.mon.name;
       if (!this.canMega(p) || !p.mon.megaEvolve()) return;
       this.sides[p.side].megaUsed = true;
       p.spawnT = SPAWN_T;
@@ -634,7 +628,6 @@ import { drawBallSprite } from '../../rendering/ball-sprite.js';
       this.fx.screenFlash('#ffd6fb', 0.45);
       this.fx.statusFx(p.x, p.y, 'shiny');
       PG.Audio.sfx('levelUp');
-      this.log(PG.t('{name} has Mega Evolved into {form}!', { name: before, form: p.mon.data.name }));
     }
 
     // Tournament opponents can start with stat stages already raised.
@@ -760,7 +753,6 @@ import { drawBallSprite } from '../../rendering/ball-sprite.js';
     eatHeldBerry(f) {
       const item = f.mon.heldItem;
       this.floatText(f.x, f.y - 84, item.name, '#ffd27f');
-      this.log(PG.t('{name} ate its {item}!', { name: f.mon.name, item: item.name }));
       f.mon.item = null;
       PG.Audio.sfx('heal');
     }
@@ -820,7 +812,6 @@ import { drawBallSprite } from '../../rendering/ball-sprite.js';
       const item = f.mon.heldItem;
       this.floatText(f.x, f.y - 84, item.name, '#ffd27f');
       if (!consume) return;
-      this.log(PG.t('{name} used up its {item}!', { name: f.mon.name, item: item.name }));
       f.mon.item = null;
     }
 
@@ -1238,7 +1229,6 @@ import { drawBallSprite } from '../../rendering/ball-sprite.js';
       f.faintT = FAINT_FALL_T + FAINT_LIE_T;
       f.fallDir = Math.cos(f.hitAng) >= 0 ? 1 : -1;   // ngã theo hướng bị đánh văng
       this.fx.faintFx(f);
-      this.log(PG.t('{name} fainted!', { name: f.mon.name }));
       if (this.pvp) {
         // đấu với bạn: không có XP; con khoẻ kế tiếp tự ra sân để không ai phải chờ người kia chọn
         if (!this.teamOf(f.side).some(m => !m.fainted)) this.queuePending(() => this.finish(this.wipeOutResult()), 1.2, 0);
@@ -1266,7 +1256,6 @@ import { drawBallSprite } from '../../rendering/ball-sprite.js';
       this.enemy.cd = this.enemy.cdMax = 1.2;
       this.resetArena();
       this.sendOut(this.enemy);
-      this.log(PG.t('{trainer} sent out {name}!', { trainer: this.opts.gym.leader, name: next.name }));
     }
 
     // A trainer's Pokémon comes out of a thrown Poké Ball (after `delay` s); a wild one just appears.
@@ -1285,13 +1274,11 @@ import { drawBallSprite } from '../../rendering/ball-sprite.js';
 
     // Trở về nguyên thuỷ như trong phim: Kyogre / Groudon cầm quả cầu tự hoá ngay khi ra sân, không tính là lượt Mega của trainer
     primalReversion(f) {
-      const before = f.mon.name;
       if (f.mon.megaFrom || !f.mon.megaEvolve(f.mon.primalForm())) return;
       f.spawnT = SPAWN_T;
       this.floatText(f.x, f.y - 70, PG.t('PRIMAL REVERSION!'), '#ffb347', 'big');
       this.fx.screenFlash('#ffe2b8', 0.45);
       PG.Audio.sfx('levelUp');
-      this.log(PG.t('{name} reverted to its primal form, {form}!', { name: before, form: f.mon.data.name }));
     }
 
     // The trainer calls a Pokémon back in a red beam (a fainted one from where it lies); the fighter stays hidden from then on.
@@ -1370,7 +1357,6 @@ import { drawBallSprite } from '../../rendering/ball-sprite.js';
         if (!mon) { this.state = 'fight'; return; }
         if (!forced) this.lastSwitchAt.player = this.time;
         this.bringIn('player', mon);
-        this.log(PG.t('Go, {name}!', { name: mon.name }));
         this.state = 'fight';
       });
     }
@@ -1398,7 +1384,6 @@ import { drawBallSprite } from '../../rendering/ball-sprite.js';
       const next = this.teamOf(side).find(m => !m.fainted);
       if (!next || !this[side].mon.fainted || this.state === 'over') return;
       this.bringIn(side, next);
-      this.log(PG.t('{trainer} sent out {name}!', { trainer: this.ownerName(side), name: next.name }));
     }
 
     // Đổi Pokémon theo lệnh (số thứ tự trong đội): nút đổi nhanh trên HUD, hoặc lệnh của bạn khi đấu với bạn.
@@ -1409,7 +1394,6 @@ import { drawBallSprite } from '../../rendering/ball-sprite.js';
       if (this.switchWaitLeft(side) > 0) { this.sayWaitToSwitch(side); return; }
       this.lastSwitchAt[side] = this.time;
       this.bringIn(side, mon);
-      this.log(PG.t('{trainer} sent out {name}!', { trainer: this.ownerName(side), name: mon.name }));
     }
 
     forfeit(side) {
@@ -1436,7 +1420,6 @@ import { drawBallSprite } from '../../rendering/ball-sprite.js';
 
     run() {
       if (this.kind !== 'wild') { this.log(PG.t("You can't run from a gym battle!")); return; }
-      this.log(PG.t('Got away safely!'));
       this.finish('run');
     }
 

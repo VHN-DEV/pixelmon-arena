@@ -932,6 +932,20 @@ import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-s
       this.updateWorldHud(game);
     },
 
+    // Đổi chỗ trong đội (Menu → Đội hình và PC): chạm con thứ nhất rồi con thứ hai thì hai con đổi chỗ, chạm lại con đang chọn thì bỏ chọn
+    pickPartySwap(party, mon) {
+      const from = party.indexOf(this.swapFrom), to = party.indexOf(mon);
+      if (from < 0) { this.swapFrom = mon; return; }
+      this.swapFrom = null;
+      if (from !== to) [party[from], party[to]] = [party[to], party[from]];
+    },
+    partySwapTools(party, note = '') {
+      const hint = this.partySwap ? PG.t('Tap two Pokémon one after the other to swap their places. The first one leads in battle.') : note;
+      if (party.length < 2) return hint ? `<p class="muted small">${hint}</p>` : '';
+      return `<div class="party-tools"><p class="muted small">${hint}</p>
+        <button class="btn sm ${this.partySwap ? 'primary' : ''}" data-act="swap-mode">${this.partySwap ? PG.t('Done') : `⇄ ${PG.t('Reorder')}`}</button></div>`;
+    },
+
     // Ô Pokémon trong thanh đội hình: vẽ lại khi đội đổi, cập nhật máu, kinh nghiệm và con đang đi theo
     updatePartyBar(game) {
       const bar = $('#party-bar');
@@ -1192,7 +1206,7 @@ import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-s
         </div>
         <div class="tabs">${tabs.map(([k, ic, l]) => `<button class="${k === tab ? 'on' : ''}" data-act="tab" data-tab="${k}">${ic} ${l}</button>`).join('')}</div>
         <section class="tab-panel" ${tab === 'party' ? '' : 'hidden'}>
-          <p class="muted small">${PG.t("Party {count}/{max} · tap a Pokémon for its summary · swap with your Box at any Poké Center's PC", { count: s.party.length, max: CONFIG.PARTY_SIZE })}</p>
+          ${this.partySwapTools(s.party, PG.t("Party {count}/{max} · tap a Pokémon for its summary · swap with your Box at any Poké Center's PC", { count: s.party.length, max: CONFIG.PARTY_SIZE }))}
           <div class="pc-grid">${partyHtml}</div>
         </section>
         <section class="tab-panel" ${tab === 'bag' ? '' : 'hidden'}>${bag}</section>
@@ -1218,13 +1232,15 @@ import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-s
         </section>`, { cls: 'wide' });
       bindVolumeSliders(box);
       if (tab === 'options') this.refreshOfflinePanel();
+      if (this.swapFrom) box.querySelector(`.pc-card[data-uid="${this.swapFrom.uid}"]`)?.classList.add('picked');
       box.onclick = (ev) => {
         const b = ev.target.closest('[data-act]');
         if (!b) return;
         const m = s.party.find(mon => mon.uid === b.dataset.uid);
         switch (b.dataset.act) {
-          case 'close': this.closeModal(); return;
+          case 'close': this.partySwap = false; this.swapFrom = null; this.closeModal(); return;
           case 'tab': this.menuTab = b.dataset.tab; this.openMenu(game); return;
+          case 'swap-mode': this.partySwap = !this.partySwap; this.swapFrom = null; this.openMenu(game); return;
           case 'credits': this.openCredits(() => this.openMenu(game)); return;
           case 'sound': setSoundOn(b.dataset.on === 'true'); this.openMenu(game); return;
           case 'calm-camera': PG.setCalmCamera(b.dataset.on === 'true'); this.openMenu(game); return;
@@ -1238,7 +1254,9 @@ import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-s
           case 'eggs': this.openEggs(game, () => this.openMenu(game)); return;
           case 'trade': this.openTrade(game, () => this.openMenu(game)); return;
           case 'offline-download': this.startOfflineDownload(); return;
-          case 'info': this.openSummary(game, m, () => this.openMenu(game)); return;
+          case 'info':
+            if (this.partySwap) { this.pickPartySwap(s.party, m); break; }
+            this.openSummary(game, m, () => this.openMenu(game)); return;
           case 'use-item': this.openItemTarget(game, b.dataset.id, Boolean(b.dataset.give)); return;
           case 'title': this.closeModal(); game.save(); game.showTitle(); return;
           case 'save': game.save(); this.toast(PG.t('Game saved.')); return;
@@ -1266,9 +1284,12 @@ import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-s
       const item = mon.item && ITEMS[mon.item];
       const [mainType, secondType = mainType] = mon.types;
       const nature = PG.NATURES[mon.nature];
-      const natureEffect = nature.up ? `+${STAT_NAMES[nature.up]} −${STAT_NAMES[nature.down]}` : PG.t('no effect');
-      // mũi tên cho biết chỉ số nào được tính cách tăng/giảm
-      const natureMark = (key) => key === nature.up ? ' <b class="nature-up">▲</b>' : key === nature.down ? ' <b class="nature-down">▼</b>' : '';
+      // chỉ số gốc (tính cách trung tính) → chỉ số thật, để thấy tính cách cộng/trừ bao nhiêu
+      const natureChange = (key) => `${STAT_NAMES[key]} ${mon[key] - mon.natureBonus(key)} → ${mon[key]}`;
+      const natureEffect = nature.up ? `${natureChange(nature.up)}, ${natureChange(nature.down)}` : PG.t('no effect');
+      // mũi tên và số cho biết tính cách tăng/giảm chỉ số nào, bao nhiêu
+      const natureMark = (key) => key === nature.up ? ` <b class="nature-up">▲ +${mon.natureBonus(key)}</b>`
+        : key === nature.down ? ` <b class="nature-down">▼ −${-mon.natureBonus(key)}</b>` : '';
       const learnable = mon.learnableMoves().length;
       const ownedCandies = CANDY_IDS.filter(id => s.items[id]);
       const canFeed = mon.level < 100;
@@ -1336,7 +1357,7 @@ import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-s
             <span>${STAT_NAMES[key]}${natureMark(key)}</span>
             <span class="bar"><div style="width:${statRatio(mon, key) * 100}%; background:${STAT_COLORS[key]}"></div></span>
             <b>${value}</b><small>IV ${mon.ivs[key]} · EV ${mon.evs[key]}</small>`).join('')}
-            <span class="pd-total">${PG.t('Total')}</span><span class="pd-total"></span><b class="pd-total">${stats.reduce((sum, [, value]) => sum + value, 0)}</b><small class="pd-total">IV ${PG.ivPercent(mon.ivs)}%</small>
+            <hr class="pd-sep"><span class="pd-total">${PG.t('Total')}</span><span class="pd-total"></span><b class="pd-total">${stats.reduce((sum, [, value]) => sum + value, 0)}</b><small class="pd-total">IV ${PG.ivPercent(mon.ivs)}%</small>
           </div>
           <p class="pd-note">${PG.t('Nature: {nature} ({effect})', { nature: `<b>${nature.name}</b>`, effect: natureEffect })}</p>
           <p class="pd-note">${PG.t('Effort points (EV): {count}/{max}. Defeating Pokémon raises the stat they are best at; candy gives none.', { count: `<b>${PG.countEvs(mon.evs)}</b>`, max: PG.MAX_EV_TOTAL })}</p>
@@ -1709,7 +1730,8 @@ import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-s
       const { tradeHead, tradeView, sectionHead } = UI.markup;
       const slots = Array.from({ length: CONFIG.PARTY_SIZE }, (_, i) => {
         const m = s.party[i];
-        return m ? `<button class="pc-slot ${i === 0 ? 'lead' : ''}" data-act="remove" data-uid="${m.uid}" title="${PG.t('Remove from party')}" aria-label="${escapeHtml(m.name)}: ${PG.t('Remove from party')}">
+        const action = this.partySwap ? PG.t('Reorder') : PG.t('Remove from party');
+        return m ? `<button class="pc-slot ${i === 0 ? 'lead' : ''} ${m === this.swapFrom ? 'picked' : ''}" data-act="${this.partySwap ? 'swap' : 'remove'}" data-uid="${m.uid}" title="${action}" aria-label="${escapeHtml(m.name)}: ${action}">
             ${portraitImg(m.species, m)}<b>Lv ${m.level}</b>${i === 0 ? `<span class="lead-tag">${PG.t('LEAD')}</span>` : ''}</button>`
           : '<span class="pc-slot empty"></span>';
       }).join('');
@@ -1722,6 +1744,7 @@ import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-s
         <p class="muted small">${PG.t("Store Pokémon here and choose who travels with you. Heal at the nurse's counter.")}</p>
         ${sectionHead(PG.t('Party'), `${s.party.length} / ${CONFIG.PARTY_SIZE}`)}
         <div class="pc-party">${slots}</div>
+        ${this.partySwapTools(s.party)}
         ${sectionHead(PG.t('All Pokémon'), all.length)}
         <div class="tcard-toggle pc-sort">${['party', 'level', 'dex', 'name'].map(k => `<button class="${k === sort ? 'on' : ''}" data-act="sort" data-sort="${k}">${sortLabels[k]}</button>`).join('')}</div>
         <p class="muted small">${PG.t('Tap a Pokémon for its details. Tap a party slot to send it back to the PC.')}</p>
@@ -1731,8 +1754,10 @@ import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-s
         if (!b) return;
         const mon = all.find(m => m.uid === b.dataset.uid);
         switch (b.dataset.act) {
-          case 'close': this.closeModal(); this.updateWorldHud(game); return;
+          case 'close': this.partySwap = false; this.swapFrom = null; this.closeModal(); this.updateWorldHud(game); return;
           case 'sort': this.openCenter(game, b.dataset.sort); return;
+          case 'swap-mode': this.partySwap = !this.partySwap; this.swapFrom = null; this.openCenter(game, sort); return;
+          case 'swap': this.pickPartySwap(s.party, mon); break;
           case 'info': this.openSummary(game, mon, () => this.openCenter(game, sort)); return;
           case 'remove':
             if (s.party.length === 1) { this.toast(PG.t('You need at least one Pokémon with you.')); return; }
