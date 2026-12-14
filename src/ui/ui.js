@@ -815,6 +815,7 @@ import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-s
           <div class="hud-right">
             ${game.state.items.bicycle ? `<button class="btn hud-icon" id="hud-bike" title="Bicycle (C)">${itemIcon('bicycle')}</button>` : ''}
             <button class="btn hud-icon" id="hud-map" title="Town Map (M)">${itemIcon('town_map')}</button>
+            <button class="btn hud-icon" id="hud-view"></button>
             <button class="btn menu-btn" id="hud-menu" aria-label="${PG.t('Menu')}"><i class="pb"></i><span>${PG.t('Menu')}</span></button>
           </div>
           <canvas class="hud-minimap" id="hud-minimap"></canvas>
@@ -824,6 +825,7 @@ import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-s
       $('#hud-menu').onclick = () => this.openMenu(game);
       if ($('#hud-bike')) $('#hud-bike').onclick = () => PG.Input.trigger('bike');
       $('#hud-map').onclick = () => PG.MapView.open(game);
+      $('#hud-view').onclick = () => PG.Input.trigger('view');   // đổi góc nhìn bản đồ: nhìn thẳng từ trên xuống / 2.5D
       // nút Nói chuyện khi đứng cạnh người dân (townsfolk.js gọi setWorldPrompt)
       $('#interact-btn').addEventListener('pointerdown', (ev) => { ev.preventDefault(); ev.stopPropagation(); PG.Input.trigger('interact'); });
       this.interiorGame = game;
@@ -994,6 +996,9 @@ import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-s
       $('#hud-badges').innerHTML = `${badgeIcon(PG.gyms()[0])} ${regionBadges(game.state)}/${PG.gyms().length}`;
       $('#hud-badges').title = PG.t('Gym badges');
       if ($('#hud-bike')) $('#hud-bike').classList.toggle('on', !!game.world.player.biking);
+      // nút góc nhìn ghi góc nhìn đang dùng
+      $('#hud-view').textContent = PG.VIEW.d25 ? '2.5D' : '2D';
+      $('#hud-view').title = `${PG.VIEW.d25 ? PG.t('2.5D view') : PG.t('Classic top-down view')} (V)`;
     },
 
     // Tới thị trấn, vùng hay tầng hang mới thì ô nơi chốn góc trái nảy lên và sáng viền một lúc, như biển tên góc trái trong game gốc

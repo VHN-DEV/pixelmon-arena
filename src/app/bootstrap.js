@@ -899,7 +899,7 @@
         if (PG.Input.consume('view')) {
           PG.VIEW.d25 = !PG.VIEW.d25;
           try { localStorage.setItem('pg-view2', PG.VIEW.d25 ? '2.5d' : 'flat'); } catch (e) { /* not remembered */ }
-          UI.toast(PG.VIEW.d25 ? PG.t('2.5D view') : PG.t('Classic top-down view'));
+          UI.updateWorldHud(this);   // nút góc nhìn đổi chữ, thay cho thông báo che bản đồ
         }
         for (let i = 0; i < CONFIG.PARTY_SIZE; i++) if (PG.Input.consume('slot' + i)) UI.setLead(this, i);
         this.world.update(dt, this);

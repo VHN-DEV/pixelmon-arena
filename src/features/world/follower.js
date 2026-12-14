@@ -1,7 +1,7 @@
 // Pokémon ra khỏi bóng đi theo người ngoài bản đồ. Chạm ô Pokémon trong thanh đội hình (ui.js): người chơi tung đúng quả bóng đã bắt nó
 // (mon.ball) ra trước mặt, bóng mở ra và Pokémon bung ra rồi đi theo sau. Chạm lần nữa: giơ bóng bắn tia đỏ thu nó về như trong trận
-// (battle-engine.js). Ra được tới MAX_OUT con một lúc, đi nối đuôi nhau sau người chơi; chạm thêm con nữa thì con ra lâu nhất về bóng
-// nhường chỗ. Người chơi đứng yên một lúc thì chúng tản ra chơi quanh đó: đi loanh quanh, đuổi nhau, đấu tập (pokemon-play.js).
+// (battle-engine.js). Cả đội ra cùng lúc được như Ash thả hết Pokémon ra chơi trong phim, đi nối đuôi nhau sau người chơi.
+// Người chơi đứng yên một lúc thì chúng tản ra chơi quanh đó: đi loanh quanh, đuổi nhau, đấu tập (pokemon-play.js).
 // Chúng theo người chơi cả vào nhà, cửa hàng và gym (interior.js, gym-system.js), và vẫn ở ngoài khi mở lại game (bootstrap.js lưu uid).
 // Lớp Follower là một Pokémon đi theo một người bất kỳ: huấn luyện viên NPC trên đường (route-trainers.js) cũng dùng nó.
 // place: World, hoặc drawProxy của phòng trong nhà / gym: { player, tile, drawTallGrass, collides, toScreen, spriteScale, findBodies }.
@@ -36,9 +36,8 @@ const SWIM_DEPTH_SHARE = 0.4, WADE_DEPTH_SHARE = 0.2, HOVER_PX = 6;
 const RETURN_FROM_BALL_SECONDS = 0.4;   // người chơi lên bờ được chừng này giây thì con đã vào bóng mới ra lại (không nhấp nháy ở mép nước)
 const HEARING_PX = 260;              // tiếng ném, thu bóng của người khác nghe được trong chừng này px quanh người chơi
 // Chơi khi người chơi đứng yên
-const MAX_OUT = 3;            // số Pokémon của người chơi ra ngoài cùng lúc
 const PLAY_AFTER_SECONDS = 1.5;      // người chơi đứng yên chừng này giây thì Pokémon tản ra chơi
-const PLAY_RADIUS = 60;              // px quanh người chơi
+const PLAY_RADIUS = 80;              // px quanh người chơi: đủ chỗ cho cả đội sáu con
 const PLAY_MIN_PX = 22;              // chỗ chơi không sát người chơi quá
 const PLAY_SPOT_TRIES = 8;
 const WANDER_SECONDS = [1.5, 3.5];   // đi tới một chỗ rồi đứng ngó nghiêng chừng này giây trước khi tính trò khác
@@ -142,7 +141,6 @@ export class Follower {
     this.mon = mon;
     this.phase = null;    // 'throw' | 'out' | 'recall'
     this.t = 0;           // giây từ đầu giai đoạn
-    this.next = null;     // Pokémon của người chơi tung ra ngay sau khi thu xong con này
     // stowed: tạm vào bóng vì chủ xuống chỗ nước con này không xuống được; landT: giây đứng được trên bờ từ lúc đó.
     // pose: chỗ và động tác trong cảnh chơi (pokemon-play.js), null khi không chơi; emote, emoteT: bong bóng biểu cảm đang hiện
     Object.assign(this, { x: 0, y: 0, flip: false, back: false, moving: false, bob: Math.random() * 6, spawnT: 0, openBallT: 0,
@@ -154,7 +152,7 @@ export class Follower {
     const scale = place.spriteScale || 1, gap = this.gapFor() * scale;
     const dir = [owner.dir, ...Object.keys(FACING)].find(d => !place.collides(owner.x + FACING[d][0] * gap, owner.y + FACING[d][1] * gap, LANDING_CLEARANCE * scale, false));
     const [fx, fy] = dir ? FACING[dir] : [0, 0];
-    Object.assign(this, { phase: 'throw', t: 0, next: null, place, owner, x: owner.x + fx * gap, y: owner.y + fy * gap, moving: false, spawnT: 0, openBallT: 0, stowed: false, pose: null });
+    Object.assign(this, { phase: 'throw', t: 0, place, owner, x: owner.x + fx * gap, y: owner.y + fy * gap, moving: false, spawnT: 0, openBallT: 0, stowed: false, pose: null });
     this.from = findHand(owner, scale);
     this.sfx('throwBall');
   }
@@ -412,14 +410,7 @@ class PartyFollowers {
       this.endPlayOf(member);
       return member.startRecall();
     }
-    if (this.members.length < MAX_OUT) return this.throwOut(place, mon);
-    // đủ con ở ngoài rồi: con ra lâu nhất về bóng, xong thì tung con này ra
-    const oldest = this.members.find(m => m.phase === 'out' && !m.next);
-    if (!oldest) return;
-    if (oldest.stowed) { this.remove(oldest); return this.throwOut(place, mon); }
-    this.endPlayOf(oldest);
-    oldest.startRecall();
-    oldest.next = mon;
+    this.throwOut(place, mon);
   }
 
   throwOut(place, mon) {
@@ -438,13 +429,13 @@ class PartyFollowers {
 
   // Mở lại game: các con đang ở ngoài lúc lưu ra đứng sẵn sau người chơi, không tung bóng lại (update đặt chỗ vì chưa gắn với place nào)
   restore(mons) {
-    this.members = mons.slice(0, MAX_OUT).map(mon => Object.assign(new Follower(mon), { phase: 'out' }));
+    this.members = mons.map(mon => Object.assign(new Follower(mon), { phase: 'out' }));
     this.place = null; this.plays = [];
   }
 
-  // uid các con sẽ ở ngoài khi xong hoạt cảnh đang chạy (đang thu về để đổi con thì là con sắp ra), để lưu vào save
+  // uid các con sẽ ở ngoài khi xong hoạt cảnh đang chạy (con đang bị thu về thì không), để lưu vào save
   get savedUids() {
-    return this.members.map(m => (m.phase === 'recall' ? m.next : m.mon)).filter(Boolean).map(mon => mon.uid);
+    return this.members.filter(m => m.phase !== 'recall').map(m => m.mon.uid);
   }
 
   // gọi mỗi khung hình từ World.update, Interior.update hay GymInterior.update
@@ -469,9 +460,7 @@ class PartyFollowers {
     this.members.forEach((member, i) => {
       const target = member.pose || member.wander || findFollowSpot(member, p, this.trail, gaps[i]);
       const speed = member.wander && !member.pose ? WANDER_SPEED : FOLLOW_MAX_SPEED;
-      if (member.update(dt, target, speed) !== 'recalled') return;
-      this.remove(member);
-      if (member.next && game.state.party.includes(member.next) && !member.next.fainted) this.throwOut(place, member.next);
+      if (member.update(dt, target, speed) === 'recalled') this.remove(member);
     });
   }
 
