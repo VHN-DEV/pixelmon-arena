@@ -1,12 +1,12 @@
-// Chụp các sàn đấu 2D của pbranked thành ảnh nền cho trận đấu của game.
-// Sàn của pbranked không có file ảnh: engine của họ (tools/pbranked-source/engine.bundle.js) vẽ từng sàn bằng code.
+// Chụp các sàn đấu 2D của pixelmon-battle thành ảnh nền cho trận đấu của game.
+// Sàn của pixelmon-battle không có file ảnh: engine của họ (tools/pixelmon-battle-source/engine.bundle.js) vẽ từng sàn bằng code.
 // Công cụ này chạy chính engine đó trong Edge/Chrome không giao diện, dựng một trận giả cho mỗi sàn,
 // ẩn trainer và Pokémon của họ, đặt camera cho sân của họ vừa khung sân 900x560 của game rồi lưu
 // public/assets/arenas/<key>.webp (1800x1120, gấp đôi để nét trên màn hình mật độ cao).
 // Đá và thùng gỗ nằm trong vùng đấu được tách khỏi ảnh nền thành hình riêng (public/assets/arenas/props/) để game
-// tự vẽ, cho chúng chặn đòn và vỡ được; vị trí của chúng (và của vũng nước) ghi vào src/data/arenas/pbranked-arena-props.js.
+// tự vẽ, cho chúng chặn đòn và vỡ được; vị trí của chúng (và của vũng nước) ghi vào src/data/arenas/pixelmon-battle-arena-props.js.
 //
-// Chạy từ thư mục gốc dự án: node tools/bake-pbranked-arenas.mjs [key ...]
+// Chạy từ thư mục gốc dự án: node tools/bake-pixelmon-battle-arenas.mjs [key ...]
 // Biến môi trường BROWSER_PATH: đường dẫn tới msedge/chrome nếu không nằm ở chỗ mặc định.
 import http from 'node:http';
 import fs from 'node:fs';
@@ -15,7 +15,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 
 const ROOT = process.cwd();
-// Chỉ chứa những file engine tải khi chụp (dùng chung với tools/import-pbranked.mjs), không phải cả bản tải pbranked
+// Chỉ chứa những file engine tải khi chụp (dùng chung với tools/import-pixelmon-battle.mjs), không phải cả bản tải pixelmon-battle
 const SOURCE_DIR = path.join(ROOT, 'tools/pixelmon-battle-source');
 const OUTPUT_DIR = path.join(ROOT, 'public/assets/arenas');
 const PROPS_DIR = path.join(OUTPUT_DIR, 'props');
@@ -28,7 +28,7 @@ const DEBUG_PORT = 9338;
 const OUTPUT_WIDTH = 1800;
 const OUTPUT_HEIGHT = 1120;
 const IMAGE_PX_PER_GAME_UNIT = 2;   // ảnh 1800x1120 phủ sân 900x560 của game
-// Lề quanh sân của pbranked được giữ lại trong khung (đơn vị: pixel thế giới của pbranked),
+// Lề quanh sân của pixelmon-battle được giữ lại trong khung (đơn vị: pixel thế giới của pixelmon-battle),
 // để thấy viền đường đá / hàng rào bao quanh sân
 const SIDE_MARGIN = 15;
 const WEBP_QUALITY = 0.9;
@@ -50,7 +50,7 @@ function findBrowser() {
   return browserPath;
 }
 
-// Máy chủ tĩnh chỉ đọc cho thư mục pbranked: engine của họ tải tài nguyên theo đường dẫn tính từ gốc trang
+// Máy chủ tĩnh chỉ đọc cho thư mục pixelmon-battle: engine của họ tải tài nguyên theo đường dẫn tính từ gốc trang
 function startSourceServer() {
   const server = http.createServer((request, response) => {
     const urlPath = decodeURIComponent(request.url.split('?')[0]);
@@ -66,7 +66,7 @@ function startSourceServer() {
       return;
     }
     fs.readFile(filePath, (error, data) => {
-      // Bản tải pbranked thiếu một số file phụ (portrait, NPC...): engine tự bỏ qua khi gặp 404
+      // Bản tải pixelmon-battle thiếu một số file phụ (portrait, NPC...): engine tự bỏ qua khi gặp 404
       if (error) {
         response.writeHead(404);
         response.end();
@@ -134,10 +134,10 @@ const PAGE_SETUP = `(async () => {
 })()`;
 
 // Chạy trong trang (chèn vào bằng toString, nên chỉ được dùng tham số của nó): tách các vật thể nằm trong vùng đấu
-// khỏi cảnh pbranked. Trả về danh sách vật thể theo toạ độ sân của game, hình cắt sát và mã hoá PNG base64.
+// khỏi cảnh pixelmon-battle. Trả về danh sách vật thể theo toạ độ sân của game, hình cắt sát và mã hoá PNG base64.
 function extractPropsInPage(battle, arenaKey, scale, gameWidth, gameHeight) {
   const toGame = (x, y) => ({ x: gameWidth / 2 + (x - battle.W / 2) * scale, y: gameHeight / 2 + (y - battle.H / 2) * scale });
-  // Vẽ vật thể bằng chính hàm vẽ của pbranked lên canvas riêng rồi cắt sát phần có hình; điểm neo là chân vật thể
+  // Vẽ vật thể bằng chính hàm vẽ của pixelmon-battle lên canvas riêng rồi cắt sát phần có hình; điểm neo là chân vật thể
   const capture = (draw, x, y) => {
     const size = 200, anchorX = 100, anchorY = 150;
     const canvas = document.createElement('canvas');
@@ -165,7 +165,7 @@ function extractPropsInPage(battle, arenaKey, scale, gameWidth, gameHeight) {
     const arena = battle.silverconf, realFx = arena.test;
     arena.rocks.forEach((rock, index) => {
       const sprite = capture((g) => arena.drawRock(g, 0, index), rock.x, rock.y);
-      arena.test = { heat: 0, broken: new Set([index]) };   // hình đá đã vỡ của pbranked
+      arena.test = { heat: 0, broken: new Set([index]) };   // hình đá đã vỡ của pixelmon-battle
       const rubble = capture((g) => arena.drawRock(g, 0, index), rock.x, rock.y);
       arena.test = realFx;
       props.push(Object.assign({ kind: 'rock', r: rock.r * scale, sprite, rubble }, toGame(rock.x, rock.y)));
@@ -199,12 +199,12 @@ function bakeArenaScript(arenaKey) {
     // Cho cảnh chạy vài khung để hiệu ứng nền (lá rơi, tia nắng...) bắt đầu xuất hiện
     for (let frame = 0; frame < 30; frame++) battle.step();
     for (const fighter of battle.fighters) if (fighter) fighter.hidden = true;
-    // Game tự vẽ trainer của mình: đẩy trainer của pbranked ra ngoài khung hình
+    // Game tự vẽ trainer của mình: đẩy trainer của pixelmon-battle ra ngoài khung hình
     for (const team of battle.teams) if (team.tr) Object.assign(team.tr, { x: -5000, y: -5000 });
     Object.assign(engine.LAYOUT, { W: ${OUTPUT_WIDTH}, H: ${OUTPUT_HEIGHT} });
     const canvas = document.createElement('canvas');
     const drawView = engine.makeView(canvas, battle, { hud: false });
-    // Mỗi sàn pbranked có kích thước sân riêng (440x200 tới 800x400): thu phóng sao cho cả sân lọt khung
+    // Mỗi sàn pixelmon-battle có kích thước sân riêng (440x200 tới 800x400): thu phóng sao cho cả sân lọt khung
     const zoom = Math.min(${OUTPUT_WIDTH} / (battle.W + ${SIDE_MARGIN * 2}), ${OUTPUT_HEIGHT} / (battle.H + ${SIDE_MARGIN * 2}));
     Object.assign(battle.cam, { x: battle.W / 2, y: battle.H / 2, zoom, z: zoom, ox: 0, oy: 0, trauma: 0, punch: 0 });
     const props = (${extractPropsInPage.toString()})(battle, ${JSON.stringify(arenaKey)}, zoom / ${IMAGE_PX_PER_GAME_UNIT}, ${OUTPUT_WIDTH / IMAGE_PX_PER_GAME_UNIT}, ${OUTPUT_HEIGHT / IMAGE_PX_PER_GAME_UNIT});
@@ -227,8 +227,8 @@ function writeArenaProps(arenaProps) {
   const sortedProps = Object.fromEntries(Object.keys(arenaProps).sort().map((key) => [key, arenaProps[key]]));
   fs.mkdirSync(path.dirname(PROPS_DATA_FILE), { recursive: true });
   fs.writeFileSync(PROPS_DATA_FILE, [
-    '// Sinh tự động bởi tools/bake-pbranked-arenas.mjs: đừng sửa tay, chạy lại công cụ.',
-    '// Vật thể trong vùng đấu của các sàn pbranked, theo toạ độ sân 900x560 của game: đá và thùng gỗ (game tự vẽ bằng',
+    '// Sinh tự động bởi tools/bake-pixelmon-battle-arenas.mjs: đừng sửa tay, chạy lại công cụ.',
+    '// Vật thể trong vùng đấu của các sàn pixelmon-battle, theo toạ độ sân 900x560 của game: đá và thùng gỗ (game tự vẽ bằng',
     '// sprite, chặn đòn, vỡ được) và vũng nước đã có trong ảnh nền (painted: game chỉ phủ lớp băng / điện lên).',
     '// sprite / rubble: ảnh cắt sát, vẽ tại (x - ox, y - oy) với kích thước w x h.',
     `${PROPS_DATA_PREFIX}${JSON.stringify(sortedProps, roundNumbers, 2)};`,
@@ -253,7 +253,7 @@ function saveProps(arenaKey, props) {
 }
 
 async function main() {
-  if (!fs.existsSync(path.join(SOURCE_DIR, 'engine.bundle.js'))) throw new Error(`Thiếu ${SOURCE_DIR}/engine.bundle.js (bản tải pbranked)`);
+  if (!fs.existsSync(path.join(SOURCE_DIR, 'engine.bundle.js'))) throw new Error(`Thiếu ${SOURCE_DIR}/engine.bundle.js (bản tải pixelmon-battle)`);
   const requestedKeys = process.argv.slice(2);
   fs.mkdirSync(OUTPUT_DIR, { recursive: true });
 
