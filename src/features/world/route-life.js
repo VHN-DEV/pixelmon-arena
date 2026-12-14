@@ -48,8 +48,29 @@ const EMOTE_SECONDS = 1.2;
 const HEAD_Y = 24;                   // px trên giữa người: bong bóng biểu cảm của huấn luyện viên
 const HEARING_PX = 260;              // như follower.js: tiếng ném bóng, bóng lắc nghe được trong chừng này px quanh người chơi
 // Bóng bắt: bay tới, hút con hoang dã vào, rơi xuống lắc tối đa ba lần rồi khoá (hay vỡ ra)
-const BALL_FLY_SECONDS = 0.5, ABSORB_SECONDS = 0.45, WOBBLE_SECONDS = 0.6, WOBBLES = 3, CLICK_SECONDS = 0.8, BURST_SECONDS = 0.3;
+const BALL_FLY_SECONDS = 0.5, ABSORB_SECONDS = 0.45, WOBBLE_SECONDS = 0.6, WOBBLES = 3, CLICK_SECONDS = 1.1, BURST_SECONDS = 0.3;
 const BALL_SIZE = 8, BALL_ARC_PX = 26, WOBBLE_ANGLE = 0.5, FOOT_Y = 9;
+
+// bắt được: ba ngôi sao bung lên từ đỉnh bóng như màn bắt của người chơi (catch.css). px trên bản đồ: hướng bay [dx, dy] và cỡ, ngôi giữa to nhất
+const STAR_FLIGHTS = [[-13, -9, 0.7], [0, -17, 1], [13, -9, 0.7]];
+const STAR_RADIUS = 5, STAR_FLY_SHARE = 0.6, STAR_FADE_IN = 0.1, STAR_SPIN = 4;
+
+// ngôi sao năm cánh vàng, giữa trắng, quầng sáng vàng
+function drawStar(ctx, x, y, r, turn) {
+  ctx.save();
+  ctx.translate(x, y); ctx.rotate(turn);
+  ctx.shadowColor = '#ffd84a'; ctx.shadowBlur = r;
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const angle = -Math.PI / 2 + (i * Math.PI) / 5, reach = i % 2 ? r * 0.45 : r;
+    ctx.lineTo(Math.cos(angle) * reach, Math.sin(angle) * reach);
+  }
+  ctx.closePath();
+  ctx.fillStyle = '#ffd23a'; ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = '#fff6c8'; ctx.beginPath(); ctx.arc(0, 0, r * 0.3, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
 
 const pickAny = (list) => list[Math.floor(Math.random() * list.length)];
 const pickBetween = ([min, max]) => min + Math.random() * (max - min);
@@ -454,17 +475,17 @@ export class RouteLife {
       drawBallSprite(ctx, fling.ball, body.x, body.y - h * 0.4 * body.s, BALL_SIZE * body.s, { open: true });
     } else if (fling.stage === 'wobble') {
       // rơi xuống đất, lắc qua lắc lại ở nửa đầu mỗi nhịp
+      // đèn đỏ ở nút sáng dần khi bóng nghiêng, tắt khi bóng đứng yên ở nửa sau nhịp
       const k = (fling.t % WOBBLE_SECONDS) / WOBBLE_SECONDS, angle = k < 0.5 ? Math.sin(k * 2 * Math.PI * 2) * WOBBLE_ANGLE : 0;
-      drawBallSprite(ctx, fling.ball, ground.x, ground.y, BALL_SIZE * ground.s, { spin: angle });
+      drawBallSprite(ctx, fling.ball, ground.x, ground.y, BALL_SIZE * ground.s, { spin: angle, light: k < 0.5 ? Math.sin(k * 2 * Math.PI) : 0 });
     } else if (fling.stage === 'click') {
       drawBallSprite(ctx, fling.ball, ground.x, ground.y, BALL_SIZE * ground.s);
-      // ba ngôi sao nhỏ bay lên khi bóng khoá
-      ctx.fillStyle = '#ffe36a';
-      const k = fling.t / CLICK_SECONDS;
-      ctx.globalAlpha = 1 - k;
-      for (const side of [-1, 0, 1]) {
-        const x = ground.x + side * 8 * ground.s * (0.5 + k), y = ground.y - (6 + k * 14) * ground.s, r = 1.5 * ground.s;
-        ctx.fillRect(x - r * 2, y - r / 2, r * 4, r); ctx.fillRect(x - r / 2, y - r * 2, r, r * 4);
+      // ba ngôi sao bung ra từ đỉnh bóng, vừa bay vừa xoay, chậm dần rồi mờ đi
+      const k = Math.min(1, fling.t / CLICK_SECONDS), go = 1 - (1 - Math.min(1, k / STAR_FLY_SHARE)) ** 3;
+      ctx.globalAlpha = k < STAR_FADE_IN ? k / STAR_FADE_IN : k > STAR_FLY_SHARE ? (1 - k) / (1 - STAR_FLY_SHARE) : 1;
+      const top = ground.y - (BALL_SIZE / 2) * ground.s;
+      for (const [dx, dy, size] of STAR_FLIGHTS) {
+        drawStar(ctx, ground.x + dx * go * ground.s, top + dy * go * ground.s, STAR_RADIUS * size * ground.s * (0.3 + 0.7 * go), Math.sign(dx || 1) * go * STAR_SPIN);
       }
     } else {
       // vỡ ra: bóng mở, ánh trắng loé
