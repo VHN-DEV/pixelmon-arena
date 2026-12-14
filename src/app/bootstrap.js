@@ -200,7 +200,12 @@
     startCloudSave() {
       PG.CloudSave.start({
         // Đăng nhập hoặc đăng xuất: nếu đang ở màn tiêu đề thì vẽ lại nút tài khoản và đồng bộ luôn
-        onUserChanged: () => { if (this.scene === 'title' && !UI.modalOpen) this.showTitle(); },
+        onUserChanged: () => {
+          // Bạn bè chỉ có khi đã đăng nhập: giữ kết nối tới máy chủ Bạn bè suốt lúc mở game
+          if (PG.CloudSave.user) PG.Social.start(this);
+          else PG.Social.stop();
+          if (this.scene === 'title' && !UI.modalOpen) this.showTitle();
+        },
         onUploadError: (error) => {
           console.warn('Cloud save upload failed.', error);
           UI.toast(error instanceof PG.CloudSave.SyncConflictError

@@ -64,6 +64,7 @@ import "../features/league/tournament-system.js";
 import "../features/world/map-view.js";
 import "../features/trainer/trainer-card.js";
 import "../features/trade/trade-service.js";
+import "../features/social/social-session.js";
 import "../features/eggs/egg-service.js";
 
 // 10. User interface
@@ -81,6 +82,8 @@ import "../ui/dex-ui.js";
 import "../ui/credits-ui.js";
 import "../ui/pvp-ui.js";
 import "../ui/ranked-ui.js";
+// Màn Bạn bè, dùng khung của màn trao đổi và gắn danh sách mời nhanh vào phòng đấu / phòng trao đổi
+import "../ui/friends-ui.js";
 import "../ui/offline-ui.js";
 
 // 11. Start game - MUST BE LAST

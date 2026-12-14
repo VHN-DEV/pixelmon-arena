@@ -138,3 +138,12 @@ button.trade-chip:hover { border-color: #46507a; transform: translateY(-1px); }
   .trade-offer .trade-chip > img, .trade-offer .trade-chip > .trade-coin { align-self: center; }
   .trade-code { padding: 0 8px; font-size: 17px; letter-spacing: 0.12em; }
 }
+/* điện thoại dọc: ô nhập tiền và nút Đặt xuống hàng dưới để dòng "Bạn có ₽ …" không bị cắt;
+   chân phòng trao đổi: dòng trạng thái ở trên, nút xác nhận rộng cả hàng thay vì bóp chữ thành cột */
+@media (max-width: 400px) {
+  .trade-money { flex-wrap: wrap; }
+  .trade-modal .trade-money .trade-info { flex-basis: calc(100% - 60px); }
+  .trade-money .name-input { flex: 1 1 0; }
+  .trade-foot:has(> [data-act="room-confirm"]) { flex-wrap: wrap; }
+  .trade-foot:has(> [data-act="room-confirm"]) > * { flex: 1 1 100%; }
+}

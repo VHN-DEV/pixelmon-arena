@@ -1,0 +1,132 @@
+/* Màn Bạn bè (ui/friends-ui.js). Dùng khung, ô và nút của màn trao đổi (trade.css) và thẻ trainer (.tcard-* trong main.css);
+   file này chỉ thêm phần riêng: mã kết bạn, chấm online, số tin chưa đọc, khung chat, sticker và thẻ lời mời đầu màn hình. */
+
+/* Ô người chơi: mặt trainer trong khung có Poké Ball mờ như ô Pokémon; người không rõ trainer thì hình người */
+.friend-chip { padding-right: 12px; }
+.friend-blank {
+  flex: none; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 10px;
+  color: var(--muted); background: rgba(255, 255, 255, 0.05);
+}
+.friend-blank .ui-ico { width: 26px; height: 26px; }
+.friend-online {
+  display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 50%; vertical-align: 1px;
+  background: #5fd47a; box-shadow: 0 0 6px rgba(95, 212, 122, 0.8);
+}
+/* số tin chưa đọc: tròn đỏ ở góc như dấu ✓ của ô đang chọn */
+.friend-badge {
+  position: absolute; top: -8px; right: -8px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px;
+  display: grid; place-items: center; font-size: 13px; font-weight: 900; color: #fff; background: var(--tcard-red); border: 2px solid #1b2033;
+}
+.friend-gift-mark { flex: none; color: #ffd84a; }
+.friend-gift-mark .ui-ico { width: 22px; height: 22px; }
+.friends-modal .tcard-toggle button { display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; }
+.friends-modal .tcard-toggle .dot-new { flex: none; margin-left: 6px; background: #fff; color: var(--tcard-red); }
+/* ô người chơi rộng hơn ô Pokémon để tên và dòng trạng thái không bị cắt: điện thoại dọc một cột */
+.friends-modal .trade-grid, .friend-invites .trade-grid { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.friend-hint { margin-top: 18px; }
+
+/* Mã kết bạn của mình: chữ vàng to dễ đọc cho nhau, nút chép bên phải */
+.friend-code-card {
+  display: flex; align-items: center; gap: 12px; margin-top: 16px; padding: 12px 14px;
+  background: rgba(255, 255, 255, 0.05); border: 2px solid rgba(255, 255, 255, 0.06); border-radius: 14px;
+}
+.friend-code-card small { color: var(--muted); font-size: 14px; text-transform: uppercase; letter-spacing: 0.1em; }
+.friend-code { font-family: var(--font-title); font-size: 30px; letter-spacing: 0.18em; color: #ffd84a; }
+.friend-code-card .btn { flex: none; width: 44px; height: 44px; padding: 0; display: grid; place-items: center; }
+
+/* Thẻ một người chơi (trả lời lời mời kết bạn, xoá bạn) */
+.friend-card { display: flex; align-items: center; gap: 16px; margin-top: 16px; }
+.friend-card > img, .friend-card > .friend-blank {
+  flex: none; width: 72px; height: 72px; object-fit: contain; image-rendering: pixelated; border-radius: 14px; background: rgba(255, 255, 255, 0.05);
+}
+.friend-card > p { margin: 0; }
+
+/* Khung chat: đầu có mặt bạn và chấm online, hàng nút mời / tặng quà đứng yên dưới đầu, chỉ phần tin cuộn */
+.friend-head { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.friend-head > img, .friend-head > .friend-blank { flex: none; width: 40px; height: 40px; object-fit: contain; image-rendering: pixelated; }
+.friend-head .trade-info b { font-size: 22px; }
+.friend-head .trade-info small { font-size: 13px; color: var(--muted); text-shadow: none; letter-spacing: 0.04em; }
+.friend-actions {
+  flex: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: 8px; padding: 12px 20px;
+  border-bottom: 2px solid rgba(255, 255, 255, 0.06);
+}
+.friend-actions .btn { display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; height: 40px; padding: 0 10px; white-space: nowrap; }
+.friend-actions .btn > span { overflow: hidden; text-overflow: ellipsis; }
+.friend-actions .btn .ui-ico { flex: none; width: 18px; height: 18px; }
+.chat-list { display: flex; flex-direction: column; gap: 8px; padding: 14px 0 4px; }
+.chat-msg {
+  align-self: flex-start; max-width: 78%; padding: 8px 12px; border-radius: 14px 14px 14px 4px;
+  overflow-wrap: anywhere; background: #1b2033; border: 2px solid #2b3148;
+}
+.chat-msg.mine { align-self: flex-end; border-radius: 14px 14px 4px 14px; background: rgba(232, 67, 75, 0.18); border-color: rgba(232, 67, 75, 0.45); }
+.chat-msg.sticker { padding: 0; background: none; border: 0; }
+.chat-msg.sticker > img { display: block; width: 84px; height: 84px; object-fit: contain; image-rendering: pixelated; }
+.chat-stickers {
+  flex: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 6px; max-height: 136px; overflow-y: auto;
+  padding: 10px 20px; background: #11141f; border-top: 2px solid rgba(255, 255, 255, 0.06);
+}
+.chat-stickers[hidden] { display: none; }
+.chat-sticker { aspect-ratio: 1; padding: 4px; border-radius: 12px; cursor: pointer; background: #1b2033; border: 2px solid #2b3148; }
+.chat-sticker:hover { border-color: #46507a; }
+.chat-sticker > img { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
+.chat-foot { gap: 8px; }
+.chat-foot .name-input { flex: 1; min-width: 0; width: auto; }
+.chat-foot .btn { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; }
+.chat-foot .btn.primary { padding: 0; }
+.chat-foot .btn .ui-ico { width: 20px; height: 20px; }
+.friends-modal .trade-foot > .name-input { flex: 1; min-width: 0; width: auto; }
+.friends-modal [data-friend-code] { text-transform: uppercase; letter-spacing: 0.2em; }
+/* phí chuyển: vàng; không đủ tiền trả thì đỏ */
+.friend-fee { color: #ffd84a; }
+.friend-fee.short { color: #ff6b72; }
+
+/* Danh sách mời nhanh trong phòng chờ đấu / phòng trao đổi */
+.friend-invites:not(:empty) { margin-bottom: 14px; }
+
+/* Nút Bạn bè trong Menu: số việc đang chờ không bị cắt; chấm đỏ trên nút Menu của HUD */
+.tc-actions .btn > .dot-new { flex: none; overflow: visible; background: var(--tcard-red, #e8434b); color: #fff; }
+.menu-btn { position: relative; }
+.menu-btn.has-news::after {
+  content: ''; position: absolute; top: -4px; right: -4px; width: 12px; height: 12px; border-radius: 50%;
+  background: #ff3b47; border: 2px solid #fff; box-shadow: 0 0 8px rgba(255, 59, 71, 0.8);
+}
+
+/* Lời mời đấu / trao đổi: thẻ ở đầu màn hình, đè lên mọi thứ nhưng không đóng màn đang mở; vạch dưới đếm lùi thời gian trả lời */
+.invite-banner {
+  position: fixed; top: max(10px, env(safe-area-inset-top)); left: 50%; z-index: 60; width: min(520px, calc(100vw - 20px));
+  transform: translateX(-50%); animation: invite-in 0.25s ease-out;
+}
+.invite-card {
+  --tcard-red: #e8434b;
+  position: relative; display: flex; align-items: center; gap: 10px; padding: 10px 12px; overflow: hidden;
+  background: linear-gradient(180deg, #232a42, #181d2e); border: 2px solid #7a2a35; border-radius: 16px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+}
+.invite-card > img, .invite-card > .friend-blank { flex: none; width: 48px; height: 48px; object-fit: contain; image-rendering: pixelated; border-radius: 10px; background: rgba(255, 255, 255, 0.05); }
+.invite-card .trade-info b { font-size: 18px; }
+.invite-card .trade-info small { color: var(--muted); font-size: 14px; }
+.invite-card .btn {
+  flex: none; height: 40px; padding: 0 12px; border-radius: 10px; white-space: nowrap;
+  color: #e6eaf5; background: #1b2033; border: 2px solid #2b3148; box-shadow: 0 3px 0 #0b0e17;
+}
+.invite-card .btn.primary { color: #fff; background: linear-gradient(180deg, #ff5c64, #d82a35); border: 0; box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.25), 0 3px 0 #6e1420; }
+.invite-timer {
+  position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: var(--tcard-red);
+  transform-origin: left; animation: invite-timer var(--invite-seconds, 30s) linear forwards;
+}
+@keyframes invite-in { from { opacity: 0; transform: translate(-50%, -12px); } }
+@keyframes invite-timer { to { transform: scaleX(0); } }
+
+/* điện thoại dọc hẹp: nút trong khung chat chỉ còn biểu tượng; thẻ lời mời gọn lại */
+@media (max-width: 400px) {
+  .friend-actions { gap: 6px; padding: 10px 14px; }
+  .friend-actions .btn { padding: 0 6px; font-size: 14px; gap: 4px; }
+  .friend-code { font-size: 24px; }
+  .invite-card { gap: 8px; padding: 8px 10px; }
+  .invite-card > img, .invite-card > .friend-blank { width: 40px; height: 40px; }
+  .invite-card .btn { padding: 0 9px; font-size: 14px; }
+}
+/* màn rất hẹp (320px): "Trao đổi" không vừa ô nên cả ba nút chỉ còn biểu tượng, tên vẫn có trong aria-label */
+@media (max-width: 340px) {
+  .friend-actions .btn > span { display: none; }
+}

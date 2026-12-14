@@ -85,11 +85,11 @@
     return `${head}<div class="trade-body">${body}</div>${foot ? `<div class="trade-foot">${foot}</div>` : ''}`;
   }
 
-  // màn đấu với bạn (pvp-ui.js) dùng chung khung header / thân cuộn / footer này
-  Object.assign(UI.markup, { tradeHead, tradeView, sectionHead, itemChip, moneyChip });
+  // màn đấu với bạn (pvp-ui.js) và màn Bạn bè (friends-ui.js) dùng chung khung header / thân cuộn / footer và các ô này
+  Object.assign(UI.markup, { tradeHead, tradeView, sectionHead, itemChip, moneyChip, monChip });
 
   function tradeShell(tab, body, foot = '') {
-    const tabs = [['board', PG.t('Offers')], ['friend', PG.t('Friends')]];
+    const tabs = [['board', PG.t('Offers')], ['friend', PG.t('Rooms')]];
     const toggle = `<div class="tcard-toggle">${tabs.map(([key, label]) => `<button class="${key === tab ? 'on' : ''}" data-act="tab" data-tab="${key}">${label}</button>`).join('')}</div>`;
     return tradeView(tradeHead(PG.t('Trade'), { toggle }), body, foot);
   }
@@ -391,6 +391,7 @@
       const scrollTop = oldBody ? oldBody.scrollTop : 0;
       session.box.innerHTML = tradeView(
         tradeHead(`${PG.t('Trade room')} <span class="trade-code">${session.code}</span>`, { closeAct: 'room-leave', closeLabel: PG.t('Leave the trade room') }), `
+        ${room.guestUid ? '' : '<div class="friend-invites"></div>'}
         <div class="trade-sides">
           <section class="trade-panel get">${sectionHead(PG.t('You get'), readyPill(isTheirReady))}<div class="trade-grid">${offerList(theirMons, theirItems, theirMoney)}</div></section>
           <section class="trade-panel give">${sectionHead(PG.t('You give'), readyPill(isMyReady))}<div class="trade-grid">${offerList(owned.filter((mon) => myUids.includes(mon.uid)), myItems, myMoney)}</div></section>
@@ -406,6 +407,10 @@
         `<p class="muted small">${status}</p>
         <button class="btn primary" data-act="room-confirm" ${canConfirm ? '' : 'disabled'}>${confirmLabel}</button>`);
       session.box.querySelector('.trade-body').scrollTop = scrollTop;
+      // chưa có ai vào: mời nhanh người cùng Wi-Fi hay bạn đang online; có người vào rồi thì rút các lời mời còn lại
+      const invites = session.box.querySelector('.friend-invites');
+      if (invites) this.mountInviteList(invites, 'trade', session.code);
+      else UI.cancelRoomInvites('trade', session.code);
     },
 
     async handleTradeRoomClick(ev, game, back) {
@@ -414,6 +419,7 @@
       if (!button || button.disabled || !session) return;
       if (button.dataset.act === 'room-leave') {
         stopRoomSession();
+        this.cancelRoomInvites('trade', session.code);
         try {
           await PG.Trade.leaveRoom(session.code);
         } catch (error) {
@@ -432,7 +438,7 @@
       session.isBusy = true;
       try {
         if (button.dataset.act === 'room-confirm') {
-          await PG.Trade.confirmRoom(session.code, role, room[`${other}Offer`]);
+          await PG.Trade.confirmRoom(game, session.code, role, room[`${other}Offer`]);
         } else if (button.dataset.act === 'room-mon') {
           const uid = button.dataset.uid;
           const nextUids = myUids.includes(uid) ? myUids.filter((offeredUid) => offeredUid !== uid) : [...myUids, uid];

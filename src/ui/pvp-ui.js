@@ -73,16 +73,18 @@
       });
     },
 
+    // room.inviteUid (tuỳ chọn): bạn được mời từ màn Bạn bè, gửi lời mời ngay khi phòng mở xong
     enterFriendBattleRoom(game, room, team) {
       leaveWaitingRoom();
       const isHost = room.role === 'host';
       const box = this.modal(tradeView(tradeHead(PG.t('Friend Battle'), { closeAct: 'pvp-leave', closeLabel: PG.t('Leave the room') }), isHost
         ? `<p class="muted">${PG.t('Share this code with your friend:')}</p><p class="pvp-code">${room.code}</p>
-          <p class="muted pvp-status">${PG.t('Opening the room…')}</p>`
+          <p class="muted pvp-status">${PG.t('Opening the room…')}</p><div class="friend-invites"></div>`
         : `<p class="muted">${PG.t('Joining room {code}…', { code: `<b>${room.code}</b>` })}</p>`), { cls: PVP_MODAL });
       box.onclick = (ev) => {
         if (!ev.target.closest('[data-act="pvp-leave"]')) return;
         leaveWaitingRoom();
+        this.cancelRoomInvites('battle', room.code);
         this.openFriendBattle(game);
       };
       const profile = { name: game.state.playerName, trainer: game.state.trainer, team: team.map(mon => mon.toJSON()) };
@@ -90,8 +92,15 @@
         onWaiting: () => {
           const status = box.querySelector('.pvp-status');
           if (status) status.textContent = PG.t('Waiting for your friend to join…');
+          // phòng đã mở thì mới mời: người được mời vào phòng trước chủ phòng sẽ bị từ chối
+          const invites = box.querySelector('.friend-invites');
+          if (invites) this.mountInviteList(invites, 'battle', room.code);
+          if (room.inviteUid) this.sendRoomInvite(room.inviteUid, 'battle', room.code).catch((error) => this.toast(escapeHtml(error.message)));
         },
-        onPreview: (teams, chooseOrder) => this.previewPvpTeams(teams).then(chooseOrder),
+        onPreview: (teams, chooseOrder) => {
+          this.cancelRoomInvites('battle', room.code);
+          return this.previewPvpTeams(teams).then(chooseOrder);
+        },
         onReady: (setup) => {
           connection = null;   // từ đây bootstrap giữ kết nối cho tới hết trận
           game.beginPvpBattle(setup, current);

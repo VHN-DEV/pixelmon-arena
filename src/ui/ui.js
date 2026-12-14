@@ -68,6 +68,13 @@ import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-s
     talk: '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>',
     check: '<path d="M20 6 9 17l-5-5"/>',
     lock: '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+    gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"/>',
+    send: '<path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"/><path d="m21.854 2.147-10.94 10.939"/>',
+    copy: '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+    smile: '<circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" x2="9.01" y1="9" y2="9"/><line x1="15" x2="15.01" y1="9" y2="9"/>',
+    user: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+    'user-x': '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="17" x2="22" y1="8" y2="13"/><line x1="22" x2="17" y1="8" y2="13"/>',
+    wifi: '<path d="M12 20h.01"/><path d="M2 8.82a15 15 0 0 1 20 0"/><path d="M5 12.859a10 10 0 0 1 14 0"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/>',
     languages: '<path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/>',
   };
   // Ngôi sao 4 cánh cạnh cong: biểu tượng shiny như trong game gốc. Vẽ SVG để máy nào cũng hiện giống nhau, không phụ thuộc font của ký tự ✦
@@ -983,6 +990,7 @@ import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-s
     // HUD ngoài trời; trong nhà chỉ có thanh đội hình
     updateWorldHud(game) {
       this.updatePartyBar(game);
+      this.refreshSocialBadge();
       if (!$('#hud-area')) return;
       const p = game.world.player;
       const area = game.world.areaName(Math.floor(p.x / CONFIG.TILE), Math.floor(p.y / CONFIG.TILE));
@@ -1208,7 +1216,8 @@ import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-s
             <button class="btn" data-act="card">${menuIcon('appearance')}<span>${PG.t('Trainer Card')}</span></button>
             <button class="btn" data-act="dex">${menuIcon('pokedex')}<span>Pokédex</span></button>
             <button class="btn" data-act="eggs">${menuIcon('day-care')}<span>${PG.t('Eggs')}</span></button>
-            ${PG.CloudSave.isConfigured ? `<button class="btn" data-act="trade">${menuIcon('friends')}<span>${PG.t('Trade')}</span></button>` : ''}
+            ${PG.CloudSave.isConfigured ? `<button class="btn" data-act="trade">${menuIcon('friends')}<span>${PG.t('Trade')}</span></button>
+            <button class="btn" data-act="friends">${menuIcon('social')}<span>${PG.t('Friends')}</span>${PG.Social.badgeCount() ? `<span class="dot-new">${PG.Social.badgeCount()}</span>` : ''}</button>` : ''}
           </div>
         </div>
         <div class="tabs">${tabs.map(([k, ic, l]) => `<button class="${k === tab ? 'on' : ''}" data-act="tab" data-tab="${k}">${ic} ${l}</button>`).join('')}</div>
@@ -1260,6 +1269,7 @@ import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-s
           case 'dex': this.openDex(game, () => this.openMenu(game)); return;
           case 'eggs': this.openEggs(game, () => this.openMenu(game)); return;
           case 'trade': this.openTrade(game, () => this.openMenu(game)); return;
+          case 'friends': this.openFriends(game, () => this.openMenu(game)); return;
           case 'offline-download': this.startOfflineDownload(); return;
           case 'info':
             if (this.partySwap) { this.pickPartySwap(s.party, m); break; }

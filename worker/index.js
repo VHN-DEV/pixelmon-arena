@@ -2,16 +2,22 @@
 // Mỗi mã phòng là một Durable Object chỉ chuyển tin giữa hai máy trong phòng. Trận đấu do chính hai máy mô phỏng
 // (src/features/pvp/pvp-session.js) nên máy chủ không cần biết luật chơi.
 // Đấu xếp hạng (ghép trận, điểm rank, trọng tài) ở worker/matchmaker.js; trận xếp hạng cũng diễn ra trong một phòng ở đây.
+// Bạn bè (tin nhắn, quà, lời mời, người ở gần) ở worker/social-hub.js.
 import { DurableObject } from 'cloudflare:workers';
+import { NETWORK_HEADER } from './social-hub.js';
+import { findNetworkKey } from '../src/features/social/social-rules.js';
 
 export { Matchmaker } from './matchmaker.js';
+export { SocialHub } from './social-hub.js';
 
 // Mã 6 ký tự: phòng đấu với bạn. Mã 16 ký tự: phòng của trận xếp hạng, do matchmaker.js tạo và chỉ báo cho hai người được ghép.
 const ROOM_PATH = /^\/pvp\/([A-Z0-9]{6}|[A-Z0-9]{16})$/;
 const FRIEND_ROOM_CODE_LENGTH = 6;
 const RANKED_PATH = '/ranked';
-// Cả game dùng chung một hàng chờ xếp hạng
+const SOCIAL_PATH = '/social';
+// Cả game dùng chung một hàng chờ xếp hạng và một máy chủ Bạn bè
 const MATCHMAKER_NAME = 'global';
+const SOCIAL_HUB_NAME = 'global';
 const HOST_ROLE = 'host';
 const GUEST_ROLE = 'guest';
 // lời chào kèm đội 6 con khoảng 2 KB, lệnh mỗi bước dưới 100 byte: tin dài hơn nhiều là bất thường
@@ -150,8 +156,14 @@ export default {
   async fetch(request, env) {
     const pathname = new URL(request.url).pathname;
     const match = pathname.match(ROOM_PATH);
-    if (!match && pathname !== RANKED_PATH) return new Response('Not found', { status: 404 });
+    if (!match && pathname !== RANKED_PATH && pathname !== SOCIAL_PATH) return new Response('Not found', { status: 404 });
     if (request.headers.get('Upgrade') !== 'websocket') return new Response('Expected a WebSocket connection', { status: 426 });
+    if (pathname === SOCIAL_PATH) {
+      // mạng của máy do Worker tự đọc từ địa chỉ Cloudflare thấy, ghi đè mọi giá trị máy người chơi tự gửi
+      const headers = new Headers(request.headers);
+      headers.set(NETWORK_HEADER, findNetworkKey(request.headers.get('CF-Connecting-IP')));
+      return env.SOCIAL_HUB.get(env.SOCIAL_HUB.idFromName(SOCIAL_HUB_NAME)).fetch(new Request(request, { headers }));
+    }
     if (!match) return env.MATCHMAKER.get(env.MATCHMAKER.idFromName(MATCHMAKER_NAME)).fetch(request);
     return env.PVP_ROOMS.get(env.PVP_ROOMS.idFromName(match[1])).fetch(request);
   },
