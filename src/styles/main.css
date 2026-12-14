@@ -341,14 +341,10 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
 .move-btn { position: relative; overflow: hidden; font: inherit; color: #fff; text-align: left; cursor: pointer;
   background: radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--c) 85%, #fff) 0%, var(--c) 35%, color-mix(in srgb, var(--c) 45%, #000) 100%);
   border: 1.5px solid color-mix(in srgb, var(--c) 50%, #fff); border-radius: 14px; padding: 6px 8px 7px; display: flex; flex-direction: column; gap: 3px;
-  touch-action: none; text-shadow: 0 1px 2px rgba(0,0,0,0.6);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.35), inset 0 -4px 8px rgba(0,0,0,0.2), 0 2px 0 color-mix(in srgb, var(--c) 45%, #000), 0 6px 12px rgba(0,0,0,0.35);
-  transition: transform 0.08s, box-shadow 0.08s; }
+  touch-action: none; text-shadow: 0 1px 2px rgba(0,0,0,0.6); --edge-color: color-mix(in srgb, var(--c) 42%, #000); }
 .move-btn::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(255,255,255,0.22), rgba(255,255,255,0) 45%); pointer-events: none; }
-.move-btn:active { transform: translateY(2px); box-shadow: inset 0 1px 0 rgba(255,255,255,0.3), inset 0 -2px 6px rgba(0,0,0,0.2), 0 0 0 transparent, 0 2px 6px rgba(0,0,0,0.3); }
 /* chiêu vừa hết mệt vừa với tới đối thủ (moveInRange): viền sáng và nhấp nháy; hết mệt mà còn xa thì đứng yên */
-.move-btn.in-range:not(.cooling) { box-shadow: inset 0 1px 0 rgba(255,255,255,0.35), inset 0 -4px 8px rgba(0,0,0,0.2), 0 0 0 2px #fff,
-  0 2px 0 2px color-mix(in srgb, var(--c) 45%, #000), 0 0 14px color-mix(in srgb, var(--c) 60%, #fff); }
+.move-btn.in-range:not(.cooling) { --ring: 0 0 0 2px #fff; --ring-w: 2px; --glow: 0 0 14px color-mix(in srgb, var(--c) 60%, #fff); }
 .move-btn.in-range:not(.cooling)::after { animation: mv-ready 1.6s ease-in-out infinite; }
 @keyframes mv-ready { 50% { opacity: 0.35; } }
 .mv-line { position: relative; display: flex; align-items: center; gap: 4px; min-width: 0; }
@@ -363,18 +359,18 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
    Poké Ball / bỏ cuộc (phải), luôn một dòng; dưới là 4 chiêu 2×2 với nút ★ tròn ở giữa (trận nào cũng có) và cột ⬡ (Đỡ) trên ⤴ (Né)
    bên phải, mỗi nút cao đúng bằng một hàng chiêu. Mọi nút là ô bo góc như nút chiêu nên thẳng hàng. Chỉ có kích cỡ đổi theo màn hình: --move-w bề ngang nút chiêu, --unit chiều cao hàng chiêu, --mini nút nhỏ.
    Cột có bề ngang cố định nên khung không nới ra che vùng điều khiển trên sân (khung này nhận chạm). */
-.bh-controls { --move-w: 150px; --unit: 50px; --mini: 38px; display: grid; gap: 8px 6px;
+.bh-controls { --move-w: 150px; --unit: 50px; --mini: 38px; display: grid; gap: 10px 6px;
   grid-template-columns: var(--move-w) var(--move-w) var(--unit); grid-template-areas: "row row row" "moves moves main"; }
 .bh-row { grid-area: row; display: flex; justify-content: space-between; align-items: flex-end; gap: 6px; }
 .bh-bench, .bh-utils { display: flex; gap: 6px; }
 .bh-utils { flex: none; margin-left: auto; }
 /* đủ 5 ảnh đổi nhanh cạnh nút Bóng trên máy hẹp (320 px) thì ảnh thu nhỏ đều lại, không rớt nút xuống dòng riêng */
 .bh-bench { position: relative; min-width: 0; align-items: flex-end; }
-.bh-moves { grid-area: moves; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: var(--unit); gap: 8px 6px; }
+.bh-moves { grid-area: moves; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: var(--unit); gap: 10px 6px; }
 .bh-moves .move-btn { justify-content: center; }
 /* ô chiêu trống (Pokémon chưa đủ 4 chiêu): khung mờ giữ lưới 2×2 cân đối */
 .move-empty { border-radius: 14px; border: 1.5px solid rgba(255,255,255,0.12); background: rgba(16,19,28,0.4); }
-.bh-main { grid-area: main; display: grid; grid-template-columns: var(--unit); grid-auto-rows: var(--unit); gap: 8px; }
+.bh-main { grid-area: main; display: grid; grid-template-columns: var(--unit); grid-auto-rows: var(--unit); gap: 10px; }
 .bh-main .btn, .bh-utils .btn, .bench-btn, .bh-controls > .ult-btn { position: relative; overflow: hidden; margin: 0; padding: 0; border-radius: 14px;
   display: grid; place-items: center; align-content: center; line-height: 1; touch-action: none; }
 .bh-main .btn { width: var(--unit); height: var(--unit); font-size: 20px; }
@@ -382,19 +378,21 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
 .bh-utils .btn, .bench-btn { width: var(--mini); height: var(--mini); font-size: 16px; }
 .bench-btn { flex: 0 1 auto; min-width: 0; height: auto; aspect-ratio: 1; }
 .bh-label { display: none; }
-/* Nút trận kiểu 3D nổi mềm, cùng kiểu nút chiêu: bo tròn, ánh sáng loang từ đỉnh nút, mép trên sáng, đáy tối dần vào trong cho
-   mặt nút phồng lên; gờ mỏng (--lip) hoà vào bóng đổ mềm (--drop); ấn xuống thì nút lún xuống. Mega giữ màu năng lượng Mega,
-   quầng sáng thay bóng đổ */
-#battle-hud .bh-controls .btn { --lip: 2px; --lip-color: rgba(8,10,20,0.6); --drop: 0 6px 12px rgba(0,0,0,0.4);
-  background: radial-gradient(120% 75% at 50% 0%, rgba(255,255,255,0.2), rgba(255,255,255,0) 70%), linear-gradient(180deg, #3b466c, #283050);
-  border: 1px solid rgba(255,255,255,0.16);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.25), inset 0 -4px 8px rgba(0,0,0,0.25), 0 var(--lip) 0 var(--lip-color), var(--drop);
-  transition: transform 0.08s, box-shadow 0.08s, filter 0.15s; }
-#battle-hud .bh-controls .bh-utils .btn, #battle-hud .bh-controls .bench-btn { border-radius: 12px; --drop: 0 4px 9px rgba(0,0,0,0.4); }
-#battle-hud .bh-controls .btn:active:not(:disabled) { transform: translateY(2px);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.2), inset 0 -2px 6px rgba(0,0,0,0.25), 0 0 0 transparent, 0 2px 5px rgba(0,0,0,0.35); }
-#battle-hud .bh-controls .mega-btn { --lip-color: rgba(75,45,134,0.7); --drop: 0 0 14px rgba(255,122,224,0.75); border-color: rgba(255,255,255,0.5);
-  background: radial-gradient(120% 75% at 50% 0%, rgba(255,255,255,0.35), rgba(255,255,255,0) 70%), linear-gradient(90deg, #ff7ae0, #8a7dff, #5ee0ff); }
+/* Nút trận kiểu "pushable": mặt nút mang màu của nút nổi trên một gờ cùng màu nhưng đậm hơn (--edge-color, dày --edge), dưới gờ
+   là bóng mờ lệch thêm 2px. Ấn: mặt nút lún xuống sát gờ thật nhanh; thả: bật lên chậm và êm; rê chuột (máy tính): nhô thêm, nảy nhẹ.
+   --ring, --ring-w, --glow: viền sáng và quầng của nút chiêu đã với tới đối thủ, quầng của nút Mega */
+.move-btn, #battle-hud .bh-controls .btn { --edge: 4px; --ring: 0 0 transparent; --ring-w: 0px; --glow: 0 0 transparent;
+  box-shadow: var(--ring), 0 var(--edge) 0 var(--ring-w) var(--edge-color), 0 calc(var(--edge) + 2px) 0 var(--ring-w) rgba(0,0,0,0.25), var(--glow);
+  transition: transform 600ms cubic-bezier(.3, .7, .4, 1), box-shadow 600ms cubic-bezier(.3, .7, .4, 1), filter 250ms; }
+@media (hover: hover) {
+  .move-btn:hover, #battle-hud .bh-controls .btn:hover:not(:disabled) { --edge: 6px; transform: translateY(-2px);
+    transition: transform 250ms cubic-bezier(.3, .7, .4, 1.5), box-shadow 250ms cubic-bezier(.3, .7, .4, 1.5), filter 250ms; }
+}
+.move-btn:active, #battle-hud .bh-controls .btn:active:not(:disabled) { --edge: 2px; transform: translateY(2px); transition: transform 34ms, box-shadow 34ms; }
+#battle-hud .bh-controls .btn { --edge-color: #1a2038; background: linear-gradient(180deg, #3d4870, #2c3456); border: 1px solid rgba(255,255,255,0.12); }
+#battle-hud .bh-controls .bh-utils .btn, #battle-hud .bh-controls .bench-btn { border-radius: 12px; }
+#battle-hud .bh-controls .mega-btn { --edge-color: #5b3a9e; --glow: 0 0 14px rgba(255,122,224,0.75); border-color: rgba(255,255,255,0.45);
+  background: linear-gradient(90deg, #ff7ae0, #8a7dff, #5ee0ff); }
 /* phím tắt (chỉ máy tính) nằm nhỏ ở đáy nút */
 .bh-main .btn kbd, .bh-utils .btn kbd, .bh-controls > .ult-btn kbd { position: absolute; left: 50%; bottom: 2px; transform: translateX(-50%); margin: 0; padding: 0 3px; font-size: 8px; line-height: 10px; }
 /* ★ Tuyệt chiêu: nút tròn đè lên chỗ giao của 4 chiêu (cùng ô lưới "moves"); viền trắng như viền thẻ chiêu nên viền các thẻ
@@ -1490,17 +1488,17 @@ img[src*="/sprites/pokemon/"] { image-rendering: pixelated; }
 .ult-btn .ultfill { position: absolute !important; left: 0; top: 0; bottom: 0; width: 0; background: linear-gradient(90deg, rgba(255,203,5,0.25), rgba(255,203,5,0.55)); transition: width 0.2s; }
 /* ★ dùng được: cả nút là vòng đủ 7 sắc cầu vồng xoay tròn (thay lớp nạp vàng), quầng sáng quanh nút đổi màu theo */
 .ult-btn.ready { animation: ult-glow 2.8s linear infinite; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,0.7); }
+#battle-hud .bh-controls .ult-btn.ready { --glow: 0 0 18px var(--glow-color); }
 .ult-btn.ready .ultfill { display: none; }
 .ult-btn.ready::before { content: ''; position: absolute; inset: 0; animation: ult-spin 2s linear infinite;
   background: conic-gradient(#ff3b30, #ff9500, #ffcc00, #4cd964, #32ade6, #5856d6, #af52de, #ff3b30); }
 @keyframes ult-spin { to { transform: rotate(1turn); } }
 @keyframes ult-shine { to { background-position: 300% 0; } }
-/* quầng sáng đổi màu, giữ gờ 3D của nút (--lip) */
+/* quầng sáng đổi màu dần (--glow-color đăng ký kiểu màu nên chuyển mượt; --glow nằm trong bóng của nút pushable, gờ vẫn giữ) */
+@property --glow-color { syntax: '<color>'; inherits: false; initial-value: transparent; }
 @keyframes ult-glow {
-  0%, 100% { box-shadow: 0 var(--lip) 0 var(--lip-color), 0 0 18px #ff3b30; } 14% { box-shadow: 0 var(--lip) 0 var(--lip-color), 0 0 18px #ff9500; }
-  28% { box-shadow: 0 var(--lip) 0 var(--lip-color), 0 0 18px #ffcc00; } 43% { box-shadow: 0 var(--lip) 0 var(--lip-color), 0 0 18px #4cd964; }
-  57% { box-shadow: 0 var(--lip) 0 var(--lip-color), 0 0 18px #32ade6; } 71% { box-shadow: 0 var(--lip) 0 var(--lip-color), 0 0 18px #5856d6; }
-  86% { box-shadow: 0 var(--lip) 0 var(--lip-color), 0 0 18px #af52de; }
+  0%, 100% { --glow-color: #ff3b30; } 14% { --glow-color: #ff9500; } 28% { --glow-color: #ffcc00; } 43% { --glow-color: #4cd964; }
+  57% { --glow-color: #32ade6; } 71% { --glow-color: #5856d6; } 86% { --glow-color: #af52de; }
 }
 /* Gắn kết đang bật: ảnh Pokémon của mình ở góc trên sáng viền xanh nước; nút chiêu đã ra lệnh mà Pokémon chưa tung thì viền trắng nhấp nháy */
 /* nút Mega chỉ hiện khi bấm được: sáng nhiều màu như năng lượng tiến hoá Mega, kèm icon viên đá đang cầm */
