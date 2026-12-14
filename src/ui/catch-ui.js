@@ -101,6 +101,8 @@
             if (ITEMS[ballType].catchFriendship) mon.friendship = Math.max(mon.friendship, ITEMS[ballType].catchFriendship);
             mon.ball = ballType;   // thả nó về tự nhiên thì nhận lại đúng quả bóng này
             target.classList.add('caught');
+            // ba ngôi sao bung lên trên quả bóng như lúc bắt được trong game
+            target.insertAdjacentHTML('beforeend', '<span class="catch-stars"><i></i><i></i><i></i></span>');
             note.textContent = PG.t('Gotcha! {name} was caught!', { name: mon.name });
             // đã bắt được: chỉ còn nút Tiếp tục (nút đóng cũng là Tiếp tục), không ném hay bỏ đi nữa
             const closeButton = box.querySelector('.tcard-close');
@@ -127,7 +129,8 @@
           isCaught = battle.resolveCatch(ballType, activeBerry ? ITEMS[activeBerry].treat.catchRate : 1);
           activeBerry = null;
           const shakes = isCaught ? CATCH_SHAKES : 1 + Math.floor(battle.rng() * MAX_FAILED_SHAKES);
-          target.innerHTML = itemIcon(ballType, 'large');
+          // đèn ở nút bóng chớp đỏ theo mỗi lần lắc (catch.css)
+          target.innerHTML = `<span class="catch-ball">${itemIcon(ballType, 'large')}<i class="catch-ball-light"></i></span>`;
           target.style.setProperty('--shake-ms', `${SHAKE_MS}ms`);
           target.classList.add('shaking');
           note.textContent = '…';
