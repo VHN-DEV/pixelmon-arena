@@ -1930,14 +1930,14 @@ import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-s
           <div class="bh-row">
             <div class="bh-bench" id="bh-bench"></div>
             <div class="bh-utils">
+              <button class="btn act mega-btn hidden" data-a="mega" aria-label="${PG.t('Mega Evolve')}" title="${PG.t('Mega Evolve (X): once per battle, when your Pokémon holds its Mega Stone or has full friendship')}"><span class="mega-ico"></span><span class="bh-label">Mega</span> <kbd>X</kbd></button>
               ${battle.pvp ? `<button class="btn act" data-a="run" aria-label="${PG.t('Give up')}" title="${PG.t('Give up (R)')}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><path d="M4 22v-7"/></svg> <span class="bh-label">${PG.t('Give up')}</span> <kbd>R</kbd></button>` : ''}
               ${battle.kind === 'wild' ? `<button class="btn act ball-btn" data-a="ball" aria-label="${PG.t('Throw a ball')}" title="${PG.t("Throw a ball (B): the lower the wild Pokémon's HP, the easier it is to catch")}">${itemIcon('poke_ball')}<span class="bh-label">${PG.t('Ball')}</span> <kbd>B</kbd></button>` : ''}
             </div>
           </div>
           <div class="bh-moves" id="bh-moves"></div>
-          <button class="btn act mega-btn hidden" data-a="mega" aria-label="${PG.t('Mega Evolve')}" title="${PG.t('Mega Evolve (X): once per battle, when your Pokémon holds its Mega Stone or has full friendship')}"><span class="mega-ico"></span><span class="bh-label">Mega</span> <kbd>X</kbd></button>
+          <button class="btn act ult-btn" data-a="ult" aria-label="${PG.t('Ultimate')}" title="${PG.t('Ultimate (U), needs a full meter')}"><i class="ultfill"></i><span>★ <span class="bh-label">${PG.t('Ultimate')}</span></span> <kbd>U</kbd></button>
           <div class="bh-main">
-            <button class="btn act ult-btn" data-a="ult" aria-label="${PG.t('Ultimate')}" title="${PG.t('Ultimate (U), needs a full meter')}"><i class="ultfill"></i><span>★ <span class="bh-label">${PG.t('Ultimate')}</span></span> <kbd>U</kbd></button>
             <button class="btn act guard-btn" data-a="guard" aria-label="${PG.t('Guard')}" title="${PG.t('Guard (Q): attacks that land in the next half second deal 65% less damage. Then it needs 3s to recover')}">⬡ <span class="bh-label">${PG.t('Guard')}</span> <kbd>Q</kbd></button>
             <button class="btn act" data-a="dodge" aria-label="${PG.t('Dodge')}" title="${PG.t("Dodge roll (Tab): you can't be hit while rolling")}">⤴ <span class="bh-label">${PG.t('Dodge')}</span> <kbd>Tab</kbd></button>
           </div>
