@@ -7,7 +7,8 @@ import { isNativeApp } from '../native-app.js';
 (function () {
   async function registerServiceWorker() {
     try {
-      await navigator.serviceWorker.register('/sw.js');
+      // đường dẫn tương đối: trên GitHub Pages game nằm trong thư mục con (/pixelmon-arena/), không ở gốc domain
+      await navigator.serviceWorker.register('./sw.js');
       const registration = await navigator.serviceWorker.ready;
       // file đã tải trước khi service worker hoạt động: nhờ nó lưu lại để lần mở offline đầu tiên vẫn đủ
       const urls = performance.getEntriesByType('resource').map((entry) => entry.name);

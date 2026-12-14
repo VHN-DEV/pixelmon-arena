@@ -4,7 +4,8 @@
 // - Firebase/Firestore ở domain khác: không đụng tới, luôn đi qua mạng (mất mạng thì tính năng online tắt).
 // shortcut: chỉ lưu những file đã từng tải, nên Pokémon chưa gặp lúc online sẽ thiếu hình khi offline; lưu sẵn toàn bộ (~70 MB) nếu cần
 const CACHE_NAME = 'pixelmon-v1';
-const PAGE_KEY = '/';
+// trang của game, tính từ chỗ đặt sw.js: gốc domain trên Cloudflare, /pixelmon-arena/ trên GitHub Pages
+const PAGE_KEY = './';
 // file tĩnh cùng domain không đổi theo Origin; bỏ qua Vary để script module (gửi kèm Origin) vẫn khớp bản đã lưu
 const MATCH_OPTIONS = { ignoreVary: true };
 // file do nút "Download for offline play" tải: trang tự lưu nên service worker để yên, tránh ghi hai lần
