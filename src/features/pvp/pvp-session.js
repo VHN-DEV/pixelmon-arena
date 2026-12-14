@@ -6,9 +6,10 @@ import { sanitizeProfile, sanitizeCommand, sanitizeBattleMon, sanitizeOrder } fr
 
 const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // bỏ I, O, 0, 1 cho khỏi đọc nhầm
 const ROOM_CODE_LENGTH = 6;
-// Bản cài Android không chạy trên website, còn Vite lúc chạy thử (npm run dev) không có Worker: cả hai gọi thẳng máy chủ đã deploy
+// Bản cài Android, bản đủ trên GitHub Pages (chỉ có file tĩnh) và Vite lúc chạy thử (npm run dev) đều không có Worker:
+// gọi thẳng máy chủ đã deploy trên Cloudflare
 const DEPLOYED_SERVER_HOST = 'pixelmon.vhnam.workers.dev';
-const USES_DEPLOYED_SERVER = isNativeApp || import.meta.env.DEV;
+const USES_DEPLOYED_SERVER = isNativeApp || import.meta.env.DEV || location.hostname.endsWith('.github.io');
 // Lệnh bấm ở bước n được dùng ở bước n + INPUT_DELAY_STEPS (100 ms) để kịp tới máy bên kia trước khi cần
 const INPUT_DELAY_STEPS = 6;
 const CHECKSUM_EVERY_STEPS = 60;     // mỗi giây so trạng thái hai máy một lần để phát hiện trận lệch nhau

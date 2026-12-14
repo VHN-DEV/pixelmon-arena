@@ -1,9 +1,11 @@
+# Bản web đủ mọi loài Pokémon trên GitHub Pages (không giới hạn số file như gói Free của Cloudflare, nơi chạy bản rút gọn).
+# Cấu hình Firebase lấy từ Settings > Secrets and variables > Actions > Variables, cùng tên như .env.example.
 name: Deploy Pixelmon to GitHub Pages
 
 on:
   push:
     branches:
-      - refactor/project-architecture
+      - main
   workflow_dispatch:
 
 permissions:
@@ -36,8 +38,14 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # vite build không có --mode web: mang đủ mọi loài (README, mục Bản web giới hạn số Pokémon)
       - name: Build
-        run: npm run build
+        run: npx vite build
+        env:
+          VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}
+          VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
 
       - name: Configure Pages
         uses: actions/configure-pages@v5

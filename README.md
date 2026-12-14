@@ -156,13 +156,15 @@ Gói Workers Free của Cloudflare chỉ nhận **20.000 file** mỗi lần depl
 - Lúc build web (`vite build --mode web`), `vite.config.mjs` xoá ảnh của các loài ngoài danh sách khỏi `dist/`.
 - Lúc chạy trên web, `src/features/pokemon/web-roster.js` ẩn các loài đó: không gặp ngoài tự nhiên, không có trong Pokédex, giải đấu hay trứng. Pokémon các loài đó trong save, trao đổi hay quà từ người chơi APK vẫn được giữ nguyên, chỉ hiện hình Poké Ball thay ảnh.
 
-**Khi có server lớn hơn** (ví dụ gói Workers Paid nhận 100.000 file, hay host không giới hạn số file), muốn web lên **bản đủ mọi loài** thì build bằng:
+**Bản đủ mọi loài trên web** build bằng lệnh dưới đây. Bỏ `--mode web` là không xoá ảnh và không ẩn loài nào:
 
 ```bash
 npx vite build
 ```
 
-Với Cloudflare tự build từ GitHub, sửa script `"build"` trong `package.json` từ `vite build --mode web` thành `vite build` rồi push lên `main`. Không cần sửa gì khác: bỏ `--mode web` là không xoá ảnh và không ẩn loài nào.
+Bản đủ đang chạy trên **GitHub Pages** (https://vhn-dev.github.io/pixelmon-arena/): mỗi lần push lên `main`, `.github/workflows/deploy.yml` build bằng lệnh trên rồi đăng lên. GitHub Pages miễn phí với repo công khai, không giới hạn số file, trang tối đa 1 GB. Phần online (PvP, xếp hạng, Bạn bè) vẫn dùng máy chủ trên Cloudflare (`src/features/pvp/pvp-session.js`). Cấu hình Firebase của bản build này nằm ở Settings > Secrets and variables > Actions > Variables (cùng tên như `.env.example`). Muốn đăng nhập Google chạy trên trang này thì Firebase console > Authentication > Settings > Authorized domains phải có `vhn-dev.github.io`.
+
+Khi chuyển Cloudflare lên gói lớn hơn (ví dụ Workers Paid nhận 100.000 file), muốn bản Cloudflare cũng đủ mọi loài thì sửa script `"build"` trong `package.json` từ `vite build --mode web` thành `vite build` rồi push lên `main`.
 
 ### Chạy thử phiên bản Production
 
