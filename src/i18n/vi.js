@@ -1558,6 +1558,8 @@ export default {
   "These two don't seem to like each other. They need to be a male and a female that share an Egg Group.": 'Hai bạn này có vẻ không hợp nhau. Cần một con đực và một con cái chung Nhóm trứng.',
   'The two had an Egg! Take it and put it in an incubator.': 'Hai bạn ấy đã có một quả trứng! Hãy nhận và đặt nó vào lồng ấp.',
   'The two seem to get along. An Egg will be ready in {time}.': 'Hai bạn có vẻ hợp nhau. Sẽ có trứng sau {time}.',
+  'Pokémon left here grow with every step you take, and learn new moves as they level up.': 'Pokémon gửi ở đây lớn lên theo từng bước bạn đi, lên cấp thì tự học chiêu mới.',
+  'Grew {count} levels here': 'Đã lớn thêm {count} cấp ở đây',
   // Nhóm trứng (Bug, Flying, Grass, Fairy, Dragon dùng chung bản dịch tên hệ)
   'Monster': 'Quái vật',
   'Water 1': 'Nước 1',

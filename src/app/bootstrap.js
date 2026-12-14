@@ -903,6 +903,8 @@
         }
         for (let i = 0; i < CONFIG.PARTY_SIZE; i++) if (PG.Input.consume('slot' + i)) UI.setLead(this, i);
         this.world.update(dt, this);
+        // mỗi bước sang ô mới: Pokémon gửi ở nhà trẻ lớn thêm (egg-service.js raiseDaycare)
+        if (this.world.player.lastTile !== this.lastStepTile) { this.lastStepTile = this.world.player.lastTile; PG.Eggs.raiseDaycare(this.state.daycare); }
         this.saveTimer += dt;
         if (this.saveTimer > 15) { this.saveTimer = 0; this.save(); }
         if (Math.floor(this.time * 4) !== Math.floor((this.time - dt) * 4)) UI.updateWorldHud(this);

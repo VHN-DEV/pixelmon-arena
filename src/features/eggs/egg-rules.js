@@ -24,6 +24,8 @@ export const INCUBATOR_TYPES = {
 // Hai Pokémon hợp nhau ở nhà trẻ đẻ một quả trứng sau mỗi khoảng này; trứng chưa nhận thì không đẻ thêm
 export const DAYCARE_EGG_MS = 30 * MINUTE_MS;
 export const DAYCARE_CAPACITY = 2;
+// Nhà trẻ nuôi Pokémon lớn lên như game gốc (thế hệ 2–7): mỗi bước người chơi đi, mỗi con ở đó được chừng này EXP
+export const DAYCARE_EXP_PER_STEP = 1;
 // Con nở ra ở cấp 1 như game gốc, để người chơi tự bồi dưỡng từ đầu
 export const HATCH_LEVEL = 1;
 // Phần thưởng đáng công ấp: con nở ra có ít nhất chừng này chỉ số IV hoàn hảo
@@ -85,6 +87,13 @@ export function createEggIvs(parentIvs = [], random = Math.random, inheritedCoun
 
 export function countPerfectIvs(ivs) {
   return STAT_KEYS.filter((stat) => ivs[stat] === MAX_IV).length;
+}
+
+// Chiêu của con ở nhà trẻ sau khi nó lên cấp và tự học move: người chơi không ở đó để chọn, nên như game gốc
+// đủ maxMoves chiêu thì quên chiêu cũ nhất (đầu danh sách). Trả về mảng mới
+export function addDaycareMove(moves, move, maxMoves) {
+  if (moves.includes(move)) return moves;
+  return [...moves, move].slice(-maxMoves);
 }
 
 // Hai Pokémon ({ species, gender }) đẻ được trứng khi là một đực một cái, chung ít nhất một nhóm trứng

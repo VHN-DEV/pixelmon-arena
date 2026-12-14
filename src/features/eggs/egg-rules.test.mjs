@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   getHatchDurationMs, HATCH_TIERS, INCUBATOR_TYPES, createEggIvs, countPerfectIvs, GUARANTEED_PERFECT_IVS, DESTINY_KNOT_IV_COUNT, INHERITED_IV_COUNT,
-  canBreed, findBaseSpecies, listMysteryEggSpecies,
+  canBreed, findBaseSpecies, listMysteryEggSpecies, addDaycareMove,
 } from './egg-rules.js';
 
 // Dãy số "ngẫu nhiên" cố định để kết quả lặp lại được
@@ -68,4 +68,10 @@ test('Mystery Eggs hold first forms only, never legendaries nor forms picked at 
     scyther: { evolutions: [{ into: 'scizor', item: 'metal_coat' }, { into: 'kleavor', item: 'black_augurite' }] }, scizor: {}, kleavor: {},
   };
   assert.deepEqual(listMysteryEggSpecies(species), ['bulbasaur', 'onix', 'scyther']);
+});
+
+test('a Pokémon raised at the Day Care forgets its oldest move to learn a new one', () => {
+  assert.deepEqual(addDaycareMove(['tackle', 'growl'], 'ember', 4), ['tackle', 'growl', 'ember']);
+  assert.deepEqual(addDaycareMove(['scratch', 'growl', 'ember', 'smokescreen'], 'dragon_rage', 4), ['growl', 'ember', 'smokescreen', 'dragon_rage']);
+  assert.deepEqual(addDaycareMove(['scratch', 'ember'], 'ember', 4), ['scratch', 'ember']);
 });

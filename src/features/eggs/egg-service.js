@@ -6,11 +6,12 @@
 //   - incubators: [{ type, uses, expiresAt, egg, dailyDate }] lồng đã lắp (type: khoá của INCUBATOR_TYPES);
 //     egg: { species, ivs, nature?, startedAt, hatchAt }; dailyDate: ngày lồng Daily Adventure tặng quả trứng gần nhất
 //   - items.egg_incubator / super_incubator / timed_incubator: lồng mới mua chưa lắp
-//   - daycare: { parents: [Pokemon], eggAt } nhà trẻ của vùng đang ở (mỗi vùng một nhà trẻ, như đội và Box)
+//   - daycare: { parents: [Pokemon], eggAt, levelsAtDeposit } nhà trẻ của vùng đang ở (mỗi vùng một nhà trẻ, như đội và Box);
+//     levelsAtDeposit: cấp lúc gửi của từng con, để báo nó đã lớn thêm mấy cấp
 // Thời gian là Date.now() để trứng vẫn ấp khi tắt game.
 import {
-  INCUBATOR_TYPES, DAYCARE_EGG_MS, DAYCARE_CAPACITY, HATCH_LEVEL, EGG_REWARD_CHANCE, INHERITED_IV_COUNT, DESTINY_KNOT_IV_COUNT,
-  createEggIvs, canBreed, findBaseSpecies, listMysteryEggSpecies, getHatchDurationMs,
+  INCUBATOR_TYPES, DAYCARE_EGG_MS, DAYCARE_CAPACITY, DAYCARE_EXP_PER_STEP, HATCH_LEVEL, EGG_REWARD_CHANCE, INHERITED_IV_COUNT, DESTINY_KNOT_IV_COUNT,
+  createEggIvs, canBreed, findBaseSpecies, listMysteryEggSpecies, getHatchDurationMs, addDaycareMove,
 } from './egg-rules.js';
 
 (function () {
@@ -75,7 +76,7 @@ import {
     },
 
     createDaycare() {
-      return { parents: [], eggAt: null };
+      return { parents: [], eggAt: null, levelsAtDeposit: [] };
     },
 
     readEggs(saved) {
@@ -98,11 +99,15 @@ import {
     },
 
     readDaycare(saved) {
-      const parents = (saved && Array.isArray(saved.parents) ? saved.parents : [])
-        .filter((mon) => mon && Object.hasOwn(SPECIES, mon.species))
-        .slice(0, DAYCARE_CAPACITY)
-        .map(PG.Pokemon.fromJSON);
-      return { parents, eggAt: saved && Number.isFinite(saved.eggAt) ? saved.eggAt : null };
+      const savedLevels = saved && Array.isArray(saved.levelsAtDeposit) ? saved.levelsAtDeposit : [];
+      const kept = (saved && Array.isArray(saved.parents) ? saved.parents : [])
+        .map((mon, i) => ({ mon, levelAtDeposit: savedLevels[i] }))
+        .filter(({ mon }) => mon && Object.hasOwn(SPECIES, mon.species))
+        .slice(0, DAYCARE_CAPACITY);
+      const parents = kept.map(({ mon }) => PG.Pokemon.fromJSON(mon));
+      // save cũ chưa có cấp lúc gửi: tính từ cấp bây giờ
+      const levelsAtDeposit = kept.map(({ levelAtDeposit }, i) => (Number.isInteger(levelAtDeposit) && levelAtDeposit <= parents[i].level ? levelAtDeposit : parents[i].level));
+      return { parents, eggAt: saved && Number.isFinite(saved.eggAt) ? saved.eggAt : null, levelsAtDeposit };
     },
 
     addMysteryEgg(state) {
@@ -185,12 +190,26 @@ import {
       // rời người chơi thì dạng Mega hoá ngoài trận trở lại dạng thường (nhóm trứng và loài của trứng tính theo loài gốc)
       mon.revertMega();
       daycare.parents.push(mon);
+      daycare.levelsAtDeposit.push(mon.level);
       daycare.eggAt = this.canDaycareBreed(daycare) ? now + DAYCARE_EGG_MS : null;
+    },
+
+    // Một bước chân của người chơi: nhà trẻ nuôi các con ở đó lớn thêm như game gốc (thế hệ 2–7). Lên cấp thì tự học chiêu của cấp đó,
+    // đủ chiêu thì quên chiêu cũ nhất (addDaycareMove); không tiến hoá khi còn ở nhà trẻ, nhận về rồi lên cấp tiếp mới tiến hoá
+    raiseDaycare(daycare) {
+      for (const mon of daycare.parents) {
+        for (const event of mon.gainXp(DAYCARE_EXP_PER_STEP)) {
+          if (event.type !== 'learn') continue;
+          mon.moves = addDaycareMove(mon.moves, event.move, PG.CONFIG.MAX_MOVES);
+          mon.syncForm();
+        }
+      }
     },
 
     // Nhận lại một Pokémon, khoẻ mạnh như được chăm sóc ở nhà trẻ. Chỉ còn một con thì thôi đếm giờ.
     withdrawFromDaycare(daycare, index) {
       const [mon] = daycare.parents.splice(index, 1);
+      daycare.levelsAtDeposit.splice(index, 1);
       daycare.eggAt = null;
       mon.heal();
       return mon;

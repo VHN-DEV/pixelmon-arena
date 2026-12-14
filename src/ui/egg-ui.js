@@ -3,7 +3,7 @@
 // Ảnh lồng ấp và trứng trong public/assets/eggs là ảnh của Pokémon GO (PokeMiners/pogo_assets, Images/Items):
 // lồng IAP / Unlimited / Super / Timed và trứng 2 / 5 / 10 km. Repo đó không có lồng Daily Adventure nên
 // incubator-daily.png lấy từ Dittobase (assets.dittobase.com/go/items/daily-adventure-incubator.png).
-import { INCUBATOR_TYPES, DAYCARE_CAPACITY, countPerfectIvs, findHatchTier } from '../features/eggs/egg-rules.js';
+import { INCUBATOR_TYPES, DAYCARE_CAPACITY, DAYCARE_EGG_MS, countPerfectIvs, findHatchTier } from '../features/eggs/egg-rules.js';
 
 (function () {
   const UI = PG.UI;
@@ -38,7 +38,7 @@ import { INCUBATOR_TYPES, DAYCARE_CAPACITY, countPerfectIvs, findHatchTier } fro
   };
 
   // đồng hồ cập nhật thời gian còn lại trên màn Trứng; dừng khi màn đóng hoặc vẽ lại
-  let eggTimer = 0;
+  let eggTimer = 0, daycareTimer = 0;
   // quả trứng người chơi vừa bấm Ấp khi có nhiều lồng trống: { eggIndex } (null là Mystery Egg), chờ chọn lồng
   let selectedEgg = null;
 
@@ -122,10 +122,13 @@ import { INCUBATOR_TYPES, DAYCARE_CAPACITY, countPerfectIvs, findHatchTier } fro
       <small>${isInParty ? PG.t('{name} joined your party!', { name: escapeHtml(mon.name) }) : PG.t('{name} was sent to the Box.', { name: escapeHtml(mon.name) })}</small>`;
   }
 
-  // Bố hoặc mẹ đang ở nhà trẻ, với nhóm trứng để người chơi biết con nào hợp con nào
-  function parentChip(mon, index) {
+  // Bố hoặc mẹ đang ở nhà trẻ, với nhóm trứng để người chơi biết con nào hợp con nào, và số cấp đã lớn thêm từ lúc gửi
+  function parentChip(mon, index, levelAtDeposit) {
+    const grown = mon.level - levelAtDeposit;
+    // ▲ ngắn gọn để nhóm trứng vẫn vừa một dòng trên điện thoại hẹp
+    const level = `Lv ${mon.level}${grown > 0 ? ` <span class="daycare-grown" title="${PG.t('Grew {count} levels here', { count: grown })}">▲${grown}</span>` : ''}`;
     return `<div class="trade-chip egg-card" style="--c:${TYPES[mon.types[0]].color}">${portraitImg(mon.species, mon)}
-      <span class="trade-info"><b>${escapeHtml(mon.name)}${nameMarks(mon)}</b><small>Lv ${mon.level} · ${eggGroupsText(mon.species)}</small></span>
+      <span class="trade-info"><b>${escapeHtml(mon.name)}${nameMarks(mon)}</b><small>${level} · ${eggGroupsText(mon.species)}</small></span>
       <button class="btn sm" data-act="take" data-i="${index}">${PG.t('Take back')}</button>
     </div>`;
   }
@@ -256,19 +259,31 @@ import { INCUBATOR_TYPES, DAYCARE_CAPACITY, countPerfectIvs, findHatchTier } fro
     // ---------- nhà trẻ (quầy trong Trung tâm Pokémon) ----------
     openDaycare(game) {
       const s = game.state, daycare = s.daycare, Eggs = PG.Eggs, now = Date.now();
+      clearInterval(daycareTimer);
       const slots = [];
       for (let i = 0; i < DAYCARE_CAPACITY; i++) {
         const mon = daycare.parents[i];
-        slots.push(mon ? parentChip(mon, i) : `<button class="trade-chip wanted egg-card" data-act="leave"><span class="egg-plus">+</span>
+        slots.push(mon ? parentChip(mon, i, daycare.levelsAtDeposit[i]) : `<button class="trade-chip wanted egg-card" data-act="leave"><span class="egg-plus">+</span>
           <span class="trade-info"><b>${PG.t('Leave a Pokémon')}</b><small>${PG.t('From your party or Box')}</small></span></button>`);
       }
       const isEggReady = Eggs.isDaycareEggReady(daycare, now);
+      const isEggComing = daycare.eggAt !== null && !isEggReady;
+      const eggProgress = () => `${Math.round(100 * (1 - (daycare.eggAt - Date.now()) / DAYCARE_EGG_MS))}%`;
       const box = this.modal(tradeView(tradeHead(PG.t('Day Care')), `
-        <p>${daycareStatus(game, now)}</p>
+        <p data-daycare-status>${daycareStatus(game, now)}</p>
+        ${isEggComing ? `<div class="bar egg-bar"><div data-egg-bar style="width:${eggProgress()}"></div></div>` : ''}
         ${sectionHead(PG.t('Staying here'), `${daycare.parents.length}/${DAYCARE_CAPACITY}`)}
         <div class="trade-grid egg-grid">${slots.join('')}</div>
+        <p class="muted small">${PG.t('Pokémon left here grow with every step you take, and learn new moves as they level up.')}</p>
         ${s.eggs.length ? `<p class="muted small">${PG.t('You have {count} Day Care Eggs waiting. Incubate them from Eggs in the Menu.', { count: s.eggs.length })}</p>` : ''}`,
       isEggReady ? `<button class="btn primary" data-act="collect">${PG.t('Take the Egg')}</button>` : ''), { cls: EGG_MODAL });
+      // thời gian tới quả trứng chạy theo từng giây; trứng vừa có thì vẽ lại để hiện nút Nhận trứng
+      if (isEggComing) daycareTimer = setInterval(() => {
+        if (!box.isConnected) { clearInterval(daycareTimer); return; }
+        if (Eggs.isDaycareEggReady(daycare, Date.now())) { this.openDaycare(game); return; }
+        box.querySelector('[data-daycare-status]').textContent = daycareStatus(game, Date.now());
+        box.querySelector('[data-egg-bar]').style.width = eggProgress();
+      }, SECOND_MS);
       box.onclick = (ev) => {
         const button = ev.target.closest('[data-act]');
         if (!button) return;

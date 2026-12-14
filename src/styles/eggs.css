@@ -22,6 +22,8 @@
 .egg-time { color: #e6eaf5; }
 .egg-bar { width: 100%; margin: 2px 0; }
 .egg-bar > div { background: linear-gradient(90deg, #5fd47a, #b6f07a); }
+/* nhà trẻ: số cấp con đó đã lớn thêm từ lúc gửi */
+.daycare-grown { color: #7be08a; font-weight: 800; }
 
 /* --egg-bottom: chỗ đặt trứng, đo từ đáy khung tới giữa đế của từng ảnh lồng */
 .egg-incubator-art { --egg-bottom: 16%; position: relative; grid-column: 1; grid-row: 1 / span 5; width: 60px; height: 80px; }
