@@ -29,7 +29,7 @@ import { drawBallSprite } from '../../rendering/ball-sprite.js';
   const STEP_SECONDS = 1 / 60;
   const MAX_STEP_DEBT_SECONDS = 0.25;
   const MOVE_SLOTS = [0, 1, 2, 3];
-  const TAP_ACTIONS = ['move0', 'move1', 'move2', 'move3', 'bond', 'mega', 'dodge', 'guard', 'ult', 'switch', 'run'];
+  const TAP_ACTIONS = ['move0', 'move1', 'move2', 'move3', 'bond', 'mega', 'dodge', 'guard', 'ult', 'ball', 'switch', 'run'];
   // Lệnh người chơi trong một bước { x, y, held: [4 bool], taps: [hành động] } là JSON thuần, gửi qua mạng được.
   // Đây là nguồn lệnh từ bàn phím / cảm ứng của máy này; PvP sẽ thêm nguồn lệnh cùng dạng nhận từ đối thủ.
   let pendingSwitchTo = null;   // nút đổi nhanh trên HUD: số thứ tự con muốn đổi trong đội, đi kèm lệnh của bước kế tiếp
@@ -56,12 +56,17 @@ import { drawBallSprite } from '../../rendering/ball-sprite.js';
   const RECALL_BEAM_SHARE = 0.2, RECALL_STRAIGHTEN_SHARE = 0.06, RECALL_PULL_START = 0.45;
   // Bóng đặc biệt như trong phim: hệ số bắt khi đúng hoàn cảnh lấy theo bản gốc, sai hoàn cảnh thì chỉ như Poké Ball.
   // Trận ở đây diễn ra liên tục nên "lượt đầu" và "số lượt" của bản gốc được đổi thành số giây.
-  // Bóng chỉ ném ở màn bắt sau khi hạ Pokémon hoang dã, nên thời gian là lúc trận vừa đánh xong.
+  // Bóng ném ngay trong trận hoang dã (nút Bóng mở màn chọn bóng, trận dừng chờ), nên thời gian là lúc đang đánh.
   const QUICK_BALL_SECONDS = 5;          // Quick Ball: mấy giây đầu sau màn giới thiệu
   const TIMER_BALL_FULL_SECONDS = 30;    // Timer Ball tăng dần tới ×4 sau ngần này giây
   const FAST_BALL_MIN_SPEED = 100;       // Fast Ball: loài có chỉ số Tốc gốc từ mức này
   // Heavy Ball: [cân nặng tối thiểu (kg, species-facts.js), hệ số], xét từ nặng nhất; nhẹ hơn 100 kg thì như Poké Ball
   const HEAVY_BALL_TIERS = [[300, 4], [200, 3], [100, 2]];
+  // Ultra Beast như Ultra Sun / Ultra Moon: mọi bóng trừ Beast Ball (và Master Ball) chỉ còn 1/10 tác dụng
+  const ULTRA_BEAST_OTHER_BALL = 0.1;
+  // Ném bóng trượt (Pokémon thoát ra) thì như mất một lượt: phải đánh tiếp ngần này giây mới ném được quả khác
+  const BALL_COOLDOWN_SECONDS = 4;
+  const MAX_CATCH_CHANCE = 0.95;         // không gì chắc chắn, trừ Master Ball
   // Trạng thái như trong phim: chiêu có status { kind, chance } gây ra khi trúng (tỉ lệ của bản gốc), vùng độc/lửa trên sàn cũng có thể gây.
   // Trận diễn ra liên tục nên "mỗi lượt" của bản gốc đổi thành mỗi STATUS_TICK_SECONDS giây. Số liệu theo Guide của pbranked:
   // mỗi lần độc mất 1/10 máu, bỏng 1/16; lossCap: mất tổng chừng này phần máu vì trạng thái đó thì tự khỏi.
@@ -471,6 +476,7 @@ import { drawBallSprite } from '../../rendering/ball-sprite.js';
       this.introT = INTRO_TIME; // nobody can act until it ends
       this.participants = new Set();
       this.state = 'fight'; // fight | choose | over
+      this.ballCd = 0;          // giây còn phải chờ để ném bóng lần nữa sau lần Pokémon hoang dã thoát ra
       this.time = 0;
       this.timeLimit = this.kind === 'wild' ? 0 : (Math.max(this.party.length, this.enemies.length) + 1) * SECONDS_PER_TEAM_SLOT;   // giây, 0 = không giới hạn
       this.ai = { think: 0, moveDelay: 0.6, strafe: 1, strafeT: 0 };   // AI của đối thủ máy
@@ -1402,20 +1408,38 @@ import { drawBallSprite } from '../../rendering/ball-sprite.js';
       this.finish(side === 'player' ? 'lose' : 'win');
     }
 
-    // Màn bắt (catch-ui.js) gọi sau khi trận hoang dã thắng: Pokémon đã gục (0 máu) nên được hệ số máu cao nhất.
-    // Legendaries are much harder to catch; better balls multiply the odds and a Master Ball never fails.
+    // Tỉ lệ bắt Pokémon hoang dã đang đánh (0..1): máu càng thấp càng dễ (đầy máu chỉ còn 1/3 phần theo máu, như bản gốc),
+    // huyền thoại khó hơn nhiều, bóng tốt nhân thêm, tối đa MAX_CATCH_CHANCE; chỉ Master Ball chắc chắn bắt được.
     // berryRate: hệ số của quả vừa cho Pokémon hoang dã ăn trước lần ném này (treat.catchRate trong game-data.js), 1 nếu không cho ăn
-    resolveCatch(ballType = 'poke_ball', berryRate = 1) {
+    catchChance(ballType = 'poke_ball', berryRate = 1) {
       const m = this.enemy.mon;
       const rule = BALL_RULES[ballType];
-      const mult = (rule ? rule(this, m) : PG.ITEMS[ballType].ball) * berryRate;
-      if (mult === Infinity) return true;
+      let mult = (rule ? rule(this, m) : PG.ITEMS[ballType].ball) * berryRate;
+      if (mult === Infinity) return 1;
+      if (PG.ULTRA_BEASTS.includes(m.species) && ballType !== 'beast_ball') mult *= ULTRA_BEAST_OTHER_BALL;
       const hpFactor = 1 - (2 / 3) * (m.hp / m.maxHp);
       const levelFactor = Math.max(0.35, 1 - m.level / 80);
       const rarity = m.data.legendary ? 0.15 : m.data.rare ? 0.5 : 1;
       const base = m.data.legendary ? 0.12 * rarity : 0.12;
-      const chance = Math.min(0.95, (base + hpFactor * 0.85 * levelFactor * rarity) * mult);
-      return this.rng() < chance;
+      return Math.min(MAX_CATCH_CHANCE, (base + hpFactor * 0.85 * levelFactor * rarity) * mult);
+    }
+
+    resolveCatch(ballType = 'poke_ball', berryRate = 1) {
+      return this.rng() < this.catchChance(ballType, berryRate);
+    }
+
+    // Nút Bóng (phím B) trong trận hoang dã: trận dừng, màn chọn bóng mở ra (opts.onCatch, catch-ui.js).
+    // Bắt được thì cả đội đã đánh nhận kinh nghiệm như hạ nó (bản gốc từ thế hệ 6); thoát ra thì đánh tiếp, chờ BALL_COOLDOWN_SECONDS mới ném lại.
+    promptCatch() {
+      if (this.kind !== 'wild' || this.state !== 'fight' || this.ballCd > 0 || this.introT > 0 || this.pending) return;
+      if (this.enemy.mon.fainted || this.player.mon.fainted || this.player.summon || this.enemy.summon) return;
+      this.state = 'choose';
+      this.opts.onCatch(this).then((outcome) => {
+        if (this.state === 'over') return;
+        if (outcome === 'caught') { this.awardXp(this.enemy.mon); this.finish('caught'); return; }
+        if (outcome === 'escaped') this.ballCd = BALL_COOLDOWN_SECONDS;
+        this.state = 'fight';
+      });
     }
 
     run() {
@@ -1640,6 +1664,7 @@ import { drawBallSprite } from '../../rendering/ball-sprite.js';
       this.updateProjectiles(dt);
       this.updateStrikes(dt);
       this.updateHazards(dt);
+      this.ballCd = Math.max(0, this.ballCd - dt);
       this.updateWeather(dt);
     }
 
@@ -1704,6 +1729,7 @@ import { drawBallSprite } from '../../rendering/ball-sprite.js';
       if (taps.has('dodge')) this.startRoll(f, axis.x, axis.y);
       if (taps.has('guard')) this.startGuard(f);
       if (taps.has('ult')) { if (!this.useUltimate(f) && f.meter < 100) this.floatText(f.x, f.y - 60, PG.t('Meter {percent}%', { percent: Math.floor(f.meter) }), '#aaa'); }
+      if (taps.has('ball')) this.promptCatch();
       if (taps.has('switch')) this.promptSwitch(false);
       // đấu với bạn: đổi Pokémon theo lệnh vì máy bên kia không mở được bảng chọn của máy này
       if (Number.isInteger(cmd.switchTo)) this.switchTo(f.side, cmd.switchTo);

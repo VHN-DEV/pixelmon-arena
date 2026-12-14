@@ -1,31 +1,33 @@
-// Màn bắt Pokémon hoang dã: mở sau khi người chơi hạ được nó (trong trận không còn ném bóng).
-// Chọn loại bóng đang có rồi ném; trượt thì Pokémon thoát ra và còn bóng thì ném tiếp được, hoặc bỏ đi.
-// Tỉ lệ bắt do trận tính (Battle.resolveCatch, công thức cũ); màn này chỉ hiển thị và trừ bóng qua game.useBall.
+// Màn bắt Pokémon hoang dã: mở bằng nút Bóng ngay trong trận (Battle.promptCatch), trận dừng chờ.
+// Chọn loại bóng đang có (mỗi ô ghi tỉ lệ bắt lúc này, theo máu còn lại) rồi ném; thoát ra thì quay lại đánh tiếp, quay lại trận cũng được.
+// Tỉ lệ bắt do trận tính (Battle.catchChance / resolveCatch); màn này chỉ hiển thị và trừ bóng qua game.useBall.
 // Trước khi ném có thể cho Pokémon ăn một quả (treat trong game-data.js): lần ném kế tiếp dễ bắt hơn, ném xong là hết tác dụng.
 // Dùng chung khung của màn trao đổi và bảng kết quả rank (.trade-*, .rank-popup); phần riêng ở catch.css.
 (function () {
   const UI = PG.UI;
   const { ITEMS, TYPES } = PG;
-  const { escapeHtml, portraitImg, itemIcon, nameMarks, tradeHead, tradeView, sectionHead } = UI.markup;
+  const { escapeHtml, portraitImg, itemIcon, nameMarks, hpColor, tradeHead, tradeView, sectionHead } = UI.markup;
   const CATCH_MODAL = 'tcard-modal trade-modal rank-popup catch-modal';
   // nhịp lắc của bóng giống lúc còn ném trong trận: mỗi lần lắc 0,6 giây, bắt được thì lắc đủ 3 lần
   const SHAKE_MS = 600;
   const CATCH_SHAKES = 3;
   const MAX_FAILED_SHAKES = 3;
   const RESULT_DELAY_MS = 300;   // lắc xong chờ một nhịp rồi mới báo kết quả
+  const ESCAPED_RETURN_MS = 1400;   // thoát ra: để đọc lời báo rồi mới quay lại trận
 
   function berryChip(id, count, isOn) {
     return `<button class="trade-chip ${isOn ? 'on' : ''}" data-act="berry" data-berry="${id}" title="${escapeHtml(ITEMS[id].desc)}">${itemIcon(id, 'large')}
       <span class="trade-info"><b>${ITEMS[id].name}</b><small>×${count} · ×${ITEMS[id].treat.catchRate.toLocaleString(PG.lang)}</small></span></button>`;
   }
 
-  function ballChip(id, count, isOn) {
+  // chance: tỉ lệ bắt của bóng này lúc này (0..1)
+  function ballChip(id, count, isOn, chance) {
     return `<button class="trade-chip ${isOn ? 'on' : ''}" data-act="pick" data-ball="${id}" title="${escapeHtml(ITEMS[id].desc)}">${itemIcon(id, 'large')}
-      <span class="trade-info"><b>${ITEMS[id].name}</b><small>×${count}</small></span></button>`;
+      <span class="trade-info"><b>${ITEMS[id].name}</b><small>×${count} · <em class="catch-odds">${Math.round(chance * 100)}%</em></small></span></button>`;
   }
 
   Object.assign(UI, {
-    // Trả về promise: true khi đã bắt được (người chơi bấm Tiếp tục), false khi bỏ đi.
+    // Trả về promise: 'caught' khi đã bắt được (người chơi bấm Tiếp tục), 'escaped' khi Pokémon thoát khỏi bóng, 'back' khi quay lại trận không ném.
     openCatchScreen(game, battle) {
       const mon = battle.enemy.mon;
       const name = escapeHtml(mon.name);
@@ -33,22 +35,25 @@
       let selectedBall = ownedBalls()[0] || null;
       const items = game.state.items;
       const ownedBerries = () => Object.keys(ITEMS).filter(id => ITEMS[id].treat && items[id] > 0);
-      // quả Pokémon đang ăn, có tác dụng cho lần ném kế tiếp
-      let activeBerry = null;
+      // quả Pokémon đang ăn, có tác dụng cho lần ném kế tiếp; giữ trên trận để quay lại trận rồi mở lại vẫn còn
+      let activeBerry = battle.catchBerry || null;
+      const berryRate = () => (activeBerry ? ITEMS[activeBerry].treat.catchRate : 1);
+      const hp = mon.hp / mon.maxHp;
       let isThrowing = false;
       let isCaught = false;
 
       return new Promise((resolve) => {
-        const box = this.modal(tradeView(tradeHead(PG.t('Catch {name}', { name }), { closeAct: 'leave', closeLabel: PG.t('Walk away') }), `
+        const box = this.modal(tradeView(tradeHead(PG.t('Catch {name}', { name }), { closeAct: 'leave', closeLabel: PG.t('Back to the battle') }), `
           <section class="catch-stage" style="--c:${TYPES[mon.types[0]].color}">
             <div class="catch-target">${portraitImg(mon.species, mon)}</div>
             <b>${name}${nameMarks(mon)}</b>
             <small>Lv ${mon.level}</small>
-            <p class="catch-note">${PG.t('{name} is worn out! Pick a ball and throw it.', { name })}</p>
+            <div class="catch-hp"><span class="bar"><span style="width:${hp * 100}%;background:${hpColor(hp)}"></span></span><small>HP ${mon.hp}/${mon.maxHp}</small></div>
+            <p class="catch-note">${PG.t('The lower its HP, the easier {name} is to catch. Pick a ball and throw it.', { name })}</p>
           </section>
           <div class="catch-balls"></div>
           <div class="catch-berries"></div>`,
-        `<button class="btn" data-act="leave">${PG.t('Walk away')}</button>
+        `<button class="btn" data-act="leave">${PG.t('Back to the battle')}</button>
           <button class="btn primary" data-act="throw" data-enter>${PG.t('Throw')}</button>`), { cls: CATCH_MODAL });
         const target = box.querySelector('.catch-target');
         const note = box.querySelector('.catch-note');
@@ -61,7 +66,7 @@
           const total = balls.reduce((sum, id) => sum + game.ballCount(id), 0);
           box.querySelector('.catch-balls').innerHTML = `${sectionHead(PG.t('Poké Balls'), total)}
             <div class="trade-grid">${balls.length
-              ? balls.map(id => ballChip(id, game.ballCount(id), id === selectedBall)).join('')
+              ? balls.map(id => ballChip(id, game.ballCount(id), id === selectedBall, battle.catchChance(id, berryRate()))).join('')
               : `<p class="muted">${PG.t('Out of Poké Balls! Buy more at the Poké Mart.')}</p>`}</div>`;
           throwButton.disabled = !selectedBall;
           renderBerries();
@@ -80,10 +85,10 @@
         const feedBerry = (id) => {
           if (activeBerry || !(items[id] > 0)) return;
           items[id]--;
-          activeBerry = id;
+          activeBerry = battle.catchBerry = id;
           PG.Audio.sfx('heal');
           note.textContent = PG.t('{name} ate the {item}! The next throw is ×{rate} likelier to catch it.', { name: mon.name, item: ITEMS[id].name, rate: ITEMS[id].treat.catchRate.toLocaleString(PG.lang) });
-          renderBerries();
+          renderBalls();
         };
 
         const setBusy = (isBusy) => {
@@ -113,11 +118,11 @@
             box.querySelector('.trade-foot').innerHTML = `<button class="btn primary" data-act="done" data-enter>${PG.t('Continue')}</button>`;
             return;
           }
+          // thoát ra: như mất một lượt, quay lại trận đánh tiếp (Battle.promptCatch bắt chờ rồi mới ném lại)
           PG.Audio.sfx('breakFree');
           target.innerHTML = portraitImg(mon.species, mon);
           note.textContent = PG.t('Oh no! {name} broke free!', { name: mon.name });
-          setBusy(false);
-          renderBalls();
+          setTimeout(() => { this.closeModal(); resolve('escaped'); }, ESCAPED_RETURN_MS);
         };
 
         const throwBall = () => {
@@ -126,8 +131,8 @@
           setBusy(true);
           game.useBall(ballType);
           PG.Audio.sfx('throwBall');
-          isCaught = battle.resolveCatch(ballType, activeBerry ? ITEMS[activeBerry].treat.catchRate : 1);
-          activeBerry = null;
+          isCaught = battle.resolveCatch(ballType, berryRate());
+          activeBerry = battle.catchBerry = null;
           const shakes = isCaught ? CATCH_SHAKES : 1 + Math.floor(battle.rng() * MAX_FAILED_SHAKES);
           // đèn ở nút bóng chớp đỏ theo mỗi lần lắc (catch.css)
           target.innerHTML = `<span class="catch-ball">${itemIcon(ballType, 'large')}<i class="catch-ball-light"></i></span>`;
@@ -157,11 +162,11 @@
             case 'leave':
               if (isThrowing) return;
               this.closeModal();
-              resolve(false);
+              resolve('back');
               return;
             case 'done':
               this.closeModal();
-              resolve(true);
+              resolve('caught');
               return;
           }
         };

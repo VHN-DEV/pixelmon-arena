@@ -388,7 +388,6 @@ export default {
   'You': 'Bạn',
   'Tired: the next move can be used when this bar is full': 'Mệt: dùng được chiêu tiếp theo khi thanh này đầy',
   'Special meter: fills as you deal and take damage': 'Thanh đặc biệt: đầy dần khi bạn gây và chịu sát thương',
-  'Bond ON': 'Gắn kết BẬT',
   'Bond': 'Gắn kết',
   'Throw a {ball} (Q). Hold to change ball type (B)': 'Ném {ball} (Q). Giữ để đổi loại bóng (B)',
   'Debug mode: repeat entries, retry after a loss and entry without badges are on (TOURNAMENT_DEBUG in js/data.js).': 'Chế độ debug: đang bật tham gia nhiều lần, thử lại sau khi thua và vào không cần huy hiệu (TOURNAMENT_DEBUG trong js/data.js).',
@@ -1165,9 +1164,13 @@ export default {
   'Oh no! {name} broke free!': 'Ôi không! {name} đã thoát ra!',
   // Màn bắt sau khi hạ Pokémon hoang dã, và bỏ chạy khi thua nó
   'Catch {name}': 'Bắt {name}',
-  '{name} is worn out! Pick a ball and throw it.': '{name} đã kiệt sức! Chọn bóng rồi ném đi.',
   'Throw': 'Ném',
-  'Walk away': 'Bỏ đi',
+  'The lower its HP, the easier {name} is to catch. Pick a ball and throw it.': 'Máu {name} càng thấp càng dễ bắt. Chọn bóng rồi ném đi.',
+  'Back to the battle': 'Quay lại',
+  'Throw a ball': 'Ném bóng',
+  'Ball': 'Bóng',
+  'ball': 'ném bóng',
+  "Throw a ball (B): the lower the wild Pokémon's HP, the easier it is to catch": 'Ném bóng (B): máu Pokémon hoang dã càng thấp càng dễ bắt',
   '{name} was too strong, so you got away!': '{name} mạnh quá, bạn đã chạy thoát!',
   'GOTCHA!': 'BẮT ĐƯỢC RỒI!',
 

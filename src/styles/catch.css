@@ -1,4 +1,4 @@
-/* Màn bắt Pokémon sau khi hạ nó (ui/catch-ui.js). Khung, ô chọn bóng và nút lấy từ màn trao đổi và bảng kết quả rank
+/* Màn bắt Pokémon giữa trận hoang dã (ui/catch-ui.js). Khung, ô chọn bóng và nút lấy từ màn trao đổi và bảng kết quả rank
    (.trade-*, .rank-popup); file này chỉ thêm phần sân khấu giữa màn, cùng kiểu với màn lên rank. */
 
 /* Pokémon (hoặc quả bóng đang lắc) đứng trên quầng sáng màu hệ của nó */
@@ -10,6 +10,13 @@
 .catch-stage b { font-family: var(--font-title); font-size: 32px; font-weight: 400; line-height: 1.05; text-shadow: 0 3px 0 rgba(0, 0, 0, 0.35); }
 .catch-stage small { color: var(--muted); font-size: 14px; letter-spacing: 0.1em; }
 .catch-note { margin: 8px 0 0; }
+/* máu còn lại của Pokémon hoang dã: càng thấp càng dễ bắt */
+.catch-hp { display: flex; align-items: center; gap: 8px; width: min(240px, 85%); margin-top: 6px; }
+.catch-hp .bar { flex: 1; display: block; height: 8px; margin: 0; border-radius: 4px; overflow: hidden; background: rgba(255, 255, 255, 0.12); }
+.catch-hp .bar > span { display: block; height: 100%; }
+.catch-stage .catch-hp small { font-size: 12px; letter-spacing: 0; white-space: nowrap; }
+/* tỉ lệ bắt của từng bóng lúc này (Battle.catchChance) */
+.catch-odds { font-style: normal; font-weight: 800; color: #7be08a; }
 
 .catch-target { display: grid; place-items: center; width: 128px; height: 128px; }
 .catch-target > img { width: 128px; height: 128px; object-fit: contain; image-rendering: pixelated; filter: drop-shadow(0 8px 8px rgba(0, 0, 0, 0.4)); }
@@ -41,8 +48,8 @@
 @keyframes catch-star {
   0% { opacity: 0; transform: translate(0, 0) scale(0.2) rotate(0); }
   15% { opacity: 1; }
-  65% { opacity: 1; transform: translate(var(--dx), var(--dy)) scale(var(--s)) rotate(var(--turn)); }
-  100% { opacity: 0; transform: translate(calc(var(--dx) * 1.15), calc(var(--dy) * 1.15 - 6px)) scale(calc(var(--s) * 0.8)) rotate(var(--turn)); }
+  65% { opacity: 1; transform: translate(var(--dx), calc(var(--dy) * var(--fly-y, 1))) scale(var(--s)) rotate(var(--turn)); }
+  100% { opacity: 0; transform: translate(calc(var(--dx) * 1.15), calc(var(--dy) * var(--fly-y, 1) * 1.15 - 6px)) scale(calc(var(--s) * 0.8)) rotate(var(--turn)); }
 }
 
 /* Điện thoại dọc: ô hai cột quá hẹp cho tên nằm cạnh hình, nên ô bóng xếp hình trên, tên dưới (tên bóng dài nhất vẫn đủ chỗ ở 320 px);
@@ -52,6 +59,29 @@
   .catch-modal .catch-balls .trade-chip > img { align-self: center; }
   .catch-modal .catch-balls .trade-info > * { line-height: 1.15; }
   .catch-modal .catch-berries .trade-grid { grid-template-columns: 1fr; }
+}
+
+/* Bắt giữa trận: màn thấp phải thấy ngay ô bóng và tỷ lệ % mà không cuộn, nên sân khấu thu nhỏ lại;
+   phía trên quả bóng ít chỗ hơn nên sao bay thấp hơn để khung không cắt mất ngôi giữa */
+@media (max-height: 700px) {
+  .catch-modal .catch-stage { margin-top: 8px; padding: 10px 14px 12px; }
+  .catch-modal .catch-stars { --fly-y: 0.6; }
+  .catch-modal .catch-target, .catch-modal .catch-target > img { width: 88px; height: 88px; }
+}
+/* nằm ngang: tiêu đề gọn lại như màn xem trước PvP; Pokémon bên trái, tên + Lv rồi máu và lời nhắc bên phải;
+   đệm trái đủ chỗ cho ngôi sao bay sang trái */
+@media (max-height: 500px) {
+  .catch-modal .modal-head { padding: 6px 20px; }
+  .catch-modal .modal-head h2 { font-size: 22px; }
+  .catch-modal .catch-stage { grid-template-columns: auto auto 1fr; justify-items: start; align-items: center; column-gap: 10px;
+    padding: 14px 16px 8px 26px; text-align: left; }
+  .catch-modal .catch-stage::before { left: 58px; top: 0; width: 120px; height: 100px; }
+  .catch-modal .catch-target { grid-row: span 3; margin-right: 6px; }
+  .catch-modal .catch-target, .catch-modal .catch-target > img { width: 64px; height: 64px; }
+  .catch-modal .catch-stage b { font-size: 24px; }
+  .catch-modal .catch-hp, .catch-modal .catch-note { grid-column: 2 / -1; }
+  .catch-modal .catch-hp { width: min(260px, 100%); margin-top: 0; }
+  .catch-modal .catch-note { margin-top: 2px; font-size: 14px; }
 }
 
 /* Bảng chọn dạng (pickForm trong ui.js) dùng chung sân khấu này: tên dạng dài như "Necrozma (Dusk-Mane)" kèm lời nhắc,

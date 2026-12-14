@@ -793,7 +793,7 @@ import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-s
       return `<div class="controls"><h4>${PG.t('Controls')}</h4>
         <div class="ctl-grid">
           <span>${k('W', 'A', 'S', 'D')} ${PG.t('move')}</span><span>${k('1', '2', '3', '4')} ${PG.t('moves')}</span>
-          <span>${k('E')} ${PG.t('switch')}</span><span>${k('R')} ${PG.t('run')}</span><span>${k('C')} ${PG.t('bicycle')}</span><span>${k('M')} ${PG.t('map')}</span><span>${k('V')} ${PG.t('2.5D view')}</span><span>${PG.t('hold {key} charge', { key: k('1') })}</span><span>${k('Tab')} ${PG.t('dodge')}</span><span>${k('Q')} ${PG.t('guard')}</span><span>${k('U')} ${PG.t('ultimate')}</span><span>${k('X')} mega</span><span>${k('P')} ${PG.t('pixel look')}</span><span>${k('Esc')} ${PG.t('menu')}</span><span>${k('Enter')} ${PG.t('use / talk')}</span>
+          <span>${k('E')} ${PG.t('switch')}</span><span>${k('B')} ${PG.t('ball')}</span><span>${k('R')} ${PG.t('run')}</span><span>${k('C')} ${PG.t('bicycle')}</span><span>${k('M')} ${PG.t('map')}</span><span>${k('V')} ${PG.t('2.5D view')}</span><span>${PG.t('hold {key} charge', { key: k('1') })}</span><span>${k('Tab')} ${PG.t('dodge')}</span><span>${k('Q')} ${PG.t('guard')}</span><span>${k('U')} ${PG.t('ultimate')}</span><span>${k('X')} mega</span><span>${k('P')} ${PG.t('pixel look')}</span><span>${k('Esc')} ${PG.t('menu')}</span><span>${k('Enter')} ${PG.t('use / talk')}</span>
         </div>
         <p>${uiIcon('phone')} ${PG.t('On a phone: drag on the left half of the screen to move and tap the buttons. After every move a Pokémon is tired for a moment, longer the more HP it has lost.')}</p></div>`;
     },
@@ -1930,12 +1930,12 @@ import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-s
           <div class="bh-row">
             <div class="bh-bench" id="bh-bench"></div>
             <div class="bh-utils">
-              <button class="btn act mega-btn hidden" data-a="mega" aria-label="${PG.t('Mega Evolve')}" title="${PG.t('Mega Evolve (X): once per battle, when your Pokémon holds its Mega Stone or has full friendship')}"><span class="mega-ico"></span><span class="bh-label">Mega</span> <kbd>X</kbd></button>
               ${battle.pvp ? `<button class="btn act" data-a="run" aria-label="${PG.t('Give up')}" title="${PG.t('Give up (R)')}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><path d="M4 22v-7"/></svg> <span class="bh-label">${PG.t('Give up')}</span> <kbd>R</kbd></button>` : ''}
-              <button class="btn act bond-btn" data-a="bond" aria-label="${PG.t('Bond')}" title="${PG.t('Bond (G): fight as one and steer your Pokémon yourself. Off: it moves on its own and waits for your orders')}">◈ <span class="bond-label bh-label">${PG.t('Bond')}</span> <kbd>G</kbd></button>
+              ${battle.kind === 'wild' ? `<button class="btn act ball-btn" data-a="ball" aria-label="${PG.t('Throw a ball')}" title="${PG.t("Throw a ball (B): the lower the wild Pokémon's HP, the easier it is to catch")}">${itemIcon('poke_ball')}<span class="bh-label">${PG.t('Ball')}</span> <kbd>B</kbd></button>` : ''}
             </div>
           </div>
           <div class="bh-moves" id="bh-moves"></div>
+          <button class="btn act mega-btn hidden" data-a="mega" aria-label="${PG.t('Mega Evolve')}" title="${PG.t('Mega Evolve (X): once per battle, when your Pokémon holds its Mega Stone or has full friendship')}"><span class="mega-ico"></span><span class="bh-label">Mega</span> <kbd>X</kbd></button>
           <div class="bh-main">
             <button class="btn act ult-btn" data-a="ult" aria-label="${PG.t('Ultimate')}" title="${PG.t('Ultimate (U), needs a full meter')}"><i class="ultfill"></i><span>★ <span class="bh-label">${PG.t('Ultimate')}</span></span> <kbd>U</kbd></button>
             <button class="btn act guard-btn" data-a="guard" aria-label="${PG.t('Guard')}" title="${PG.t('Guard (Q): attacks that land in the next half second deal 65% less damage. Then it needs 3s to recover')}">⬡ <span class="bh-label">${PG.t('Guard')}</span> <kbd>Q</kbd></button>
@@ -1944,6 +1944,11 @@ import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-s
         </div>`;
       hud.querySelectorAll('[data-a]').forEach(b => {
         b.addEventListener('pointerdown', (ev) => { ev.preventDefault(); ev.stopPropagation(); PG.Input.trigger(b.dataset.a); });
+      });
+      // chạm ảnh Pokémon của mình ở góc trên là bật/tắt Gắn kết (phím G); #bh-player giữ nguyên khi thẻ vẽ lại nên nghe ở đây
+      $('#bh-player').addEventListener('pointerdown', (ev) => {
+        if (!ev.target.closest('.bh-portrait')) return;
+        ev.preventDefault(); ev.stopPropagation(); PG.Input.trigger('bond');
       });
       // Đổi nhanh: chạm ảnh một con trong hàng là đổi luôn, trận không dừng chờ chọn như bảng đổi (phím E)
       $('#bh-bench').addEventListener('pointerdown', (ev) => {
@@ -2014,7 +2019,7 @@ import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-s
       const wildLabel = battle.legendary ? `★ ${PG.t('Legendary')}` : PG.t('Wild');
       const ownerName = f.side === 'player' ? (battle.opts.playerName || PG.t('You')) : isWild ? wildLabel : battle.opts.gym.leader;
       return `
-        <div class="bh-portrait" style="--type-color:${TYPES[m.types[0]].color}">
+        <div class="bh-portrait" style="--type-color:${TYPES[m.types[0]].color}"${f === battle.me ? ` role="button" aria-pressed="${battle.bond}" aria-label="${PG.t('Bond')}" title="${PG.t('Bond (G): fight as one and steer your Pokémon yourself. Off: it moves on its own and waits for your orders')}"` : ''}>
           ${portraitImg(m.species, m)}
         </div>
         <div class="bh-body">
@@ -2130,10 +2135,17 @@ import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-s
         const stone = canMega && SPECIES[p.mon.megaForm()].stone;
         if (stone && megaBtn.dataset.item !== stone) { megaBtn.dataset.item = stone; megaBtn.querySelector('.mega-ico').innerHTML = itemIcon(stone); }
       }
-      const bondBtn = document.querySelector('#battle-hud .bond-btn');
-      if (bondBtn && bondBtn.classList.contains('on') !== battle.bond) {
-        bondBtn.classList.toggle('on', battle.bond);
-        bondBtn.querySelector('.bond-label').textContent = battle.bond ? PG.t('Bond ON') : PG.t('Bond');
+      // nút Bóng: vừa ném trượt thì mờ đi, đếm ngược số giây còn phải đánh tiếp (battle.ballCd)
+      const ballBtn = document.querySelector('#battle-hud .ball-btn');
+      if (ballBtn) {
+        const wait = Math.ceil(battle.ballCd);
+        ballBtn.classList.toggle('cooling', wait > 0);
+        if (ballBtn.dataset.wait !== String(wait)) ballBtn.dataset.wait = wait;
+      }
+      const meCard = $('#bh-player');
+      if (meCard.classList.contains('bond-on') !== battle.bond) {
+        meCard.classList.toggle('bond-on', battle.bond);
+        meCard.querySelector('.bh-portrait').setAttribute('aria-pressed', battle.bond);
       }
       // PP left on each move button; chiêu hồi máu / tăng chỉ số đã dùng đủ lượt thì xám như hết PP
       const pp = battle.ppOf(p.mon), struggling = battle.outOfPP(p.mon, p);
@@ -2532,7 +2544,7 @@ import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-s
   document.addEventListener('pointerdown', (e) => { if (e.target.closest && e.target.closest('button')) PG.Audio.sfx('click'); }, true);
 
   // hàm dựng HTML dùng chung cho các màn nằm ở file riêng (ui/trade-ui.js)
-  UI.markup = { escapeHtml, portraitImg, animatedPortraitImg, itemIcon, nameMarks, typeBadge, typeDot, uiIcon, evolutionLine, SHINY_STAR };
+  UI.markup = { escapeHtml, portraitImg, animatedPortraitImg, itemIcon, nameMarks, typeBadge, typeDot, uiIcon, evolutionLine, hpColor, SHINY_STAR };
 
   PG.UI = UI;
 })();

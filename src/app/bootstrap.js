@@ -582,6 +582,8 @@
         ui: UI,
         fullParty: this.state.party,
         hasCaught: (species) => this.state.caught.includes(species),
+        // nút Bóng trong trận hoang dã: màn chọn bóng, trả về 'caught' | 'escaped' | 'back'
+        onCatch: (battle) => UI.openCatchScreen(this, battle),
         onEnd: (result, battle) => this.endBattle(result, battle),
       });
       UI.showBattleHud(this.battle);
@@ -797,8 +799,8 @@
       if (battle.opts.quickMatch) return this.endQuickMatch(result, battle);
       const s = this.state;
       await new Promise(r => setTimeout(r, 900));
-      // Không ném bóng trong trận: hạ được Pokémon hoang dã rồi mới mở màn bắt nó (người chơi có thể bỏ đi)
-      const isCaught = result === 'win' && battle.kind === 'wild' && await UI.openCatchScreen(this, battle);
+      // bắt được bằng bóng ném trong trận; Pokémon hoang dã đã gục thì không bắt được nữa, như bản gốc
+      const isCaught = result === 'caught';
       if (isCaught) {
         stats.catches++;
         const mon = battle.enemy.mon;
@@ -850,8 +852,8 @@
       }
       s.money += money;
       const headline = {
-        win: battle.kind === 'gym' ? PG.t('{rival} defeated!', { rival: battle.opts.gym.leader })
-          : isCaught ? PG.t('Caught {name}!', { name: battle.enemy.mon.name }) : PG.t('Defeated wild {name}!', { name: battle.enemy.mon.name }),
+        win: battle.kind === 'gym' ? PG.t('{rival} defeated!', { rival: battle.opts.gym.leader }) : PG.t('Defeated wild {name}!', { name: battle.enemy.mon.name }),
+        caught: PG.t('Caught {name}!', { name: battle.enemy.mon.name }),
         lose: PG.t('Experience earned before the loss'),
         draw: PG.t("It's a draw!"),
       }[result];
