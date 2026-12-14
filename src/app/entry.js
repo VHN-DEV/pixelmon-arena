@@ -34,6 +34,8 @@ import "../data/arenas/pbranked-arena-props.js";
 
 // 4. Pokemon system
 import "../features/pokemon/pokemon.js";
+// bản web: ẩn loài không mang ảnh (trước mọi chỗ liệt kê loài)
+import "../features/pokemon/web-roster.js";
 
 // 5. Input system
 import "../platform/input/input-manager.js";

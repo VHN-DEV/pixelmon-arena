@@ -140,11 +140,29 @@ Trong quá trình phát triển, bạn nên sử dụng `npm run dev` thay vì m
 npm run build
 ```
 
+Lệnh này tạo **bản web giới hạn số Pokémon** (xem mục dưới). Cloudflare tự chạy đúng lệnh này mỗi lần push lên `main`.
+
 Các file sau khi build sẽ được tạo trong:
 
 ```text
 dist/
 ```
+
+### Bản web giới hạn số Pokémon (và cách lên bản đủ)
+
+Gói Workers Free của Cloudflare chỉ nhận **20.000 file** mỗi lần deploy, còn ảnh đủ mọi loài là hơn 28.000 file. Vì vậy bản web chỉ mang khoảng một nửa số loài, còn bản APK (`npm run apk`) vẫn mang đủ mọi loài:
+
+- `src/data/pokemon/web-roster.json` là danh sách loài có trên web, tạo bằng `node tools/pick-web-roster.mjs`. Công cụ luôn giữ trọn cả họ tiến hoá và mọi loài mà code game gọi đích danh (starter, gym, sticker...), rồi ưu tiên họ có hoạt ảnh đầy đủ, cho tới khoảng 15.000 file. Thêm loài hay ảnh mới thì chạy lại công cụ; `tools/web-roster.test.mjs` sẽ báo khi danh sách không còn khớp hoặc bản web vượt giới hạn.
+- Lúc build web (`vite build --mode web`), `vite.config.mjs` xoá ảnh của các loài ngoài danh sách khỏi `dist/`.
+- Lúc chạy trên web, `src/features/pokemon/web-roster.js` ẩn các loài đó: không gặp ngoài tự nhiên, không có trong Pokédex, giải đấu hay trứng. Pokémon các loài đó trong save, trao đổi hay quà từ người chơi APK vẫn được giữ nguyên, chỉ hiện hình Poké Ball thay ảnh.
+
+**Khi có server lớn hơn** (ví dụ gói Workers Paid nhận 100.000 file, hay host không giới hạn số file), muốn web lên **bản đủ mọi loài** thì build bằng:
+
+```bash
+npx vite build
+```
+
+Với Cloudflare tự build từ GitHub, sửa script `"build"` trong `package.json` từ `vite build --mode web` thành `vite build` rồi push lên `main`. Không cần sửa gì khác: bỏ `--mode web` là không xoá ảnh và không ẩn loài nào.
 
 ### Chạy thử phiên bản Production
 
