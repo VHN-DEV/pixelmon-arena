@@ -4,7 +4,7 @@
 // Lịch sinh hoạt và tìm đường (logic thuần, có test) ở townsfolk-schedule.js.
 import { NPC_SCALE, createNpcPortrait, drawNpc, findNpcWalkFrame } from './npc-sprites.js';
 import { TILE } from './region-builder.js';
-import { follower } from './follower.js';
+import { followers } from './follower.js';
 import { findResidentPlan, findTilePath, isBedtime, pickErrand } from './townsfolk-schedule.js';
 
 const T = PG.CONFIG.TILE;
@@ -30,8 +30,8 @@ const GIVE_UP_SECONDS = 2.5;         // người chơi chắn đường lâu qu�
 const CHAT_RANGE_TILES = 2;          // đứng chơi gần người khác chừng này ô thì quay sang như đang trò chuyện
 const TALK_REACH = 42;               // px: đứng gần chừng này thì nói chuyện được
 // Ngoài trời người chơi vẽ 1:1, trong nhà phóng 1,25 lần đứng cạnh NPC cỡ NPC_SCALE: giữ đúng tỉ lệ người với người như trong nhà
-const OUTDOOR_SCALE = NPC_SCALE / 1.25;
-const FOOT_OFFSET = 13;              // chân người chơi (World.drawPlayer) và NPC (drawNpc) ở y + 13 lần tỉ lệ vẽ
+export const OUTDOOR_SCALE = NPC_SCALE / 1.25;
+export const FOOT_OFFSET = 13;              // chân người chơi (World.drawPlayer) và NPC (drawNpc) ở y + 13 lần tỉ lệ vẽ
 const DIRECTIONS = ['down', 'left', 'right', 'up'];
 
 // Người dân: nhân vật (npc-sprites.js) và tên hiện trên hộp thoại. Dân phố đủ mọi lứa tuổi; tên riêng giữ tiếng Anh, không dịch
@@ -315,7 +315,7 @@ export class Townsfolk {
     const nextX = person.x + dx * ratio, nextY = person.y + dy * ratio;
     if (distance > 0) person.dir = findFacing(dx, dy);
     if (game.scene === 'world' && (this.isTooCloseToPlayer(person, nextX, nextY)
-      || follower.isInWay(this.world, person.x, person.y, nextX, nextY, BODY_GAP))) {
+      || followers.isInWay(this.world, person.x, person.y, nextX, nextY, BODY_GAP))) {
       this.waitForPlayer(person, dt);
       return;
     }

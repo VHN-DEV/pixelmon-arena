@@ -13,7 +13,7 @@
 import { INDOOR_ATLAS, INDOOR_SCALE, drawIndoorRect, fillIndoorPattern, isIndoorSheetReady } from '../world/indoor-tiles.js';
 import { drawNpc } from '../world/npc-sprites.js';
 import { CAVE_ROCK_SPRITES, drawSpriteAtFoot, isTileSheetReady } from '../world/overworld-tiles.js';
-import { follower } from '../world/follower.js';
+import { followers } from '../world/follower.js';
 
 (function () {
   const { SPECIES } = PG;
@@ -434,7 +434,7 @@ import { follower } from '../world/follower.js';
       }
       // leave through the door
       if (p.y > (this.exit.y + 0.6) * TS) { game.enterWorld(); return; }
-      follower.update(dt, this.drawProxy, game);   // Pokémon đi theo người chơi vào gym
+      followers.update(dt, this.drawProxy, game);   // Pokémon đi theo người chơi vào gym
 
       // warp pads
       const here = this.tileAt(p.x, p.y);
@@ -737,12 +737,12 @@ import { follower } from '../world/follower.js';
       }
 
       // Pokémon đi theo rồi tới bạn
-      if (follower.isVisible(this.drawProxy)) follower.draw(ctx, this.drawProxy);
+      for (const member of followers.findVisible(this.drawProxy)) member.draw(ctx);
       const p = this.p;
       ctx.save(); ctx.translate(p.x, p.y); ctx.scale(1.25, 1.25); ctx.translate(-p.x, -p.y);
       game.world.drawPlayer.call(this.drawProxy, ctx, this.time);
       ctx.restore();
-      follower.drawEffects(ctx, this.drawProxy);   // bóng tung ra, tia thu về
+      followers.drawEffects(ctx, this.drawProxy);   // bóng tung ra, tia thu về
 
       if (this.near && !this.busy) {
         const s = this.near, bob = Math.sin(t * 5) * 3;
@@ -759,7 +759,7 @@ import { follower } from '../world/follower.js';
         d.fillStyle = 'rgba(6,4,14,0.97)'; d.fillRect(0, 0, W, H);
         d.globalCompositeOperation = 'destination-out';
         const lights = [[p.x, p.y, DARK_CLEAR_RADIUS, DARK_LIGHT_RADIUS]];
-        if (follower.isVisible(this.drawProxy) && game.world.lightBearer([follower.mon])) lights.push([follower.x, follower.y, FOLLOWER_CLEAR_RADIUS, FOLLOWER_LIGHT_RADIUS]);
+        for (const member of followers.findVisible(this.drawProxy)) if (game.world.lightBearer([member.mon])) lights.push([member.x, member.y, FOLLOWER_CLEAR_RADIUS, FOLLOWER_LIGHT_RADIUS]);
         for (const [x, y, clear, reach] of lights) {
           const g = d.createRadialGradient(x, y, clear, x, y, reach);
           g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)');

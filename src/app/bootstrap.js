@@ -77,7 +77,7 @@
         }])),
         pos: { x: p.x, y: p.y },
         mapW: world.W, mapH: world.H,
-        follower: PG.follower.savedUid,   // Pokémon đang đi theo người chơi (follower.js), mở lại game thì vẫn ở ngoài
+        followers: PG.followers.savedUids,   // các Pokémon đang đi theo người chơi (follower.js), mở lại game thì vẫn ở ngoài
       };
       // Không có gì đổi thì khỏi ghi lại. Nhờ vậy lần tự lưu mỗi 15 giây không đẩy lên cloud liên tục khi người chơi đứng yên.
       const body = JSON.stringify(data);
@@ -167,7 +167,9 @@
           this.world.player.x = (this.world.center.x + 0.5) * CONFIG.TILE;
           this.world.player.y = (this.world.center.y + 3.5) * CONFIG.TILE;
         }
-        PG.follower.restore(this.state.party.find(m => m.uid === d.follower) || null);
+        // save cũ chỉ có một con (follower)
+        const outUids = d.followers || (d.follower ? [d.follower] : []);
+        PG.followers.restore(outUids.map(uid => this.state.party.find(m => m.uid === uid)).filter(Boolean));
         return this.state.party.length > 0;
       } catch (e) {
         return false;

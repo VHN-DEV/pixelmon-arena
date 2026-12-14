@@ -14,7 +14,8 @@ import { OverworldWeather } from './overworld-weather.js';
 import { WEATHER, findWeather } from './weather-rules.js';
 import { TRAINER_HEIGHT_M, findMapHeightRatio } from '../pokemon/size-rules.js';
 import { Townsfolk } from './townsfolk.js';
-import { follower } from './follower.js';
+import { drawEmote, drawHitSpark, followers } from './follower.js';
+import { RouteLife } from './route-life.js';
 
 (function () {
   const { CONFIG, SPECIES } = PG;
@@ -37,6 +38,7 @@ import { follower } from './follower.js';
   const TRAINER_VISIBLE_PX = 25;
   const ROAMER_FOOT_Y = 9;              // chân Pokémon hoang dã đứng ở r.y + 9, trên bóng (r.y + 8)
   const ROAMER_SHADOW_PER_HEIGHT = 0.45; // bề ngang bóng theo chiều cao hiện ra
+  const ROAMER_POSE_REACH = 6;          // px: tới gần chỗ của nó trong cảnh chơi chừng này thì làm động tác (như follower.js)
   // Pokémon chở người bơi: cao 1-1.4 lần người (con nhỏ vẫn chở được, con khổng lồ không nuốt mất người);
   // người ngồi với mép cắt chân cao hơn giữa con chở SWIMMER_SADDLE lần chiều cao của nó
   const MIN_SWIMMER_RATIO = 1, MAX_SWIMMER_RATIO = 1.4, SWIMMER_SADDLE = 0.3;
@@ -157,6 +159,7 @@ import { follower } from './follower.js';
       this.generate();
       this.minimap = this.renderMinimap();
       this.townsfolk = cave ? null : new Townsfolk(this);   // người dân thị trấn đi lại theo giờ
+      this.life = new RouteLife(this);   // Pokémon hoang dã chơi với nhau, huấn luyện viên dắt Pokémon đi dạo trên đường
       // street lamps beside every building door (purely decorative)
       this.lamps = [];
       for (const b of this.buildings) for (const dx of b.kind === 'house' ? [] : [-1.4, 1.4]) {
@@ -426,30 +429,36 @@ import { follower } from './follower.js';
       }
 
       if (this.townsfolk) this.townsfolk.update(dt, game);
-      follower.update(dt, this, game);   // Pokémon đi theo người chơi (gọi ra từ thanh đội hình)
+      followers.update(dt, this, game);   // Pokémon đi theo người chơi (gọi ra từ thanh đội hình)
       this.spawnRoamers();
+      this.life.update(dt);
       for (const r of this.roamers) {
-        r.timer -= dt;
         r.bob += dt * 4;
-        if (r.timer <= 0) {
-          r.timer = 1 + Math.random() * 2.5;
-          if (Math.random() < 0.35) { r.vx = 0; r.vy = 0; }
-          else {
-            const ang = Math.random() * Math.PI * 2;
-            r.vx = Math.cos(ang) * 50; r.vy = Math.sin(ang) * 50;
-          }
-        }
-        const nx = r.x + r.vx * dt, ny = r.y + r.vy * dt;
-        const ntx = Math.floor(nx / T), nty = Math.floor(ny / T);
-        const nt = this.tile(ntx, nty);
-        if (this.walkable(ntx, nty) && this.biome[this.idx(ntx, nty)] !== 'town' && nt !== TILE.PATH) { r.x = nx; r.y = ny; }
-        else r.timer = 0;
+        // đang chơi với con khác hay bị huấn luyện viên bắt (r.play): route-life.js dời nó, không đi lang thang
+        if (!r.play) this.wander(r, dt);
         if (p.immune <= 0 && Math.hypot(r.x - p.x, r.y - p.y) < 26) {
           this.roamers = this.roamers.filter(o => o !== r);
           game.startWildBattle(r.mon, r);
           return;
         }
       }
+    }
+
+    wander(r, dt) {
+      r.timer -= dt;
+      if (r.timer <= 0) {
+        r.timer = 1 + Math.random() * 2.5;
+        if (Math.random() < 0.35) { r.vx = 0; r.vy = 0; }
+        else {
+          const ang = Math.random() * Math.PI * 2;
+          r.vx = Math.cos(ang) * 50; r.vy = Math.sin(ang) * 50;
+        }
+      }
+      const nx = r.x + r.vx * dt, ny = r.y + r.vy * dt;
+      const ntx = Math.floor(nx / T), nty = Math.floor(ny / T);
+      const nt = this.tile(ntx, nty);
+      if (this.walkable(ntx, nty) && this.biome[this.idx(ntx, nty)] !== 'town' && nt !== TILE.PATH) { r.x = nx; r.y = ny; }
+      else r.timer = 0;
     }
 
     // Miệng hang, lối ra và thang trong hang: game đổi sang tầng hang khác hoặc ra lại ngoài trời (bootstrap.js)
@@ -524,8 +533,9 @@ import { follower } from './follower.js';
         ents.push({ y: l.y + 4, draw: () => this.drawLamp(ctx, l.x, l.y) });
       }
       for (const r of this.roamers) ents.push({ y: r.y + 12, draw: () => this.drawRoamer(ctx, r, time) });
+      for (const e of this.life.findEntities(ctx)) ents.push({ y: e.footY, draw: e.draw });
       for (const person of this.townsfolk ? this.townsfolk.findStreetPeople() : []) ents.push({ y: person.y + 12, draw: () => this.townsfolk.drawPerson(ctx, person) });
-      if (follower.isVisible(this)) ents.push({ y: follower.y + 12, draw: () => follower.draw(ctx, this) });
+      for (const member of followers.findVisible(this)) ents.push({ y: member.y + 12, draw: () => member.draw(ctx) });
       ents.push({ y: p.y + 12, draw: () => this.drawPlayerInPlace(ctx, time) });
       ents.sort((a, b) => a.y - b.y);
       for (const e of ents) e.draw();
@@ -534,7 +544,8 @@ import { follower } from './follower.js';
       this.drawCritters(ctx, camX, camY, vw, vh, time, tod);
       this.drawClouds(ctx, camX, camY, vw, vh, time);
       ctx.restore();
-      follower.drawEffects(ctx, this);   // bóng, tia thu về: trên toạ độ màn hình như toScreen
+      followers.drawEffects(ctx, this);   // bóng, tia thu về: trên toạ độ màn hình như toScreen
+      this.life.drawEffects(ctx);
       this.drawLighting(ctx, camX, camY, vw, vh, time, tod);
       this.weatherView.draw(ctx, vw, vh, this.cam, time, tod.dark);
     }
@@ -648,15 +659,17 @@ import { follower } from './follower.js';
       const tod = this.lightingAt(time);
       for (const l of this.lamps) if (onScreen(l.x, l.y, 20, 45)) ents.push({ ax: l.x, ay: l.y + 3, draw: () => this.drawLamp(ctx, l.x, l.y) });
       for (const r of this.roamers) if (onScreen(r.x, r.y, 60, 80)) ents.push({ ax: r.x, ay: r.y + 8, draw: () => this.drawRoamer(ctx, r, time) });
+      for (const e of this.life.findEntities(ctx)) if (onScreen(e.x, e.footY, 60, 80)) ents.push({ ax: e.x, ay: e.footY, draw: e.draw });
       for (const person of this.townsfolk ? this.townsfolk.findStreetPeople() : []) {
         if (onScreen(person.x, person.y, 30, 60)) ents.push({ ax: person.x, ay: person.y + 12, draw: () => this.townsfolk.drawPerson(ctx, person) });
       }
-      if (follower.isVisible(this) && onScreen(follower.x, follower.y, 60, 80)) ents.push({ ax: follower.x, ay: follower.y + 8, draw: () => follower.draw(ctx, this) });
+      for (const member of followers.findVisible(this)) if (onScreen(member.x, member.y, 60, 80)) ents.push({ ax: member.x, ay: member.y + 8, draw: () => member.draw(ctx) });
       ents.push({ ax: p.x, ay: p.y + 12, draw: () => this.drawPlayerInPlace(ctx, time) });
       ents.sort((a, b) => a.ay - b.ay);
       ctx.imageSmoothingEnabled = false;
       for (const e of ents) this.standAt(ctx, e.ax, e.ay, e.draw);
-      follower.drawEffects(ctx, this);
+      followers.drawEffects(ctx, this);
+      this.life.drawEffects(ctx);
       ctx.imageSmoothingEnabled = true;   // ánh sáng và sương phía sau cần làm mờ
 
       this.drawPuffs(ctx, time);
@@ -772,7 +785,7 @@ import { follower } from './follower.js';
       const p = this.player;
       const playerLight = !this.cave ? PLAYER_LIGHT_RADIUS : this.hasLight ? CAVE_BRIGHT_LIGHT_RADIUS : CAVE_DIM_LIGHT_RADIUS;
       light(p.x, p.y + 12, playerLight, 0.85, 18);
-      if (follower.isVisible(this) && this.lightBearer([follower.mon])) light(follower.x, follower.y, FOLLOWER_LIGHT_RADIUS, 0.85);
+      for (const member of followers.findVisible(this)) if (this.lightBearer([member.mon])) light(member.x, member.y, FOLLOWER_LIGHT_RADIUS, 0.85);
       for (const l of this.lamps) light(l.x, l.y, 130, 0.9, LAMP_HEAD_HEIGHT);
       for (const b of this.buildings) light((b.doorX + 0.5) * T, (b.doorY + 0.6) * T, 90, 0.7);
       for (const r of this.roamers) if (r.mon.data.legendary) light(r.x, r.y + 8, 110, 0.8, 14);
@@ -1174,8 +1187,10 @@ import { follower } from './follower.js';
     }
 
     drawRoamer(ctx, r, time) {
-      const moving = Math.abs(r.vx) + Math.abs(r.vy) > 1;
-      const hop = moving ? -Math.abs(Math.sin(r.bob * 1.6)) * 5 : Math.sin(r.bob) * 1.2;
+      // đang chơi (route-life.js) và đã tới chỗ của nó trong cảnh: làm động tác, nhìn hướng của cảnh
+      const pose = r.pose && Math.hypot(r.pose.x - r.x, r.pose.y - r.y) < ROAMER_POSE_REACH ? r.pose : null;
+      const moving = !pose && Math.abs(r.vx) + Math.abs(r.vy) > 1;
+      const hop = (moving ? -Math.abs(Math.sin(r.bob * 1.6)) * 5 : Math.sin(r.bob) * 1.2) - (pose ? pose.lift : 0);
       // to nhỏ theo chiều cao thật của loài so với người; chân đứng trên bóng
       const h = TRAINER_VISIBLE_PX * mapHeightRatio(r.mon.species), mid = r.y + ROAMER_FOOT_Y - h / 2;
       const shadowW = h * ROAMER_SHADOW_PER_HEIGHT;
@@ -1193,8 +1208,10 @@ import { follower } from './follower.js';
           ctx.fillRect(sx - 1, sy - 4, 2, 8); ctx.fillRect(sx - 4, sy - 1, 8, 2);
         }
       }
-      const anim = moving ? 'walk' : 'idle', back = moving && -r.vy > Math.abs(r.vx); // đi lên: quay lưng (nếu có ảnh)
-      PG.drawMon(ctx, r.mon.species, r.x, mid + hop, monSizeForHeight(r.mon.species, h, anim, r.mon), r.vx > 0, anim, undefined, r.mon, back);
+      const anim = pose ? pose.anim : moving ? 'walk' : 'idle', back = moving && -r.vy > Math.abs(r.vx); // đi lên: quay lưng (nếu có ảnh)
+      const flip = pose ? pose.faceRight : r.vx > 0, animT = pose && pose.animT !== null ? pose.animT : undefined;
+      PG.drawMon(ctx, r.mon.species, r.x, mid + hop, monSizeForHeight(r.mon.species, h, anim, r.mon), flip, anim, animT, r.mon, back);
+      if (pose && pose.hitAt) drawHitSpark(ctx, pose.hitAt.x, mid, pose.hitAt.k);
       const tx = Math.floor(r.x / T), ty = Math.floor((r.y + 8) / T);
       if (this.tile(tx, ty) === TILE.TALL) this.drawTallGrass(ctx, tx * T, ty * T);
       // level pill
@@ -1212,7 +1229,7 @@ import { follower } from './follower.js';
         roundRect(ctx, r.x - 7, by - 9, 14, 16, 5); ctx.fill(); ctx.stroke();
         ctx.fillStyle = '#e03a3a'; ctx.font = 'bold 12px system-ui, sans-serif';
         ctx.fillText('!', r.x, by + 4);
-      }
+      } else if (r.pose && r.pose.emote) drawEmote(ctx, r.x, r.y + ROAMER_FOOT_Y - h - 4, r.pose.emote);   // ♪ ♥ khi chơi, ! khi bị nhắm bắt
     }
 
     // Soft cloud shadows drifting across the map.

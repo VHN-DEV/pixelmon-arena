@@ -9,7 +9,7 @@ import {
 import { NPC_SCALE, createNpcPortrait, drawLyingNpc, drawNpc, findNpcWalkFrame } from './npc-sprites.js';
 import { findFacing } from './townsfolk.js';
 import { findTilePath } from './townsfolk-schedule.js';
-import { follower } from './follower.js';
+import { followers } from './follower.js';
 import { drawBallSprite } from '../../rendering/ball-sprite.js';
 
 (function () {
@@ -275,7 +275,7 @@ import { drawBallSprite } from '../../rendering/ball-sprite.js';
       if (p.y > H - TS * 0.35) { game.enterWorld(); return; }
       this.updatePeople(dt);
       this.updateStaff(dt);
-      follower.update(dt, this.drawProxy, game);   // Pokémon đi theo người chơi vào nhà
+      followers.update(dt, this.drawProxy, game);   // Pokémon đi theo người chơi vào nhà
 
       // chỗ dùng hoặc người dân gần nhất trong tầm với (máy PC và máy Pokédex đứng sát nhau)
       this.near = null;
@@ -513,7 +513,7 @@ import { drawBallSprite } from '../../rendering/ball-sprite.js';
       const nextX = roomPerson.x + dx * ratio, nextY = roomPerson.y + dy * ratio;
       if (distance > 0) roomPerson.dir = findFacing(dx, dy);
       const isBlocked = this.isTooCloseToPlayer(roomPerson, nextX, nextY)
-        || follower.isInWay(this.drawProxy, roomPerson.x, roomPerson.y, nextX, nextY, PERSON_BODY_GAP)   // Pokémon đi theo người chơi
+        || followers.isInWay(this.drawProxy, roomPerson.x, roomPerson.y, nextX, nextY, PERSON_BODY_GAP)   // Pokémon đi theo người chơi
         || (!roomPerson.isLeaving && this.isTooCloseToStandingPerson(roomPerson, nextX, nextY));
       if (isBlocked) {
         roomPerson.wait += dt;
@@ -603,7 +603,7 @@ import { drawBallSprite } from '../../rendering/ball-sprite.js';
         const frame = isStepping ? findNpcWalkFrame(person.npc, roomPerson.walk) : undefined;
         pieces.push({ footY: roomPerson.y + PERSON_FOOT_Y, draw: () => drawNpc(ctx, person.npc, roomPerson.x, roomPerson.y, roomPerson.dir, NPC_SCALE, frame) });
       }
-      if (follower.isVisible(this.drawProxy)) pieces.push({ footY: follower.y + 12, draw: () => follower.draw(ctx, this.drawProxy) });
+      for (const member of followers.findVisible(this.drawProxy)) pieces.push({ footY: member.y + 12, draw: () => member.draw(ctx) });
       const p = this.p;
       pieces.push({
         footY: p.y + 12,
@@ -616,7 +616,7 @@ import { drawBallSprite } from '../../rendering/ball-sprite.js';
       });
       pieces.sort((a, b) => a.footY - b.footY);
       for (const piece of pieces) piece.draw();
-      follower.drawEffects(ctx, this.drawProxy);   // bóng tung ra, tia thu về
+      followers.drawEffects(ctx, this.drawProxy);   // bóng tung ra, tia thu về
 
       // station highlight
       if (this.near) {

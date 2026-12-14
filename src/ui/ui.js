@@ -852,7 +852,7 @@ import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-s
         const { mon } = press;
         cancelPress();
         if (mon.fainted) this.openSummary(game, mon);
-        else { PG.follower.toggle(game, mon); this.updateWorldHud(game); }
+        else { PG.followers.toggle(game, mon); this.updateWorldHud(game); }
       });
       bar.addEventListener('pointercancel', cancelPress);
       bar.addEventListener('pointerleave', cancelPress);
@@ -960,7 +960,7 @@ import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-s
         hpBar.style.background = hpColor(hp);
         el.querySelector('.xp i').style.width = m.xpProgress() * 100 + '%';
         el.classList.toggle('fainted', m.fainted);
-        el.classList.toggle('out', PG.follower.isOut(m));   // đang đi theo người chơi: hiện quả bóng của nó
+        el.classList.toggle('out', PG.followers.isOut(m));   // đang đi theo người chơi: hiện quả bóng của nó
       });
     },
 
