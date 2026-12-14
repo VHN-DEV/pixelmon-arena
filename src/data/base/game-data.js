@@ -464,6 +464,8 @@ PG.ITEMS = {
   swift_feather:  { name: 'Swift Feather',  pocket: 'training', price: 300, use: true, effort: { stat: 'spd', amount: 1 },   desc: PG.t('Raises a Pokémon\'s {stat} effort points (EV) by {amount}.', { stat: PG.t('Speed'), amount: 1 }) },
   // ivTraining: Bottle Cap nâng một IV người chơi chọn ('one'), Gold Bottle Cap nâng cả sáu ('all'); cấp tối thiểu CONFIG.HYPER_TRAINING_LEVEL
   bottle_cap:      { name: 'Bottle Cap',      pocket: 'training', price: 25000,  use: true, ivTraining: 'one', desc: PG.t('Raises one IV of your choice to the max (31). The Pokémon must be Lv {level} or higher.', { level: PG.CONFIG.HYPER_TRAINING_LEVEL }) },
+  // gmaxFactor: Max Soup cho Pokémon có dạng Gigantamax (battle/max-move-rules.js) mang G-Max Factor
+  max_soup: { name: 'Max Soup', pocket: 'training', price: 30000, use: true, gmaxFactor: true, desc: PG.t('Gives the G-Max Factor to a Pokémon that has a Gigantamax form, so it can Gigantamax in battle.') },
   gold_bottle_cap: { name: 'Gold Bottle Cap', pocket: 'training', price: 120000, use: true, ivTraining: 'all', desc: PG.t('Raises all six IVs to the max (31). The Pokémon must be Lv {level} or higher.', { level: PG.CONFIG.HYPER_TRAINING_LEVEL }) },
   // Đồ cầm luyện điểm nỗ lực (growth-rules.js, boostEffortYield): power cộng thêm amount điểm vào stat, effortMultiplier nhân điểm nhận được;
   // statMultipliers nhân chỉ số trong trận như bản gốc (battle/held-item-rules.js): ở đây Tốc độ còn một nửa

@@ -4,6 +4,7 @@ import {
   HELD_ITEM_TICK_SECONDS, GEM_POWER, WEATHER_ROCK_DURATION, findStatMultiplier, findPowerMultiplier, findCritMultiplier,
   findEffectiveness, findTickHpRatio, shouldEndure, findCooldownMultiplier, shouldEatResistBerry, RESIST_BERRY_DAMAGE,
 } from './held-item-rules.js';
+import { DYNAMAX_SECONDS, GMAX_CRIT_BOOST, toMaxMove } from './max-move-rules.js';
 import { drawBallSprite } from '../../rendering/ball-sprite.js';
 
 (function () {
@@ -52,6 +53,7 @@ import { drawBallSprite } from '../../rendering/ball-sprite.js';
   const THROW_WINDUP_T = 10 / 60, OPEN_BALL_T = 8 / 60, THROW_ARC_HEIGHT = 138, BALL_SPIN_SPEED = 30;
   const BALL_SIZE = 27;   // đường kính quả bóng trên sân (bằng quả bóng pixel vẽ tay trước đây)
   const SPAWN_T = 16 / 60;   // Pokémon bung ra thành bóng trắng mờ rồi hiện màu thật (cả khi Mega / Nguyên thuỷ)
+  const GIGANTAMAX_SCALE = 1.6;   // Pokémon đang Gigantamax vẽ to hơn chừng này (chỗ đứng, vùng trúng đòn vẫn như cũ)
   // thu về: tia đỏ gấp khúc bắn tới Pokémon trong 20% đầu, chạm vào thì duỗi thẳng (6%), Pokémon đỏ rực một lúc rồi từ 45% co lại và bị hút vào bóng
   const RECALL_BEAM_SHARE = 0.2, RECALL_STRAIGHTEN_SHARE = 0.06, RECALL_PULL_START = 0.45;
   // Bóng đặc biệt như trong phim: hệ số bắt khi đúng hoàn cảnh lấy theo bản gốc, sai hoàn cảnh thì chỉ như Poké Ball.
@@ -415,6 +417,7 @@ import { drawBallSprite } from '../../rendering/ball-sprite.js';
       this.repeatMove = null; this.repeatCount = 0; // Metronome: chiêu vừa dùng và số lần dùng liền
       this.critBoost = 1;      // Lansat Berry: hệ số tỉ lệ chí mạng tới lúc về bóng
       this.sureHit = false;    // Micle Berry: đòn kế tiếp không bị né
+      this.dynamaxT = 0;       // còn Gigantamax bao lâu (max-move-rules.js)
     }
     get speed() {
       return (150 + this.mon.spd * 1.1) * stageMult(this.stages.spd) * (this.brawler ? CONFIG.BRAWLER_SPEED : 1) * (this.terrain || 1)
@@ -456,7 +459,7 @@ import { drawBallSprite } from '../../rendering/ball-sprite.js';
       // tải trước ảnh Gen 5 của cả hai đội và dạng Mega / Nguyên thuỷ con nào hoá được, để lúc ra sân hay tiến hoá hiện đúng hình ngay
       for (const m of [...this.party, ...this.enemies]) PG.loadBattleMon(m.species, m);
       for (const m of this.pvp ? [...this.party, ...this.enemies] : this.party) {
-        for (const form of [m.megaForm(), m.primalForm()]) if (form) PG.loadBattleMon(form, m);
+        for (const form of [m.megaForm(), m.primalForm(), m.gmaxForm()]) if (form) PG.loadBattleMon(form, m);
       }
       this.enemyIndex = 0;
       this.aiSkill = opts.aiSkill || 0.45;
@@ -619,21 +622,35 @@ import { drawBallSprite } from '../../rendering/ball-sprite.js';
     }
 
     // Nút Mega bấm được: đang đánh, chưa dùng trong trận này, Pokémon trên sân hoá Mega được (cầm đúng đá hay thân thiết tối đa)
-    // và chưa ở dạng Mega / Nguyên thuỷ
+    // hay Gigantamax được (G-Max Factor), và chưa ở dạng Mega / Nguyên thuỷ / Gigantamax. Mỗi trainer một lần mỗi trận cho cả hai, như bản gốc.
     canMega(f = this.me) {
       const mon = f.mon;
-      return this.state === 'fight' && this.introT <= 0 && !this.sides[f.side].megaUsed && !mon.fainted && !mon.megaFrom && !!mon.megaForm();
+      return this.state === 'fight' && this.introT <= 0 && !this.sides[f.side].megaUsed && !mon.fainted && !mon.megaFrom && !!mon.battleGimmickForm();
     }
 
-    // Tiến hoá Mega như trong phim: Pokémon loé sáng rồi bung ra trong hình mới, giữ nguyên chỉ số tăng/giảm đang có
+    // Tiến hoá Mega như trong phim: Pokémon loé sáng rồi bung ra trong hình mới, giữ nguyên chỉ số tăng/giảm đang có.
+    // Gigantamax: hoá khổng lồ trong DYNAMAX_SECONDS giây, máu gấp đôi, chiêu thành Chiêu Max (useMove)
     megaEvolve(p) {
-      if (!this.canMega(p) || !p.mon.megaEvolve()) return;
+      if (!this.canMega(p) || !p.mon.megaEvolve(p.mon.battleGimmickForm())) return;
       this.sides[p.side].megaUsed = true;
       p.spawnT = SPAWN_T;
-      this.floatText(p.x, p.y - 70, PG.t('MEGA EVOLUTION!'), '#ff7ae0', 'big');
-      this.fx.screenFlash('#ffd6fb', 0.45);
+      const gmax = Boolean(p.mon.data.gmax);
+      if (gmax) p.dynamaxT = DYNAMAX_SECONDS;
+      this.floatText(p.x, p.y - 70, gmax ? PG.t('GIGANTAMAX!') : PG.t('MEGA EVOLUTION!'), gmax ? '#ff3d6e' : '#ff7ae0', 'big');
+      this.fx.screenFlash(gmax ? '#ffb3c6' : '#ffd6fb', 0.45);
       this.fx.statusFx(p.x, p.y, 'shiny');
+      if (gmax) this.fx.shake(8);
       PG.Audio.sfx('levelUp');
+    }
+
+    // Hết giờ Gigantamax (timeUp: loé sáng và báo), về bóng hay gục: thu nhỏ về dạng thường, máu giữ tỉ lệ (pokemon.js revertMega)
+    endDynamax(f, timeUp = false) {
+      f.dynamaxT = 0;
+      if (!f.mon.data.gmax) return;
+      f.mon.revertMega();
+      if (!timeUp) return;
+      f.spawnT = SPAWN_T;
+      this.floatText(f.x, f.y - 70, PG.t('Back to normal size'), '#ffb3c6');
     }
 
     // Tournament opponents can start with stat stages already raised.
@@ -871,6 +888,8 @@ import { drawBallSprite } from '../../rendering/ball-sprite.js';
       f.repeatCount = f.repeatMove === id ? f.repeatCount + 1 : 1;
       f.repeatMove = id;
       let mv = MOVES[id];
+      // Gigantamax: chiêu thành Chiêu Max, chiêu đúng hệ G-Max của loài thành chiêu G-Max (max-move-rules.js)
+      if (f.mon.data.gmax) mv = toMaxMove(mv, f.mon.data.gmax, this.rng);
       this.trainerCall(f, mv.name);
       const ang = Math.atan2(target.y - f.y, target.x - f.x);
       f.facing = ang;
@@ -885,7 +904,7 @@ import { drawBallSprite } from '../../rendering/ball-sprite.js';
           power: Math.round(mv.power * (1 + 0.6 * charge)), charged: charge,
           size: mv.size ? mv.size * (1 + 0.5 * charge) : mv.size, radius: mv.radius ? mv.radius * (1 + 0.25 * charge) : mv.radius,
           range: (mv.range || 80) * (1 + 0.3 * charge),
-          name: charge >= 0.99 ? PG.t('MAX {move}', { move: mv.name }) : PG.t('Charged {move}', { move: mv.name }),
+          name: mv.max ? mv.name : charge >= 0.99 ? PG.t('MAX {move}', { move: mv.name }) : PG.t('Charged {move}', { move: mv.name }),
         });
         this.fx.chargeBurst(f, mv, charge);
         this.fx.shake(3 + charge * 5);
@@ -996,8 +1015,8 @@ import { drawBallSprite } from '../../rendering/ball-sprite.js';
       attacker.sureHit = false;
       // dodge roll: invulnerable
       if (target.roll && !sureHit) { this.floatText(target.x, target.y - 60, PG.t('Dodged!'), '#bfe6ff'); return; }
-      // Protect chặn hết, kể cả chiêu chỉ gây trạng thái
-      if (target.protectT > 0) { this.floatText(target.x, target.y - 60, PG.t('Protected!'), '#9fe8a8'); return; }
+      // Protect chặn hết, kể cả chiêu chỉ gây trạng thái; G-Max One Blow / Rapid Flow xuyên qua
+      if (target.protectT > 0 && !mv.breaksProtect) { this.floatText(target.x, target.y - 60, PG.t('Protected!'), '#9fe8a8'); return; }
       const held = attacker.mon.heldItem, targetHeld = target.mon.heldItem;
       // Bright Powder, Lax Incense: thỉnh thoảng đòn trượt khỏi Pokémon cầm nó (bản gốc: giảm độ chính xác của đối thủ)
       if (targetHeld && targetHeld.evasion && !sureHit && this.rng() < targetHeld.evasion) { this.floatText(target.x, target.y - 60, PG.t('Missed!'), '#bfe6ff'); return; }
@@ -1190,6 +1209,17 @@ import { drawBallSprite } from '../../rendering/ball-sprite.js';
       if (targetUp && !cloaked && flinchChance && !guarded && this.rng() < flinchChance) this.flinch(target);
       if (targetUp && !cloaked && mv.foeStats && this.rng() < mv.foeStats.chance) this.changeStages(target, mv.foeStats.boosts, true);
       if (!attacker.mon.fainted && mv.selfStats && this.rng() < mv.selfStats.chance) this.changeStages(attacker, mv.selfStats.boosts);
+      // Chiêu Max / G-Max (max-move-rules.js): gọi thời tiết, để lại vùng cháy, giữ chân đối thủ, tăng chí mạng, chữa cả đội, hồi máu
+      if (mv.maxWeather) this.setWeather(mv.maxWeather, attacker);
+      if (targetUp && mv.lingering) this.addHazard(target.x, target.y + 12, { hazard: mv.lingering }, attacker);
+      if (targetUp && mv.traps) this.lastSwitchAt[target.side] = this.time;
+      if (mv.critUp) attacker.critBoost = Math.max(attacker.critBoost, GMAX_CRIT_BOOST);
+      if (mv.curesTeam) for (const mon of this.teamOf(attacker.side)) if (!mon.fainted) mon.status = null;
+      if (mv.healsUser && !attacker.mon.fainted) {
+        const healed = Math.min(attacker.mon.maxHp - attacker.mon.hp, Math.round(attacker.mon.maxHp * mv.healsUser));
+        attacker.mon.hp += healed;
+        if (healed) this.floatText(attacker.x, attacker.y - 30, `+${healed}`, '#7fdc7f');
+      }
     }
 
     flinch(f) {
@@ -1229,6 +1259,7 @@ import { drawBallSprite } from '../../rendering/ball-sprite.js';
     }
 
     onFaint(f) {
+      this.endDynamax(f);
       PG.Audio.sfx('faint');
       f.mon.status = null;
       this.fx.cheer(1);
@@ -1289,6 +1320,7 @@ import { drawBallSprite } from '../../rendering/ball-sprite.js';
 
     // The trainer calls a Pokémon back in a red beam (a fainted one from where it lies); the fighter stays hidden from then on.
     recall(f) {
+      this.endDynamax(f);
       const tr = this.trainers[f.side];
       if (!tr || f.hidden || f.summon) return;
       f.hidden = true;
@@ -1589,6 +1621,7 @@ import { drawBallSprite } from '../../rendering/ball-sprite.js';
         f.rollCd = Math.max(0, f.rollCd - dt);
         f.guardT = Math.max(0, f.guardT - dt); f.guardCd = Math.max(0, f.guardCd - dt);
         f.protectT = Math.max(0, f.protectT - dt);
+        if (f.dynamaxT > 0 && (f.dynamaxT -= dt) <= 0) this.endDynamax(f, true);
         f.comboT = Math.max(0, f.comboT - dt); if (f.comboT <= 0) f.combo = 0;
         this.updateStatus(f, dt);
         this.eatBerry(f);
@@ -2638,9 +2671,10 @@ import { drawBallSprite } from '../../rendering/ball-sprite.js';
 
       // shadow
       ctx.fillStyle = 'rgba(0,0,0,0.32)';
-      ctx.beginPath(); ctx.ellipse(f.x, baseY, RADIUS * (1 - hop / 80), RADIUS * 0.35, 0, 0, Math.PI * 2); ctx.fill();
+      const giant = f.mon.data.gmax ? GIGANTAMAX_SCALE : 1;
+      ctx.beginPath(); ctx.ellipse(f.x, baseY, RADIUS * giant * (1 - hop / 80), RADIUS * giant * 0.35, 0, 0, Math.PI * 2); ctx.fill();
 
-      const size = 104;
+      const size = 104 * giant;
       this.drawBody(ctx, f, size, baseY, hop, fk);
       // charging a move: motes of the move's type gather around the Pokémon
       if (f.charge && !fk && MOVES[f.mon.moves[f.charge.i]] && Math.random() < 0.5) {
@@ -2667,7 +2701,7 @@ import { drawBallSprite } from '../../rendering/ball-sprite.js';
       const left = bar.until - this.time;
       if (left <= 0 || mon.hp <= 0 || this.state === 'over') return;
       const hpPct = Math.max(0, mon.hp / mon.maxHp), trailPct = Math.max(hpPct, Math.min(1, bar.shown / mon.maxHp));
-      const bw = 84, bh = 10, bx = f.x - bw / 2, by = f.y - 70 - hop;
+      const bw = 84, bh = 10, bx = f.x - bw / 2, by = f.y - 70 * (mon.data.gmax ? GIGANTAMAX_SCALE : 1) - hop;
       ctx.save();
       ctx.globalAlpha = Math.min(1, left / HP_BAR_FADE_TIME);
       ctx.fillStyle = 'rgba(11,13,22,0.85)';
@@ -2793,12 +2827,14 @@ import { drawBallSprite } from '../../rendering/ball-sprite.js';
       else if (fk > 0) ctx.filter = `grayscale(${fk}) brightness(${1 - fk * 0.4})`;
       else if (frozen) ctx.filter = 'grayscale(0.5) brightness(1.3) sepia(0.4) hue-rotate(160deg)';
       else if (STATUS_TINT[f.mon.status] && f.statusT > STATUS_TICK_SECONDS - STATUS_TINT_SECONDS) ctx.filter = STATUS_TINT[f.mon.status];
-      // bị băng giữ hoặc đã gục: đứng im ở khung đầu
-      PG.drawBattleMon(ctx, f.mon.species, 0, -(baseY - (f.y - 8)), size, false, f.mon, frozen || f.mon.fainted);
+      else if (f.mon.data.gmax) ctx.filter = 'drop-shadow(0 0 6px #ff2d5f)';   // hào quang đỏ của Gigantamax
+      // bị băng giữ hoặc đã gục: đứng im ở khung đầu. Vẽ to hơn cỡ 104 (Gigantamax) thì chân vẫn đứng đúng chỗ
+      const drawY = -(baseY - (f.y - 8)) - (size - 104) / 4;
+      PG.drawBattleMon(ctx, f.mon.species, 0, drawY, size, false, f.mon, frozen || f.mon.fainted);
       if (appear > 0) {
         // phủ bóng trắng lên, nhạt dần
         ctx.filter = 'brightness(0) invert(1)'; ctx.globalAlpha *= appear;
-        PG.drawBattleMon(ctx, f.mon.species, 0, -(baseY - (f.y - 8)), size, false, f.mon, frozen || f.mon.fainted);
+        PG.drawBattleMon(ctx, f.mon.species, 0, drawY, size, false, f.mon, frozen || f.mon.fainted);
       }
       ctx.restore();
     }

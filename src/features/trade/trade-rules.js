@@ -49,6 +49,7 @@ export function sanitizeTradedMon(raw, tables) {
     moves: moves.slice(0, tables.maxMoves),
     item: heldItem,
     shiny: data.shiny === true,
+    gmaxFactor: data.gmaxFactor === true,
     // không hợp lệ thì để trống: Pokemon tự tung lại giới tính, tính cách, IV như với save cũ
     gender: GENDERS.includes(data.gender) ? data.gender : undefined,
     nature: typeof data.nature === 'string' ? data.nature : undefined,

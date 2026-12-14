@@ -11,6 +11,7 @@
 // thời lượng từng khung; rendering/battle/battle-sprites.js vẽ lại từ đó.
 // Loài và dạng Mega không có sheet PMD (roster.js, mega-forms.js không có sprite) đứng trên bản đồ bằng chính ảnh động này,
 // nên có thêm bản shiny và ảnh quay lưng <name>-back.webp + .json (gen5ani-back) cho bản thường lẫn shiny.
+// Dạng Gigantamax (<loài>_gmax, src/features/battle/max-move-rules.js) chỉ có trong trận nên chỉ có ảnh thường và shiny.
 // Chạy từ thư mục gốc (chạy lại mỗi khi thêm loài hoặc biến thể): node tools/import-pokemon-portraits.mjs [thư-mục-sprites]
 import fs from 'node:fs';
 import path from 'node:path';
@@ -18,7 +19,8 @@ import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
 import sharp from 'sharp';
 import { readPng, writePng } from './png.mjs';
-import { findEntry, loadPokedex, showdownSpriteName } from './showdown-data.mjs';
+import { findEntry, loadPokedex, showdownSpriteName, toShowdownId } from './showdown-data.mjs';
+import { GMAX_MOVES } from '../src/features/battle/max-move-rules.js';
 
 const ROOT = process.cwd();
 const SOURCE_DIR = process.argv[2] || 'D:/Projects/pokemon/assets/sprites';
@@ -155,6 +157,11 @@ for (const file of ['src/data/pokemon/roster.js', 'src/data/pokemon/mega-forms.j
 const mapPortraitIds = [PG.SPECIES, PG.MEGA_FORMS].flatMap(table => Object.keys(table).filter(id => !table[id].sprite));
 const Pokedex = loadPokedex();
 const spriteNames = Object.fromEntries(Object.entries(PG.SPECIES).map(([id, species]) => [id, showdownSpriteName(findEntry(Pokedex, species.name))]));
+// ảnh Showdown của dạng Gigantamax theo mục <loài>gmax của Pokédex: charizard-gmax, toxtricity-lowkeygmax
+const gmaxIds = Object.keys(GMAX_MOVES).map((id) => {
+  spriteNames[id + '_gmax'] = showdownSpriteName(Pokedex[toShowdownId(findEntry(Pokedex, PG.SPECIES[id].name).name) + 'gmax']);
+  return id + '_gmax';
+});
 const ids = [...subdirs(SPECIES_DIR), ...mapPortraitIds, ...subdirs(MEGA_DIR)];
 for (const id of ids) {
   await writePortraits(id, NORMAL_SOURCE, id);
@@ -174,6 +181,7 @@ for (const id of mapPortraitIds) for (const [suffix, source] of Object.entries(M
   if (suffix) await writePortraits(id, source, id + suffix);
   await writeAnimation(await animationFile(id, source, true), path.join(OUTPUT_DIR, id + suffix + '-back'));
 }
+for (const id of gmaxIds) for (const [suffix, source] of Object.entries(MAP_PORTRAIT_SOURCES)) await writePortraits(id, source, id + suffix);
 // Ngoại hình (sprite-variants.js PG.SPECIES_LOOKS): <id>-<khoá>[-shiny] từ ảnh Showdown <loài>-<khoá> (unown-b, vivillon-icysnow);
 // ngoại hình không có sheet PMD mà vẫn hiện trên bản đồ (Furfrou tỉa lông) đứng trên bản đồ bằng ảnh này nên có thêm ảnh quay lưng
 let lookCount = 0;
@@ -188,4 +196,4 @@ for (const [id, table] of Object.entries(PG.SPECIES_LOOKS)) for (const key of Ob
     mapLooks.push(name);
   }
 }
-console.log(`${ids.length} portraits + ${variantCount} variants + ${lookCount} looks (png + webp + json), ${mapPortraitIds.length} species and ${mapLooks.length} looks drawn on the map from them (+ shiny, back) -> ${path.relative(ROOT, OUTPUT_DIR)}`);
+console.log(`${ids.length} portraits + ${gmaxIds.length} Gigantamax forms + ${variantCount} variants + ${lookCount} looks (png + webp + json), ${mapPortraitIds.length} species and ${mapLooks.length} looks drawn on the map from them (+ shiny, back) -> ${path.relative(ROOT, OUTPUT_DIR)}`);

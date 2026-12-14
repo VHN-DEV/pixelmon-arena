@@ -77,6 +77,8 @@ const SHRUNK_ICONS = {
   linking_cord: 'pokeapi-art/linking-cord', peat_block: 'pokeapi-art/peat-block',
   microwave_oven: 'rotom/microwave-oven', washing_machine: 'rotom/washing-machine', refrigerator: 'rotom/refrigerator',
   electric_fan: 'rotom/electric-fan', lawn_mower: 'rotom/lawn-mower',
+  // Max Soup nấu từ nấm Max nên mượn hình nấm; Dynamax Band chỉ là icon nút Gigantamax trong trận (ui.js), không phải món trong túi
+  max_soup: 'pokeapi/max-mushrooms', dynamax_band: 'pokeapi/dynamax-band',
 };
 
 // Icon PokeAPI nhỏ hơn ô ICON_SIZE (findIconByName): id -> tên file trong pokeapi/, đặt nguyên giữa ô

@@ -254,6 +254,7 @@ body.stadium-battle #toasts { top: max(150px, 22vh); }
 .chip.down { background: rgba(255,59,48,0.25); color: #ffaba5; }
 .chip.warn { background: #ffe066; color: #5a4300; animation: blink 0.4s steps(2) infinite; }
 .chip.brawler { background: rgba(192,48,40,0.35); color: #ffc9c4; }
+.chip.gmax { background: #d81e4f; color: #fff; }
 /* trạng thái: cùng màu với nhãn PSN/BRN/FRZ trên sân */
 .chip.status-poison { background: #a040c0; color: #fff; }
 .chip.status-burn { background: #e0562a; color: #fff; }

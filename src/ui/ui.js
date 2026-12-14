@@ -475,6 +475,7 @@ import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-s
     if (f.confusedT > 0) out.push(`<span class="chip status-confusion">${PG.t('Confused')}</span>`);
     if (f.stagger > 0 && f.mon.status !== 'freeze' && f.mon.status !== 'sleep') out.push(`<span class="chip warn">${PG.t('Dizzy')}</span>`);
     if (f.brawler) out.push(`<span class="chip brawler" title="${PG.t('Mostly contact moves: 15% faster')}">${PG.t('Brawler')}</span>`);
+    if (f.dynamaxT > 0) out.push(`<span class="chip gmax">G-Max ${Math.ceil(f.dynamaxT)}s</span>`);
     return out.join('');
   }
 
@@ -508,6 +509,7 @@ import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-s
     if (item.effort) return mon.canTrainEffort(item.effort.stat, item.effort.amount);
     if (item.mint) return mon.nature !== item.mint;
     if (item.ivTraining) return mon.canHyperTrain();
+    if (item.gmaxFactor) return mon.canTakeMaxSoup();
     if (id === 'rare_candy' || item.xp) return mon.level < 100;
     if (item.treat) return mon.friendship < PG.MAX_FRIENDSHIP;
     return false;
@@ -1339,6 +1341,13 @@ import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-s
           : PG.t('Full friendship: it can Mega Evolve without a Mega Stone.')}</small></span>
         <button class="btn sm" data-act="mega">${mon.megaFrom ? PG.t('Change back') : PG.t('Mega Evolve')}</button>
       </div>`;
+      // G-Max Factor (Max Soup, hay sinh ra đã có): Gigantamax trong trận bằng nút Mega; loài trước tiến hoá thì báo sẽ hoá được sau này
+      const gmaxForm = mon.gmaxForm();
+      const gmaxBlock = !mon.gmaxFactor || (!gmaxForm && !mon.data.evolves) ? '' : `<div class="pd-candy">
+        ${itemIcon('dynamax_band')}
+        <span><b>G-Max Factor</b><small>${gmaxForm ? PG.t('It can Gigantamax once in each battle: press the Mega button.')
+          : PG.t('It will be able to Gigantamax once it evolves.')}</small></span>
+      </div>`;
       // Đổi dạng bằng đồ quan trọng đang có (đồ điện cho Rotom, DNA Splicers...): mỗi món một nút như khi cho ăn kẹo; mật hoa và món cầm
       // thì dùng / đưa từ túi. Thiếu Pokémon để ghép trong đội (Zekrom, Reshiram cho Kyurem) thì nút mờ kèm lời nhắc cần con nào
       const formItems = mon.formKeyItems().filter(id => s.items[id] && mon.itemForms(id).length);
@@ -1422,6 +1431,7 @@ import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-s
             ${ownedCandies.length ? `<div class="pd-candy-list">${ownedCandies.map(id => `<button class="btn sm" data-act="feed" data-id="${id}" title="${ITEMS[id].name}: ${ITEMS[id].desc}" ${canFeed ? '' : 'disabled'}>${itemIcon(id)} ×${s.items[id]}</button>`).join('')}</div>` : ''}
             ${careBlock()}
             ${megaBlock}
+            ${gmaxBlock}
             ${formBlock}
             <div class="pd-foot"><span>Pokédex <b>#${String(mon.data.dex).padStart(3, '0')}</b></span>${lookName ? `<span>${PG.t('Form')} <b>${lookName}</b></span>` : ''}<span>${PG.t('Level')} <b>${mon.level}</b></span></div>
           </section>
@@ -1672,6 +1682,10 @@ import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-s
         mon.hyperTrain(PG.STAT_KEYS);
         PG.Audio.sfx('levelUp');
         this.toast(PG.t('All of {name}\'s IVs are now {iv}!', { name: mon.name, iv: PG.MAX_IV }));
+      } else if (item.gmaxFactor) {
+        mon.gmaxFactor = true;
+        PG.Audio.sfx('levelUp');
+        this.toast(PG.t('{name} now has the G-Max Factor!', { name: mon.name }));
       } else if (item.treat) {
         const before = mon.friendship;
         mon.gainFriendship(item.treat.friendship);
@@ -2141,9 +2155,18 @@ import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-s
       if (megaBtn) {
         const canMega = battle.canMega();
         megaBtn.classList.toggle('hidden', !canMega);
-        // icon viên đá của dạng Mega sắp hoá (thân thiết tối đa không cầm đá vẫn hiện đá đó); chỉ đổi khi đổi Pokémon hoặc dạng
-        const stone = canMega && SPECIES[p.mon.megaForm()].stone;
-        if (stone && megaBtn.dataset.item !== stone) { megaBtn.dataset.item = stone; megaBtn.querySelector('.mega-ico').innerHTML = itemIcon(stone); }
+        // icon viên đá của dạng Mega sắp hoá (thân thiết tối đa không cầm đá vẫn hiện đá đó), hay Dynamax Band khi sắp Gigantamax;
+        // chỉ đổi khi đổi Pokémon hoặc dạng
+        const form = canMega && SPECIES[p.mon.battleGimmickForm()];
+        const icon = form && (form.gmax ? 'dynamax_band' : form.stone);
+        if (icon && megaBtn.dataset.item !== icon) {
+          megaBtn.dataset.item = icon;
+          megaBtn.querySelector('.mega-ico').innerHTML = itemIcon(icon);
+          megaBtn.querySelector('.bh-label').textContent = form.gmax ? 'G-Max' : 'Mega';
+          megaBtn.setAttribute('aria-label', form.gmax ? PG.t('Gigantamax') : PG.t('Mega Evolve'));
+          megaBtn.title = form.gmax ? PG.t('Gigantamax (X): once per battle, when your Pokémon has the G-Max Factor')
+            : PG.t('Mega Evolve (X): once per battle, when your Pokémon holds its Mega Stone or has full friendship');
+        }
       }
       // nút Bóng: vừa ném trượt thì mờ đi, đếm ngược số giây còn phải đánh tiếp (battle.ballCd)
       const ballBtn = document.querySelector('#battle-hud .ball-btn');

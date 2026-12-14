@@ -11,12 +11,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { CLOUDFLARE_FREE_FILE_LIMIT, countFiles, listSpeciesAssets } from './web-assets.mjs';
+import { GMAX_MOVES } from '../src/features/battle/max-move-rules.js';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const ASSETS_DIR = path.join(ROOT, 'public/assets');
 export const WEB_ROSTER_FILE = path.join(ROOT, 'src/data/pokemon/web-roster.json');
-// chừa chừng 5.000 file dưới giới hạn cho ảnh và loài thêm sau này
-const WEB_FILE_TARGET = CLOUDFLARE_FREE_FILE_LIMIT - 5000;
+// chừa chừng 5.000 file dưới giới hạn cho ảnh và loài thêm sau này; ảnh Gigantamax của các họ đã có trên web
+// và icon Max Soup, Dynamax Band (86 file) lấy từ phần chừa đó
+// để bản web không mất loài người chơi có thể đã bắt
+const WEB_FILE_TARGET = CLOUDFLARE_FREE_FILE_LIMIT - 5000 + 86;
 // hành động của sheet PMD mà một loài cần để coi là đủ hoạt ảnh trên bản đồ (roster.js sprite)
 const FULL_ANIMS = ['idle', 'walk', 'attack', 'hurt', 'charge', 'shoot'];
 // chỗ không tính là code game gọi loài: chính dữ liệu loài, bản dịch và test
@@ -26,8 +29,9 @@ const NOT_GAME_CODE = /[\\/]data[\\/]pokemon[\\/]|[\\/]i18n[\\/]|\.test\./;
 globalThis.window = globalThis;
 globalThis.PG = globalThis.PG || { t: (text) => text };
 for (const file of ['roster.js', 'evolution-data.js', 'mega-forms.js']) await import(pathToFileURL(path.join(ROOT, 'src/data/pokemon', file)).href);
-// loài thường và dạng Mega chung một bảng: dạng Mega cũng có ảnh riêng
-export const ALL_SPECIES = { ...PG.SPECIES, ...PG.MEGA_FORMS };
+// loài thường, dạng Mega và dạng Gigantamax (pokemon.js tạo lúc chạy, đi cùng loài gốc như dạng Mega) chung một bảng: dạng nào cũng có ảnh riêng
+const GMAX_FORMS = Object.fromEntries(Object.keys(GMAX_MOVES).map((id) => [id + '_gmax', { ...PG.SPECIES[id], megaFrom: id, sprite: undefined }]));
+export const ALL_SPECIES = { ...PG.SPECIES, ...PG.MEGA_FORMS, ...GMAX_FORMS };
 
 // Các loài phải đi cùng loài id: tiến hoá, dạng của nó, dạng Mega, dạng lúc sinh, dạng đổi được và loài ghép vào
 export function listLinkedSpecies(id) {
@@ -106,5 +110,5 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const { kept, files } = pickWebRoster();
   fs.writeFileSync(WEB_ROSTER_FILE, JSON.stringify(kept, null, 0).replace(/","/g, '",\n"').replace(/^\[/, '[\n').replace(/\]$/, '\n]\n'));
   const regular = kept.filter((id) => PG.SPECIES[id]).length;
-  console.log(`web roster: ${regular} species and ${kept.length - regular} Mega forms of ${Object.keys(ALL_SPECIES).length}, ${files} asset files (target ${WEB_FILE_TARGET})`);
+  console.log(`web roster: ${regular} species and ${kept.length - regular} Mega and Gigantamax forms of ${Object.keys(ALL_SPECIES).length}, ${files} asset files (target ${WEB_FILE_TARGET})`);
 }

@@ -6,6 +6,7 @@ import {
 } from './growth-rules.js';
 import { findLegalForm, listFormFamily, listItemForms } from './form-rules.js';
 import { LOOK_RULES, findCloak, findEvolvedLook, findLook, findLookTable, findTrimEnd, readLook, rollBirthLook } from './look-rules.js';
+import { DYNAMAX_HP_MULT, GMAX_FACTOR_CHANCE, GMAX_MOVES } from '../battle/max-move-rules.js';
 
 (function () {
   const { CONFIG, SPECIES, MOVES, ITEMS } = PG;
@@ -40,6 +41,12 @@ import { LOOK_RULES, findCloak, findEvolvedLook, findLook, findLookTable, findTr
         { from: names(([base]) => SPECIES[base].name), form: names(([, megaId]) => SPECIES[megaId].name) }) };
   }
 
+  // Dạng Gigantamax (battle/max-move-rules.js) làm như dạng Mega: loài <gốc>_gmax không liệt kê được, chỉ có trong trận, gmax là chiêu G-Max
+  // của nó; giữ tên loài như bản gốc (Charizard Gigantamax vẫn tên Charizard); không có sheet PMD nên vẽ bằng ảnh Gen 5 (tools/import-pokemon-portraits.mjs)
+  for (const [from, gmax] of Object.entries(GMAX_MOVES)) {
+    Object.defineProperty(SPECIES, from + '_gmax', { value: { ...SPECIES[from], megaFrom: from, gmax, sprite: undefined, evolves: undefined, evolutions: undefined }, enumerable: false });
+  }
+
   // Đĩa TM: mỗi chiêu trong PG.TM_MOVES (showdown-moves.js) một đĩa, dạy cho loài có chiêu đó trong SPECIES[id].tms; học xong là hết như ở Gen 9.
   // Giá theo sức chiêu: chiêu trạng thái 1.500, chiêu 90 sức 5.100. icon: dùng chung hình đĩa theo hệ (tools/import-item-icons.mjs)
   const TM_BASE_PRICE = 1500, TM_PRICE_PER_POWER = 40;
@@ -56,6 +63,9 @@ import { LOOK_RULES, findCloak, findEvolvedLook, findLook, findLookTable, findTr
   }
   // dạng chọn lúc sinh ra không có nhánh riêng (Maushold bốn con) và dạng đổi được (Silvally hệ Lửa): tiến hoá từ loài trước của loài gốc
   for (const [id, s] of Object.entries(SPECIES)) if (s.formOf && !PREVO[id] && PREVO[s.formOf]) PREVO[id] = PREVO[s.formOf];
+  // loài sinh ra có thể mang G-Max Factor: loài có dạng G-Max và các dạng trước tiến hoá của nó (Charmander lớn lên thành Charizard Gigantamax được)
+  const GMAX_LINE = new Set();
+  for (const id of Object.keys(GMAX_MOVES)) for (let at = id; at; at = PREVO[at]) GMAX_LINE.add(at);
 
   // Số cố định của từng con trong [0, 1) theo key (uid + loài): như số mã hoá của bản gốc quyết định Maushold bốn con,
   // cùng một con xem trước hay tiến hoá thật đều ra cùng dạng
@@ -182,6 +192,8 @@ import { LOOK_RULES, findCloak, findEvolvedLook, findLook, findLookTable, findTr
       // con mới sinh ra (chưa có uid: bắt gặp, nở, tặng) mang dạng của nó: con cái Meowstic, cỡ Pumpkaboo...
       if (!opts.uid) this.species = findBirthForm(SPECIES[speciesId], this.gender, Math.random()) || speciesId;
       this.shiny = typeof opts.shiny === 'boolean' ? opts.shiny : Math.random() < SHINY_CHANCE;
+      // G-Max Factor: con mới sinh ra của họ có dạng G-Max thỉnh thoảng mang nó (Max Soup cho thêm); save cũ chưa ghi thì không có
+      this.gmaxFactor = typeof opts.gmaxFactor === 'boolean' ? opts.gmaxFactor : !opts.uid && GMAX_LINE.has(this.species) && Math.random() < GMAX_FACTOR_CHANCE;
       // ngoại hình (look-rules.js: chữ của Unown, hoạ tiết Vivillon...): save hay dữ liệu nhận được giữ ngoại hình hợp lệ; con mới sinh ra
       // và save cũ chưa có thì tung một lần, theo nơi sinh ra (birthPlace: { biome, regionId, east }, Pokémon hoang dã) nếu biết.
       // lookUntil: lúc kiểu tỉa lông của Furfrou mọc lại
@@ -225,6 +237,7 @@ import { LOOK_RULES, findCloak, findEvolvedLook, findLook, findLookTable, findTr
       const b = this.data.base;
       const mult = this.data.legendary ? CONFIG.LEGENDARY_STAT_MULT : 1;
       this.maxHp = Math.floor(calculateHp(b.hp, this.level, this.ivs.hp, this.evs.hp) * mult);
+      if (this.data.gmax) this.maxHp *= DYNAMAX_HP_MULT;
       for (const stat of STAT_KEYS.slice(1)) {
         const withNature = Math.floor(calculateStat(b[stat], this.level, this.ivs[stat], this.evs[stat]) * getNatureMultiplier(this.nature, stat));
         this[stat] = Math.floor(withNature * mult);
@@ -466,25 +479,41 @@ import { LOOK_RULES, findCloak, findEvolvedLook, findLook, findLookTable, findTr
       return form && SPECIES[form].megaFrom === this.baseSpecies ? form : null;
     }
 
-    // Đổi sang dạng Mega (hay Nguyên thuỷ): hệ, chỉ số và hình mới, máu giữ nguyên (cùng HP gốc).
+    // Dạng Gigantamax con này hoá được trong trận: có G-Max Factor và loài có dạng G-Max; null nếu không
+    gmaxForm() {
+      const form = this.baseSpecies + '_gmax';
+      return this.gmaxFactor && SPECIES[form] ? form : null;
+    }
+
+    // Max Soup cho G-Max Factor: loài có dạng G-Max mà chưa có
+    canTakeMaxSoup() { return !this.gmaxFactor && Boolean(GMAX_MOVES[this.baseSpecies]); }
+
+    // Dạng nút Mega trong trận hoá ra: cầm đá Mega thì Mega; không thì Gigantamax nếu có G-Max Factor; còn lại Mega nhờ thân thiết tối đa
+    battleGimmickForm() {
+      return (this.item && ITEMS[this.item].mega?.[this.baseSpecies]) || this.gmaxForm() || this.megaForm();
+    }
+
+    // Đổi sang dạng Mega (hay Nguyên thuỷ, Gigantamax): hệ, chỉ số và hình mới, máu giữ tỉ lệ (Mega cùng HP gốc, Gigantamax máu gấp đôi).
     // inBattle: hoá trong trận thì hết trận trở lại (battleForm, battle-engine.js gọi revertMega); hoá ngoài trận thì giữ và lưu vào save.
     megaEvolve(form = this.megaForm(), inBattle = true) {
       if (!form || this.megaFrom) return false;
+      const hpRatio = this.hp / this.maxHp;
       this.megaFrom = this.species;
       this.species = form;
       this.battleForm = inBattle;
       this.recalc();
-      this.hp = Math.min(this.hp, this.maxHp);
+      this.hp = hpRatio > 0 ? Math.max(1, Math.round(this.maxHp * hpRatio)) : 0;
       return true;
     }
 
     revertMega() {
       if (!this.megaFrom) return;
+      const hpRatio = this.hp / this.maxHp;
       this.species = this.megaFrom;
       this.megaFrom = null;
       this.battleForm = false;
       this.recalc();
-      this.hp = Math.min(this.hp, this.maxHp);
+      this.hp = hpRatio > 0 ? Math.max(1, Math.round(this.maxHp * hpRatio)) : 0;
     }
 
     // ---------- dạng đổi được ngoài trận (form-rules.js) ----------
@@ -546,7 +575,8 @@ import { LOOK_RULES, findCloak, findEvolvedLook, findLook, findLookTable, findTr
       // loài có ngoại hình ghi cả dáng gốc (null): thiếu khoá look là save cũ, lần tải sau sẽ tung lại (Unown A thành chữ khác)
       // luôn ghi loài gốc; mega: dạng Mega hoá ngoài trận (dạng hoá trong trận không lưu, kể cả khi lưu giữa trận);
       // fusedWith: Pokémon đang ghép vào, đi cùng con này khi lưu, trao đổi hay đấu với bạn
-      return { uid: this.uid, species: this.baseSpecies, mega: this.megaFrom && !this.battleForm ? this.species : undefined, level: this.level, xp: this.xp, hp: this.hp, moves: this.moves, nickname: this.nickname, item: this.item, ivs: this.ivs, evs: this.evs, friendship: this.friendship, careAt: this.careAt, nature: this.nature, gender: this.gender, shiny: this.shiny, look: findLookTable(PG.SPECIES_LOOKS, this.baseSpecies) ? this.look : undefined, lookUntil: this.lookUntil || undefined, status: this.status, ball: this.ball, fusedWith: this.fusedWith ? this.fusedWith.toJSON() : undefined };
+      // hp: lưu giữa trận lúc đang Gigantamax thì ghi máu của dáng thường
+      return { uid: this.uid, species: this.baseSpecies, mega: this.megaFrom && !this.battleForm ? this.species : undefined, level: this.level, xp: this.xp, hp: this.data.gmax ? Math.ceil(this.hp / DYNAMAX_HP_MULT) : this.hp, moves: this.moves, nickname: this.nickname, item: this.item, ivs: this.ivs, evs: this.evs, friendship: this.friendship, careAt: this.careAt, nature: this.nature, gender: this.gender, shiny: this.shiny, gmaxFactor: this.gmaxFactor || undefined, look: findLookTable(PG.SPECIES_LOOKS, this.baseSpecies) ? this.look : undefined, lookUntil: this.lookUntil || undefined, status: this.status, ball: this.ball, fusedWith: this.fusedWith ? this.fusedWith.toJSON() : undefined };
     }
 
     static fromJSON(o) {

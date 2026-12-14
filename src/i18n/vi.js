@@ -1703,4 +1703,12 @@ export default {
   'invites you to battle': 'mời bạn đấu',
   'invites you to trade': 'mời bạn trao đổi',
   'Rooms': 'Phòng',
+  'GIGANTAMAX!': 'GIGANTAMAX!',
+  'Gigantamax': 'Gigantamax',
+  'Back to normal size': 'Trở lại cỡ thường',
+  '{name} now has the G-Max Factor!': '{name} đã có G-Max Factor!',
+  'It can Gigantamax once in each battle: press the Mega button.': 'Gigantamax được một lần mỗi trận: bấm nút Mega.',
+  'It will be able to Gigantamax once it evolves.': 'Sẽ Gigantamax được sau khi tiến hóa.',
+  'Gigantamax (X): once per battle, when your Pokémon has the G-Max Factor': 'Gigantamax (X): một lần mỗi trận, khi Pokémon của bạn có G-Max Factor',
+  'Gives the G-Max Factor to a Pokémon that has a Gigantamax form, so it can Gigantamax in battle.': 'Cho Pokémon có dạng Gigantamax mang G-Max Factor, để nó Gigantamax được trong trận.',
 };
