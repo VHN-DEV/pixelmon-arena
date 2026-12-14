@@ -98,7 +98,7 @@ for (const item of Object.values(Items)) {
       ...(item.isPrimalOrb && { primal: true }),
       dex: mega.num, name: item.isPrimalOrb ? `Primal ${PG.SPECIES[from].name}` : `Mega ${PG.SPECIES[from].name}${megaLetter ? ' ' + megaLetter : ''}`,
       types: mega.types.map(t => t.toLowerCase()),
-      // khoá spd của game là Tốc độ (s.spe), Sp. Def của Showdown (s.spd) thành spDef, như tools/import-pbranked.mjs
+      // khoá spd của game là Tốc độ (s.spe), Sp. Def của Showdown (s.spd) thành spDef, như tools/import-pixelmon-battle.mjs
       base: { hp: s.hp, atk: s.atk, def: s.def, spAtk: s.spa, spDef: s.spd, spd: s.spe },
       ...(sprite && { sprite }), ...(shinySprite && { shinySprite }),
     };

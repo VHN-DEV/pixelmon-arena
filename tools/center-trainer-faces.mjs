@@ -1,4 +1,4 @@
-// Căn giữa đầu nhân vật trong ảnh avatar 44×44 (assets/sprites/trainers/<key>_face.png, ảnh gốc của pbranked bị lệch tới ±7 ô).
+// Căn giữa đầu nhân vật trong ảnh avatar 44×44 (assets/sprites/trainers/<key>_face.png, ảnh gốc của pixelmon-battle bị lệch tới ±7 ô).
 // Ảnh nào đúng là một ô cắt từ <key>_art.png thì cắt lại từ ảnh art (giữ trọn hình); còn lại thì dịch ngang trong chính ảnh,
 // nhưng không dịch tới mức để lộ chỗ thân hình bị ảnh gốc cắt ngang ở mép. Chạy lại lần nữa không đổi gì.
 // Chạy: node tools/center-trainer-faces.mjs

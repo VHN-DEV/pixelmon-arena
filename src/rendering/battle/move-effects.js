@@ -1,15 +1,15 @@
-// Hiệu ứng chiêu theo phong cách pbranked. Bộ công cụ được chuyển từ engine trận đấu của pbranked.com: hệ hạt pixel
+// Hiệu ứng chiêu theo phong cách pixelmon-battle. Bộ công cụ được chuyển từ engine trận đấu của pixelmon-battle.com: hệ hạt pixel
 // (px / pxball / pxpuff / glow / streak / shard / ring / crescent / star / rose), dải màu, ánh sáng cộng màu,
 // tia thuôn, tia sét, vụ nổ khi trúng theo hệ và vết pixel trên sàn. Phần công thức phía sau lái mọi loại chiêu
 // qua các hook mà trận đấu gọi (ra chiêu, đạn bay, vung đòn, lao tới, vùng, giáng đòn, trúng đòn, va chạm chiêu).
-// Mọi thứ tính theo đơn vị pbranked: 1 đơn vị = 1 pixel sprite trận đấu (SPRITE_SCALE đơn vị màn hình), 60 tick mỗi giây.
+// Mọi thứ tính theo đơn vị pixelmon-battle: 1 đơn vị = 1 pixel sprite trận đấu (SPRITE_SCALE đơn vị màn hình), 60 tick mỗi giây.
 (function () {
   // Gắn id cho mọi chiêu (kể cả chiêu learnsets.js thêm sau johto.js) để tra bảng hiệu ứng theo id
   for (const [id, m] of Object.entries(PG.MOVES)) m.id = id;
   const TAU = Math.PI * 2;
   const { W: ARENA_W, H: ARENA_H } = PG.ARENA;
   const SPRITE_SCALE = 104 / 50;               // sprite trận đấu vẽ ở cỡ 104 trên khung 50 pixel: 1 pixel sprite = 2,08 đơn vị màn hình
-  // pbranked chạy hiệu ứng theo tick cố định 60 lần/giây; tốc độ và tuổi thọ hạt đều tính theo tick
+  // pixelmon-battle chạy hiệu ứng theo tick cố định 60 lần/giây; tốc độ và tuổi thọ hạt đều tính theo tick
   const TICKS_PER_SECOND = 60;
   // Khung hình bị trễ lâu chỉ bù tối đa 4 tick, tránh dồn tick làm game giật thêm
   const MAX_CATCHUP_TICKS = 4;
@@ -64,10 +64,10 @@
     star: ramp([[0, '#ffffff', 1], [0.4, '#fff4a0', 1], [1, '#ffc020', 0]]),
     bug: ramp([[0, '#f0ffb0', 1], [0.4, '#b8e040', 1], [1, '#5a8a10', 0]]),
     fight: ramp([[0, '#ffffff', 1], [0.3, '#ffd0a0', 1], [0.7, '#ff7a30', 0.9], [1, '#a03010', 0]]),
-    // pbranked không có hệ Tiên: dùng màu hồng của Moonblast
+    // pixelmon-battle không có hệ Tiên: dùng màu hồng của Moonblast
     fairy: ramp([[0, '#ffffff', 1], [0.3, '#ffe0f4', 1], [0.7, '#ffafe6', 0.9], [1, '#c8509a', 0]]),
   };
-  // tâm trắng nóng, rồi màu của hệ, rồi tối dần (VC của pbranked)
+  // tâm trắng nóng, rồi màu của hệ, rồi tối dần (VC của pixelmon-battle)
   const typeRamp = (rgb) => [[0, [255, 255, 255], 1], [0.35, rgb, 1], [1, rgb.map(v => (v * 0.35) | 0), 0]];
   const TYPE_RGB = {
     normal: [230, 225, 210], fire: [255, 150, 50], water: [90, 170, 255], electric: [255, 230, 80], grass: [120, 220, 90],
@@ -75,7 +75,7 @@
     psychic: [255, 110, 190], bug: [170, 210, 60], rock: [200, 180, 130], ghost: [150, 110, 220], dragon: [120, 110, 255],
     dark: [120, 90, 120], steel: [210, 220, 235], fairy: [255, 170, 220],
   };
-  // kiểu vụ nổ khi trúng của từng hệ (M8e của pbranked; hệ Tiên do mình thêm)
+  // kiểu vụ nổ khi trúng của từng hệ (M8e của pixelmon-battle; hệ Tiên do mình thêm)
   const HIT_KIND = {
     fire: 'fire', water: 'water', electric: 'elec', ghost: 'ghost', poison: 'poison', grass: 'leaf', rock: 'rock', dark: 'dark',
     dragon: 'dragon', psychic: 'psychic', ice: 'ice', flying: 'wind', fairy: 'fairy',
@@ -97,7 +97,7 @@
     return stops[stops.length - 1];
   }
 
-  // ---------------------------------------------------------------- đốm sáng cộng màu (W của pbranked)
+  // ---------------------------------------------------------------- đốm sáng cộng màu (W của pixelmon-battle)
   const glowCache = new Map();
   function glowSprite(rgb) {
     // Làm tròn màu theo bước 16 để các màu gần nhau dùng chung một sprite, giữ bộ đệm nhỏ
@@ -123,7 +123,7 @@
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   }
 
-  // hình tròn đặc ghép từ các hàng pixel (pxball của pbranked)
+  // hình tròn đặc ghép từ các hàng pixel (pxball của pixelmon-battle)
   function drawPixelCircle(ctx, x, y, r) {
     const cx = Math.round(x), cy = Math.round(y), n = Math.ceil(r);
     for (let d = -n; d <= n; d++) {
@@ -132,7 +132,7 @@
     }
   }
 
-  // ---------------------------------------------------------------- hệ hạt (danh sách hạt của pbranked)
+  // ---------------------------------------------------------------- hệ hạt (danh sách hạt của pixelmon-battle)
   class ParticleSystem {
     constructor() { this.list = []; }
     add(o) {
@@ -243,7 +243,7 @@
   }
 
   // ---------------------------------------------------------------- tia và tia sét
-  // Dải thuôn, gợn sóng từ (x0, y0) đến (x1, y1), mỗi lớp tô một lần { w, color, a, add } (Il của pbranked).
+  // Dải thuôn, gợn sóng từ (x0, y0) đến (x1, y1), mỗi lớp tô một lần { w, color, a, add } (Il của pixelmon-battle).
   function drawRibbon(ctx, x0, y0, x1, y1, layers, t = 0, wob = 0.15, freq = 0.35) {
     const len = Math.hypot(x1 - x0, y1 - y0);
     if (len < 0.5) return;
@@ -264,7 +264,7 @@
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   }
 
-  // đường sét gấp khúc, lệch mạnh nhất ở khoảng giữa (jl của pbranked)
+  // đường sét gấp khúc, lệch mạnh nhất ở khoảng giữa (jl của pixelmon-battle)
   function createJaggedPath(x0, y0, x1, y1, n, amp) {
     const pts = [{ x: x0, y: y0 }], d = Math.hypot(x1 - x0, y1 - y0) || 1, nx = -(y1 - y0) / d, ny = (x1 - x0) / d;
     for (let i = 1; i < n; i++) {
@@ -274,7 +274,7 @@
     pts.push({ x: x1, y: y1 });
     return pts;
   }
-  // các nét quầng sáng, màu và lõi trắng (v6 của pbranked)
+  // các nét quầng sáng, màu và lõi trắng (v6 của pixelmon-battle)
   function drawBolt(ctx, pts, w, rgb, a) {
     ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineJoin = 'miter'; ctx.lineCap = 'square';
     const path = () => { ctx.beginPath(); pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.stroke(); };
@@ -312,14 +312,14 @@
       for (let i = 0; i < r * 1.5; i++) { const an = random.range(0, TAU), d = random.range(0.8, 1.5) * r; this.px(x + Math.cos(an) * d, y + Math.sin(an) * d * 0.7, [60, 44, 34], 0.6); }
       this.embers(x, y, r);
     }
-    // tàn lửa cam còn đỏ trong lòng hố cháy (hố của pbranked)
+    // tàn lửa cam còn đỏ trong lòng hố cháy (hố của pixelmon-battle)
     embers(x, y, r) {
       for (let i = 0; i < r * 1.2; i++) {
         const angle = random.range(0, TAU), distance = random.range(0, 0.6) * r;
         this.px(x + Math.cos(angle) * distance, y + Math.sin(angle) * distance * 0.7, random.chance(0.5) ? [255, 150, 50] : [210, 70, 20], 0.9);
       }
     }
-    // mảng đất bị xới: nâu, lấm chấm hạt đất sẫm và sáng, như sân pbranked sau nhiều đòn đánh
+    // mảng đất bị xới: nâu, lấm chấm hạt đất sẫm và sáng, như sân pixelmon-battle sau nhiều đòn đánh
     dirt(x, y, r) {
       this.blob(x, y, r, [104, 70, 46], 0.7, 0.45, 0.5, 0.65);
       for (let i = 0; i < r * 2; i++) {
@@ -381,13 +381,13 @@
     gust: 'wind', icy_wind: 'wind', fairy_wind: 'wind', poison_sting: 'needle', twineedle: 'needle',
   };
   const PROJECTILE_LOOK_BY_TYPE = { fire: 'fireball', water: 'water', electric: 'bolt', grass: 'leaf', rock: 'rock', ground: 'rock', flying: 'wind' };
-  // kiểu và màu của quả cầu năng lượng (k8e / v8e của pbranked)
+  // kiểu và màu của quả cầu năng lượng (k8e / v8e của pixelmon-battle)
   const ORB = {
     shadow_ball: ['ghost', [140, 80, 225]], dark_pulse: ['dark', [140, 90, 170]],
     sludge: ['sludge', [190, 90, 230]], acid: ['sludge', [175, 85, 205]],
     octazooka: ['water', [70, 80, 110]],
   };
-  // màu [viền ngoài, thân, lõi], dải màu hạt, ánh sáng, mảnh vụn dọc tia (theo Ice Beam của pbranked)
+  // màu [viền ngoài, thân, lõi], dải màu hạt, ánh sáng, mảnh vụn dọc tia (theo Ice Beam của pixelmon-battle)
   const BEAM = {
     ice_beam: { c: ['#5ab8ff', '#9fe6ff', '#ffffff'], pal: PALETTES.ice, rgb: [150, 220, 255], bits: 'shard' },
     aurora_beam: { c: ['#ff7ad0', '#bff6ff', '#ffffff'], pal: PALETTES.aura, rgb: [190, 230, 255], bits: 'star' },
@@ -483,7 +483,7 @@
     return { x: f.x + facing * head.forward, y: f.y + SPRITE_FEET_OFFSET - head.up };
   }
 
-  // vị trí viên đạn theo đơn vị pbranked: toạ độ, vận tốc mỗi tick, hướng bay, kích thước.
+  // vị trí viên đạn theo đơn vị pixelmon-battle: toạ độ, vận tốc mỗi tick, hướng bay, kích thước.
   // Đường bay thật đi ngang thân; hình vẽ lệch về phía đầu, độ lệch giảm dần tới 0 ở chỗ mục tiêu đứng lúc bắn
   // (bay quá thì lệch ngược), nên trông như bắn thẳng từ đầu tới thân mục tiêu.
   function getProjectileGeometry(pr) {
@@ -499,7 +499,7 @@
       speed: Math.hypot(vx, vy) / SPRITE_SCALE / TICKS_PER_SECOND,
       angle: Math.atan2(vy, vx),
       size,
-      // 6 = cỡ một cụm lửa Flamethrower của pbranked; các công thức phóng to/thu nhỏ hiệu ứng theo tỉ lệ này
+      // 6 = cỡ một cụm lửa Flamethrower của pixelmon-battle; các công thức phóng to/thu nhỏ hiệu ứng theo tỉ lệ này
       sizeScale: size / 6,
       // Quãng đã bay tính từ đầu, để vệt và tia không dài hơn đoạn đường viên đạn thực sự đi qua
       traveled: Math.hypot(x - pr.ox - pr.headDx, y - pr.oy - pr.headDy) / SPRITE_SCALE,
@@ -571,7 +571,7 @@
     ctx.lineTo(x, y + size); ctx.closePath(); ctx.fill();
   }
 
-  // Bông hoa năm cánh hồng (hai lớp cánh), trái tim đỏ ở giữa (Moonblast của pbranked). size: bán kính hoa
+  // Bông hoa năm cánh hồng (hai lớp cánh), trái tim đỏ ở giữa (Moonblast của pixelmon-battle). size: bán kính hoa
   function drawBloom(ctx, x, y, size, spin, alpha) {
     ctx.save(); ctx.globalAlpha = alpha; ctx.translate(x, y);
     for (const [scale, color] of [[1, '#ff8fcf'], [0.62, '#ffd0ec']]) {
@@ -585,7 +585,7 @@
     ctx.restore();
   }
 
-  // Thân rồng uốn lượn từ người bắn tới đầu tia, gai xanh sẫm dọc sống lưng, đầu rồng há miệng (Dragon Pulse của pbranked).
+  // Thân rồng uốn lượn từ người bắn tới đầu tia, gai xanh sẫm dọc sống lưng, đầu rồng há miệng (Dragon Pulse của pixelmon-battle).
   // Vẽ trong hệ toạ độ đã xoay theo hướng bay: đầu tia ở gốc, thân kéo về phía x âm.
   function drawDragonPulse(ctx, length, width, tick) {
     const count = Math.max(2, Math.ceil(length / 4)), sway = Math.min(DRAGON_PULSE_SWAY, length * 0.12), points = [];
@@ -631,7 +631,7 @@
   }
 
   const PROJECTILE_RECIPES = {
-    // Flamethrower: dòng lửa của pbranked, phun dọc theo đường bay của viên đạn
+    // Flamethrower: dòng lửa của pixelmon-battle, phun dọc theo đường bay của viên đạn
     flame: {
       trail(fx, pr, geometry) {
         const P = pr.move.type === 'dragon' ? DRAGONFIRE : FIRE;
@@ -649,7 +649,7 @@
         fx.light(geometry.x, geometry.y, 18 * geometry.sizeScale, P.rgb, 0.6);
       },
     },
-    // Fire Blast / Ember: quả cầu trắng nóng bọc hai lớp sáng (Fire Blast của pbranked)
+    // Fire Blast / Ember: quả cầu trắng nóng bọc hai lớp sáng (Fire Blast của pixelmon-battle)
     fireball: {
       body(ctx, pr, geometry) {
         const r = geometry.size * 0.45;
@@ -1110,7 +1110,7 @@
         }
       },
     },
-    // Flash Cannon: thân tia bạc dày nối từ người bắn tới đầu tia, sọc xoắn trôi dọc thân như đang xoay, đầu tia loé sao trắng (theo pbranked)
+    // Flash Cannon: thân tia bạc dày nối từ người bắn tới đầu tia, sọc xoắn trôi dọc thân như đang xoay, đầu tia loé sao trắng (theo pixelmon-battle)
     flashcannon: {
       body(ctx, pr, geometry, fx) {
         const width = geometry.size * FLASH_CANNON_WIDTH, half = width / 2, length = geometry.traveled;
@@ -1156,7 +1156,7 @@
         fx.light(geometry.x, geometry.y, geometry.size * 3, [170, 110, 255], 0.6);
       },
     },
-    // Dragon Pulse: thân rồng tím uốn lượn nối từ người bắn, gai dọc sống lưng, đầu rồng há miệng lao tới mục tiêu (theo pbranked)
+    // Dragon Pulse: thân rồng tím uốn lượn nối từ người bắn, gai dọc sống lưng, đầu rồng há miệng lao tới mục tiêu (theo pixelmon-battle)
     dragonpulse: {
       body(ctx, pr, geometry, fx) {
         const width = geometry.size * DRAGON_PULSE_WIDTH;
@@ -1385,13 +1385,13 @@
   };
   const STAT_RGB = { atk: [255, 122, 69], def: [90, 169, 255], spd: [123, 224, 123] };
 
-  // điểm trên Pokémon theo đơn vị pbranked: tâm thân và chân
+  // điểm trên Pokémon theo đơn vị pixelmon-battle: tâm thân và chân
   const getBodyCenter = (f) => ({ x: f.x / SPRITE_SCALE, y: (f.y - 6) / SPRITE_SCALE });
   const getFeetPoint = (f) => ({ x: f.x / SPRITE_SCALE, y: (f.y + 22) / SPRITE_SCALE });
 
-  // ---------------------------------------------------------------- nền cắt cảnh tuyệt chiêu (màn "duo" E9e của pbranked)
+  // ---------------------------------------------------------------- nền cắt cảnh tuyệt chiêu (màn "duo" E9e của pixelmon-battle)
   const CUT_IN_STREAKS_PER_PANEL = 46;
-  // Cỡ gốc của pbranked tính cho màn hình cao 720px; nhân theo chiều cao thật để giữ cùng tỉ lệ
+  // Cỡ gốc của pixelmon-battle tính cho màn hình cao 720px; nhân theo chiều cao thật để giữ cùng tỉ lệ
   const CUT_IN_REFERENCE_HEIGHT = 720;
   // Số giả ngẫu nhiên [0, 1) cố định theo chỉ số: mỗi vệt tốc độ giữ cùng làn, độ dài và tốc độ qua mọi khung hình
   function hashNoise(index, salt, seed) {
@@ -1404,7 +1404,7 @@
   const deepenRgb = (rgb, brightness) => rgb.map(v => Math.round(Math.pow(v / 255, 1.6) * brightness));
   const mixWithWhite = (rgb, amount) => rgb.map(v => Math.round(v + (255 - v) * amount));
   const toRgba = (rgb, alpha = 1) => `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${alpha})`;
-  // pbranked chỉ có bảng màu xanh (sync: nền #071a40, ô #0e3c8c); suy ra bảng tương ứng cho mọi hệ
+  // pixelmon-battle chỉ có bảng màu xanh (sync: nền #071a40, ô #0e3c8c); suy ra bảng tương ứng cho mọi hệ
   // từ màu chính của hệ, với màu nước ra gần đúng bảng sync
   function createCutInPalette(type) {
     const rgb = getTypeRgb(type);
@@ -1478,7 +1478,7 @@
       this.lights = [];
       this.trainerShields = {};   // lá chắn đang hiện của từng trainer, theo phía 'player' | 'enemy'
       this.visuals = [];       // mảnh vẽ ngắn (sét, hàm răng, roi): { layer, life, age, draw(ctx, age) }
-      this.jobs = [];      // bộ phát theo tick (vòng lặp chiêu của pbranked): { n, i, fn(i) }
+      this.jobs = [];      // bộ phát theo tick (vòng lặp chiêu của pixelmon-battle): { n, i, fn(i) }
       this.tickAccumulator = 0; this.tick = 0;
       const markWidth = Math.ceil(ARENA_W / SPRITE_SCALE), markHeight = Math.ceil(ARENA_H / SPRITE_SCALE);
       this.marks = this.arena.water ? null : new GroundMarks(markWidth, markHeight);    // nứt, hố, cào, cháy: giữ cả trận
@@ -1496,7 +1496,7 @@
     bolt(pts, life = 8, w = 1.5, rgb = [255, 236, 120]) {
       this.visual('top', life, (ctx, age) => drawBolt(ctx, pts, w, rgb, (1 - age / life) * (age % 2 === 0 ? 1 : 0.7)));
     },
-    // tia lửa điện ngắn có nhánh từ (x, y) (yh của pbranked)
+    // tia lửa điện ngắn có nhánh từ (x, y) (yh của pixelmon-battle)
     fork(x, y, ang, len, n = 5, o = {}) {
       const pts = [{ x, y }];
       for (let i = 1; i <= n; i++) {
@@ -1535,8 +1535,8 @@
       }
     },
 
-    // ---------- vụ nổ dùng chung (đơn vị pbranked) ----------
-    // bụi tung lên từ sàn ($0 của pbranked)
+    // ---------- vụ nổ dùng chung (đơn vị pixelmon-battle) ----------
+    // bụi tung lên từ sàn ($0 của pixelmon-battle)
     dustAt(x, y, n = 4, s = 1) {
       for (let i = 0; i < n; i++) {
         const a = random.range(0, TAU);
@@ -1544,7 +1544,7 @@
           life: random.int(18, 32), size: random.range(2, 3.5) * s, size1: random.range(5, 8) * s, stops: PALETTES.dust, shape: 'pxball', add: false, layer: 'ground' });
       }
     },
-    // đòn trúng theo kiểu vụ nổ (vs của pbranked). ang: phun về phía trước thay vì toả đều
+    // đòn trúng theo kiểu vụ nổ (vs của pixelmon-battle). ang: phun về phía trước thay vì toả đều
     hitAt(kind, x, y, s = 1, ang = null) {
       const dir = (h) => (ang == null ? random.range(0, TAU) : ang + random.range(-h, h));
       if (kind === 'fire') {
@@ -1606,7 +1606,7 @@
         this.light(x, y, 30 * s, [255, 240, 200], 0.9, 6);
       }
     },
-    // vụ nổ một màu tại điểm cao h so với sàn (wM của pbranked)
+    // vụ nổ một màu tại điểm cao h so với sàn (wM của pixelmon-battle)
     blast(x, y, h, rgb, s = 1) {
       const st = typeRamp(rgb), cy = y - h;
       this.add({ x, y: cy, life: 14, size: 6 * s, size1: 30 * s, stops: st, shape: 'glow' });
@@ -1614,7 +1614,7 @@
       for (let i = 0; i < 12; i++) { const a = random.range(0, TAU), v = random.range(1, 3.2) * s; this.add({ x, y: cy, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.7 - 0.5, drag: 0.07, life: random.int(12, 22), size: random.range(2, 4.5) * s, size1: 0.4, stops: st, shape: 'glow' }); }
       this.light(x, cy, 52 * s, rgb, 0.65, 12);
     },
-    // vết mà mỗi hệ để lại trên sàn (w8e của pbranked)
+    // vết mà mỗi hệ để lại trên sàn (w8e của pixelmon-battle)
     markAt(type, x, y, s = 1) {
       const m = this.marks, stain = this.stains;
       if (!m) return;
@@ -1661,7 +1661,7 @@
       this.shake(wood ? 4 : 7);
     },
     // ---------- vật lý môi trường (nhận đơn vị màn hình) ----------
-    // điểm ngẫu nhiên bên trong vùng tròn của địa hình, đổi sang đơn vị pbranked
+    // điểm ngẫu nhiên bên trong vùng tròn của địa hình, đổi sang đơn vị pixelmon-battle
     terrainPoint(o, spread = 0.7) {
       const a = random.range(0, TAU), d = Math.sqrt(Math.random()) * spread;
       return { x: (o.x + Math.cos(a) * o.r * d) / SPRITE_SCALE, y: (o.y + Math.sin(a) * o.r * d * 0.7) / SPRITE_SCALE };
@@ -1685,7 +1685,7 @@
       const n = Math.max(3, Math.round(r / 12));
       for (let i = 0; i < n; i++) this.terrainSteamAt((x + random.range(-r, r) * 0.7) / SPRITE_SCALE, (y + random.range(-r, r) * 0.4) / SPRITE_SCALE, 2);
     },
-    // hơi nước bốc lên tại một điểm (đơn vị pbranked)
+    // hơi nước bốc lên tại một điểm (đơn vị pixelmon-battle)
     terrainSteamAt(x, y, n) {
       for (let i = 0; i < n; i++) this.add({ x: x + random.range(-3, 3), y, vx: random.range(-0.2, 0.2), vy: -random.range(0.35, 0.9), drag: 0.01, life: random.int(30, 50), size: random.range(3, 5), size1: random.range(9, 14), stops: PALETTES.steam, shape: 'pxpuff', add: false });
     },
@@ -1743,7 +1743,7 @@
       x /= SPRITE_SCALE; y /= SPRITE_SCALE;
       for (let i = 0; i < 14; i++) { const a = random.range(0, TAU), v = random.range(1.5, 4); this.add({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, drag: 0.12, life: random.int(10, 18), size: 2, stops: PALETTES.spark, shape: 'streak', stretch: 2.5, glow: 1.5 }); }
       this.add({ x, y, life: 10, size: 4, size1: 22, stops: PALETTES.white, shape: 'glow' });
-      // sao lấp lánh bung ra từ bóng như pbranked
+      // sao lấp lánh bung ra từ bóng như pixelmon-battle
       for (let i = 0; i < 12; i++) { const a = random.range(0, TAU), v = random.range(0.8, 2.4); this.add({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, drag: 0.06, life: random.int(14, 24), size: random.range(1.5, 3), size1: 0, stops: PALETTES.spark, shape: 'star', rot: a, glow: 1.5 }); }
       this.add({ x, y: y + 10, life: 18, size: 4, size1: 30, stops: PALETTES.white, shape: 'ring', layer: 'ground', width: 2.5 });
       this.light(x, y, 40, [255, 250, 230], 0.9, 10);
@@ -1827,7 +1827,7 @@
           break;
         }
         case 'fang': {
-          // hàm trên và hàm dưới đớp lại (jaw của pbranked)
+          // hàm trên và hàm dưới đớp lại (jaw của pixelmon-battle)
           const [tooth, gum] = FANG_COLORS[mv.id] || ['#ffffff', mv.type === 'bug' ? 'rgba(50,70,10,0.9)' : 'rgba(40,20,50,0.9)'];
           const r = mv.id === 'hyper_fang' || mv.id === 'crunch' ? 9 : 7;
           this.visual('top', 12, (ctx, age) => {
@@ -3302,7 +3302,7 @@
       ctx.restore();
     },
 
-    // Nền cắt cảnh tuyệt chiêu theo màn "duo" của pbranked: hai ô chéo, vệt tốc độ chạy dọc ngược chiều nhau,
+    // Nền cắt cảnh tuyệt chiêu theo màn "duo" của pixelmon-battle: hai ô chéo, vệt tốc độ chạy dọc ngược chiều nhau,
     // quầng sáng toả từ đường chia, đường chia phát sáng, mép màn hình tối dần và chớp trắng lúc mở.
     // ticks: số tick (60/giây) từ lúc cắt cảnh bắt đầu. Ô bên phía Pokémon ra chiêu sáng hơn ô còn lại.
     drawUltimateBackdrop(ctx, width, height, type, ticks, attackerOnLeft) {
@@ -3380,7 +3380,7 @@
       ctx.fillStyle = vignette;
       ctx.fillRect(0, 0, width, height);
 
-      // Chớp trắng trong 3 tick đầu, như lúc pbranked cắt sang màn này
+      // Chớp trắng trong 3 tick đầu, như lúc pixelmon-battle cắt sang màn này
       if (ticks < 3) {
         ctx.globalCompositeOperation = 'lighter';
         ctx.fillStyle = `rgba(255,255,255,${0.6 * (1 - ticks / 3)})`;

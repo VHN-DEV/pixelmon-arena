@@ -1,5 +1,5 @@
 // Hình ảnh trận đấu: sàn đấu theo chủ đề, cảnh vật động, khán giả, ánh sáng, rung và loé màn hình.
-// Hiệu ứng của chiêu (theo phong cách pbranked) nằm ở move-effects.js và được gắn thêm vào BattleFx.
+// Hiệu ứng của chiêu (theo phong cách pixelmon-battle) nằm ở move-effects.js và được gắn thêm vào BattleFx.
 // Purely cosmetic: nothing in here affects damage, hitboxes or timing.
 (function () {
   const TAU = Math.PI * 2;
@@ -53,9 +53,9 @@
     volcano:{ name: 'volcano',  base: '#4a3a36', edge: '#24160f', out: '#160c0a' },
     cave:   { name: 'mountain', base: '#6b5d4f', edge: '#3b3229', out: '#141110' },
   };
-  // Sàn 2D của pbranked đã chụp thành ảnh (tools/bake-pbranked-arenas.mjs): mỗi trận chọn ngẫu nhiên một sàn hợp chủ đề.
-  // Chủ đề không có trong bảng (biển khi đang bơi, hồ bơi của gym hệ Nước) giữ sàn vẽ bằng code: pbranked không có sàn nước.
-  const PBRANKED_ARENAS = {
+  // Sàn 2D của pixelmon-battle đã chụp thành ảnh (tools/bake-pixelmon-battle-arenas.mjs): mỗi trận chọn ngẫu nhiên một sàn hợp chủ đề.
+  // Chủ đề không có trong bảng (biển khi đang bơi, hồ bơi của gym hệ Nước) giữ sàn vẽ bằng code: pixelmon-battle không có sàn nước.
+  const pixelmon-battle_ARENAS = {
     grass: ['route30', 'route103', 'lilyvalley'],
     forest: ['ilexshrine'],
     shrine: ['belltower', 'templesinnoh'],
@@ -75,10 +75,10 @@
     'gym:steel': ['championroom'], 'gym:fairy': ['aetherdeck'],
   };
   const backdropImages = {};   // giữ ảnh đã tải để trận sau vẽ được ngay khung đầu
-  // Chọn ngẫu nhiên một sàn pbranked cho chủ đề: { key, image } (key để trận đấu nạp vật thể của sàn), hoặc null.
+  // Chọn ngẫu nhiên một sàn pixelmon-battle cho chủ đề: { key, image } (key để trận đấu nạp vật thể của sàn), hoặc null.
   // rng: bộ sinh số của trận, vì vật thể trên ảnh sàn thành vật cản thật nên hai máy đấu với nhau phải chọn cùng một sàn
-  function pbrankedBackdrop(themeKey, rng) {
-    const keys = PBRANKED_ARENAS[themeKey];
+  function pixelmon-battleBackdrop(themeKey, rng) {
+    const keys = pixelmon-battle_ARENAS[themeKey];
     if (!keys) return null;
     const key = keys[Math.floor(rng() * keys.length)];
     if (!backdropImages[key]) { backdropImages[key] = new Image(); backdropImages[key].src = `assets/arenas/${key}.webp`; }
@@ -323,10 +323,10 @@
       this.arena = buildArena(theme, !!opts.stadium);
       this.cheerT = 0;
       this.live = buildLive(theme, this.arena, !!opts.stadium);
-      const backdrop = pbrankedBackdrop(theme, opts.rng || Math.random);
+      const backdrop = pixelmon-battleBackdrop(theme, opts.rng || Math.random);
       this.arenaKey = backdrop && backdrop.key;
       this.backdrop = backdrop && backdrop.image;
-      // Ảnh pbranked đã có cảnh vật riêng: bỏ cỏ, bụi cây, đá... vẽ thêm của sàn cũ, chỉ giữ pháo hoa của League
+      // Ảnh pixelmon-battle đã có cảnh vật riêng: bỏ cỏ, bụi cây, đá... vẽ thêm của sàn cũ, chỉ giữ pháo hoa của League
       if (this.backdrop) this.live.items = this.live.items.filter(it => it.k === 'pyro');
       this.ghosts = [];   // dash afterimages
       this.shakeAmt = 0;
@@ -359,7 +359,7 @@
     }
 
     drawArena(ctx) {
-      // Trong lúc ảnh pbranked còn đang tải thì tạm vẽ sàn cũ
+      // Trong lúc ảnh pixelmon-battle còn đang tải thì tạm vẽ sàn cũ
       const backdropReady = this.backdrop && this.backdrop.complete && this.backdrop.naturalWidth > 0;
       ctx.drawImage(backdropReady ? this.backdrop : this.arena.canvas, 0, 0, ARENA_W, ARENA_H);
       drawLive(ctx, this.live, this.time, this);
@@ -781,7 +781,7 @@
   try { pixelOn = localStorage.getItem('pg-pixel') !== 'off'; } catch (e) { /* storage blocked: default on */ }
   PG.battlePixel = () => pixelOn;
   PG.setBattlePixel = (on) => { pixelOn = on; try { localStorage.setItem('pg-pixel', on ? 'on' : 'off'); } catch (e) { /* not remembered */ } };
-  // Font pixel của pbranked cho số sát thương và lời trainer. Tải sẵn vì canvas không tự tải font khai báo bằng CSS
+  // Font pixel của pixelmon-battle cho số sát thương và lời trainer. Tải sẵn vì canvas không tự tải font khai báo bằng CSS
   new FontFace('Press Start 2P', 'url(assets/fonts/press-start-2p.ttf)').load()
     .then((font) => document.fonts.add(font))
     .catch(() => { /* tải lỗi: chữ dùng font monospace dự phòng */ });

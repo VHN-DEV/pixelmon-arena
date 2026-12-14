@@ -14,7 +14,7 @@ import { drawBallSprite } from '../../rendering/ball-sprite.js';
   const LUNGE_SPEED = 1100;
   // Arena-fighter mechanics
   const ROLL_TIME = 0.3, ROLL_SPEED = 620;   // dodge roll: invulnerable while rolling
-  const ROLL_CD = 1.5;                        // chờ chừng này giữa hai lần né (pbranked)
+  const ROLL_CD = 1.5;                        // chờ chừng này giữa hai lần né (pixelmon-battle)
   const CHARGE_FULL = 0.8;                                     // hold a move this long for a full charge
   // Each type's ultimate (unlocked when the special meter is full). look: which strike visuals to borrow.
   const ULTS = {
@@ -49,7 +49,7 @@ import { drawBallSprite } from '../../rendering/ball-sprite.js';
     electric: { icon: '⚡', color: '#ffe14a', sfx: 'hit' },
   };
   const THROW_T = 0.6, RECALL_T = 0.8;   // Poké Ball flight when sending out; red-beam recall
-  // Tung bóng như pbranked: trainer ngả người lấy đà (bóng còn trong tay) rồi ném; bóng chạm đất mở ra, lơ lửng một chút
+  // Tung bóng như pixelmon-battle: trainer ngả người lấy đà (bóng còn trong tay) rồi ném; bóng chạm đất mở ra, lơ lửng một chút
   const THROW_WINDUP_T = 10 / 60, OPEN_BALL_T = 8 / 60, THROW_ARC_HEIGHT = 138, BALL_SPIN_SPEED = 30;
   const BALL_SIZE = 27;   // đường kính quả bóng trên sân (bằng quả bóng pixel vẽ tay trước đây)
   const SPAWN_T = 16 / 60;   // Pokémon bung ra thành bóng trắng mờ rồi hiện màu thật (cả khi Mega / Nguyên thuỷ)
@@ -70,7 +70,7 @@ import { drawBallSprite } from '../../rendering/ball-sprite.js';
   const BALL_COOLDOWN_SECONDS = 4;
   const MAX_CATCH_CHANCE = 0.95;         // không gì chắc chắn, trừ Master Ball
   // Trạng thái như trong phim: chiêu có status { kind, chance } gây ra khi trúng (tỉ lệ của bản gốc), vùng độc/lửa trên sàn cũng có thể gây.
-  // Trận diễn ra liên tục nên "mỗi lượt" của bản gốc đổi thành mỗi STATUS_TICK_SECONDS giây. Số liệu theo Guide của pbranked:
+  // Trận diễn ra liên tục nên "mỗi lượt" của bản gốc đổi thành mỗi STATUS_TICK_SECONDS giây. Số liệu theo Guide của pixelmon-battle:
   // mỗi lần độc mất 1/10 máu, bỏng 1/16; lossCap: mất tổng chừng này phần máu vì trạng thái đó thì tự khỏi.
   const STATUS_TICK_SECONDS = 3;
   const TOXIC_TICK_STEP = 1 / 16;        // trúng độc nặng (Toxic): lần đầu 1/16 máu, rồi 2/16, 3/16...
@@ -92,9 +92,9 @@ import { drawBallSprite } from '../../rendering/ball-sprite.js';
   const HAZARD_STATUS = { poison: 'poison', fire: 'burn' };   // vùng độc làm trúng độc, nền lửa làm bỏng
   const HAZARD_STATUS_CHANCE = 0.1;      // cơ hội mỗi lần vùng nguy hiểm gây sát thương
   const BURN_CONTACT_POWER = 0.5;        // bỏng: đòn cận chiến chỉ còn một nửa sức (bản gốc: đòn vật lý)
-  const FREEZE_SECONDS = 1.7;            // băng tự tan sau chừng này (pbranked); trúng chiêu hệ Lửa thì tan ngay
+  const FREEZE_SECONDS = 1.7;            // băng tự tan sau chừng này (pixelmon-battle); trúng chiêu hệ Lửa thì tan ngay
   const FREEZE_IMMUNE_SECONDS = 3;       // vừa tan băng thì chưa bị đóng băng lại, để không bị khoá cứng liên tục
-  // Tê liệt, ngủ, lú lẫn: số liệu theo Guide của pbranked (trận thời gian thực nên đổi lượt thành giây như các trạng thái khác)
+  // Tê liệt, ngủ, lú lẫn: số liệu theo Guide của pixelmon-battle (trận thời gian thực nên đổi lượt thành giây như các trạng thái khác)
   const PARALYSIS_SPEED = 0.55;          // tê liệt: chạy còn 55% tốc độ, kéo dài tới khi được chữa
   const PARALYSIS_FAIL_CHANCE = 0.22;    // tê liệt: chừng này phần lần ra chiêu bị cứng người, chiêu không ra
   const PARALYSIS_STOP_SECONDS = 0.67;   // cứng người thì đứng khựng chừng này
@@ -105,21 +105,21 @@ import { drawBallSprite } from '../../rendering/ball-sprite.js';
   const CONFUSE_SELF_HIT_POWER = 40;     // tự đánh mình: như đòn Vật lý 40 sức không hệ của bản gốc
   const randomSleepTime = (rng) => SLEEP_MIN_SECONDS + rng() * (SLEEP_MAX_SECONDS - SLEEP_MIN_SECONDS);
   const randomConfuseTime = (rng) => CONFUSE_MIN_SECONDS + rng() * (CONFUSE_MAX_SECONDS - CONFUSE_MIN_SECONDS);
-  const CRIT_CHANCE = 1 / 20, CRIT_MULT = 1.5;   // chí mạng (pbranked): 1 trong 20 đòn, mạnh gấp rưỡi
-  // Chống kéo dài trận (pbranked): mỗi con hồi máu 2 lần mỗi trận, tăng chỉ số 2 lần mỗi lần ra sân;
+  const CRIT_CHANCE = 1 / 20, CRIT_MULT = 1.5;   // chí mạng (pixelmon-battle): 1 trong 20 đòn, mạnh gấp rưỡi
+  // Chống kéo dài trận (pixelmon-battle): mỗi con hồi máu 2 lần mỗi trận, tăng chỉ số 2 lần mỗi lần ra sân;
   // tự đổi Pokémon cách nhau 10 giây và con vừa ra phải ở sân ít nhất 4 giây
   const HEAL_USES_PER_BATTLE = 2;
   const BUFF_USES_PER_STINT = 2;
   const SWITCH_WAIT_SECONDS = 10, MIN_FIELD_SECONDS = 4;
-  // Guard (pbranked): bấm là đỡ trong GUARD_WINDOW giây, đòn trúng lúc đó mất 65% sát thương; mỗi lần đỡ phải chờ GUARD_WAIT giây.
+  // Guard (pixelmon-battle): bấm là đỡ trong GUARD_WINDOW giây, đòn trúng lúc đó mất 65% sát thương; mỗi lần đỡ phải chờ GUARD_WAIT giây.
   // Đang tự đánh (không Hợp nhất) thì Pokémon tự đỡ chừng AUTO_GUARD_CHANCE số đòn trúng lúc Guard sẵn sàng.
   const GUARD_WINDOW = 0.5, GUARD_DAMAGE_CUT = 0.65, GUARD_WAIT = 3, AUTO_GUARD_CHANCE = 0.3;
-  // Protect / Detect chặn hết đòn trong PROTECT_SECONDS (pbranked không ghi; gấp đôi Guard vì tốn lượt chiêu và chờ lâu hơn).
-  // Dùng xong phải chờ PROTECT_WAIT giây, mỗi lần dùng tiếp trong cùng lượt ra sân chờ thêm PROTECT_WAIT_STEP (pbranked)
+  // Protect / Detect chặn hết đòn trong PROTECT_SECONDS (pixelmon-battle không ghi; gấp đôi Guard vì tốn lượt chiêu và chờ lâu hơn).
+  // Dùng xong phải chờ PROTECT_WAIT giây, mỗi lần dùng tiếp trong cùng lượt ra sân chờ thêm PROTECT_WAIT_STEP (pixelmon-battle)
   const PROTECT_SECONDS = 1, PROTECT_WAIT = 7, PROTECT_WAIT_STEP = 3;
   // Bị làm khựng (Bite, Rock Slide, Fake Out...): đứng hình chừng này giây và mất chiêu đang gồng; gấp đôi cú choáng của đòn tiếp xúc
   const FLINCH_SECONDS = 0.8;
-  // Thời tiết (pbranked): chiêu gọi thời tiết phủ cả sân WEATHER_SECONDS giây, gọi lại thì tính lại từ đầu.
+  // Thời tiết (pixelmon-battle): chiêu gọi thời tiết phủ cả sân WEATHER_SECONDS giây, gọi lại thì tính lại từ đầu.
   // Mưa / nắng: chiêu hệ Nước / Lửa mạnh gấp rưỡi, hệ ngược lại còn một nửa (như bản gốc). Bão cát / mưa đá: mỗi
   // WEATHER_TICK_SECONDS giây, Pokémon không thuộc hệ chịu được (chipImmune) mất 1/16 máu; bão cát còn cho hệ Đá Sp. Def ×1.5.
   const WEATHER_SECONDS = 18, WEATHER_TICK_SECONDS = 3, WEATHER_CHIP_RATIO = 1 / 16, SAND_ROCK_SPDEF = 1.5;
@@ -177,7 +177,7 @@ import { drawBallSprite } from '../../rendering/ball-sprite.js';
   // Muốn điều khiển thẳng thì bật Hợp nhất (như Satoshi và Gekkouga).
   const PARTNER_AI_SKILL = 0.6;          // từ 0.5 trở lên AI mới biết lăn né
   const PARTNER_CLOSE_IN = 70;           // lệnh cận chiến / lao tới / đòn vùng: áp sát tới khoảng này để ra đòn
-  // Chữ kiểu pbranked (font pixel Press Start 2P). Cỡ chữ tính theo đơn vị sân: pbranked vẽ trên khung 1280 px, sân dài 900
+  // Chữ kiểu pixelmon-battle (font pixel Press Start 2P). Cỡ chữ tính theo đơn vị sân: pixelmon-battle vẽ trên khung 1280 px, sân dài 900
   const PIXEL_FONT = '"Press Start 2P", monospace';
   // Lời trainer hô tên chiêu cạnh vai, phía hướng ra sân (cỡ chữ theo pixel màn hình để điện thoại vẫn đọc được)
   const CALL_TIME = 1.2, CALL_FADE_IN = 0.1, CALL_FADE_OUT = 0.2, CALL_POP_TIME = 0.1, CALL_RISE_TIME = 0.17;
@@ -317,10 +317,10 @@ import { drawBallSprite } from '../../rendering/ball-sprite.js';
     ctx.closePath();
   }
 
-  // Vật thể vẽ sẵn của sàn pbranked (src/data/arenas/pbranked-arena-props.js) thành vật cản thật. Sàn có đá / thùng gỗ
+  // Vật thể vẽ sẵn của sàn pixelmon-battle (src/data/arenas/pixelmon-battle-arena-props.js) thành vật cản thật. Sàn có đá / thùng gỗ
   // riêng thì bỏ đá ngẫu nhiên của chặng đấu; vật cản ngẫu nhiên đè lên vật thể của sàn cũng bị bỏ.
   function withArenaProps(arenaKey, obstacles) {
-    const props = (PG.PBRANKED_ARENA_PROPS[arenaKey] || []).map((p) => {
+    const props = (PG.pixelmon-battle_ARENA_PROPS[arenaKey] || []).map((p) => {
       const hp = isSolid(p) ? p.r * OBSTACLE_RULES[p.kind].hpPerRadius : 0;
       return Object.assign({}, p, { seed: Math.random() * 10, hp, maxHp: hp, hitT: 0, wobble: null });
     });
@@ -330,7 +330,7 @@ import { drawBallSprite } from '../../rendering/ball-sprite.js';
     return [...kept, ...props];
   }
 
-  // Ảnh vật thể sàn pbranked, tải một lần; vẽ chân vật thể tại (o.x, o.y), giữ nét pixel khi phóng to.
+  // Ảnh vật thể sàn pixelmon-battle, tải một lần; vẽ chân vật thể tại (o.x, o.y), giữ nét pixel khi phóng to.
   const propImages = {};
   function drawPropSprite(ctx, sprite, o) {
     if (!propImages[sprite.src]) { propImages[sprite.src] = new Image(); propImages[sprite.src].src = sprite.src; }
@@ -787,13 +787,13 @@ import { drawBallSprite } from '../../rendering/ball-sprite.js';
       this.floatText(f.x, f.y - 30, `+${healed}`, '#7fdc7f');
     }
 
-    // style 'dmg' / 'dmgBig': số sát thương kiểu pbranked, sống ngắn hơn và bay lên theo cách riêng (drawTexts)
+    // style 'dmg' / 'dmgBig': số sát thương kiểu pixelmon-battle, sống ngắn hơn và bay lên theo cách riêng (drawTexts)
     floatText(x, y, text, color, style) {
       const life = style === 'dmg' || style === 'dmgBig' ? DAMAGE_TEXT_LIFE : 1.1;
       this.texts.push({ x, y, text, color, style, t: life, life });
     }
 
-    // Trainer hô tên chiêu lúc Pokémon dùng nó, như pbranked (Pokémon hoang dã không có trainer thì thôi)
+    // Trainer hô tên chiêu lúc Pokémon dùng nó, như pixelmon-battle (Pokémon hoang dã không có trainer thì thôi)
     trainerCall(f, moveName) {
       if (this.trainers[f.side]) this.calls[f.side] = { text: `${moveName}!`, t: this.time };
     }
@@ -2370,7 +2370,7 @@ import { drawBallSprite } from '../../rendering/ball-sprite.js';
       ctx.restore();
     }
 
-    // Floating labels (big, chunky and outlined, like an arcade fighter) and damage numbers (pbranked's pixel digits).
+    // Floating labels (big, chunky and outlined, like an arcade fighter) and damage numbers (pixelmon-battle's pixel digits).
     drawTexts(ctx) {
       for (const t of this.texts) {
         if (t.style === 'dmg' || t.style === 'dmgBig') { this.drawDamageText(ctx, t); continue; }
@@ -2394,7 +2394,7 @@ import { drawBallSprite } from '../../rendering/ball-sprite.js';
       }
     }
 
-    // Số sát thương như pbranked: bật ra từ 0,6 lần cỡ (hơi vượt rồi về 1), bay lên chậm dần, mờ đi ở 1/4 cuối đời
+    // Số sát thương như pixelmon-battle: bật ra từ 0,6 lần cỡ (hơi vượt rồi về 1), bay lên chậm dần, mờ đi ở 1/4 cuối đời
     drawDamageText(ctx, t) {
       const big = t.style === 'dmgBig', age = t.life - t.t, k = age / t.life;
       const popK = Math.min(1, age / DAMAGE_POP_TIME), pop = 1 - (1 - popK) ** 3 + (1 - popK) * 0.6;
@@ -2464,7 +2464,7 @@ import { drawBallSprite } from '../../rendering/ball-sprite.js';
       const ease = Math.min(1, k / 0.18), out = Math.min(1, c.t / 0.2);
       const left = c.by.side === 'player';
       ctx.save();
-      // Nền kiểu pbranked hiện ngay cùng chớp trắng và chỉ mờ đi lúc cắt cảnh khép lại; hiệu ứng tính theo tick 60/giây
+      // Nền kiểu pixelmon-battle hiện ngay cùng chớp trắng và chỉ mờ đi lúc cắt cảnh khép lại; hiệu ứng tính theo tick 60/giây
       ctx.globalAlpha = out;
       this.fx.drawUltimateBackdrop(ctx, vw, vh, c.type, (c.max - c.t) * 60, left);
       ctx.globalAlpha = Math.min(ease, out);
@@ -2687,7 +2687,7 @@ import { drawBallSprite } from '../../rendering/ball-sprite.js';
       ctx.restore();
     }
 
-    // Thanh máu trên đầu như pbranked: chỉ hiện HP_BAR_SHOW_TIME giây sau mỗi lần máu đổi rồi mờ đi.
+    // Thanh máu trên đầu như pixelmon-battle: chỉ hiện HP_BAR_SHOW_TIME giây sau mỗi lần máu đổi rồi mờ đi.
     // Đoạn đỏ là máu vừa mất, rút dần về mức máu thật. Trạng thái (độc, bỏng...) đã có trên thẻ HUD.
     drawTag(ctx, f, hop) {
       const mon = f.mon;
@@ -2713,7 +2713,7 @@ import { drawBallSprite } from '../../rendering/ball-sprite.js';
       ctx.restore();
     }
 
-    // Lời trainer hô tên chiêu như pbranked: chữ pixel trắng viền tối cạnh vai trainer, phía hướng ra sân.
+    // Lời trainer hô tên chiêu như pixelmon-battle: chữ pixel trắng viền tối cạnh vai trainer, phía hướng ra sân.
     // Vẽ theo pixel màn hình và không tràn ra ngoài khung hình.
     // Chỗ còn sáng khi trời tối: quanh Pokémon trên sân và đạn đang bay
     lightSources() {

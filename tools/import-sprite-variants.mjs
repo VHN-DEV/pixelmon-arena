@@ -1,7 +1,7 @@
 // Ngoại hình khác của từng loài (con cái khác con đực, như Pikachu cái đuôi hình trái tim; bản shiny khác màu, như Gyarados đỏ trong phim):
 //   - public/assets/sprites/pokemon-variants/<id>/<biến thể>/  dải hoạt hình và icon.png (thiếu Faint thì game vẽ Faint của bản thường)
 //   - src/data/pokemon/sprite-variants.js                     PG.SPRITE_VARIANTS: loài nào có biến thể nào, kèm khung hình của nó
-// Nguồn: PMD SpriteCollab (github.com/PMDCollab/SpriteCollab, CC BY-NC 4.0), nơi sprite thường của pbranked được lấy ra, ghim ở một commit.
+// Nguồn: PMD SpriteCollab (github.com/PMDCollab/SpriteCollab, CC BY-NC 4.0), nơi sprite thường của pixelmon-battle được lấy ra, ghim ở một commit.
 // Chỉ nhận biến thể của loài mà sheet dáng đứng (Idle-Anim.png, thiếu thì Walk-Anim.png như ACTIONS.idle) bản thường trên SpriteCollab giống từng byte với sprite thường game dùng (speciesSpriteDir)
 // (cùng bản vẽ); không khớp thì bỏ qua và in ra, trừ loài có trong RECOLOURED_SHINY (bản shiny tự đổi màu từ sprite thường).
 // File tải về được giữ ở thư mục tạm của máy để chạy lại không phải tải lại.
@@ -21,11 +21,11 @@ const OUT_SPRITES = path.join(ROOT, 'public/assets/sprites/pokemon-variants');
 const OUT_DATA = path.join(ROOT, 'src/data/pokemon/sprite-variants.js');
 // biến thể -> đường dẫn con tính từ dạng (form) của loài trên SpriteCollab
 const VARIANTS = { female: ['0000', '0002'], shiny: ['0001'], 'female-shiny': ['0001', '0002'] };
-// dạng cái riêng (Meowstic-F, import-pbranked.mjs femaleForm): sheet thường là sheet cái của loài gốc, bản shiny là sheet cái shiny
+// dạng cái riêng (Meowstic-F, import-pixelmon-battle.mjs femaleForm): sheet thường là sheet cái của loài gốc, bản shiny là sheet cái shiny
 // (<dex>/0000/0001/0002); loài gốc không còn biến thể cái vì con cái mang dạng đó
 const FEMALE_FORME = 'F', FEMALE_SHINY_KEYS = ['0000', ...VARIANTS['female-shiny']], FEMALE_VARIANTS = new Set(['female', 'female-shiny']);
-// Loài mà SpriteCollab không có bản vẽ game dùng (Charizard của pbranked là bản vẽ cũ, Wailord là bản phóng to riêng,
-// Pyroar là bản vẽ lại v2 của pbranked) hoặc không có bản shiny (Simipour, Carracosta, Brute Bonnet, Iron Jugulis):
+// Loài mà SpriteCollab không có bản vẽ game dùng (Charizard của pixelmon-battle là bản vẽ cũ, Wailord là bản phóng to riêng,
+// Pyroar là bản vẽ lại v2 của pixelmon-battle) hoặc không có bản shiny (Simipour, Carracosta, Brute Bonnet, Iron Jugulis):
 // bản shiny đổi màu từ sheet thường, chỉnh tay theo sprite shiny Gen 5. palette: màu thường -> màu shiny, phải có đủ mọi màu của sheet;
 // hueShift thay cho palette khi sheet có quá nhiều màu để liệt kê (Simipour tô bóng mịn, hàng chục nghìn màu), xem shiftHue.
 // Lửa giữ nguyên (nếu có): điểm ảnh mang màu trong flameColours cách một điểm flameCore không quá FLAME_RADIUS thì không đổi.
@@ -143,8 +143,8 @@ function recolourSheets(srcDir, outDir, { palette, hueShift, flameCore, flameCol
   return outDir;
 }
 
-// loài của pbranked, cộng loài lấy từ Showdown (import-pbranked.mjs): chỉ cần tên và thư mục dex
-const roster = [...JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/pbranked-source/roster.json'), 'utf8')),
+// loài của pixelmon-battle, cộng loài lấy từ Showdown (import-pixelmon-battle.mjs): chỉ cần tên và thư mục dex
+const roster = [...JSON.parse(fs.readFileSync(path.join(ROOT, 'tools/pixelmon-battle-source/roster.json'), 'utf8')),
   ...SHOWDOWN_SPECIES.map(name => ({ name, dex: String(findEntry(Pokedex, name).num).padStart(4, '0') }))];
 // bỏ dấu và dấu nháy trước: Flabébé -> flabebe, Farfetch’d -> farfetchd (id món Leek đang chờ)
 const slug = (name) => name.normalize('NFD').replace(/[\u0300-\u036f’']/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');

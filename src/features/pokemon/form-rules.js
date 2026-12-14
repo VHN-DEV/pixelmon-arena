@@ -1,5 +1,5 @@
 // Dạng đổi được ngoài trận: Rotom đổi thiết bị, Arceus theo Plate đang cầm, Kyurem ghép với Zekrom, Keldeo biết Secret Sword...
-// Dữ liệu dạng trong roster.js (tools/import-pbranked.mjs): changeForms trên loài gốc; formItem, fusePartner, requiredMove trên dạng
+// Dữ liệu dạng trong roster.js (tools/import-pixelmon-battle.mjs): changeForms trên loài gốc; formItem, fusePartner, requiredMove trên dạng
 // (loài gốc cũng có formItem khi món đưa về nó: Red Nectar đưa Oricorio về điệu Baile).
 // Hàm thuần, nhận bảng loài và bảng món làm tham số: dùng chung cho Pokemon (pokemon.js), trao đổi và đấu với bạn (trade-rules.js).
 

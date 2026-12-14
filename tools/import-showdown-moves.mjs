@@ -42,7 +42,7 @@ const SELF_HEALS = new Set(['recover', 'softboiled', 'milkdrink', 'slackoff', 'r
   'morningsun', 'rest', 'wish', 'strengthsap', 'lifedew', 'junglehealing', 'lunarblessing']);
 // Chiêu che chắn: chặn hết đòn trong chốc lát (kind 'protect' trong battle-engine.js). Các bản có thêm hiệu ứng (King's Shield...) chưa có.
 const PROTECTS = new Set(['protect', 'detect']);
-// Chiêu gọi thời tiết (WEATHER_RULES trong battle-engine.js); Snowscape tính như mưa đá vì pbranked chỉ có mưa đá
+// Chiêu gọi thời tiết (WEATHER_RULES trong battle-engine.js); Snowscape tính như mưa đá vì pixelmon-battle chỉ có mưa đá
 const WEATHERS = { raindance: 'rain', sunnyday: 'sun', sandstorm: 'sand', hail: 'hail', snowscape: 'hail' };
 // Chiêu tăng chỉ số cho phe mình (trong trận 1 đấu 1 là chính người dùng)
 const SELF_TARGETS = new Set(['self', 'allies', 'allySide', 'adjacentAllyOrSelf']);

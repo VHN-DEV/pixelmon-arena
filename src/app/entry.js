@@ -30,7 +30,7 @@ import "../data/pokemon/learnsets.js";
 import "../data/pokemon/showdown-moves.js";
 import "../data/pokemon/egg-groups.js";
 import "../data/trainers.js";
-import "../data/arenas/pbranked-arena-props.js";
+import "../data/arenas/pixelmon-battle-arena-props.js";
 
 // 4. Pokemon system
 import "../features/pokemon/pokemon.js";

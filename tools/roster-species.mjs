@@ -1,4 +1,4 @@
-// Loài pbranked (tools/pbranked-source) không có, lấy từ dữ liệu Showdown của D:\Projects\pokemon: chỉ số, hệ, giới tính, tiến hoá...
+// Loài pixelmon-battle (tools/pixelmon-battle-source) không có, lấy từ dữ liệu Showdown của D:\Projects\pokemon: chỉ số, hệ, giới tính, tiến hoá...
 // do các công cụ import-* suy ra; sheet bản đồ tải từ SpriteCollab (pmd-sprites.mjs, speciesSpriteDir), loài chưa có sheet thì
 // đứng trên bản đồ bằng ảnh động Gen 5 (import-pokemon-portraits.mjs).
 // Tên ghi như game hiện: dạng vùng miền và dạng khác "Sandshrew (Alola)" (id sandshrew_alola), còn lại như Pokédex Showdown.
@@ -45,7 +45,7 @@ export const SHOWDOWN_SPECIES = [
   'Appletun', 'Toxel', 'Toxtricity (Low-Key)', 'Impidimp', 'Morgrem', 'Mr. Rime', 'Dreepy', 'Drakloak',
   // Gen 9
   'Pawmi', 'Pawmo', 'Charcadet', 'Armarouge', 'Tadbulb', 'Capsakid', 'Tinkatink', 'Tinkatuff', 'Dipplin',
-  // GĐ 3b: mọi loài gốc còn lại của Pokédex quốc gia (#1-#1025). Mythical có mythical: true, không gặp ngoài tự nhiên (import-pbranked.mjs).
+  // GĐ 3b: mọi loài gốc còn lại của Pokédex quốc gia (#1-#1025). Mythical có mythical: true, không gặp ngoài tự nhiên (import-pixelmon-battle.mjs).
   // Gen 1
   'Weedle', 'Kakuna', 'Beedrill', 'Spearow', 'Fearow', 'Ekans', 'Arbok', 'Sandshrew', 'Sandslash', 'Jigglypuff', 'Wigglytuff',
   'Oddish', 'Gloom', 'Vileplume', 'Paras', 'Parasect', 'Venonat', 'Venomoth', 'Psyduck', 'Golduck', 'Ponyta', 'Rapidash',
@@ -116,7 +116,7 @@ export const SHOWDOWN_SPECIES = [
   'Tauros (Paldea-Combat)', 'Tauros (Paldea-Blaze)', 'Tauros (Paldea-Aqua)', 'Wooper (Paldea)', 'Qwilfish (Hisui)', 'Corsola (Galar)',
   'Lilligant (Hisui)', 'Darumaka (Galar)', 'Darmanitan (Galar)', 'Yamask (Galar)', 'Zorua (Hisui)', 'Zoroark (Hisui)', 'Stunfisk (Galar)',
   'Avalugg (Hisui)', 'Basculin (White-Striped)',
-  // GĐ 4: dạng chọn lúc sinh ra (FEMALE_FORME, BIRTH_FORMES trong import-pbranked.mjs), không gặp như loài riêng
+  // GĐ 4: dạng chọn lúc sinh ra (FEMALE_FORME, BIRTH_FORMES trong import-pixelmon-battle.mjs), không gặp như loài riêng
   'Meowstic (F)', 'Indeedee (F)', 'Basculegion (F)', 'Oinkologne (F)',
   'Pumpkaboo (Small)', 'Pumpkaboo (Large)', 'Pumpkaboo (Super)', 'Gourgeist (Small)', 'Gourgeist (Large)', 'Gourgeist (Super)',
   'Basculin (Blue-Striped)', 'Tatsugiri (Droopy)', 'Tatsugiri (Stretchy)', 'Squawkabilly (Blue)', 'Squawkabilly (Yellow)',

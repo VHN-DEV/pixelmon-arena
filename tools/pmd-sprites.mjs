@@ -1,4 +1,4 @@
-// Cắt sheet sprite kiểu PMD (AnimData.xml + <Tên>-Anim.png) thành các dải game vẽ: dùng chung cho import-pbranked.mjs và import-sprite-variants.mjs.
+// Cắt sheet sprite kiểu PMD (AnimData.xml + <Tên>-Anim.png) thành các dải game vẽ: dùng chung cho import-pixelmon-battle.mjs và import-sprite-variants.mjs.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -72,25 +72,25 @@ export async function downloadSpriteSheets(node, keys) {
   return path.join(SPRITECOLLAB_CACHE_DIR, dir);
 }
 
-// Loài lấy sheet thường trên SpriteCollab thay cho tools/pbranked-source: pbranked dùng Gyarados đỏ (bản shiny) làm Gyarados thường,
-// game lấy bản xanh để bản đỏ thành shiny như trong phim. Loài pbranked không có (SHOWDOWN_SPECIES, roster-species.mjs) cũng lấy ở đó.
+// Loài lấy sheet thường trên SpriteCollab thay cho tools/pixelmon-battle-source: pixelmon-battle dùng Gyarados đỏ (bản shiny) làm Gyarados thường,
+// game lấy bản xanh để bản đỏ thành shiny như trong phim. Loài pixelmon-battle không có (SHOWDOWN_SPECIES, roster-species.mjs) cũng lấy ở đó.
 const SPRITECOLLAB_NORMAL_SPRITES = ['Gyarados'];
 
 let pokedex;
-// Thư mục sheet sprite thường của một loài (name: tên loài trong game; dex: thư mục của nó trong pbranked).
+// Thư mục sheet sprite thường của một loài (name: tên loài trong game; dex: thư mục của nó trong pixelmon-battle).
 // Loài lấy sheet SpriteCollab thì tải về máy lần đầu (SPRITECOLLAB_CACHE_DIR); null nếu SpriteCollab chưa có đủ sheet
 // (loài đó đứng trên bản đồ bằng ảnh động Gen 5, tools/import-pokemon-portraits.mjs).
 export async function speciesSpriteDir(root, name, dex) {
-  if (!SPRITECOLLAB_NORMAL_SPRITES.includes(name) && !SHOWDOWN_SPECIES.includes(name)) return path.join(root, 'tools/pbranked-source/assets/sprites', dex);
+  if (!SPRITECOLLAB_NORMAL_SPRITES.includes(name) && !SHOWDOWN_SPECIES.includes(name)) return path.join(root, 'tools/pixelmon-battle-source/assets/sprites', dex);
   const entry = findEntry(pokedex ||= loadPokedex(), name);
   assert.ok(entry, `${name}: not in the Showdown data`);
   const tracker = await loadTracker(), keys = findTrackerKeys(tracker, entry), node = findTrackerNode(tracker, keys);
   return hasFullSheets(node) ? downloadSpriteSheets(node, keys) : null;
 }
 
-// Sheets exported per species, with the pbranked animations to use, first available wins.
+// Sheets exported per species, with the pixelmon-battle animations to use, first available wins.
 export const ACTIONS = { idle: ['Idle', 'Walk'], walk: ['Walk'], attack: ['Attack'], shoot: ['Shoot', 'Attack'], charge: ['Charge', 'Shoot', 'Attack'], hurt: ['Hurt'] };
-// Sheets only some species have; the game falls back when one is missing (no Faint: held Hurt frame and a tilt, as pbranked does).
+// Sheets only some species have; the game falls back when one is missing (no Faint: held Hurt frame and a tilt, as pixelmon-battle does).
 export const OPTIONAL_ACTIONS = { faint: ['Faint'] };
 // Tên anim SpriteCollab cần tải cho mọi hành động trên
 const ANIM_NAMES = [...new Set(Object.values({ ...ACTIONS, ...OPTIONAL_ACTIONS }).flat())];

@@ -21,8 +21,8 @@ android/**/build/
 ios/App/Pods/
 ios/App/DerivedData/
 
-# Assets downloaded from pbranked.com (reference only, ~390 MB)
-docs/pbranked/
+# Assets downloaded from pixelmon-battle.com (reference only, ~390 MB)
+docs/pixelmon-battle/
 
 # Cloudflare wrangler dev (trạng thái chạy thử cục bộ)
 .wrangler/

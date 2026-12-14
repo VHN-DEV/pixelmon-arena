@@ -1,4 +1,4 @@
-// Player trainers you can pick at the start (sprites from pbranked).
+// Player trainers you can pick at the start (sprites from pixelmon-battle).
 // <key>.png: 12 overworld frames of 32x32 (right, left, down, up; each stand, step, step). <key>_face.png: 44x44 portrait.
 // <key>_art.png: hình toàn thân 80x80 lấy từ Pokémon Showdown (play.pokemonshowdown.com/sprites/trainers/<art>.png); trainer không có `art` là Showdown không có nhân vật đó.
 window.PG = window.PG || {};

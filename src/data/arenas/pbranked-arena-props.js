@@ -1,8 +1,8 @@
-// Sinh tự động bởi tools/bake-pbranked-arenas.mjs: đừng sửa tay, chạy lại công cụ.
-// Vật thể trong vùng đấu của các sàn pbranked, theo toạ độ sân 900x560 của game: đá và thùng gỗ (game tự vẽ bằng
+// Sinh tự động bởi tools/bake-pixelmon-battle-arenas.mjs: đừng sửa tay, chạy lại công cụ.
+// Vật thể trong vùng đấu của các sàn pixelmon-battle, theo toạ độ sân 900x560 của game: đá và thùng gỗ (game tự vẽ bằng
 // sprite, chặn đòn, vỡ được) và vũng nước đã có trong ảnh nền (painted: game chỉ phủ lớp băng / điện lên).
 // sprite / rubble: ảnh cắt sát, vẽ tại (x - ox, y - oy) với kích thước w x h.
-PG.PBRANKED_ARENA_PROPS = {
+PG.pixelmon-battle_ARENA_PROPS = {
   "silverconf": [
     {
       "kind": "rock",

@@ -1,6 +1,6 @@
 // Lưới an toàn cho kế hoạch bổ sung đủ Pokémon: loài và dạng Mega đã phát hành phải giữ nguyên id, số dex, tên, hệ, chỉ số gốc,
 // điểm kinh nghiệm và tỉ lệ con cái. Save, Pokédex, chợ trao đổi và PvP dùng id; chỉ số là cân bằng của game
-// (27 loài mang chỉ số pbranked đã chỉnh khác bản gốc, như Butterfree Sp. Atk 130 thay vì 90).
+// (27 loài mang chỉ số pixelmon-battle đã chỉnh khác bản gốc, như Butterfree Sp. Atk 130 thay vì 90).
 // Thêm loài mới không làm hỏng test này. Muốn đổi một giá trị đã phát hành thì phải được người dùng đồng ý,
 // rồi mới sửa roster-snapshot.json bằng tay; không tạo lại file đó từ dữ liệu mới.
 import test from 'node:test';

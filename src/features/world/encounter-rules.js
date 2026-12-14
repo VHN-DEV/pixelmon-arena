@@ -7,7 +7,7 @@
 //   - độ hiếm: huyền thoại, loài mạnh hiếm gặp; Mythical không gặp ngoài tự nhiên.
 // Dạng chọn lúc sinh ra (Meowstic cái, cỡ Pumpkaboo) không có dòng riêng: loài gốc ra rồi con đó tự mang dạng của nó.
 // Cấp vùng chỉ lọc loài (minLv, khoảng cấp theo dạng tiến hoá), không đổi tỉ lệ. Đặc điểm của loài (habitat, activity, aquatic, likes)
-// do tools/import-pbranked.mjs sinh trong roster.js. World.pickWildSpecies (world.js) gọi findEncounterTable rồi rollEncounter.
+// do tools/import-pixelmon-battle.mjs sinh trong roster.js. World.pickWildSpecies (world.js) gọi findEncounterTable rồi rollEncounter.
 // Nơi thuộc một khu (encounter-areas.js) thì bộ loài của khu chiếm phần lớn bảng, bảng chung ở trên chỉ còn phần loài lạc (STRAY_SHARE).
 import { findRegionSpawnWeight } from './spawn-weights.js';
 import { findWeatherSpawnWeight, WEATHER_TYPE_WEIGHT } from './weather-rules.js';
