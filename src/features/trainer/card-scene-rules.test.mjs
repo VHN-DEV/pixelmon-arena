@@ -58,7 +58,7 @@ test('a small partner stands right beside the trainer, on the same floor, at its
   const layout = findCardSceneLayout({ ...PHONE_SCENE, partnerFigure: UPRIGHT_FIGURE, heightRatio: findMapHeightRatio(0.4) });
   assert.equal(layout.isPartnerBehind, false);
   assert.equal(layout.scale, 1);
-  close(partnerFigureHeight(layout, UPRIGHT_FIGURE), trainerFigureHeight(layout) / 2);   // Pikachu: half the trainer
+  close(partnerFigureHeight(layout, UPRIGHT_FIGURE), trainerFigureHeight(layout) * findMapHeightRatio(0.4));   // Pikachu: about a third of the trainer
   close(partnerFeet(layout, UPRIGHT_FIGURE), trainerFeet(layout));
   const gap = partnerFigureLeft(layout, UPRIGHT_FIGURE) - trainerFigureRight(layout);
   assert.ok(gap <= 0 && gap > -10, `the two should just touch, gap ${gap}`);

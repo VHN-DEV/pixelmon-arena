@@ -1,6 +1,6 @@
 // Cảnh ở mặt trước Thẻ HLV: HLV và Pokémon bạn đồng hành đứng cạnh nhau giữa phòng lab.
 // Pokémon to nhỏ so với người theo chiều cao thật, cùng quy tắc với bản đồ (size-rules.js findMapHeightRatio:
-// Pikachu cao nửa người, Garchomp hơn người một chút). Pokémon thấp hơn người đứng sát bên phải, phía trước, chân cùng mặt sàn;
+// Pikachu cao chừng 1/3 người, Garchomp hơn người một chút). Pokémon thấp hơn người đứng sát bên phải, phía trước, chân cùng mặt sàn;
 // Pokémon cao hơn người đứng lùi sau lưng HLV như đang che chở: chân cao hơn trên sàn (xa hơn), HLV bước lên trước thân nó
 // nhưng không che đầu nó.
 // Cảnh không đủ cao hay đủ rộng thì thu nhỏ cả cặp theo cùng tỉ lệ (không cắt đầu Pokémon); cả cặp luôn nằm giữa cảnh.
