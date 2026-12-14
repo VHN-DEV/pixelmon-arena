@@ -40,6 +40,11 @@ import { follower } from './follower.js';
   // Pokémon chở người bơi: cao 1-1.4 lần người (con nhỏ vẫn chở được, con khổng lồ không nuốt mất người);
   // người ngồi với mép cắt chân cao hơn giữa con chở SWIMMER_SADDLE lần chiều cao của nó
   const MIN_SWIMMER_RATIO = 1, MAX_SWIMMER_RATIO = 1.4, SWIMMER_SADDLE = 0.3;
+  // Nước nông (ô nước sát bờ, depth 1): người chơi tự lội được, chậm hơn đi bộ; nước ngập tới đầu gối (px dưới giữa người)
+  const WALK_SPEED = 165, WADE_SPEED = 110, SWIM_SPEED = 140, BIKE_SPEED = 300;
+  const WADE_WATERLINE_Y = 6;
+  // nước nông tô sáng hơn nước sâu để người chơi thấy chỗ lội được
+  const SHALLOW_WATER_TINT = 'rgba(170,230,255,0.28)';
   const TILE_COLOR = {
     [TILE.WATER]: '#3a7bd5', [TILE.SAND]: '#e8d8a0', [TILE.GRASS]: '#7cc860', [TILE.TALL]: '#4fa04a',
     [TILE.TREE]: '#2f7a3a', [TILE.ROCK]: '#a89a84', [TILE.BOULDER]: '#a89a84', [TILE.PATH]: '#d9c08c',
@@ -277,17 +282,23 @@ import { follower } from './follower.js';
       return Math.min(this.region.maxZone, baseLevel + floor * CAVE_FLOOR_LEVEL_STEP);
     }
 
-    // swim: a party Pokémon knows Swim, so open water can be crossed.
-    walkable(tx, ty, swim) {
+    // swim: có Pokémon chở người chơi qua nước sâu (game.canSwim); wade: người chơi tự lội được chỗ nước nông
+    walkable(tx, ty, swim, wade) {
       const t = this.tile(tx, ty);
-      return (swim && t === TILE.WATER) || !BLOCKED.has(t);
+      if (t === TILE.WATER) return swim || (wade && this.isShallowWater(tx, ty));
+      return !BLOCKED.has(t);
     }
 
-    collides(px, py, r, swim) {
+    collides(px, py, r, swim, wade) {
       const x0 = Math.floor((px - r) / T), x1 = Math.floor((px + r) / T);
       const y0 = Math.floor((py - r) / T), y1 = Math.floor((py + r) / T);
-      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (!this.walkable(x, y, swim)) return true;
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (!this.walkable(x, y, swim, wade)) return true;
       return false;
+    }
+
+    // Ô nước sát bờ (cách đất liền một ô, computeWaterDepth): người lội được, Pokémon không sợ nước cũng xuống được (follower.js)
+    isShallowWater(tx, ty) {
+      return this.tile(tx, ty) === TILE.WATER && this.depth[this.idx(tx, ty)] === 1;
     }
 
     // Loài gặp ở sinh cảnh biome, vùng cấp zoneLevel, địa hình terrain ('ground', 'tallgrass', 'water'), theo bảng tỉ lệ của
@@ -339,18 +350,18 @@ import { follower } from './follower.js';
       p.immune = Math.max(0, p.immune - dt);
       const a = PG.Input.axis();
       const swim = game.canSwim();
-      if (p.swimming) p.biking = false;
-      const speed = p.swimming ? 140 : p.biking ? 300 : 165;
+      if (p.swimming || p.wading) p.biking = false;
+      const speed = p.swimming ? SWIM_SPEED : p.wading ? WADE_SPEED : p.biking ? BIKE_SPEED : WALK_SPEED;
       p.moving = !!(a.x || a.y);
       if (a.x || a.y) {
         const nx = p.x + a.x * speed * dt;
         // không đi xuyên qua người dân (townsfolk.js)
-        if (!this.collides(nx, p.y, 11, swim) && !this.townsfolk?.blocksPlayer(nx, p.y)) p.x = nx;
-        // bumping into water without a swimmer: say how to get across
-        else if (!swim && this.tile(Math.floor((nx + a.x * 12) / T), Math.floor(p.y / T)) === TILE.WATER) this.waterHint(game);
+        if (!this.collides(nx, p.y, 11, swim, true) && !this.townsfolk?.blocksPlayer(nx, p.y)) p.x = nx;
+        // vướng nước sâu mà không có Pokémon chở: nói cách qua
+        else if (!swim && this.tile(Math.floor((nx + a.x * 12) / T), Math.floor(p.y / T)) === TILE.WATER) this.waterHint();
         const ny = p.y + a.y * speed * dt;
-        if (!this.collides(p.x, ny, 11, swim) && !this.townsfolk?.blocksPlayer(p.x, ny)) p.y = ny;
-        else if (!swim && this.tile(Math.floor(p.x / T), Math.floor((ny + a.y * 12) / T)) === TILE.WATER) this.waterHint(game);
+        if (!this.collides(p.x, ny, 11, swim, true) && !this.townsfolk?.blocksPlayer(p.x, ny)) p.y = ny;
+        else if (!swim && this.tile(Math.floor(p.x / T), Math.floor((ny + a.y * 12) / T)) === TILE.WATER) this.waterHint();
         p.walk += dt * (p.biking ? 14 : 10);
         this.stepT -= dt;
         if (this.stepT <= 0) {
@@ -367,7 +378,9 @@ import { follower } from './follower.js';
       const tx = Math.floor(p.x / T), ty = Math.floor(p.y / T);
       const tIdx = this.idx(tx, ty);
       const t = this.tile(tx, ty);
-      p.swimming = t === TILE.WATER;
+      // từ bờ bước xuống nước nông thì tự lội; ra chỗ sâu thì cưỡi Pokémon, và cưỡi tiếp qua chỗ nông tới khi lên bờ
+      p.swimming = t === TILE.WATER && (p.swimming || !this.isShallowWater(tx, ty));
+      p.wading = t === TILE.WATER && !p.swimming;
       this.weather = findWeather(this.weatherBiomeAt(tx, ty), game.time, this.seed, PG.timeOfDay(game.time).period === 'night');
       this.weatherView.update(dt, this.weather);
       this.hintT = Math.max(0, (this.hintT || 0) - dt);
@@ -513,7 +526,7 @@ import { follower } from './follower.js';
       for (const r of this.roamers) ents.push({ y: r.y + 12, draw: () => this.drawRoamer(ctx, r, time) });
       for (const person of this.townsfolk ? this.townsfolk.findStreetPeople() : []) ents.push({ y: person.y + 12, draw: () => this.townsfolk.drawPerson(ctx, person) });
       if (follower.isVisible(this)) ents.push({ y: follower.y + 12, draw: () => follower.draw(ctx, this) });
-      ents.push({ y: p.y + 12, draw: () => (p.swimming ? this.drawSwimmer(ctx, time) : this.drawPlayer(ctx, time)) });
+      ents.push({ y: p.y + 12, draw: () => this.drawPlayerInPlace(ctx, time) });
       ents.sort((a, b) => a.y - b.y);
       for (const e of ents) e.draw();
 
@@ -639,7 +652,7 @@ import { follower } from './follower.js';
         if (onScreen(person.x, person.y, 30, 60)) ents.push({ ax: person.x, ay: person.y + 12, draw: () => this.townsfolk.drawPerson(ctx, person) });
       }
       if (follower.isVisible(this) && onScreen(follower.x, follower.y, 60, 80)) ents.push({ ax: follower.x, ay: follower.y + 8, draw: () => follower.draw(ctx, this) });
-      ents.push({ ax: p.x, ay: p.y + 12, draw: () => (p.swimming ? this.drawSwimmer(ctx, time) : this.drawPlayer(ctx, time)) });
+      ents.push({ ax: p.x, ay: p.y + 12, draw: () => this.drawPlayerInPlace(ctx, time) });
       ents.sort((a, b) => a.ay - b.ay);
       ctx.imageSmoothingEnabled = false;
       for (const e of ents) this.standAt(ctx, e.ax, e.ay, e.draw);
@@ -829,6 +842,7 @@ import { follower } from './follower.js';
         const joins = TERRAIN_JOINS[terrain];
         drawAutotile(ctx, AUTOTILES[terrain], px, py, (dx, dy) => joins.has(this.tile(x + dx, y + dy)));
       }
+      if (this.isShallowWater(x, y)) { ctx.fillStyle = SHALLOW_WATER_TINT; ctx.fillRect(px, py, T, T); }
       if (t === TILE.BRIDGE) this.drawBridge(ctx, x, y, px, py);
       else if (t === TILE.TALL) drawTile(ctx, this.tallGrassTileAt(x, y), px, py);
       else if (t === TILE.LADDER_DOWN || t === TILE.LADDER_UP) this.drawLadder(ctx, t, px, py);
@@ -993,25 +1007,46 @@ import { follower } from './follower.js';
       ctx.textBaseline = 'alphabetic';
     }
 
-    waterHint(game) {
+    waterHint() {
       if (this.hintT > 0) return;
       this.hintT = 8;
-      PG.UI.toast(game.state.party.some(m => m.types.includes('water'))
-        ? PG.t('The water is deep. Teach a water Pokémon Swim (Menu → Moves) and it can carry you.')
-        : PG.t('The water is deep. A water-type Pokémon that knows Swim could carry you across.'));
+      PG.UI.toast(PG.t('The water is too deep to wade. A big Water-type Pokémon, or one that knows Surf or Swim, could carry you.'));
+    }
+
+    // Người chơi theo chỗ đứng: cưỡi Pokémon trên nước sâu, lội chỗ nước nông, còn lại đi bộ / đạp xe
+    drawPlayerInPlace(ctx, time) {
+      if (this.player.swimming) this.drawSwimmer(ctx, time);
+      else if (this.player.wading) this.drawWader(ctx, time);
+      else this.drawPlayer(ctx, time);
+    }
+
+    // Hai vòng gợn sóng loang ra quanh (x, y), bề ngang từ width tới width + spread
+    drawRipples(ctx, x, y, time, width, spread) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 2;
+      for (let i = 0; i < 2; i++) {
+        const k = ((time * 0.8 + i * 0.5) % 1);
+        ctx.globalAlpha = 1 - k;
+        ctx.beginPath(); ctx.ellipse(x, y, width + k * spread, (width + k * spread) * 0.35, 0, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // Tự lội chỗ nước nông: nước ngập tới đầu gối, gợn sóng quanh chân
+    drawWader(ctx, time) {
+      const p = this.player, x = Math.round(p.x), y = Math.round(p.y);
+      this.drawRipples(ctx, x, y + WADE_WATERLINE_Y, time, 9, p.moving ? 10 : 5);
+      ctx.save();
+      ctx.beginPath(); ctx.rect(x - 20, y - 40, 40, 40 + WADE_WATERLINE_Y); ctx.clip();   // phần dưới mực nước bị che
+      this.drawPlayer(ctx, time);
+      ctx.restore();
     }
 
     // Riding a Pokémon across the water: ripples, the swimmer, and the trainer on its back.
     drawSwimmer(ctx, time) {
       const p = this.player, x = Math.round(p.x), y = Math.round(p.y);
       const bob = Math.sin(time * 4) * 2;
-      ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 2;
-      for (let i = 0; i < 2; i++) {
-        const k = ((time * 0.8 + i * 0.5) % 1);
-        ctx.globalAlpha = 1 - k;
-        ctx.beginPath(); ctx.ellipse(x, y + 10, 14 + k * 18, 5 + k * 6, 0, 0, Math.PI * 2); ctx.stroke();
-      }
-      ctx.globalAlpha = 1; ctx.lineWidth = 1;
+      this.drawRipples(ctx, x, y + 10, time, 14, 18);
       const mountH = TRAINER_VISIBLE_PX * Math.min(MAX_SWIMMER_RATIO, Math.max(MIN_SWIMMER_RATIO, this.swimmer ? mapHeightRatio(this.swimmer) : 0));
       if (this.swimmer) PG.drawMon(ctx, this.swimmer, x, y + 4 + bob, monSizeForHeight(this.swimmer, mountH), p.dir === 'right');
       ctx.save();

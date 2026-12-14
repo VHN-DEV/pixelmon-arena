@@ -28,9 +28,22 @@ const FOOT_Y = 9, SHADOW_Y = 8, SHADOW_PER_HEIGHT = 0.45, HOP_PX = 5, BOB_SPEED 
 const FACING = { down: [0, 1], up: [0, -1], left: [-1, 0], right: [1, 0] };
 const HAND = { down: [7, 5], up: [-7, 1], left: [-8, 3], right: [8, 3] };   // tay cầm bóng ngang bụng, so với giữa người chơi
 const PLAYER_FOOT_Y = 12;            // chân người chơi dưới giữa người (bóng đổ của World.drawPlayer)
+// Dưới nước: con bơi ngập chừng này phần chiều cao, con lội chỗ nông ngập ít hơn; con biết bay lơ lửng trên mặt nước
+const SWIM_DEPTH_SHARE = 0.4, WADE_DEPTH_SHARE = 0.2, HOVER_PX = 6;
+const RETURN_FROM_BALL_SECONDS = 0.4;   // người chơi lên bờ được chừng này giây thì con đã vào bóng mới ra lại (không nhấp nháy ở mép nước)
 const RED = 'rgba(255,40,40,0.65)', WHITE = '#fff';
 
 let tintCanvas = null;
+
+// Pokémon xuống nước thế nào: hệ Nước bơi cả chỗ sâu; hệ Băng hay biết bay đi trên mặt nước; hệ sợ nước (Lửa, Đất, Đá)
+// không xuống nước; còn lại chỉ lội chỗ nước nông. 'swim' | 'surface' | 'none' | 'wade'
+function findWaterMode(mon) {
+  const types = mon.types;
+  if (types.includes('water')) return 'swim';
+  if (types.includes('ice') || types.includes('flying')) return 'surface';
+  if (PG.effectiveness('water', types) > 1) return 'none';
+  return 'wade';
+}
 
 // điểm cách a một phần k quãng tới b trên màn hình, độ phóng to s cũng chuyển dần
 function lerpSpot(a, b, k) {
@@ -52,6 +65,18 @@ function drawTintedMon(ctx, mon, x, y, size, flip, anim, back, color, amount, sc
   ctx.restore();
 }
 
+// hai vòng gợn sóng loang ra quanh mực nước (x, y) của Pokémon đang bơi / lội, bề ngang từ width; phase: nhịp riêng của con đó
+function drawRipples(ctx, x, y, phase, width) {
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 1.5;
+  for (let i = 0; i < 2; i++) {
+    const k = (phase * 0.2 + i * 0.5) % 1, radius = width * (1 + k * 0.8);
+    ctx.globalAlpha = 1 - k;
+    ctx.beginPath(); ctx.ellipse(x, y, radius, radius * 0.35, 0, 0, Math.PI * 2); ctx.stroke();
+  }
+  ctx.restore();
+}
+
 // quầng sáng tròn (x, y) bán kính radius, giữa màu inner, viền tan vào outer
 function drawGlow(ctx, x, y, radius, inner, outer) {
   const glow = ctx.createRadialGradient(x, y, 0, x, y, radius);
@@ -67,7 +92,8 @@ class Follower {
     this.t = 0;           // giây từ đầu giai đoạn
     this.next = null;     // Pokémon tung ra ngay sau khi thu xong con đang ở ngoài
     this.trail = [];
-    Object.assign(this, { x: 0, y: 0, flip: false, back: false, moving: false, bob: 0, spawnT: 0, openBallT: 0, world: null });
+    // stowed: tạm vào bóng vì người chơi xuống chỗ nước con này không xuống được; landT: giây đứng được trên bờ từ lúc đó
+    Object.assign(this, { x: 0, y: 0, flip: false, back: false, moving: false, bob: 0, spawnT: 0, openBallT: 0, world: null, stowed: false, landT: 0 });
   }
 
   isOut(mon) { return !!mon && this.mon === mon; }
@@ -76,6 +102,13 @@ class Follower {
   toggle(game, mon) {
     if (this.phase === 'throw' || this.phase === 'recall') return;
     const place = game.scene === 'interior' && game.interior ? game.interior.drawProxy : game.world;
+    // đang tạm ở trong bóng: thu về luôn, không cần tia đỏ
+    if (this.stowed) {
+      const next = mon === this.mon ? null : mon;
+      this.clear();
+      if (next) this.throwOut(place, next);
+      return;
+    }
     if (!this.mon || this.world !== place) return this.throwOut(place, mon);
     this.next = mon === this.mon ? null : mon;
     this.phase = 'recall'; this.t = 0;
@@ -89,14 +122,14 @@ class Follower {
     const p = place.player, scale = place.spriteScale || 1, gap = this.gapFor(mon) * scale;
     const dir = [p.dir, ...Object.keys(FACING)].find(d => !place.collides(p.x + FACING[d][0] * gap, p.y + FACING[d][1] * gap, LANDING_CLEARANCE * scale, false));
     const [fx, fy] = dir ? FACING[dir] : [0, 0];
-    Object.assign(this, { mon, phase: 'throw', t: 0, next: null, world: place, x: p.x + fx * gap, y: p.y + fy * gap, moving: false, spawnT: 0, openBallT: 0 });
+    Object.assign(this, { mon, phase: 'throw', t: 0, next: null, world: place, x: p.x + fx * gap, y: p.y + fy * gap, moving: false, spawnT: 0, openBallT: 0, stowed: false });
     this.from = this.handOf(p, scale);
     this.trail = [{ x: this.x, y: this.y }];   // đường đi bắt đầu từ chỗ bóng rơi, nên Pokémon đi từ đó vòng ra sau người chơi
     this.lastX = p.x; this.lastY = p.y;
     PG.Audio.sfx('throwBall');
   }
 
-  clear() { Object.assign(this, { mon: null, phase: null, next: null, trail: [] }); }
+  clear() { Object.assign(this, { mon: null, phase: null, next: null, trail: [], stowed: false }); }
 
   // Mở lại game: con đang đi theo lúc lưu ra đứng sẵn sau người chơi, không tung bóng lại (update đặt chỗ vì chưa gắn với place nào)
   restore(mon) {
@@ -129,7 +162,7 @@ class Follower {
     if (place !== this.world || Math.hypot(p.x - this.lastX, p.y - this.lastY) > TELEPORT_PX * scale) {
       // vừa vào nhà, ra khỏi nhà, vào hang hay qua ô dịch chuyển: Pokémon đứng ngay sau người chơi, bỏ qua hoạt cảnh dở dang
       if (this.phase === 'recall') return this.clear();
-      Object.assign(this, { world: place, phase: 'out', x: p.x, y: p.y, trail: [{ x: p.x, y: p.y }], spawnT: 0, openBallT: 0 });
+      Object.assign(this, { world: place, phase: 'out', x: p.x, y: p.y, trail: [{ x: p.x, y: p.y }], spawnT: 0, openBallT: 0, stowed: false });
     }
     this.lastX = p.x; this.lastY = p.y;
     this.t += dt; this.bob += dt * BOB_SPEED;
@@ -145,15 +178,48 @@ class Follower {
       if (next && game.state.party.includes(next) && !next.fainted) this.throwOut(place, next);
     } else if (this.phase === 'out') {
       const target = findTrailPoint(this.trail, p.x, p.y, gap);
+      if (this.stowed) return this.waitInBall(dt, place, target);
       const dx = target.x - this.x, dy = target.y - this.y, distance = Math.hypot(dx, dy);
       const step = Math.min(distance, FOLLOW_MAX_SPEED * scale * dt), before = { x: this.x, y: this.y };
       if (step > 0) { this.x += (dx / distance) * step; this.y += (dy / distance) * step; }
+      // bước tới chỗ nước không xuống được: tạm vào bóng, đi theo người chơi trong bóng tới khi lên bờ
+      if (!this.canStandAt(place, this.x, this.y)) {
+        Object.assign(this, { stowed: true, landT: 0, x: before.x, y: before.y, moving: false });
+        PG.Audio.sfx('recall');
+        return;
+      }
       this.moving = step > WALK_MIN_SPEED * scale * dt;
       this.stepAsideFrom(place, scale, before);
       if (!this.moving) return;
       if (Math.abs(dx) > Math.abs(dy) * FLIP_MIN_SIDEWAYS) this.flip = dx > 0;   // ảnh nhìn sang trái, lật khi đi sang phải
       this.back = -dy > Math.abs(dx);                              // đi lên: quay lưng (nếu có ảnh)
     }
+  }
+
+  // Đang tạm trong bóng: đi theo người chơi; chỗ đứng sau người chơi (target) là chỗ con này đứng được đủ lâu thì bung ra lại ở đó
+  waitInBall(dt, place, target) {
+    this.x = target.x; this.y = target.y;
+    this.landT = this.canStandAt(place, target.x, target.y) ? this.landT + dt : 0;
+    if (this.landT < RETURN_FROM_BALL_SECONDS) return;
+    Object.assign(this, { stowed: false, spawnT: SPAWN_T, openBallT: OPEN_BALL_T });
+  }
+
+  // Pokémon đứng được ở (x, y) không: trên cạn luôn được, dưới nước theo cách xuống nước của nó (findWaterMode).
+  // place trong nhà không có nước (tile luôn khác TILE.WATER)
+  canStandAt(place, x, y) {
+    const T = PG.CONFIG.TILE, tx = Math.floor(x / T), ty = Math.floor((y + SHADOW_Y) / T);
+    if (place.tile(tx, ty) !== TILE.WATER) return true;
+    const mode = findWaterMode(this.mon);
+    return mode === 'swim' || mode === 'surface' || (mode === 'wade' && place.isShallowWater(tx, ty));
+  }
+
+  // Dáng đứng ở chỗ hiện tại: null trên cạn; dưới nước 'swim' (bơi), 'wade' (lội), 'ice' (đi trên mặt nước đóng băng), 'hover' (bay là là)
+  findWaterLook(place) {
+    const T = PG.CONFIG.TILE;
+    if (place.tile(Math.floor(this.x / T), Math.floor((this.y + SHADOW_Y) / T)) !== TILE.WATER) return null;
+    const mode = findWaterMode(this.mon);
+    if (mode !== 'surface') return mode;
+    return this.mon.types.includes('ice') ? 'ice' : 'hover';
   }
 
   // Người đi lại (người dân ngoài phố, trong nhà) không đi xuyên Pokémon: ai tới gần quá thì Pokémon lùi ra cách BODY_GAP,
@@ -176,10 +242,9 @@ class Follower {
     return after < gap && after < Math.hypot(fromX - this.x, fromY - this.y);
   }
 
-  // Pokémon có đang đứng ở place không (bóng còn bay thì chưa; đứng trên mặt nước thì ẩn tới khi lên bờ)
+  // Pokémon có đang đứng ở place không (bóng còn bay thì chưa; đang tạm trong bóng vì người chơi xuống nước thì không)
   isVisible(place) {
-    const T = PG.CONFIG.TILE;
-    return !!this.mon && this.phase !== 'throw' && place === this.world && place.tile(Math.floor(this.x / T), Math.floor((this.y + SHADOW_Y) / T)) !== TILE.WATER;
+    return !!this.mon && this.phase !== 'throw' && place === this.world && !this.stowed;
   }
 
   // 0 → 1: Pokémon đang bị thu về co lại tới đâu
@@ -189,18 +254,27 @@ class Follower {
   draw(ctx, place) {
     const mon = this.mon, h = PG.mapMonHeight(mon.species), anim = this.moving ? 'walk' : 'idle', scale = place.spriteScale || 1;
     const hop = this.moving ? -Math.abs(Math.sin(this.bob * 1.6)) * HOP_PX : Math.sin(this.bob) * 1.2;
-    const mid = this.y + FOOT_Y - h / 2, size = PG.mapMonSize(mon.species, h, anim, mon);
+    const water = this.findWaterLook(place);
+    const mid = this.y + FOOT_Y - h / 2 - (water === 'hover' ? HOVER_PX : 0), size = PG.mapMonSize(mon.species, h, anim, mon);
     const shadowW = h * SHADOW_PER_HEIGHT * (this.phase === 'recall' ? 1 - this.recallPull() : 1);
     ctx.save();
     ctx.translate(this.x, this.y); ctx.scale(scale, scale); ctx.translate(-this.x, -this.y);
-    ctx.fillStyle = 'rgba(0,0,0,0.25)';
-    ctx.beginPath(); ctx.ellipse(this.x, this.y + SHADOW_Y, Math.max(0, shadowW + hop * 0.4), shadowW * 0.35, 0, 0, Math.PI * 2); ctx.fill();
+    if (water !== 'swim' && water !== 'wade') {
+      // hệ Băng làm mặt nước dưới chân đóng thành mảng băng; trên cạn và lúc bay là là thì là bóng đổ
+      ctx.fillStyle = water === 'ice' ? 'rgba(228,246,255,0.9)' : 'rgba(0,0,0,0.25)';
+      const iceGrow = water === 'ice' ? 1.4 : 1;
+      ctx.beginPath(); ctx.ellipse(this.x, this.y + SHADOW_Y, Math.max(0, shadowW * iceGrow + hop * 0.4), shadowW * iceGrow * 0.35, 0, 0, Math.PI * 2); ctx.fill();
+    }
+    // bơi hay lội: phần dưới mực nước bị che, gợn sóng quanh mực nước
+    const waterline = water === 'swim' || water === 'wade' ? this.y + FOOT_Y - h * (water === 'swim' ? SWIM_DEPTH_SHARE : WADE_DEPTH_SHARE) : null;
+    if (waterline !== null) { ctx.beginPath(); ctx.rect(this.x - h * 2, waterline - h * 3, h * 4, h * 3); ctx.clip(); }
     if (this.spawnT > 0 && this.phase === 'out') {
       // vừa bung ra: bóng trắng mờ rồi hiện dần màu thật như trong trận
       ctx.globalAlpha = 1 - (this.spawnT / SPAWN_T) * 0.8;
       drawTintedMon(ctx, mon, this.x, mid + hop, size, this.flip, anim, this.back, WHITE, this.spawnT / SPAWN_T, 1, false);
     } else if (this.phase === 'out') PG.drawMon(ctx, mon.species, this.x, mid + hop, size, this.flip, anim, undefined, mon, this.back);
     ctx.restore();
+    if (waterline !== null) drawRipples(ctx, this.x, waterline, this.bob, h * 0.35);
     const T = PG.CONFIG.TILE, tx = Math.floor(this.x / T), ty = Math.floor((this.y + SHADOW_Y) / T);
     if (place.tile(tx, ty) === TILE.TALL) place.drawTallGrass(ctx, tx * T, ty * T);
   }

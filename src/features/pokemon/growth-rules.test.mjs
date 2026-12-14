@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   STAT_KEYS, MAX_EV_PER_STAT, MAX_EV_TOTAL, createEvs, countEvs, addEffort, calculateEffortYield, calculateStat, calculateHp,
-  calculateIvPercent, findWildLevelBand, findWildLevelRange, rollWildLevel, WILD_LEVEL_SPREAD,
+  calculateIvPercent, findWildLevelBand, findWildLevelRange, rollWildLevel, WILD_LEVEL_SPREAD, WILD_LOW_LEVEL_SHARE,
   readFriendship, addFriendship, findCareWaitMs, MAX_FRIENDSHIP, FRIENDSHIP_GAINS, CARE_COOLDOWN_MS,
   changeEffort, boostEffortYield, findEvolution, EVOLVE_FRIENDSHIP, findBirthForm,
 } from './growth-rules.js';
@@ -96,8 +96,18 @@ test('a species only appears in areas whose levels reach its band', () => {
     assert.ok(level >= 33 && level <= 35);
   }
   assert.equal(rollWildLevel(10, [55, 100], Math.random), null);
-  assert.equal(rollWildLevel(20, [2, 100], () => 0), 20 - WILD_LEVEL_SPREAD);
+  // lần gieo đầu chọn kiểu cấp (thường hay thấp hẳn), lần sau chọn cấp trong khoảng đó
+  const rolls = (...values) => () => values.shift();
+  assert.equal(rollWildLevel(20, [2, 100], rolls(0.5, 0)), 20 - WILD_LEVEL_SPREAD);
   assert.equal(rollWildLevel(20, [2, 100], () => 0.999), 20 + WILD_LEVEL_SPREAD);
+  // cấp thấp hẳn: xuống tới nửa cấp vùng, nhưng không dưới khoảng cấp của dạng tiến hoá
+  assert.equal(rollWildLevel(20, [2, 100], rolls(0, 0)), 20 * WILD_LOW_LEVEL_SHARE);
+  assert.equal(rollWildLevel(40, [33, 54], rolls(0, 0)), 33);
+  assert.equal(rollWildLevel(3, [2, 100], rolls(0, 0)), 2);
+  for (let run = 0; run < 200; run++) {
+    const level = rollWildLevel(40, [2, 100], Math.random);
+    assert.ok(level >= 40 * WILD_LOW_LEVEL_SHARE && level <= 40 + WILD_LEVEL_SPREAD);
+  }
 });
 
 test('friendship stays between 0 and 100 in steps of 0.1', () => {

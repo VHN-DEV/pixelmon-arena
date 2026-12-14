@@ -8,6 +8,8 @@
   const DEFAULT_PARTNER_SIDES = { front: 'right', behind: 'right' };
   // ở lại phòng thêm chút sau trận PvP để máy đối thủ (có thể chậm hơn vài bước) nhận đủ lệnh và tự kết thúc trận
   const PVP_END_WAIT_MS = 3000;
+  // Pokémon hệ Nước cao từ chừng này (m) trở lên mới cưỡi được qua nước sâu (Magikarp, Squirtle quá nhỏ; Wartortle, Lapras được)
+  const RIDEABLE_HEIGHT_M = 1;
   // bản đồ nhỏ rộng chừng này phần cạnh ngắn màn hình, kẹp giữa hai cỡ (px CSS)
   const MINIMAP_SHORT_SIDE_SHARE = 0.34, MINIMAP_MIN_WIDTH = 110, MINIMAP_MAX_WIDTH = 210;
 
@@ -29,7 +31,7 @@
     scene: 'title',
     world: new PG.World(1),
     battle: null,
-    state: { playerName: '', party: [], box: [], balls: { poke_ball: CONFIG.START_BALLS }, badges: [], money: CONFIG.START_MONEY, items: {}, seen: [], caught: [], fixes: { raichuReverted: true }, gymProgress: {}, region: 1, stash: {}, champions: {}, stats: PG.TrainerCard.newStats(), frame: 'rookie', background: 'lab', partnerSides: { ...DEFAULT_PARTNER_SIDES }, rankRewardTier: 0, rankRewardSeason: 0, seasonRewardSeason: 0 },
+    state: { playerName: '', party: [], box: [], balls: { poke_ball: CONFIG.START_BALLS }, badges: [], money: CONFIG.START_MONEY, items: {}, seen: [], caught: [], fixes: { raichuReverted: true }, gymProgress: {}, region: 1, stash: {}, champions: {}, stats: PG.TrainerCard.newStats(), frame: 'rookie', background: 'lab', partnerSides: { ...DEFAULT_PARTNER_SIDES }, rankRewardTier: 0, rankRewardSeason: 0, seasonRewardSeason: 0, lastCenters: {} },
     time: 0,
     saveTimer: 0,
     adventureTipsShown: false,   // mẹo chơi chỉ hiện ở lần vào Phiêu lưu đầu tiên mỗi phiên
@@ -67,6 +69,7 @@
         rankRewardTier: this.state.rankRewardTier,
         rankRewardSeason: this.state.rankRewardSeason,
         seasonRewardSeason: this.state.seasonRewardSeason,
+        lastCenters: this.state.lastCenters,
         // the other region's team, box and tournament, kept while you are away
         stash: Object.fromEntries(Object.entries(this.state.stash || {}).map(([r, st]) => [r, {
           party: st.party.map(m => m.toJSON()), box: st.box.map(m => m.toJSON()), tournament: st.tournament || null, pos: st.pos || null,
@@ -140,6 +143,9 @@
         this.state.rankRewardSeason = Number.isInteger(d.rankRewardSeason) ? d.rankRewardSeason : PG.Ranked.firstSeason;
         // mùa gần nhất đã nhận thưởng cuối mùa
         this.state.seasonRewardSeason = Number.isInteger(d.seasonRewardSeason) ? d.seasonRewardSeason : 0;
+        // cửa Trung tâm Pokémon ghé gần nhất ở mỗi vùng { x, y }: thua hết đội thì về đó (findWhiteoutCenter)
+        this.state.lastCenters = Object.fromEntries(Object.entries(d.lastCenters || {})
+          .filter(([, door]) => door && Number.isInteger(door.x) && Number.isInteger(door.y)));
         this.state.stash = {};
         for (const [r, st] of Object.entries(d.stash || {})) {
           this.state.stash[r] = { party: (st.party || []).filter(known).map(PG.Pokemon.fromJSON), box: (st.box || []).filter(known).map(PG.Pokemon.fromJSON), tournament: st.tournament || null, pos: st.pos || null,
@@ -157,7 +163,7 @@
         // Positions from a save made on a different-sized map are meaningless: start at home instead.
         if (d.pos && d.mapW === this.world.W && d.mapH === this.world.H) { this.world.player.x = d.pos.x; this.world.player.y = d.pos.y; }
         // Saved spot may now be inside a building added in a later version.
-        if (this.world.collides(this.world.player.x, this.world.player.y, 11, this.canSwim())) {
+        if (this.world.collides(this.world.player.x, this.world.player.y, 11, this.canSwim(), true)) {
           this.world.player.x = (this.world.center.x + 0.5) * CONFIG.TILE;
           this.world.player.y = (this.world.center.y + 3.5) * CONFIG.TILE;
         }
@@ -334,6 +340,8 @@
 
     // Walk into a Poké Center, Poké Mart, the League lobby or a house (door: ô cửa ngoài trời của toà nhà, xem interior.js).
     enterBuilding(kind, door) {
+      // nhớ Trung tâm vừa ghé: thua hết đội thì chạy về đây như game gốc
+      if (kind === 'center' && door) this.state.lastCenters[PG.currentRegion] = { x: door.x, y: door.y };
       PG.Audio.sfx('door');
       this.scene = 'interior';
       this.interior = new PG.Interior(kind, this, door);
@@ -348,6 +356,17 @@
     },
 
     openPC() { UI.openCenter(this); },
+
+    // Cửa Trung tâm Pokémon để chạy về khi thua hết đội: Trung tâm ghé gần nhất ở vùng này,
+    // chưa ghé nơi nào (hay Trung tâm đó không còn trên bản đồ) thì Trung tâm gần nhà nhất
+    findWhiteoutCenter() {
+      const world = this.regionWorld(), saved = this.state.lastCenters[PG.currentRegion];
+      const centers = world.buildings.filter(b => b.kind === 'center');
+      const visited = saved && centers.find(b => b.doorX === saved.x && b.doorY === saved.y);
+      const distanceHome = (b) => Math.hypot(b.doorX - world.center.x, b.doorY - world.center.y);
+      const center = visited || centers.reduce((best, b) => (distanceHome(b) < distanceHome(best) ? b : best));
+      return { x: center.doorX, y: center.doorY };
+    },
 
     // Bản đồ ngoài trời của vùng đang ở (khi đang trong hang, this.world là một tầng hang)
     regionWorld() { return this.getWorld(PG.currentRegion); },
@@ -448,17 +467,19 @@
     toggleBike() {
       const p = this.world.player;
       if (!this.state.items.bicycle) { UI.toast(PG.t("You don't have a Bicycle yet. Buy one at the Poké Mart.")); return; }
-      if (p.swimming) { UI.toast(PG.t("You can't ride a Bicycle on the water!")); return; }
+      if (p.swimming || p.wading) { UI.toast(PG.t("You can't ride a Bicycle on the water!")); return; }
       p.biking = !p.biking;
       UI.toast(p.biking ? PG.t('You got on the Bicycle! 🚲') : PG.t('You got off the Bicycle.'));
       UI.updateWorldHud(this);
     },
     openMart() { UI.openMart(this); },
 
-    // A party Pokémon that knows Swim (or Surf) can carry you across water. Fainted ones still can,
-    // so you never get stranded at sea.
+    // Pokémon chở người chơi qua nước sâu: con biết Surf hay Swim (như game gốc), hoặc con hệ Nước đủ to để cưỡi
+    // (như Lapras chở Ash trong phim). Con đã ngất vẫn chở được để không bị kẹt giữa biển.
     swimmer() {
-      const m = this.state.party.find(m => m.moves.includes('swim') || m.moves.includes('surf'));
+      const party = this.state.party;
+      const m = party.find(m => m.moves.includes('swim') || m.moves.includes('surf'))
+        || party.find(m => m.types.includes('water') && (PG.SPECIES_HEIGHT_M[m.species] || 0) >= RIDEABLE_HEIGHT_M);
       return m ? m.species : null;
     },
     canSwim() { return !!this.swimmer(); },
@@ -806,19 +827,19 @@
       }
       // hoà vì hai bên cùng hết Pokémon thì đội cũng ngất hết như thua; hoà vì hết giờ thì đội vẫn còn đứng
       const whitedOut = result === 'lose' || (result === 'draw' && !s.party.some(m => !m.fainted));
+      let whiteoutDoor = null;
       if (result === 'draw') await UI.message(PG.t("It's a draw!"));
       if (whitedOut) {
         // XP already earned from knocked-out opponents is kept, even though the battle was lost.
         // thua Pokémon hoang dã: người chơi bỏ chạy (không hiện thua trận) rồi vẫn về Trung tâm hồi máu như cũ
         if (result === 'lose' && battle.kind === 'wild') await UI.message(PG.t('{name} was too strong, so you got away!', { name: battle.enemy.mon.name }), battle.enemy.mon.species);
         else if (result === 'lose') await UI.message(PG.t('{leader} won this time. Train up and come back!', { leader: battle.opts.gym.leader }));
-        // Back to the starting town, healed (thua trong hang cũng về thị trấn ngoài trời).
+        // Chạy về Trung tâm Pokémon ghé gần nhất (thua trong hang cũng ra ngoài trời); y tá hồi máu ở cuối hàm.
+        // Đứng sẵn trước cửa để lúc ra khỏi Trung tâm là ở ngay đó.
         this.world = this.regionWorld();
-        const c = this.world.center;
-        this.world.player.x = (c.x + 0.5) * CONFIG.TILE;
-        this.world.player.y = (c.y + 3.5) * CONFIG.TILE;
-        for (const m of s.party) m.heal();
-        UI.toast(PG.t('You rushed back to the Poké Center. Your Pokémon were healed.'));
+        whiteoutDoor = this.findWhiteoutCenter();
+        this.world.player.x = (whiteoutDoor.x + 0.5) * CONFIG.TILE;
+        this.world.player.y = (whiteoutDoor.y + 1.5) * CONFIG.TILE;
       }
       let money = 0;
       if (result === 'win') {
@@ -833,7 +854,7 @@
         draw: PG.t("It's a draw!"),
       }[result];
       await UI.processXp(this, headline, money);
-      // Gym battles drop you back inside the gym (a loss still sends you home).
+      // Gym battles drop you back inside the gym (a loss still sends you to the Poké Center).
       const gymRoom = !whitedOut && battle.opts.returnInterior;
       if (gymRoom) {
         if (result === 'win' && !battle.opts.gymTrainer) this.pendingGymLines = PG.GYM_PLANS[battle.opts.gym.id].leaderLose;
@@ -843,6 +864,10 @@
         PG.Input.clear();
         UI.showInteriorHud(this);
         gymRoom.onReturn(result, battle.opts.trainerIndex ?? -1);
+      } else if (whiteoutDoor) {
+        this.battle = null;
+        this.enterBuilding('center', whiteoutDoor);
+        this.interior.healAfterWhiteout(this);
       } else {
         this.world.player.immune = 2.5;
         this.enterWorld();

@@ -10,6 +10,7 @@ import { NPC_SCALE, createNpcPortrait, drawLyingNpc, drawNpc, findNpcWalkFrame }
 import { findFacing } from './townsfolk.js';
 import { findTilePath } from './townsfolk-schedule.js';
 import { follower } from './follower.js';
+import { drawBallSprite } from '../../rendering/ball-sprite.js';
 
 (function () {
   const TS = 40;                 // tile size inside buildings
@@ -24,6 +25,9 @@ import { follower } from './follower.js';
   const HUD_GAP = 6;             // khoảng hở giữa thanh HUD trên cùng và mép trên phòng
   const HEAL_SECONDS = 1.6;
   const HEAL_BALL_SECONDS = 0.18;      // mỗi quả Poké Ball đặt lên máy hồi máu cách nhau chừng này
+  // tâm 6 khay của máy hồi máu (px trong khung ảnh healMachine), 2 cột x 3 hàng, xếp từ trái sang phải, trên xuống dưới
+  const HEAL_BALL_SLOTS = [[21.5, 27.5], [33.5, 27.5], [21.5, 35.5], [33.5, 35.5], [21.5, 43.5], [33.5, 43.5]];
+  const HEAL_BALL_SIZE = 7;             // px phòng: quả bóng nhỏ vừa khay
   // Người dân trong phòng: đi từ ô này sang ô khác (lưới COLS x ROWS), ra vào ở ô cửa giữa tường dưới
   const DOOR_CELL = { x: 7, y: ROWS - 1 };
   const PERSON_WALK_SPEED = 60;         // px/giây trong phòng, thong thả như ngoài phố
@@ -64,33 +68,38 @@ import { follower } from './follower.js';
   // Mọi toạ độ tính theo ô phòng. solid: vùng không đi qua được. counters: quầy đỏ [x, y, rộng] (cao COUNTER_DEPTH ô).
   // staff: người sau quầy [x, y, NPC] (npc-sprites.js). floorDecor: thảm và hoa văn nằm dưới mọi thứ [tên, x, y].
   // wallDecor: treo trên tường. furniture: đồ đạc đứng trên sàn [tên, x, y] (góc trên-trái), vẽ theo chiều sâu.
+  // behindCounter: đồ đứng trên sàn sau quầy (máy hồi máu), vẽ trước quầy nên quầy che phần chân.
   // onCounter: đồ đặt trên mặt quầy, vẽ ngay sau quầy. stations: chỗ dùng được.
   // sleepingBags: chỗ trải túi ngủ [x, y] (giữa người nằm) cho khách ở trọ, ngoài chỗ nằm trên đồ đạc (SLEEP_PLACES).
   const LAYOUTS = {
+    // Bố cục như Trung tâm Pokémon của game gốc: quầy giữa phòng thẳng hốc tường của y tá và cửa ra, máy hồi máu đứng sau quầy
+    // bên trái y tá; bà trông nhà trẻ và thợ tỉa lông đứng hai đầu quầy; máy PC và máy Pokédex sát tường bên phải quầy,
+    // giá tạp chí bên trái; hai bên sảnh là chỗ ngồi đối xứng nhau qua tấm thảm Poké Ball.
     center: {
       title: PG.t('Poké Center'),
       floorTiles: 'floorCenter', wallTiles: 'wallCenter',
       floor: ['#f4ead8', '#efe3cc'], wall: '#f6e9c0', trim: '#e2524a',
       solid: [],
-      counters: [[1.5, 2.6, 10]],
-      staff: [[7.5, 2.3, 'nurseJoy'], [3, 2.3, 'grandma'], [10.6, 2.3, 'lady']],
+      counters: [[2.5, 2.6, 10]],
+      staff: [[7.5, 2.3, 'nurseJoy'], [3.3, 2.3, 'grandma'], [11.1, 2.3, 'lady']],
       floorDecor: [['alcove', 6, 0], ['pokeballFloor', 6, 5], ['doormat', 6.6, 9.2]],
       wallDecor: [],
-      onCounter: [['healMachine', 4.8, 1.4], ['register', 9.3, 2.35], ['flowers', 10.4, 2.75]],
+      behindCounter: [['healMachine', 4.15, 0.55]],
+      onCounter: [['register', 9.2, 2.35], ['flowers', 10.05, 2.75]],
       furniture: [
-        ['treeRound', 0.6, 0.9], ['pcTerminal', 12.1, 1.45], ['globeTerminal', 13.3, 1.3],
+        ['magazineRack', 0.55, 1.55], ['pcTerminal', 12.55, 1.45], ['globeTerminal', 13.5, 1.3],
         ['sofaSideL', 0.6, 5], ['glassTable', 1.65, 5.9], ['sofaSideR', 3.7, 5],
-        ['benchRed', 11.4, 5.4], ['stoolBlue', 11.8, 7.1], ['stoolYellow', 12.9, 7.1],
-        ['treeTall', 5, 7.5], ['treeTall', 10, 7.5],
+        ['benchRed', 10.9, 5.4], ['stoolBlue', 11.3, 7.1], ['stoolYellow', 12.45, 7.1],
+        ['treeTall', 4.6, 7.5], ['treeTall', 9.6, 7.5],
       ],
       stations: [
         { id: 'heal', x: 7.5, y: 5, label: PG.t('Heal your Pokémon'), icon: '✚' },
-        { id: 'pc', x: 12.6, y: 3.5, label: PG.t('Use the PC (storage)'), icon: '🖥' },
-        { id: 'dex', x: 13.8, y: 3.5, label: PG.t('Check the Pokédex'), icon: '📖' },
+        { id: 'pc', x: 13.05, y: 3.5, label: PG.t('Use the PC (storage)'), icon: '🖥' },
+        { id: 'dex', x: 14, y: 3.5, label: PG.t('Check the Pokédex'), icon: '📖' },
         // nhà trẻ: gửi hai Pokémon để chúng đẻ trứng (ui/egg-ui.js)
-        { id: 'daycare', x: 3, y: 5, label: PG.t('Day Care (leave Pokémon, get Eggs)'), icon: '🥚' },
+        { id: 'daycare', x: 3.3, y: 5, label: PG.t('Day Care (leave Pokémon, get Eggs)'), icon: '🥚' },
         // thợ tỉa lông Furfrou (ui/groomer-ui.js)
-        { id: 'groom', x: 10.6, y: 5, label: PG.t('Furfrou grooming'), icon: '✂' },
+        { id: 'groom', x: 11.1, y: 5, label: PG.t('Furfrou grooming'), icon: '✂' },
       ],
       // huấn luyện viên ở trọ (Thị trấn Liên đoàn, townsfolk.js) ngủ trên ghế băng và trong túi ngủ ở góc sảnh
       sleepingBags: [[1.9, 8.4], [3.4, 8.4], [12.5, 8.5]],
@@ -122,14 +131,15 @@ import { follower } from './follower.js';
       floor: ['#dfe6f0', '#d3dcea'], wall: '#4a4f5c', trim: '#d4a017',
       solid: [],
       counters: [[5, 2.6, 5], [0.5, 2.6, 3.4], [11.1, 2.6, 3.4]],
-      staff: [[7.5, 2.3, 'valet'], [2.2, 2.3, 'nurseJoy'], [12.8, 2.3, 'shopClerk']],
+      staff: [[7.5, 2.3, 'valet'], [3.1, 2.3, 'nurseJoy'], [12.8, 2.3, 'shopClerk']],
       floorDecor: [['emblemLeague', 5.5, 5.2], ['doormat', 6.6, 9.2]],
       wallDecor: [],
-      onCounter: [['healMachine', 0.9, 1.4], ['register', 13.4, 2.35]],
+      behindCounter: [['healMachine', 0.65, 0.55]],
+      onCounter: [['register', 13.4, 2.35]],
       furniture: [['ropeRed', 2.6, 6.2], ['ropeRed', 9.6, 6.2], ['treeTall', 0.5, 6.9], ['treeTall', 13.5, 6.9]],
       stations: [
         { id: 'league', x: 7.5, y: 5, label: PG.t('League reception'), icon: '🏆' },
-        { id: 'heal', x: 2.2, y: 5, label: PG.t('Heal your Pokémon'), icon: '✚' },
+        { id: 'heal', x: 3.1, y: 5, label: PG.t('Heal your Pokémon'), icon: '✚' },
         { id: 'shop', x: 12.8, y: 5, label: PG.t('Shop (Poké Balls & items)'), icon: '🛒' },
       ],
     },
@@ -174,7 +184,7 @@ import { follower } from './follower.js';
       // Region portal at the Poké Center: Kanto → Johto once you are Kanto Champion, Johto → Kanto always.
       if (kind === 'center' && game && (PG.currentRegion === 2 || (game.state.champions && game.state.champions[1]))) {
         const to = PG.currentRegion === 1 ? 2 : 1;
-        this.stations.push({ id: 'portal', to, x: 10.4, y: 6.3, icon: '🌀', label: PG.t('Portal to {region} ({town})', { region: PG.REGIONS[to].name, town: PG.REGIONS[to].home }) });
+        this.stations.push({ id: 'portal', to, x: 10, y: 6.2, icon: '🌀', label: PG.t('Portal to {region} ({town})', { region: PG.REGIONS[to].name, town: PG.REGIONS[to].home }) });
       }
       // đồ đạc chặn đường bằng phần dưới khung (quầy Mart có vùng chặn riêng); quầy chặn cả mặt trước
       this.solids = [
@@ -216,7 +226,7 @@ import { follower } from './follower.js';
       }
       this.staff = this.L.staff.map(([x, y, npc]) => ({ x, y, npc, dir: 'down', timer: randomBetween(STAFF_GLANCE_SECONDS) }));
       // giữa máy hồi máu: y tá quay sang máy trong lúc hồi máu
-      const healMachine = this.L.onCounter.find(([name]) => name === 'healMachine');
+      const healMachine = (this.L.behindCounter || []).find(([name]) => name === 'healMachine');
       this.healMachineX = healMachine ? healMachine[1] + INDOOR_ATLAS.healMachine[2] / ATLAS_TILE / 2 : null;
       this.p = { x: 7.5 * TS, y: 8.6 * TS, dir: 'up', walk: 0, moving: false };
       this.time = 0;
@@ -327,6 +337,13 @@ import { follower } from './follower.js';
           break;
         }
       }
+    }
+
+    // Thua hết đội (bootstrap.js endBattle): người chơi được đưa tới trước quầy y tá và y tá hồi máu cho cả đội như game gốc
+    healAfterWhiteout(game) {
+      const station = this.stations.find(s => s.id === 'heal');
+      Object.assign(this.p, { x: station.x * TS, y: station.y * TS, dir: 'up' });
+      this.use(station, game);
     }
 
     // ---------- người dân trong phòng ----------
@@ -668,18 +685,22 @@ import { follower } from './follower.js';
       ctx.fillRect(0, H - TS * 0.5, 6.5 * TS, TS * 0.5); ctx.fillRect(8.5 * TS, H - TS * 0.5, W - 8.5 * TS, TS * 0.5);
     }
 
-    // Quầy đỏ cùng những thứ đặt trên mặt quầy (máy hồi máu, máy tính tiền, lọ hoa, trứng nhà trẻ)
+    // Quầy đỏ cùng những thứ đứng sau quầy (máy hồi máu) và đặt trên mặt quầy (máy tính tiền, lọ hoa, trứng nhà trẻ)
     drawCounter(ctx, x, y, width, tiled, game) {
       if (!tiled) {
         ctx.fillStyle = this.L.trim; roundRect(ctx, x * TS, (y + 0.3) * TS, width * TS, (COUNTER_DEPTH - 0.3) * TS, 8); ctx.fill();
         ctx.fillStyle = '#fff'; roundRect(ctx, x * TS, y * TS, width * TS, 0.4 * TS, 6); ctx.fill();
         return;
       }
-      drawIndoorCounter(ctx, x * TS, y * TS, width * TS);
-      for (const [name, itemX, itemY] of this.L.onCounter) {
-        if (itemX < x || itemX >= x + width) continue;
+      const isOnThisCounter = (itemX) => itemX >= x && itemX < x + width;
+      for (const [name, itemX, itemY] of this.L.behindCounter || []) {
+        if (!isOnThisCounter(itemX)) continue;
         drawIndoorRect(ctx, INDOOR_ATLAS[name], itemX * TS, itemY * TS);
         if (name === 'healMachine') this.drawHealBalls(ctx, itemX, itemY, game);
+      }
+      drawIndoorCounter(ctx, x * TS, y * TS, width * TS);
+      for (const [name, itemX, itemY] of this.L.onCounter) {
+        if (isOnThisCounter(itemX)) drawIndoorRect(ctx, INDOOR_ATLAS[name], itemX * TS, itemY * TS);
       }
       if (this.kind === 'center' && PG.Eggs.isDaycareEggReady(game.state.daycare, Date.now())) this.drawEgg(ctx, 3.9 * TS, 3.25 * TS);
     }
@@ -704,15 +725,20 @@ import { follower } from './follower.js';
       ctx.restore();
     }
 
-    // Lúc hồi máu: từng quả Poké Ball của đội hiện lên khay máy (2 hàng x 3), nhấp nháy sáng cho tới khi xong
+    // Lúc hồi máu: y tá đặt từng quả bóng của đội (đúng loại bóng đã bắt) vào khay máy, rồi cả khay nhấp nháy sáng tới khi xong
     drawHealBalls(ctx, machineX, machineY, game) {
       if (this.healT <= 0) return;
-      const shown = Math.min(game.state.party.length, Math.floor((HEAL_SECONDS - this.healT) / HEAL_BALL_SECONDS) + 1);
-      const glow = Math.sin(this.time * 18) > 0;
+      const party = game.state.party;
+      const shown = Math.min(party.length, HEAL_BALL_SLOTS.length, Math.floor((HEAL_SECONDS - this.healT) / HEAL_BALL_SECONDS) + 1);
+      const isAllPlaced = shown === Math.min(party.length, HEAL_BALL_SLOTS.length);
+      const isGlowing = isAllPlaced && Math.sin(this.time * 18) > 0;
       for (let i = 0; i < shown; i++) {
-        const bx = (machineX + 0.28 + (i % 3) * 0.22) * TS, by = (machineY + 1.2 + Math.floor(i / 3) * 0.22) * TS;
-        ctx.fillStyle = glow ? '#fff9c4' : '#e33';
-        ctx.beginPath(); ctx.arc(bx, by, 3.5, 0, Math.PI * 2); ctx.fill();
+        const [slotX, slotY] = HEAL_BALL_SLOTS[i];
+        const ballX = machineX * TS + slotX * INDOOR_SCALE, ballY = machineY * TS + slotY * INDOOR_SCALE;
+        drawBallSprite(ctx, party[i].ball || 'poke_ball', ballX, ballY, HEAL_BALL_SIZE);
+        if (!isGlowing) continue;
+        ctx.fillStyle = 'rgba(255,249,196,0.75)';
+        ctx.beginPath(); ctx.arc(ballX, ballY, HEAL_BALL_SIZE * 0.6, 0, Math.PI * 2); ctx.fill();
       }
     }
 

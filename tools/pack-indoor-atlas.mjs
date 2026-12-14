@@ -49,7 +49,7 @@ const PIECES = {
   alcove: ['center', 0, 0, 96, 96],
   pokeballFloor: ['center', 128, 96, 128, 128],
   doormat: ['center', 20, 168, 56, 24],
-  healMachine: ['center', 224, 384, 32, 64],
+  healMachine: ['center', 162, 288, 62, 80],   // máy hồi máu khay 6 quả bóng (đứng sau quầy, cạnh y tá)
   pcTerminal: ['center', 160, 402, 32, 46],
   globeTerminal: ['center', 192, 396, 32, 52],
   register: ['center', 130, 385, 28, 30],

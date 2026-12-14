@@ -144,11 +144,19 @@ export function findBirthForm(species, gender, roll) {
   return null;
 }
 
+// Một phần Pokémon hoang dã yếu hơn hẳn cấp vùng, xuống tới nửa cấp vùng (vẫn trong khoảng cấp của dạng tiến hoá),
+// để đi xa vẫn gặp con cấp thấp mà bắt
+export const WILD_LOW_LEVEL_CHANCE = 0.3;
+export const WILD_LOW_LEVEL_SHARE = 0.5;
+
 // random: hàm trả số trong [0, 1) như Math.random
 export function rollWildLevel(zoneLevel, band, random) {
   const range = findWildLevelRange(zoneLevel, band);
   if (!range) return null;
-  const [low, high] = range;
+  let [low, high] = range;
+  if (random() < WILD_LOW_LEVEL_CHANCE) {
+    low = Math.max(MIN_WILD_LEVEL, band[0], Math.min(low, Math.floor(zoneLevel * WILD_LOW_LEVEL_SHARE)));
+  }
   return low + Math.floor(random() * (high - low + 1));
 }
 

@@ -2256,8 +2256,9 @@ import { drawBallSprite } from '../../rendering/ball-sprite.js';
         else if (m.kind === 'weather') score = this.weather && this.weather.kind === m.weather ? 0 : weatherHelps(m.weather, e, p) ? 30 : 3;
         else if (m.kind === 'buff') score = Object.entries(m.boosts).some(([stat, n]) => n > 0 && e.stages[stat] < 2) && dist > 200 ? 35 : 5;
         else if (m.kind === 'debuff') score = Object.keys(m.boosts).some(stat => p.stages[stat] > -2) ? 25 : 3;
-        else if (!m.power) score = statusWouldLand(m, p) ? 30 : 2;
+        // Splash không sức mạnh, không trạng thái: phải xét trước nhánh chiêu trạng thái, nếu không AI báo lỗi mỗi khung hình và trận bị đơ
         else if (m.kind === 'none') score = 1;
+        else if (!m.power) score = statusWouldLand(m, p) ? 30 : 2;
         else {
           const eff = PG.effectiveness(m.type, p.mon.types);
           const stab = e.mon.types.includes(m.type) ? 1.5 : 1;
