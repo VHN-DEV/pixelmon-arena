@@ -1,8 +1,9 @@
 // Ngoài trời sống động hơn (World gọi mỗi khung hình, World vẽ):
 // - Pokémon hoang dã ở gần nhau đôi khi chơi với nhau: đuổi nhau, chào nhau hay đấu tập (pokemon-play.js); không con nào bị thương.
 // - Huấn luyện viên NPC đi dạo trên đường cùng Pokémon của họ (Follower của follower.js, như Pokémon của người chơi): lúc cho ra đi
-//   cùng, lúc thu vào bóng. Gặp Pokémon hoang dã thì cho Pokémon của mình đấu với nó rồi ném bóng bắt, có khi bắt được, có khi nó
-//   thoát ra chạy mất. Gặp huấn luyện viên khác thì đấu một trận nhỏ, con thua ngất và được chủ thu về.
+//   cùng, lúc thu vào bóng. Gặp Pokémon hoang dã vừa sức thì tới gần, ném bóng cho Pokémon của mình ra (nếu nó đang trong bóng),
+//   đánh cho con hoang dã yếu đi rồi mới ném bóng bắt (route-hunt.js: lúc nào ném, bóng nào); thoát ra thì đánh tiếp rồi ném quả
+//   khác, hết bóng thì thôi; Pokémon của mình gục thì thu về. Gặp huấn luyện viên khác thì đấu một trận nhỏ, con thua ngất và được chủ thu về.
 // Chỉ để ngắm: người chơi không đấu với họ và đi xuyên qua được; Pokémon hoang dã đang chơi vẫn gặp được như thường.
 import { drawBallSprite } from '../../rendering/ball-sprite.js';
 import { drawNpc, findNpcWalkFrame } from './npc-sprites.js';
@@ -10,7 +11,8 @@ import { TILE } from './region-builder.js';
 import { findTilePath } from './townsfolk-schedule.js';
 import { FOOT_OFFSET, OUTDOOR_SCALE, findFacing } from './townsfolk.js';
 import { extendTrail } from './follow-trail.js';
-import { advanceScene, findPlayPose } from './pokemon-play.js';
+import { FAINT_SECONDS, HIT_SHARE, SPAR_ROUND_SECONDS, advanceScene, findPlayPose } from './pokemon-play.js';
+import { LOWEST_PREY_HP, MAX_THROWS, findHitDamage, findHuntCatchChance, isWorthHunting, pickHuntBall, shouldThrow } from './route-hunt.js';
 import { Follower, drawEmote, drawGlow, drawTintedMon, findFollowSpot, findHand, startPlay } from './follower.js';
 
 const T = PG.CONFIG.TILE;
@@ -38,7 +40,6 @@ const SEND_OUT_CHANCE = 0.4, RECALL_CHANCE = 0.15;
 const HUNT_RANGE = 6 * T, HUNT_CHANCE = 0.6, HUNT_REACH = 2.5 * T;   // thấy Pokémon hoang dã trong chừng này px thì đi lại gần tới HUNT_REACH
 const HUNT_FIGHT_SHARE = 0.6;        // chỗ đấu nằm giữa huấn luyện viên và con hoang dã, gần con hoang dã hơn
 const DUEL_RANGE = 12 * T, DUEL_CHANCE = 0.5, DUEL_REACH = 5 * T;   // thấy người kia trong chừng này px thì đi lại gần tới DUEL_REACH
-const CATCH_CHANCE = 0.6;
 const CATCH_BALLS = ['poke_ball', 'poke_ball', 'great_ball', 'ultra_ball'];
 const ROUTE_NPCS = ['bugCatcher', 'bugCatcherGirl', 'camper', 'camperGirl', 'picnicker', 'hiker', 'hikerGirl', 'ranger', 'rangerScout', 'explorer', 'capKid', 'blackBelt', 'beautyGirl'];
 const DIRECTIONS = ['down', 'left', 'right', 'up'];
@@ -54,6 +55,8 @@ const BALL_SIZE = 8, BALL_ARC_PX = 26, WOBBLE_ANGLE = 0.5, FOOT_Y = 9;
 // bắt được: ba ngôi sao bung lên từ đỉnh bóng như màn bắt của người chơi (catch.css). px trên bản đồ: hướng bay [dx, dy] và cỡ, ngôi giữa to nhất
 const STAR_FLIGHTS = [[-13, -9, 0.7], [0, -17, 1], [13, -9, 0.7]];
 const STAR_RADIUS = 5, STAR_FLY_SHARE = 0.6, STAR_FADE_IN = 0.1, STAR_SPIN = 4;
+// thanh máu nhỏ trên đầu hai con đang đấu (px trên bản đồ): thấy được huấn luyện viên chờ con hoang dã yếu đi mới ném bóng
+const HP_BAR_W = 16, HP_BAR_H = 2, HP_BAR_LIFT = 4;
 
 // ngôi sao năm cánh vàng, giữa trắng, quầng sáng vàng
 function drawStar(ctx, x, y, r, turn) {
@@ -213,7 +216,8 @@ export class RouteLife {
 
   pickActivity(trainer) {
     const isBuddyOut = trainer.buddy.phase === 'out' && !trainer.buddy.stowed;
-    const prey = isBuddyOut && Math.random() < HUNT_CHANCE && this.findPrey(trainer);
+    // săn cả khi Pokémon còn trong bóng: tới gần con hoang dã rồi mới ném bóng cho nó ra đấu
+    const prey = (isBuddyOut || !trainer.buddy.phase) && Math.random() < HUNT_CHANCE && this.findPrey(trainer);
     if (prey) return this.startHunt(trainer, prey);
     const rival = isBuddyOut && Math.random() < DUEL_CHANCE && this.findRival(trainer);
     if (rival) return this.startDuel(trainer, rival);
@@ -280,13 +284,14 @@ export class RouteLife {
   // ---------- bắt Pokémon hoang dã ----------
 
   findPrey(trainer) {
-    return this.world.roamers.find(r => !r.play && !r.mon.data.legendary && Math.hypot(r.x - trainer.x, r.y - trainer.y) < HUNT_RANGE
-      && this.isClearLine(trainer.x, trainer.y, r.x, r.y));
+    return this.world.roamers.find(r => !r.play && !r.mon.data.legendary && isWorthHunting(trainer.buddy.mon.level, r.mon.level)
+      && Math.hypot(r.x - trainer.x, r.y - trainer.y) < HUNT_RANGE && this.isClearLine(trainer.x, trainer.y, r.x, r.y));
   }
 
   // Con hoang dã đứng lại nhìn (World.update không cho nó đi lang thang khi có play), huấn luyện viên đi lại gần
   startHunt(trainer, prey) {
-    const task = { kind: 'hunt', prey, stage: 'approach', play: null, waitT: 0 };
+    // preyHp, buddyHp: phần máu còn lại (0..1) của con hoang dã và Pokémon của huấn luyện viên; throws: số bóng đã ném
+    const task = { kind: 'hunt', prey, stage: 'approach', play: null, waitT: 0, preyHp: 1, buddyHp: 1, throws: 0 };
     Object.assign(trainer, { state: 'hunt', task, path: [] });
     prey.play = task;
     this.moveRoamer(prey, { x: prey.x, y: prey.y, lift: 0, anim: 'idle', animT: null, faceRight: trainer.x > prey.x, emote: '!', hitAt: null }, 0);
@@ -295,32 +300,70 @@ export class RouteLife {
 
   updateHunt(trainer, dt) {
     const task = trainer.task, prey = task.prey, buddy = trainer.buddy;
-    // người chơi đã gặp nó trước (vào trận), hay Pokémon của huấn luyện viên đã về bóng: thôi
-    if (task.stage !== 'throw' && (!this.world.roamers.includes(prey) || buddy.phase !== 'out')) return this.endHunt(trainer);
+    if (task.stage === 'throw') return;   // bóng đang bay, lắc (updateCatch)
+    // người chơi đã gặp nó trước (vào trận), hay Pokémon của huấn luyện viên đang đấu mà về bóng: thôi
+    if (!this.world.roamers.includes(prey) || (task.stage !== 'approach' && buddy.phase !== 'out')) return this.endHunt(trainer);
     if (task.stage === 'approach') {
       const dx = prey.x - trainer.x, dy = prey.y - trainer.y;
       task.waitT += dt;
       if (task.waitT > GIVE_UP_SECONDS) return this.endHunt(trainer);
       if (Math.hypot(dx, dy) > HUNT_REACH) return this.stepToward(trainer, prey.x, prey.y, dt);
       trainer.dir = findFacing(dx, dy);
-      // Pokémon của huấn luyện viên đứng bên phía huấn luyện viên, con hoang dã bên kia
+      // tới gần rồi mới ném bóng cho Pokémon của mình ra đấu, chờ nó ra hẳn
+      if (!buddy.phase) { buddy.throwOut(this.world, trainer); return this.cheer(trainer, '!'); }
+      if (buddy.phase !== 'out') return;
+      // Pokémon của huấn luyện viên đứng bên phía huấn luyện viên, con hoang dã bên kia; đấu tới khi huấn luyện viên thôi (Infinity)
       const buddyIsLeft = trainer.x <= prey.x;
-      const options = { loser: buddyIsLeft ? 'b' : 'a' };
-      const play = buddyIsLeft ? startPlay('spar', buddy, prey, 0, 0, options) : startPlay('spar', prey, buddy, 0, 0, options);
-      Object.assign(play.scene, { x: trainer.x + dx * HUNT_FIGHT_SHARE, y: trainer.y + dy * HUNT_FIGHT_SHARE });
+      const play = buddyIsLeft ? startPlay('spar', buddy, prey, 0, 0) : startPlay('spar', prey, buddy, 0, 0);
+      Object.assign(play.scene, { x: trainer.x + dx * HUNT_FIGHT_SHARE, y: trainer.y + dy * HUNT_FIGHT_SHARE, duration: Infinity });
       if (!this.isOpenFor(play.scene, (x, y) => this.isRouteTile(Math.floor(x / T), Math.floor(y / T)))) return this.endHunt(trainer);
-      Object.assign(task, { stage: 'fight', play, buddyRole: buddyIsLeft ? 'a' : 'b', preyRole: buddyIsLeft ? 'b' : 'a' });
+      Object.assign(task, { stage: 'fight', play, buddyRole: buddyIsLeft ? 'a' : 'b', preyRole: buddyIsLeft ? 'b' : 'a', hits: 0, round: 0 });
       return;
     }
-    if (task.stage !== 'fight') return;
-    if (advanceScene(task.play.scene, dt)) {
-      buddy.pose = null;
-      task.stage = 'throw';
-      this.throwBall(trainer, prey);
-      return;
+    const scene = task.play.scene;
+    if (task.stage === 'lost') {
+      if (advanceScene(scene, dt)) return this.loseHunt(trainer);
+    } else {
+      advanceScene(scene, dt);
+      // mỗi lượt một bên húc trúng (lượt chẵn vai 'a', như findPlayPose); máu mất theo chênh cấp, con hoang dã không bao giờ ngất
+      const hitsDue = Math.floor(scene.t / SPAR_ROUND_SECONDS - HIT_SHARE) + 1;
+      for (; task.hits < hitsDue; task.hits++) {
+        const isBuddyHit = (task.hits % 2 === 0 ? 'a' : 'b') === task.buddyRole;
+        if (isBuddyHit) task.preyHp = Math.max(LOWEST_PREY_HP, task.preyHp - findHitDamage(buddy.mon.level, prey.mon.level, Math.random));
+        else task.buddyHp = Math.max(0, task.buddyHp - findHitDamage(prey.mon.level, buddy.mon.level, Math.random));
+      }
+      // hết mỗi lượt huấn luyện viên tính tiếp: Pokémon của mình gục thì thua; con hoang dã đủ yếu (hay mình sắp gục) thì ném bóng
+      const round = Math.floor(scene.t / SPAR_ROUND_SECONDS);
+      if (round > task.round) {
+        task.round = round;
+        if (task.buddyHp <= 0) {
+          Object.assign(scene, { loser: task.buddyRole, duration: scene.t + FAINT_SECONDS });   // ngất tại chỗ (findPlayPose)
+          task.stage = 'lost';
+        } else if (shouldThrow(task.preyHp, task.buddyHp, findHitDamage(prey.mon.level, buddy.mon.level, () => 1))) {
+          buddy.pose = { ...findPlayPose(scene, task.buddyRole), anim: 'idle', animT: null, hitAt: null };   // đứng chờ bóng lắc
+          task.stage = 'throw';
+          return this.throwBall(trainer, prey);
+        }
+      }
     }
-    buddy.pose = findPlayPose(task.play.scene, task.buddyRole);
-    this.moveRoamer(prey, findPlayPose(task.play.scene, task.preyRole), dt);
+    buddy.pose = findPlayPose(scene, task.buddyRole);
+    this.moveRoamer(prey, findPlayPose(scene, task.preyRole), dt);
+  }
+
+  // Pokémon của huấn luyện viên gục: chủ thu nó về, con hoang dã chạy mất
+  loseHunt(trainer) {
+    const prey = trainer.task.prey;
+    trainer.buddy.pose = null;
+    trainer.buddy.startRecall();
+    this.releaseRoamer(prey);
+    this.flee(prey, trainer);
+    this.cheer(trainer, '...');
+    this.rest(trainer);
+  }
+
+  flee(prey, trainer) {
+    const away = Math.atan2(prey.y - trainer.y, prey.x - trainer.x);
+    Object.assign(prey, { vx: Math.cos(away) * FLEE_SPEED, vy: Math.sin(away) * FLEE_SPEED, timer: FLEE_SECONDS });
   }
 
   endHunt(trainer) {
@@ -330,10 +373,13 @@ export class RouteLife {
     this.rest(trainer);
   }
 
-  // Ném bóng vào con hoang dã đã ngất: lúc ném đã định bắt được hay không, như trận thật lắc bóng rồi mới biết
+  // Ném bóng vào con hoang dã đã yếu: bóng chọn theo con mồi, máu càng thấp càng dễ bắt; lúc ném đã định bắt được hay không,
+  // như trận thật lắc bóng rồi mới biết
   throwBall(trainer, prey) {
-    const isCaught = Math.random() < CATCH_CHANCE;
-    this.catches.push({ trainer, prey, ball: pickAny(CATCH_BALLS), stage: 'fly', t: 0, from: findHand(trainer), isCaught,
+    const task = trainer.task, isRare = !!prey.mon.data.rare, ball = pickHuntBall(prey.mon.level, isRare);
+    const isCaught = Math.random() < findHuntCatchChance(task.preyHp, PG.ITEMS[ball].ball, isRare);
+    task.throws++;
+    this.catches.push({ trainer, prey, ball, stage: 'fly', t: 0, from: findHand(trainer), isCaught,
       wobbles: isCaught ? WOBBLES : 1 + Math.floor(Math.random() * (WOBBLES - 1)), shakes: 0 });
     this.sfx('throwBall', prey);
   }
@@ -362,14 +408,24 @@ export class RouteLife {
         this.cheer(trainer.buddy, '♥');
         return;
       }
-      // thoát ra: con hoang dã hiện lại chỗ bóng rồi chạy khỏi huấn luyện viên
+      // thoát ra: con hoang dã hiện lại chỗ bóng; còn bóng thì Pokémon của huấn luyện viên đánh tiếp rồi ném quả khác,
+      // hết bóng thì nó chạy mất
       this.world.roamers.push(prey);
       this.releaseRoamer(prey);
-      const away = Math.atan2(prey.y - trainer.y, prey.x - trainer.x);
-      Object.assign(prey, { vx: Math.cos(away) * FLEE_SPEED, vy: Math.sin(away) * FLEE_SPEED, timer: FLEE_SECONDS });
+      const task = trainer.task;
+      if (task.throws < MAX_THROWS && trainer.buddy.phase === 'out') {
+        prey.play = task;
+        trainer.buddy.pose = null;
+        Object.assign(task, { stage: 'approach', waitT: 0 });
+        this.cheer(trainer, '!');
+        return;
+      }
+      this.flee(prey, trainer);
       this.cheer(trainer, '...');
     } else if ((fling.stage === 'click' && fling.t >= CLICK_SECONDS) || (fling.stage === 'burst' && fling.t >= BURST_SECONDS)) {
       this.catches = this.catches.filter(other => other !== fling);
+      if (trainer.task?.stage !== 'throw') return;   // đã quay lại đánh tiếp
+      trainer.buddy.pose = null;
       this.rest(trainer);
     }
   }
@@ -456,6 +512,22 @@ export class RouteLife {
   drawEffects(ctx) {
     for (const trainer of this.trainers) if (trainer.buddy.phase) trainer.buddy.drawEffects(ctx, this.world);
     for (const fling of this.catches) this.drawCatch(ctx, fling);
+    for (const trainer of this.trainers) {
+      const task = trainer.task;
+      if (task?.kind !== 'hunt' || (task.stage !== 'fight' && task.stage !== 'lost')) continue;
+      this.drawHpBar(ctx, task.prey, task.preyHp, 1);
+      this.drawHpBar(ctx, trainer.buddy, task.buddyHp, this.world.spriteScale || 1);
+    }
+  }
+
+  // thanh máu trên đầu con mon (roamer hay Follower: x, y, mon), màu như thanh máu trong trận
+  drawHpBar(ctx, who, hp, scale) {
+    const at = this.world.toScreen(who.x, who.y + FOOT_Y, PG.mapMonHeight(who.mon.species) * scale + HP_BAR_LIFT);
+    const w = HP_BAR_W * at.s, h = HP_BAR_H * at.s, x = at.x - w / 2, y = at.y - h;
+    ctx.fillStyle = 'rgba(16,19,28,0.85)';
+    ctx.fillRect(x - at.s, y - at.s, w + 2 * at.s, h + 2 * at.s);
+    ctx.fillStyle = hp > 0.5 ? '#4cd964' : hp > 0.2 ? '#ffcc00' : '#ff3b30';
+    ctx.fillRect(x, y, w * hp, h);
   }
 
   drawCatch(ctx, fling) {
