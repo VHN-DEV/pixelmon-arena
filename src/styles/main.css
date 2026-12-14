@@ -1137,8 +1137,10 @@ img[src*="/sprites/pokemon/"] { image-rendering: pixelated; }
 .tcard-info { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .tcard-name { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .tcard-name .avatar { --size: 72px; --s: 72; }
+/* tên trên, số ID ngay dưới: tên có cả bề ngang giữa ảnh đại diện và nút sửa */
+.tcard-who { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .tcard-name b { font-family: var(--font-title); font-size: 42px; line-height: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tcard-name small { font-family: var(--font-title); font-size: 20px; color: #e6eaf5; margin-left: -4px; align-self: flex-end; margin-bottom: 6px; }
+.tcard-name small { font-family: var(--font-title); font-size: 20px; color: #e6eaf5; }
 .tcard-edit { width: 44px; height: 44px; padding: 0; flex: none; border-radius: 10px; display: grid; place-items: center; cursor: pointer;
   color: #e6eaf5; background: #1b2033; border: 2px solid #2b3148; box-shadow: 0 3px 0 #0b0e17; }
 .tcard-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -1244,7 +1246,7 @@ img[src*="/sprites/pokemon/"] { image-rendering: pixelated; }
   .tcard-name { gap: 10px; }
   .tcard-name .avatar { --size: 52px; --s: 52; }
   .tcard-name b { font-size: 32px; }
-  .tcard-name small { font-size: 16px; margin-bottom: 4px; }
+  .tcard-name small { font-size: 16px; }
   .tcard-edit { width: 40px; height: 40px; }
   .tcard-facts > span, .tcard-dex { padding: 8px 12px; border-radius: 12px; }
   .tcard-facts small { font-size: 13px; }

@@ -210,6 +210,7 @@ export default {
   'Money': 'Tiền',
   'Caught': 'Đã bắt',
   'Trade': 'Trao đổi',
+  '+{count} moves': '+{count} chiêu',
   'Reorder': 'Đổi chỗ',
   'Done': 'Xong',
   'Tap two Pokémon one after the other to swap their places. The first one leads in battle.': 'Chạm lần lượt hai Pokémon để đổi chỗ cho nhau. Con đứng đầu ra trận trước.',

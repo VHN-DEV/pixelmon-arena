@@ -559,7 +559,7 @@ import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-s
         ${badge ? `<span class="pc-badge">${badge}</span>` : ''}
         ${m.item ? `<span class="pc-item" title="${ITEMS[m.item].name}">${itemIcon(m.item)}</span>` : ''}
         ${m.shiny ? `<span class="pc-shiny" title="Shiny">${SHINY_STAR}</span>` : ''}
-        ${newMoves ? `<span class="dot-new pc-new" title="${PG.t('Change moves')}">${newMoves}</span>` : ''}
+        ${newMoves ? `<span class="pc-new" title="${PG.t('Change moves')}">${PG.t('+{count} moves', { count: newMoves })}</span>` : ''}
       </span>
       <b class="pc-name"><span>${escapeHtml(m.name)}</span>${nameMarks(m)}</b>
       <small class="pc-meta"><span>Lv ${m.level}</span><span>IV ${PG.ivPercent(m.ivs)}%</span></small>
@@ -1034,6 +1034,7 @@ import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-s
     // frameGroup: thẻ đang mở trong danh sách khung; mặc định là nhóm của khung đang đeo
     // side 'scene': nền cảnh và bên đứng của Pokémon bạn đồng hành, mở bằng nút bút chì trên cảnh
     openTrainerCard(game, back, side = 'front', frameGroup) {
+      const TCARD_NAME_MIN_PX = 18;
       const s = game.state, TC = PG.TrainerCard, r = TC.record(s), frames = TC.frames(s), worn = TC.equipped(s);
       const backgrounds = TC.backgrounds(s), background = TC.background(s);
       const shownGroup = frameGroup || (side === 'scene' ? background : worn).group;
@@ -1081,7 +1082,7 @@ import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-s
             ${lead ? `<div class="tcard-partner-name" title="${PG.t('Partner: {name}', { name: escapeHtml(lead.name) })}">${itemIcon('poke_ball')}<span>${PG.t('Partner {name}', { name: escapeHtml(lead.name) })}</span></div>` : ''}
           </div>
           <div class="tcard-info">
-            <div class="tcard-name">${trainerAvatar(s)}<b>${escapeHtml(s.playerName || PG.t('Trainer'))}</b><small>#${trainerId}</small>
+            <div class="tcard-name">${trainerAvatar(s)}<span class="tcard-who"><b>${escapeHtml(s.playerName || PG.t('Trainer'))}</b><small>#${trainerId}</small></span>
               <button class="tcard-edit" data-act="side" data-side="frames" title="${PG.t('Change avatar frame')}" aria-label="${PG.t('Change avatar frame')}">${uiIcon('pencil')}</button></div>
             <div class="tcard-facts">
               <span><small>${PG.t('Started')}</small><b>${new Date(r.startedAt).toLocaleDateString()}</b></span>
@@ -1154,6 +1155,12 @@ import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-s
           <button class="tcard-close" data-act="close" aria-label="${PG.t('Close')}">${uiIcon('close')}</button></div>
         ${{ front, back: backSide, frames: framesSide, scene: sceneSide }[side]}`, { cls: 'wide tcard-modal' });
       if ((side === 'front' || side === 'scene') && lead) placeCardScene(box.querySelector('.tcard-hero'), lead, s.partnerSides);
+      // tên dài (như "Huấn luyện viên" mặc định) thu nhỏ chữ tới khi vừa một dòng, thay vì bị cắt thành "Huấ…"; đợi phông tiêu đề tải xong mới đo
+      const nameText = box.querySelector('.tcard-who b');
+      if (nameText) document.fonts.ready.then(() => {
+        let size = parseFloat(getComputedStyle(nameText).fontSize);
+        while (nameText.scrollWidth > nameText.clientWidth && size > TCARD_NAME_MIN_PX) nameText.style.fontSize = `${size -= 2}px`;
+      });
       box.onclick = (ev) => {
         const b = ev.target.closest('[data-act]');
         if (!b) return;
