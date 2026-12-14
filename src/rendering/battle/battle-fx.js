@@ -55,7 +55,7 @@
   };
   // Sàn 2D của pixelmon-battle đã chụp thành ảnh (tools/bake-pixelmon-battle-arenas.mjs): mỗi trận chọn ngẫu nhiên một sàn hợp chủ đề.
   // Chủ đề không có trong bảng (biển khi đang bơi, hồ bơi của gym hệ Nước) giữ sàn vẽ bằng code: pixelmon-battle không có sàn nước.
-  const pixelmon-battle_ARENAS = {
+  const PIXELMON_BATTLE_ARENAS = {
     grass: ['route30', 'route103', 'lilyvalley'],
     forest: ['ilexshrine'],
     shrine: ['belltower', 'templesinnoh'],
@@ -77,8 +77,8 @@
   const backdropImages = {};   // giữ ảnh đã tải để trận sau vẽ được ngay khung đầu
   // Chọn ngẫu nhiên một sàn pixelmon-battle cho chủ đề: { key, image } (key để trận đấu nạp vật thể của sàn), hoặc null.
   // rng: bộ sinh số của trận, vì vật thể trên ảnh sàn thành vật cản thật nên hai máy đấu với nhau phải chọn cùng một sàn
-  function pixelmon-battleBackdrop(themeKey, rng) {
-    const keys = pixelmon-battle_ARENAS[themeKey];
+  function pixelmonBattleBackdrop(themeKey, rng) {
+    const keys = PIXELMON_BATTLE_ARENAS[themeKey];
     if (!keys) return null;
     const key = keys[Math.floor(rng() * keys.length)];
     if (!backdropImages[key]) { backdropImages[key] = new Image(); backdropImages[key].src = `assets/arenas/${key}.webp`; }
@@ -323,7 +323,7 @@
       this.arena = buildArena(theme, !!opts.stadium);
       this.cheerT = 0;
       this.live = buildLive(theme, this.arena, !!opts.stadium);
-      const backdrop = pixelmon-battleBackdrop(theme, opts.rng || Math.random);
+      const backdrop = pixelmonBattleBackdrop(theme, opts.rng || Math.random);
       this.arenaKey = backdrop && backdrop.key;
       this.backdrop = backdrop && backdrop.image;
       // Ảnh pixelmon-battle đã có cảnh vật riêng: bỏ cỏ, bụi cây, đá... vẽ thêm của sàn cũ, chỉ giữ pháo hoa của League

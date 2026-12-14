@@ -16,12 +16,12 @@ import { spawn } from 'node:child_process';
 
 const ROOT = process.cwd();
 // Chỉ chứa những file engine tải khi chụp (dùng chung với tools/import-pbranked.mjs), không phải cả bản tải pbranked
-const SOURCE_DIR = path.join(ROOT, 'tools/pbranked-source');
+const SOURCE_DIR = path.join(ROOT, 'tools/pixelmon-battle-source');
 const OUTPUT_DIR = path.join(ROOT, 'public/assets/arenas');
 const PROPS_DIR = path.join(OUTPUT_DIR, 'props');
 const PROPS_URL = 'assets/arenas/props';
-const PROPS_DATA_FILE = path.join(ROOT, 'src/data/arenas/pbranked-arena-props.js');
-const PROPS_DATA_PREFIX = 'PG.PBRANKED_ARENA_PROPS = ';
+const PROPS_DATA_FILE = path.join(ROOT, 'src/data/arenas/pixelmon-battle-arena-props.js');
+const PROPS_DATA_PREFIX = 'PG.PIXELMON_BATTLE_ARENA_PROPS = ';
 const SERVER_PORT = 5198;
 const DEBUG_PORT = 9338;
 // Kích thước ảnh = sân của game (900x560) nhân 2

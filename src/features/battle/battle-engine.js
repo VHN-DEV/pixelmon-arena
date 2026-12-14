@@ -320,7 +320,7 @@ import { drawBallSprite } from '../../rendering/ball-sprite.js';
   // Vật thể vẽ sẵn của sàn pixelmon-battle (src/data/arenas/pixelmon-battle-arena-props.js) thành vật cản thật. Sàn có đá / thùng gỗ
   // riêng thì bỏ đá ngẫu nhiên của chặng đấu; vật cản ngẫu nhiên đè lên vật thể của sàn cũng bị bỏ.
   function withArenaProps(arenaKey, obstacles) {
-    const props = (PG.pixelmon-battle_ARENA_PROPS[arenaKey] || []).map((p) => {
+    const props = (PG.PIXELMON_BATTLE_ARENA_PROPS[arenaKey] || []).map((p) => {
       const hp = isSolid(p) ? p.r * OBSTACLE_RULES[p.kind].hpPerRadius : 0;
       return Object.assign({}, p, { seed: Math.random() * 10, hp, maxHp: hp, hitT: 0, wobble: null });
     });
