@@ -594,7 +594,7 @@ import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-s
 
   const UI = {
     modalOpen: false,
-    xpQueue: [],
+    xpGains: new Map(),   // Pokémon -> phần đã tăng từ lần tổng kết trước (giveXp), processXp hiện ra rồi xoá
 
     toast(msg) {
       const box = $('#toasts');
@@ -1666,11 +1666,11 @@ import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-s
         this.toast(PG.t('{name} was cured!', { name: mon.name }));
       } else if (id === 'rare_candy') {
         this.closeModal();
-        this.queueXp(mon, mon.xpToNext());
+        this.giveXp(mon, mon.xpToNext());
         await this.processXp(game, PG.t('{name} ate a Rare Candy!', { name: mon.name }));
       } else if (item.xp) {
         this.closeModal();
-        this.queueXp(mon, item.xp);
+        this.giveXp(mon, item.xp);
         await this.processXp(game, PG.t('{name} ate the {item}!', { name: mon.name, item: item.name }));
       } else if (item.effort) {
         const { stat, amount } = item.effort;
@@ -2331,42 +2331,64 @@ import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-s
     },
 
     // ---------- XP, learning, evolution ----------
+    // Cộng XP và điểm nỗ lực ngay lúc nhận: giữa trận Pokémon lên cấp và tiến hoá được ngay trên sân (evolveInBattle).
+    // Ghi lại mức trước lần nhận đầu để màn tổng kết (processXp) chỉ hiện phần đã tăng.
     // effort: điểm nỗ lực từ đối thủ vừa hạ (chỉ có khi chiến đấu; kẹo không cho)
-    queueXp(mon, amount, effort) { this.xpQueue.push({ mon, amount, effort }); },
-
-    // Applies queued XP and effort points, shows the results screen, then walks through move-learning and evolution.
-    async processXp(game, headline, money) {
-      const merged = new Map();
-      for (const { mon, amount, effort } of this.xpQueue) {
-        const entry = merged.get(mon) || { amount: 0, efforts: [] };
-        entry.amount += amount;
-        if (effort) entry.efforts.push(effort);
-        merged.set(mon, entry);
+    giveXp(mon, amount, effort) {
+      if (!this.xpGains.has(mon)) {
+        this.xpGains.set(mon, { amount: 0, from: mon.level + mon.xpProgress(), statsBefore: readStats(mon), hasFought: false, events: [], evolvedFrom: null, evolutionMoves: [], extraEvolutions: [] });
       }
-      this.xpQueue = [];
-      if (!merged.size) { if (money) this.toast(PG.t('You got ₽{money}!', { money })); game.save(); return; }
+      const gain = this.xpGains.get(mon);
+      if (effort) {
+        mon.gainEffort(effort);
+        gain.hasFought = true;
+      }
+      gain.amount += amount;
+      gain.events.push(...mon.gainXp(amount));
+    },
+
+    // Tiến hoá theo cấp ngay giữa trận (battle-engine.js evolveOnField), không mở hộp thoại để trận không dừng:
+    // chiêu dạng mới gợi ý và con đi kèm (Shedinja) chờ tới sau màn tổng kết. Trả về true nếu đã tiến hoá.
+    evolveInBattle(game, mon) {
+      const period = PG.timeOfDay(game.time).period;
+      if (!mon.levelEvolution(period)) return false;
+      // Burmy thay áo hợp với sân trước khi tiến hoá (áo quyết định dạng Wormadam), như khi tiến hoá sau trận
+      mon.wearCloakOf(game.battle.fx.theme);
+      const evolution = mon.levelEvolution(period);
+      const gain = this.xpGains.get(mon);
+      const extra = this.makeExtraEvolution(mon);
+      if (extra) gain.extraEvolutions.push(extra);
+      gain.evolvedFrom = gain.evolvedFrom || mon.species;
+      gain.evolutionMoves.push(...this.applyEvolution(game, mon, evolution.into));
+      return true;
+    },
+
+    // Màn tổng kết: XP và điểm nỗ lực đã cộng lúc nhận (giveXp), ở đây chỉ hiện phần đã tăng và cộng độ thân thiết của trận,
+    // rồi hỏi học chiêu và cho tiến hoá nốt những con chưa tiến hoá trên sân (con ở ghế dự bị, cầm Exp. Share, vừa bắt...).
+    async processXp(game, headline, money) {
+      const gains = this.xpGains;
+      this.xpGains = new Map();
+      if (!gains.size) { if (money) this.toast(PG.t('You got ₽{money}!', { money })); game.save(); return; }
       const results = [];
-      for (const [mon, { amount, efforts }] of merged) {
-        const from = mon.level + mon.xpProgress();
-        const statsBefore = readStats(mon);
-        for (const effort of efforts) mon.gainEffort(effort);
+      for (const [mon, gain] of gains) {
         // có điểm nỗ lực là vừa cùng chiến đấu: mỗi trận tăng một ít độ thân thiết
         const friendshipBefore = mon.friendship;
-        if (efforts.length) mon.gainFriendship(PG.FRIENDSHIP_GAINS.battle);
+        if (gain.hasFought) mon.gainFriendship(PG.FRIENDSHIP_GAINS.battle);
         // Burmy thay áo hợp với nơi vừa đánh trận (chủ đề sân đấu)
         const ground = game.battle?.fx?.theme;
-        if (efforts.length && ground) mon.wearCloakOf(ground);
-        const events = mon.gainXp(amount);
+        if (gain.hasFought && ground) mon.wearCloakOf(ground);
         const statsAfter = readStats(mon);
-        const statGains = Object.keys(statsAfter).map(key => [key, statsAfter[key] - statsBefore[key]]).filter(([, gain]) => gain > 0);
-        results.push({ mon, amount, from, to: mon.level + mon.xpProgress(), events, statGains, friendshipGain: mon.friendship - friendshipBefore });
+        const statGains = Object.keys(statsAfter).map(key => [key, statsAfter[key] - gain.statsBefore[key]]).filter(([, statGain]) => statGain > 0);
+        results.push({ mon, amount: gain.amount, from: gain.from, to: mon.level + mon.xpProgress(), events: gain.events, evolvedFrom: gain.evolvedFrom, statGains, friendshipGain: mon.friendship - friendshipBefore });
       }
       await this.showXpResults(results, headline || PG.t('Battle results'), money);
-      for (const { mon, events } of results) {
-        for (const ev of events) {
+      for (const [mon, gain] of gains) {
+        for (const ev of gain.events) {
           if (ev.type === 'level') PG.Audio.sfx('levelUp');
           else if (ev.type === 'learn') await this.offerMove(mon, ev.move);
         }
+        for (const move of gain.evolutionMoves) await this.offerMove(mon, move);
+        for (const extra of gain.extraEvolutions) await this.receiveExtraEvolution(game, extra);
         // Tiến hoá theo cấp là bắt buộc, không hỏi; lặp để đi hết dòng nhiều bước khi lên nhiều cấp một lúc
         for (let evolution; (evolution = mon.levelEvolution(PG.timeOfDay(game.time).period));) {
           const extra = this.makeExtraEvolution(mon);
@@ -2392,7 +2414,7 @@ import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-s
                 <div class="bar xp big"><div></div></div>
                 <div class="xp-foot"><span class="lvup"></span><small>${r.mon.level < 100 ? PG.t('{xp} XP to Lv {level}', { xp: r.mon.xpToNext().toLocaleString(), level: r.mon.level + 1 }) : PG.t('Max level')}</small></div>
                 ${r.statGains.length || r.friendshipGain > 0 ? `<div class="xp-stats">${r.statGains.map(([key, gain]) => `<span style="--c:${STAT_COLORS[key]}">${STAT_NAMES[key]} +${gain}</span>`).join('')}${r.friendshipGain > 0 ? `<span class="xp-friend">♥ +${formatFriendship(r.friendshipGain)}</span>` : ''}</div>` : ''}
-                <div class="xp-moves">${r.events.filter(e => e.type === 'learn').map(e => `<span class="new-move">★ ${PG.t('New move: {move}', { move: MOVES[e.move].name })}</span>`).join('')}
+                <div class="xp-moves">${r.evolvedFrom ? `<span class="new-move">★ ${PG.t('Evolved from {species}', { species: SPECIES[r.evolvedFrom].name })}</span>` : ''}${r.events.filter(e => e.type === 'learn').map(e => `<span class="new-move">★ ${PG.t('New move: {move}', { move: MOVES[e.move].name })}</span>`).join('')}
                   ${(() => { const n = r.mon.upcomingMoves()[0]; return n ? `<small class="muted">${PG.t('Next move: {move} at Lv {level}', { move: `<b>${MOVES[n.move].name}</b>`, level: n.level })}</small>` : ''; })()}</div>
               </div>
             </div>`).join('')}
@@ -2450,11 +2472,17 @@ import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-s
       await this.message(PG.t('{species} appeared in a Poké Ball!', { species: mon.data.name }), mon.species);
     },
 
-    async evolveMon(game, mon, into) {
-      const before = mon.name;
+    // Phần dữ liệu của tiến hoá (đổi loài, ghi Pokédex và số lần tiến hoá); trả về chiêu dạng mới gợi ý học
+    applyEvolution(game, mon, into) {
       const offers = mon.evolve(into, PG.timeOfDay(game.time).period);
       game.markCaught(mon.species);
       game.state.stats.evolutions++;
+      return offers;
+    },
+
+    async evolveMon(game, mon, into) {
+      const before = mon.name;
+      const offers = this.applyEvolution(game, mon, into);
       await this.message(PG.t('Congratulations! {name} evolved into {species}!', { name: before, species: SPECIES[mon.species].name }), mon.species);
       for (const m of offers) await this.offerMove(mon, m);
     },

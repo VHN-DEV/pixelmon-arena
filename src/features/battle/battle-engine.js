@@ -461,6 +461,12 @@ import { drawBallSprite } from '../../rendering/ball-sprite.js';
       for (const m of this.pvp ? [...this.party, ...this.enemies] : this.party) {
         for (const form of [m.megaForm(), m.primalForm(), m.gmaxForm()]) if (form) PG.loadBattleMon(form, m);
       }
+      // con của người chơi có thể tiến hoá giữa trận khi lên cấp (evolveOnField): tải sẵn hình dạng tiến hoá
+      if (!this.pvp) {
+        for (const m of this.party) {
+          for (const rule of m.data.evolutions) PG.loadBattleMon(rule.into, m);
+        }
+      }
       this.enemyIndex = 0;
       this.aiSkill = opts.aiSkill || 0.45;
       this.projectiles = [];
@@ -1274,6 +1280,7 @@ import { drawBallSprite } from '../../rendering/ball-sprite.js';
       }
       if (f.side === 'enemy') {
         this.awardXp(f.mon);
+        this.evolveOnField(this.player);
         this.enemyIndex++;
         if (this.enemyIndex < this.enemies.length) this.queuePending(() => this.sendNextEnemy(), AFTER_FAINT_T, 1);
         else this.queuePending(() => this.finish(this.wipeOutResult()), 1.2, 0);
@@ -1367,12 +1374,30 @@ import { drawBallSprite } from '../../rendering/ball-sprite.js';
       // con cầm Lucky Egg (xpMultiplier) nhận thêm XP; người chơi có Exp. Charm thì cả đội nhận thêm nữa (key-items.js)
       const charmMultiplier = this.opts.ownsItem?.('exp_charm') ? PG.ITEMS.exp_charm.xpMultiplier : 1;
       const shareFor = (m) => Math.floor(each * ((m.heldItem && m.heldItem.xpMultiplier) || 1) * charmMultiplier);
-      for (const m of fought) this.opts.ui.queueXp(m, shareFor(m), effort);
+      // XP cộng ngay giữa trận (UI.giveXp) nên Pokémon lên cấp ngay; cuối trận chỉ tổng kết phần đã tăng
+      const levelBefore = this.player.mon.level;
+      for (const m of fought) this.opts.ui.giveXp(m, shareFor(m), effort);
       // Exp. Share holders anywhere in the party get the same share without fighting.
       for (const m of this.opts.fullParty || this.party) {
-        if (m.item === 'exp_share' && !m.fainted && !fought.includes(m)) this.opts.ui.queueXp(m, shareFor(m), effort);
+        if (m.item === 'exp_share' && !m.fainted && !fought.includes(m)) this.opts.ui.giveXp(m, shareFor(m), effort);
       }
-      if (!this.player.mon.fainted) this.floatText(this.player.x, this.player.y - 80, PG.t('+{amount} XP', { amount: shareFor(this.player.mon) }), '#7cc4ff');
+      if (this.player.mon.fainted) return;
+      this.floatText(this.player.x, this.player.y - 80, PG.t('+{amount} XP', { amount: shareFor(this.player.mon) }), '#7cc4ff');
+      if (this.player.mon.level > levelBefore) {
+        this.floatText(this.player.x, this.player.y - 115, PG.t('Level up!'), '#ffcb05', 'big');
+        PG.Audio.sfx('levelUp');
+      }
+    }
+
+    // Lên cấp giữa trận đủ điều kiện thì Pokémon đang trên sân tiến hoá ngay tại chỗ (UI.evolveInBattle), loé sáng như tiến hoá Mega.
+    // Đang ở dạng Mega / Nguyên thuỷ / Gigantamax thì chờ hết trận, dạng đó trở về rồi mới tiến hoá (UI.processXp).
+    evolveOnField(f) {
+      if (f.mon.fainted || f.mon.megaFrom || !this.opts.evolveInBattle(f.mon)) return;
+      f.spawnT = SPAWN_T;
+      this.floatText(f.x, f.y - 150, PG.t('EVOLUTION!'), '#7fdc7f', 'big');
+      this.fx.screenFlash('#ffffff', 0.45);
+      this.fx.statusFx(f.x, f.y, 'shiny');
+      PG.Audio.sfx('levelUp');
     }
 
     // Còn bao lâu nữa bên này mới được tự đổi Pokémon (0: đổi được ngay). Đổi vì con trên sân ngất thì không phải chờ.

@@ -594,6 +594,8 @@
         ownsItem: (id) => Boolean(this.state.items[id]),
         // nút Bóng trong trận hoang dã: màn chọn bóng, trả về 'caught' | 'escaped' | 'back'
         onCatch: (battle) => UI.openCatchScreen(this, battle),
+        // lên cấp giữa trận: tiến hoá ngay trên sân, trả về true nếu đã tiến hoá (battle-engine.js evolveOnField)
+        evolveInBattle: (mon) => UI.evolveInBattle(this, mon),
         onEnd: (result, battle) => this.endBattle(result, battle),
       });
       UI.showBattleHud(this.battle);
@@ -709,7 +711,7 @@
       session.close();
       // XP như đánh trainer: mỗi con đối thủ đã bị hạ góp XP, chia đều cho cả đội mang vào trận (thua vẫn giữ phần đã kiếm)
       const totalXp = battle.teamOf(battle.foe.side).filter(mon => mon.fainted).reduce((sum, mon) => sum + mon.xpYield(true), 0);
-      if (totalXp > 0) for (const mon of team) UI.queueXp(mon, Math.max(1, Math.floor(totalXp / team.length)));
+      if (totalXp > 0) for (const mon of team) UI.giveXp(mon, Math.max(1, Math.floor(totalXp / team.length)));
       const rival = battle.ownerName(battle.foe.side);
       const headline = hasWon ? PG.t('You beat {rival}!', { rival }) : battle.localResult === 'draw' ? PG.t('A draw with {rival}!', { rival }) : PG.t('{rival} won this time', { rival });
       await UI.processXp(this, headline, 0);
