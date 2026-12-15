@@ -191,7 +191,9 @@ import { DYNAMAX_HP_MULT, GMAX_FACTOR_CHANCE, GMAX_MOVES } from '../battle/max-m
       this.gender = GENDERS.includes(opts.gender) ? opts.gender : rollGender(speciesId);   // save cũ: tung một lần như IV
       // con mới sinh ra (chưa có uid: bắt gặp, nở, tặng) mang dạng của nó: con cái Meowstic, cỡ Pumpkaboo...
       if (!opts.uid) this.species = findBirthForm(SPECIES[speciesId], this.gender, Math.random()) || speciesId;
-      this.shiny = typeof opts.shiny === 'boolean' ? opts.shiny : Math.random() < SHINY_CHANCE;
+      // Shiny Charm: người gọi báo opts.shinyCharm khi sinh Pokémon hoang dã hay nở trứng cho người chơi có bùa; bùa cho thêm lượt tung như game gốc
+      const shinyRolls = opts.shinyCharm ? ITEMS.shiny_charm.shinyRolls : 1;
+      this.shiny = typeof opts.shiny === 'boolean' ? opts.shiny : Math.random() < 1 - (1 - SHINY_CHANCE) ** shinyRolls;
       // G-Max Factor: con mới sinh ra của họ có dạng G-Max thỉnh thoảng mang nó (Max Soup cho thêm); save cũ chưa ghi thì không có
       this.gmaxFactor = typeof opts.gmaxFactor === 'boolean' ? opts.gmaxFactor : !opts.uid && GMAX_LINE.has(this.species) && Math.random() < GMAX_FACTOR_CHANCE;
       // ngoại hình (look-rules.js: chữ của Unown, hoạ tiết Vivillon...): save hay dữ liệu nhận được giữ ngoại hình hợp lệ; con mới sinh ra

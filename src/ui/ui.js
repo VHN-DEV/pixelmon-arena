@@ -813,6 +813,7 @@ import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-s
       document.body.classList.remove('stadium-battle');
       const hud = $('#hud');
       hud.classList.remove('hidden');
+      const bike = PG.findOwnedBike(game.state.items);
       hud.innerHTML = `
         <div class="hud-top has-map">
           <div class="area-pill" id="hud-area"></div>
@@ -822,7 +823,7 @@ import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-s
             <span id="hud-badges"></span>
           </div>
           <div class="hud-right">
-            ${game.state.items.bicycle ? `<button class="btn hud-icon" id="hud-bike" title="Bicycle (C)">${itemIcon('bicycle')}</button>` : ''}
+            ${bike ? `<button class="btn hud-icon" id="hud-bike" title="${ITEMS[bike].name} (C)">${itemIcon(bike)}</button>` : ''}
             <button class="btn hud-icon" id="hud-map" title="Town Map (M)">${itemIcon('town_map')}</button>
             <button class="btn hud-icon" id="hud-view"></button>
             <button class="btn menu-btn" id="hud-menu" aria-label="${PG.t('Menu')}"><i class="pb"></i><span>${PG.t('Menu')}</span></button>
@@ -1193,7 +1194,7 @@ import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-s
       // chỉ hiện món đang có, xếp theo ngăn túi
       const bag = Object.entries(PG.POCKETS).map(([pocket, title]) => {
         const rows = Object.entries(ITEMS).filter(([id, it]) => it.pocket === pocket && ownedCount(s, id)).map(([id, it]) =>
-          `<div class="bag-item"><span class="icon">${itemIcon(id)}</span><span><b>${it.name}</b><small>${it.desc}</small></span><span class="qty">${it.key ? PG.t('Owned') : '×' + ownedCount(s, id)}</span><span class="bag-actions">${it.use && s.party.some(m => canUseItemOn(id, m, false, s.party)) ? `<button class="btn sm" data-act="use-item" data-id="${id}">${PG.t('Use')}</button>` : ''}${it.hold && s.party.some(m => canUseItemOn(id, m, true, s.party)) ? `<button class="btn sm" data-act="use-item" data-id="${id}" data-give="1">${PG.t('Give')}</button>` : ''}</span></div>`).join('');
+          `<div class="bag-item"><span class="icon">${itemIcon(id)}</span><span><b>${it.name}</b><small>${it.desc}</small></span><span class="qty">${it.key ? PG.t('Owned') : '×' + ownedCount(s, id)}</span><span class="bag-actions">${it.opensPc ? `<button class="btn sm" data-act="box-link">${PG.t('Use')}</button>` : ''}${it.use && s.party.some(m => canUseItemOn(id, m, false, s.party)) ? `<button class="btn sm" data-act="use-item" data-id="${id}">${PG.t('Use')}</button>` : ''}${it.hold && s.party.some(m => canUseItemOn(id, m, true, s.party)) ? `<button class="btn sm" data-act="use-item" data-id="${id}" data-give="1">${PG.t('Give')}</button>` : ''}</span></div>`).join('');
         return rows ? `<h3>${title}</h3><div class="bag">${rows}</div>` : '';
       }).join('') || `<p class="muted">${PG.t('Your bag is empty. Buy items at the Poké Mart.')}</p>`;
       const tab = this.menuTab || 'party';
@@ -1277,6 +1278,8 @@ import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-s
             if (this.partySwap) { this.pickPartySwap(s.party, m); break; }
             this.openSummary(game, m, () => this.openMenu(game)); return;
           case 'use-item': this.openItemTarget(game, b.dataset.id, Boolean(b.dataset.give)); return;
+          // Pokémon Box Link: mở PC như ở Poké Center, từ bất cứ đâu
+          case 'box-link': this.openCenter(game); return;
           case 'title': this.closeModal(); game.save(); game.showTitle(); return;
           case 'save': game.save(); this.toast(PG.t('Game saved.')); return;
           case 'reset':
@@ -1646,7 +1649,8 @@ import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-s
         this.toast(PG.t('{name}\'s {stat} IV is now {iv}!', { name: mon.name, stat: STAT_NAMES[stat], iv: PG.MAX_IV }));
         return;
       }
-      s.items[id]--;
+      // đồ quan trọng (Poké Flute) dùng mãi không hết
+      if (!item.key) s.items[id]--;
       if (effect.healHp || effect.healRatio) {
         const hpBefore = mon.hp;
         mon.hp = Math.min(mon.maxHp, mon.hp + (effect.healHp || Math.floor(mon.maxHp * effect.healRatio)));
@@ -1845,7 +1849,7 @@ import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-s
           if (ITEMS[id].ball) s.balls[id] = (s.balls[id] || 0) + q;
           else s.items[id] = (s.items[id] || 0) + q;
           this.toast(PG.t('Bought {item}!', { item: `${q > 1 ? q + '× ' : ''}${ITEMS[id].name}` }));
-          if (ITEMS[id].key && id === 'bicycle') this.toast(PG.t('Press C (or tap the Bicycle at the top) outside to ride it.'));
+          if (ITEMS[id].bike) this.toast(PG.t('Press C (or tap the Bicycle at the top) outside to ride it.'));
           game.save();
           reopen();
         }

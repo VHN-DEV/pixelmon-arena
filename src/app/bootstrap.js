@@ -473,10 +473,13 @@
     // Get on / off the Bicycle in the overworld.
     toggleBike() {
       const p = this.world.player;
-      if (!this.state.items.bicycle) { UI.toast(PG.t("You don't have a Bicycle yet. Buy one at the Poké Mart.")); return; }
+      // Mach, Acro hay Rotom Bike cũng chở như Bicycle (key-items.js)
+      const bike = PG.findOwnedBike(this.state.items);
+      if (!bike) { UI.toast(PG.t("You don't have a Bicycle yet. Buy one at the Poké Mart.")); return; }
       if (p.swimming || p.wading) { UI.toast(PG.t("You can't ride a Bicycle on the water!")); return; }
       p.biking = !p.biking;
-      UI.toast(p.biking ? PG.t('You got on the Bicycle! 🚲') : PG.t('You got off the Bicycle.'));
+      const bikeName = PG.ITEMS[bike].name;
+      UI.toast(p.biking ? PG.t('You got on the {bike}! 🚲', { bike: bikeName }) : PG.t('You got off the {bike}.', { bike: bikeName }));
       UI.updateWorldHud(this);
     },
     openMart() { UI.openMart(this); },
@@ -587,6 +590,8 @@
         ui: UI,
         fullParty: this.state.party,
         hasCaught: (species) => this.state.caught.includes(species),
+        // bùa của người chơi (Exp. Charm, Catching Charm) có tác dụng trong trận
+        ownsItem: (id) => Boolean(this.state.items[id]),
         // nút Bóng trong trận hoang dã: màn chọn bóng, trả về 'caught' | 'escaped' | 'back'
         onCatch: (battle) => UI.openCatchScreen(this, battle),
         onEnd: (result, battle) => this.endBattle(result, battle),

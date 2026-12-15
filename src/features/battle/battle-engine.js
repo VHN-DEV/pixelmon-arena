@@ -1364,8 +1364,9 @@ import { drawBallSprite } from '../../rendering/ball-sprite.js';
       const each = Math.max(1, Math.floor(total / fought.length));
       // điểm nỗ lực không chia: mỗi con được trọn phần như game gốc, nên lên cấp nhờ chiến đấu tăng chỉ số nhiều hơn nhờ kẹo
       const effort = defeated.effortYield();
-      // con cầm Lucky Egg (xpMultiplier) nhận thêm XP
-      const shareFor = (m) => Math.floor(each * ((m.heldItem && m.heldItem.xpMultiplier) || 1));
+      // con cầm Lucky Egg (xpMultiplier) nhận thêm XP; người chơi có Exp. Charm thì cả đội nhận thêm nữa (key-items.js)
+      const charmMultiplier = this.opts.ownsItem?.('exp_charm') ? PG.ITEMS.exp_charm.xpMultiplier : 1;
+      const shareFor = (m) => Math.floor(each * ((m.heldItem && m.heldItem.xpMultiplier) || 1) * charmMultiplier);
       for (const m of fought) this.opts.ui.queueXp(m, shareFor(m), effort);
       // Exp. Share holders anywhere in the party get the same share without fighting.
       for (const m of this.opts.fullParty || this.party) {
@@ -1448,6 +1449,8 @@ import { drawBallSprite } from '../../rendering/ball-sprite.js';
       const rule = BALL_RULES[ballType];
       let mult = (rule ? rule(this, m) : PG.ITEMS[ballType].ball) * berryRate;
       if (mult === Infinity) return 1;
+      // Catching Charm của người chơi: mọi quả bóng dễ bắt hơn một chút (key-items.js)
+      if (this.opts.ownsItem?.('catching_charm')) mult *= PG.ITEMS.catching_charm.catchMultiplier;
       if (PG.ULTRA_BEASTS.includes(m.species) && ballType !== 'beast_ball') mult *= ULTRA_BEAST_OTHER_BALL;
       const hpFactor = 1 - (2 / 3) * (m.hp / m.maxHp);
       const levelFactor = Math.max(0.35, 1 - m.level / 80);

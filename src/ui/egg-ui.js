@@ -3,7 +3,7 @@
 // Ảnh lồng ấp và trứng trong public/assets/eggs là ảnh của Pokémon GO (PokeMiners/pogo_assets, Images/Items):
 // lồng IAP / Unlimited / Super / Timed và trứng 2 / 5 / 10 km. Repo đó không có lồng Daily Adventure nên
 // incubator-daily.png lấy từ Dittobase (assets.dittobase.com/go/items/daily-adventure-incubator.png).
-import { INCUBATOR_TYPES, DAYCARE_CAPACITY, DAYCARE_EGG_MS, countPerfectIvs, findHatchTier } from '../features/eggs/egg-rules.js';
+import { INCUBATOR_TYPES, DAYCARE_CAPACITY, countPerfectIvs, findHatchTier } from '../features/eggs/egg-rules.js';
 
 (function () {
   const UI = PG.UI;
@@ -268,7 +268,9 @@ import { INCUBATOR_TYPES, DAYCARE_CAPACITY, DAYCARE_EGG_MS, countPerfectIvs, fin
       }
       const isEggReady = Eggs.isDaycareEggReady(daycare, now);
       const isEggComing = daycare.eggAt !== null && !isEggReady;
-      const eggProgress = () => `${Math.round(100 * (1 - (daycare.eggAt - Date.now()) / DAYCARE_EGG_MS))}%`;
+      // mua Oval Charm khi đang đếm giờ thì quả trứng này vẫn theo giờ cũ: thanh tiến độ không xuống dưới 0
+      const eggDelay = Eggs.daycareEggDelay(game.state);
+      const eggProgress = () => `${Math.max(0, Math.round(100 * (1 - (daycare.eggAt - Date.now()) / eggDelay)))}%`;
       const box = this.modal(tradeView(tradeHead(PG.t('Day Care')), `
         <p data-daycare-status>${daycareStatus(game, now)}</p>
         ${isEggComing ? `<div class="bar egg-bar"><div data-egg-bar style="width:${eggProgress()}"></div></div>` : ''}
@@ -319,7 +321,7 @@ import { INCUBATOR_TYPES, DAYCARE_CAPACITY, DAYCARE_EGG_MS, countPerfectIvs, fin
         onDone: ([{ mon }]) => {
           const list = s.party.includes(mon) ? s.party : s.box;
           list.splice(list.indexOf(mon), 1);
-          PG.Eggs.depositInDaycare(s.daycare, mon, Date.now());
+          PG.Eggs.depositInDaycare(s.daycare, mon, Date.now(), PG.Eggs.daycareEggDelay(s));
           game.save();
           this.openDaycare(game);
         },

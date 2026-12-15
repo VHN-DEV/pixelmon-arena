@@ -490,7 +490,7 @@ PG.ITEMS = {
   // Destiny Knot: ở nhà trẻ trứng thừa hưởng 5 chỉ số IV thay vì 3 (egg-rules.js, DESTINY_KNOT_IV_COUNT)
   everstone:    { name: 'Everstone',    pocket: 'training', price: 2000, hold: true, desc: PG.t('Hold it: the Pokémon does not evolve as it levels up. At the Day Care, Eggs get its nature.') },
   destiny_knot: { name: 'Destiny Knot', pocket: 'training', price: 8000, hold: true, desc: PG.t('Hold it at the Day Care: Eggs inherit 5 of the parents\' IVs instead of 3.') },
-  bicycle:    { name: 'Bicycle',    pocket: 'key', price: 5000, key: true, desc: PG.t('Ride across the world much faster. Press C or tap 🚲 to get on and off.') },
+  bicycle:    { name: 'Bicycle',    pocket: 'key', price: 5000, key: true, bike: true, desc: PG.t('Ride across the world much faster. Press C or tap 🚲 to get on and off.') },
   // Món đổi dạng và tiến hoá đặc biệt không có trong dữ liệu Showdown (vật phẩm quan trọng của bản gốc). forms là các dạng (tên Showdown)
   // món đổi sang: tools/import-pixelmon-battle.mjs ghi thành formItem của dạng đó trong roster.js (features/pokemon/form-rules.js).
   // Đồ quan trọng đổi dạng dùng từ túi hay từ trang chi tiết Pokémon, đổi qua lại nhiều lần; mật hoa của Oricorio dùng một lần là hết.

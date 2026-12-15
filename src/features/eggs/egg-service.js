@@ -177,7 +177,7 @@ import {
       slot.egg = null;
       if (slot.uses !== null) slot.uses--;
       if (slot.uses === 0 || isExpired(slot, now)) state.incubators.splice(index, 1);
-      return new PG.Pokemon(egg.species, HATCH_LEVEL, { ivs: egg.ivs, nature: egg.nature });
+      return new PG.Pokemon(egg.species, HATCH_LEVEL, { ivs: egg.ivs, nature: egg.nature, shinyCharm: Boolean(state.items.shiny_charm) });
     },
 
     // ---------- nhà trẻ ----------
@@ -185,13 +185,19 @@ import {
       return canBreed(daycare.parents[0], daycare.parents[1], EGG_GROUPS);
     },
 
+    // Thời gian nhà trẻ tìm ra một quả trứng: người chơi có Oval Charm thì ngắn hơn (key-items.js)
+    daycareEggDelay(state) {
+      return state.items.oval_charm ? DAYCARE_EGG_MS * ITEMS.oval_charm.eggTimeFactor : DAYCARE_EGG_MS;
+    },
+
     // Gửi một Pokémon (người gọi đã bỏ nó ra khỏi đội / Box). Đủ hai con hợp nhau thì bắt đầu đếm giờ tới quả trứng đầu.
-    depositInDaycare(daycare, mon, now) {
+    // eggDelay: daycareEggDelay của người chơi
+    depositInDaycare(daycare, mon, now, eggDelay) {
       // rời người chơi thì dạng Mega hoá ngoài trận trở lại dạng thường (nhóm trứng và loài của trứng tính theo loài gốc)
       mon.revertMega();
       daycare.parents.push(mon);
       daycare.levelsAtDeposit.push(mon.level);
-      daycare.eggAt = this.canDaycareBreed(daycare) ? now + DAYCARE_EGG_MS : null;
+      daycare.eggAt = this.canDaycareBreed(daycare) ? now + eggDelay : null;
     },
 
     // Một bước chân của người chơi: nhà trẻ nuôi các con ở đó lớn thêm như game gốc (thế hệ 2–7). Lên cấp thì tự học chiêu của cấp đó,
@@ -233,7 +239,7 @@ import {
       const everstoneParents = daycare.parents.filter((mon) => mon.item === 'everstone');
       if (everstoneParents.length) egg.nature = everstoneParents[Math.floor(Math.random() * everstoneParents.length)].nature;
       state.eggs.push(egg);
-      daycare.eggAt = now + DAYCARE_EGG_MS;
+      daycare.eggAt = now + this.daycareEggDelay(state);
       return true;
     },
   };

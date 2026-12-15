@@ -9,6 +9,7 @@ import "../i18n/i18n.js";
 // 1. Base game data
 import "../data/base/game-data.js";
 import "../data/base/form-items.js";
+import "../data/base/key-items.js";
 import "../data/base/credits.js";
 
 // 2. Platform

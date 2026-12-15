@@ -324,7 +324,9 @@ import { RouteLife } from './route-life.js';
       const [lo, hi] = CONFIG.LEGENDARY_LEVEL;
       const level = SPECIES[id].legendary ? lo + Math.floor(this.spawnRng() * (hi - lo + 1)) : rollWildLevel(zoneLevel, wildLevelBand(id), this.spawnRng);
       // nơi sinh ra quyết định ngoại hình (look-rules.js): hoạ tiết Vivillon, biển Đông của Shellos ở nửa phải bản đồ, áo của Burmy
-      return new PG.Pokemon(id, level, { birthPlace: { biome, regionId: this.region.id, east: tx >= this.W / 2 } });
+      // Shiny Charm của người chơi (key-items.js) làm Pokémon hoang dã dễ là shiny hơn
+      const shinyCharm = Boolean(PG.game && PG.game.state.items.shiny_charm);
+      return new PG.Pokemon(id, level, { birthPlace: { biome, regionId: this.region.id, east: tx >= this.W / 2 }, shinyCharm });
     }
 
     spawnRoamers() {

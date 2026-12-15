@@ -66,6 +66,8 @@ const POKEAPI_ICONS = {
   escape_rope: 'escape-rope', explorer_kit: 'explorer-kit',
   // thẻ huấn luyện viên: Pokémon Box cho số Pokémon đang có, Relic Crown cho số lần vô địch League
   pokemon_box: 'pokemon-box', relic_crown: 'relic-crown',
+  // vật phẩm chìa khoá (src/data/base/key-items.js) mà tên file PokeAPI khác tên món
+  adventure_guide: 'adventure-rules', contest_costume: 'contest-costume--jacket', legendary_clue: 'legendary-clue-question', ss_ticket: 'ss-ticket',
 };
 // id vật phẩm trong game -> tên file trong pogo/
 const POGO_ICONS = { egg_incubator: 'egg-incubator', super_incubator: 'super-incubator', timed_incubator: 'timed-incubator' };
@@ -142,8 +144,8 @@ function findIconByName(id, name) {
 // vật phẩm trong game: nạp game-data.js như trình duyệt (chỉ cần window.PG; PG.t trả lại chữ tiếng Anh gốc)
 globalThis.window = globalThis;
 globalThis.PG = { t: (text) => text };
-// form-items.js: đá Mega, Z-Crystal, Memory... của loài / dạng chưa có (tools/import-form-items.mjs)
-for (const f of ['src/data/base/game-data.js', 'src/data/base/form-items.js']) await import('file:///' + path.join(ROOT, f).replace(/\\/g, '/'));
+// form-items.js: đá Mega, Z-Crystal, Memory... của loài / dạng chưa có (tools/import-form-items.mjs); key-items.js: vật phẩm chìa khoá
+for (const f of ['src/data/base/game-data.js', 'src/data/base/form-items.js', 'src/data/base/key-items.js']) await import('file:///' + path.join(ROOT, f).replace(/\\/g, '/'));
 const mappedIds = new Set([SHEET_ICONS, POKEAPI_ICONS, POGO_ICONS, SHRUNK_ICONS].flatMap(Object.keys));
 for (const [id, item] of Object.entries(PG.ITEMS)) {
   if (!mappedIds.has(id)) findIconByName(id, item.name);
