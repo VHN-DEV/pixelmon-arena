@@ -582,7 +582,7 @@
       PG.Input.clear();
       opts.enemies.forEach(m => this.markSeen(m.species));
       this.scene = 'battle';
-      this.battle = new PG.Battle({
+      const battleOpts = {
         // đấu với bạn: bên 'player' của trận là chủ phòng, có thể không phải người cầm máy này
         trainer: this.state.trainer,
         playerName: this.state.playerName,
@@ -597,7 +597,18 @@
         // lên cấp giữa trận: tiến hoá ngay trên sân, trả về true nếu đã tiến hoá (battle-engine.js evolveOnField)
         evolveInBattle: (mon) => UI.evolveInBattle(this, mon),
         onEnd: (result, battle) => this.endBattle(result, battle),
-      });
+      };
+      // Đánh bằng engine của pixelmon-battle khi trận đó đánh được (pb/pb-battle.js); nạp engine lỗi thì đánh bằng engine cũ
+      if (PG.PbBattle.supports(battleOpts)) {
+        const battle = new PG.PbBattle({ ...battleOpts, onLoadError: () => { if (this.battle === battle) this.startClassicBattle(battleOpts); } });
+        this.battle = battle;
+        return;
+      }
+      this.startClassicBattle(battleOpts);
+    },
+
+    startClassicBattle(battleOpts) {
+      this.battle = new PG.Battle(battleOpts);
       UI.showBattleHud(this.battle);
     },
 
@@ -930,7 +941,8 @@
         if (Math.floor(this.time * 4) !== Math.floor((this.time - dt) * 4)) UI.updateWorldHud(this);   // thanh đội hình trong nhà
       } else if (this.scene === 'battle' && this.battle) {
         this.battle.update(dt);
-        if (this.battle && this.battle.state !== 'over') UI.updateBattleHud(this.battle);
+        // trận của engine pixelmon-battle có màn riêng (pb/pb-screen.js), không dùng thanh trận của engine cũ
+        if (this.battle instanceof PG.Battle && this.battle.state !== 'over') UI.updateBattleHud(this.battle);
       }
     },
 

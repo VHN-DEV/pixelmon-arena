@@ -97,14 +97,18 @@
           leaveButtons.forEach(button => { button.disabled = isBusy; });
         };
 
+        // Pokémon vừa bắt: Heal Ball hồi máu, Friend Ball thân thiết sẵn; nhớ quả bóng để thả về tự nhiên thì nhận lại đúng quả đó
+        const keepCaught = (ballType) => {
+          PG.Audio.sfx('caught');
+          if (ballType === 'heal_ball') mon.heal();
+          if (ITEMS[ballType].catchFriendship) mon.friendship = Math.max(mon.friendship, ITEMS[ballType].catchFriendship);
+          mon.ball = ballType;
+        };
+
         const showResult = (ballType) => {
           target.classList.remove('shaking');
           if (isCaught) {
-            PG.Audio.sfx('caught');
-            if (ballType === 'heal_ball') mon.heal();
-            // Friend Ball: Pokémon vừa bắt đã thân thiết sẵn
-            if (ITEMS[ballType].catchFriendship) mon.friendship = Math.max(mon.friendship, ITEMS[ballType].catchFriendship);
-            mon.ball = ballType;   // thả nó về tự nhiên thì nhận lại đúng quả bóng này
+            keepCaught(ballType);
             target.classList.add('caught');
             // ba ngôi sao bung lên trên quả bóng như lúc bắt được trong game
             target.insertAdjacentHTML('beforeend', '<span class="catch-stars"><i></i><i></i><i></i></span>');
@@ -134,6 +138,16 @@
           isCaught = battle.resolveCatch(ballType, berryRate());
           activeBerry = battle.catchBerry = null;
           const shakes = isCaught ? CATCH_SHAKES : 1 + Math.floor(battle.rng() * MAX_FAILED_SHAKES);
+          // trận của engine pixelmon-battle: bảng đóng lại, quả bóng bay ra sân rồi lắc ngay trên sân (pb/pb-battle.js throwOnField)
+          if (battle.throwOnField) {
+            this.closeModal();
+            battle.throwOnField(ballType, { caught: isCaught, shakes }).then(() => {
+              if (isCaught) keepCaught(ballType);
+              else PG.Audio.sfx('breakFree');
+              resolve(isCaught ? 'caught' : 'escaped');
+            });
+            return;
+          }
           // đèn ở nút bóng chớp đỏ theo mỗi lần lắc (catch.css)
           target.innerHTML = `<span class="catch-ball">${itemIcon(ballType, 'large')}<i class="catch-ball-light"></i></span>`;
           target.style.setProperty('--shake-ms', `${SHAKE_MS}ms`);

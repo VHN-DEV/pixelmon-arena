@@ -1241,6 +1241,11 @@ import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-s
             <div class="tcard-toggle" role="group" aria-label="${PG.t('Calm camera')}">${[[false, PG.t('Off')], [true, PG.t('On')]].map(([on, label]) =>
               `<button class="${PG.calmCamera() === on ? 'on' : ''}" data-act="calm-camera" data-on="${on}" aria-pressed="${PG.calmCamera() === on}">${label}</button>`).join('')}</div>
           </div>
+          <div class="sound-panel">
+            <span class="opt-label">${PG.t('New battle engine')}<small>${PG.t('In testing: wild and trainer battles use the Pixelmon Battle engine and battle screen')}</small></span>
+            <div class="tcard-toggle" role="group" aria-label="${PG.t('New battle engine')}">${[[false, PG.t('Off')], [true, PG.t('On')]].map(([on, label]) =>
+              `<button class="${PG.pbBattleOn() === on ? 'on' : ''}" data-act="pb-battle" data-on="${on}" aria-pressed="${PG.pbBattleOn() === on}">${label}</button>`).join('')}</div>
+          </div>
           ${this.offlinePanel()}
           <div class="sound-panel credits-panel">
             <span class="opt-label">${PG.t('Credits')}<small>${PG.t('Who made the pictures, data and fonts in this game')}</small></span>
@@ -1263,6 +1268,7 @@ import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-s
           case 'credits': this.openCredits(() => this.openMenu(game)); return;
           case 'sound': setSoundOn(b.dataset.on === 'true'); this.openMenu(game); return;
           case 'calm-camera': PG.setCalmCamera(b.dataset.on === 'true'); this.openMenu(game); return;
+          case 'pb-battle': PG.setPbBattleOn(b.dataset.on === 'true'); this.openMenu(game); return;
           case 'language':
             if (b.dataset.lang === PG.lang) return;
             game.save();

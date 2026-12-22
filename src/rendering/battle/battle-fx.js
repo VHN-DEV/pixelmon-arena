@@ -787,5 +787,7 @@
     .catch(() => { /* tải lỗi: chữ dùng font monospace dự phòng */ });
 
   PG.BattleFx = BattleFx;
+  // trận của engine pixelmon-battle (pb/pb-battle.js) chọn sân theo cùng bảng chủ đề
+  PG.PIXELMON_BATTLE_ARENAS = PIXELMON_BATTLE_ARENAS;
   PG.ARENA = { W: ARENA_W, H: ARENA_H };
 })();

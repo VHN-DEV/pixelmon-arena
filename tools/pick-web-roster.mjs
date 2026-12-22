@@ -10,7 +10,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { CLOUDFLARE_FREE_FILE_LIMIT, countFiles, listSpeciesAssets } from './web-assets.mjs';
+import { CLOUDFLARE_FREE_FILE_LIMIT, countFiles, listSpeciesAssets, pixelmonBattleFilesOffWeb } from './web-assets.mjs';
 import { GMAX_MOVES } from '../src/features/battle/max-move-rules.js';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
@@ -18,8 +18,10 @@ const ASSETS_DIR = path.join(ROOT, 'public/assets');
 export const WEB_ROSTER_FILE = path.join(ROOT, 'src/data/pokemon/web-roster.json');
 // chừa chừng 5.000 file dưới giới hạn cho ảnh và loài thêm sau này; ảnh Gigantamax của các họ đã có trên web
 // và icon Max Soup, Dynamax Band (86 file) lấy từ phần chừa đó
-// để bản web không mất loài người chơi có thể đã bắt
-const WEB_FILE_TARGET = CLOUDFLARE_FREE_FILE_LIMIT - 5000 + 86;
+// để bản web không mất loài người chơi có thể đã bắt; tệp engine trận mới mà bản web mang (public/pb) cũng lấy từ phần chừa đó
+const PB_DIR = path.join(ROOT, 'public/pb');
+const PB_WEB_FILES = fs.existsSync(PB_DIR) ? countFiles(PB_DIR) - pixelmonBattleFilesOffWeb().length : 0;
+const WEB_FILE_TARGET = CLOUDFLARE_FREE_FILE_LIMIT - 5000 + 86 + PB_WEB_FILES;
 // hành động của sheet PMD mà một loài cần để coi là đủ hoạt ảnh trên bản đồ (roster.js sprite)
 const FULL_ANIMS = ['idle', 'walk', 'attack', 'hurt', 'charge', 'shoot'];
 // chỗ không tính là code game gọi loài: chính dữ liệu loài, bản dịch và test
@@ -84,7 +86,7 @@ export function countWebFiles(keptIds) {
   const speciesEntries = listSpeciesAssets(ASSETS_DIR);
   const speciesFiles = speciesEntries.reduce((sum, entry) => sum + countFiles(entry.path), 0);
   const keptFiles = speciesEntries.filter((entry) => kept.has(entry.species)).reduce((sum, entry) => sum + countFiles(entry.path), 0);
-  return countFiles(path.join(ROOT, 'public')) - speciesFiles + keptFiles;
+  return countFiles(path.join(ROOT, 'public')) - speciesFiles + keptFiles - pixelmonBattleFilesOffWeb().length;
 }
 
 function pickWebRoster() {

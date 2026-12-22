@@ -153,7 +153,7 @@ dist/
 Gói Workers Free của Cloudflare chỉ nhận **20.000 file** mỗi lần deploy, còn ảnh đủ mọi loài là hơn 28.000 file. Vì vậy bản web chỉ mang khoảng một nửa số loài, còn bản APK (`npm run apk`) vẫn mang đủ mọi loài:
 
 - `src/data/pokemon/web-roster.json` là danh sách loài có trên web, tạo bằng `node tools/pick-web-roster.mjs`. Công cụ luôn giữ trọn cả họ tiến hoá và mọi loài mà code game gọi đích danh (starter, gym, sticker...), rồi ưu tiên họ có hoạt ảnh đầy đủ, cho tới khoảng 15.000 file. Thêm loài hay ảnh mới thì chạy lại công cụ; `tools/web-roster.test.mjs` sẽ báo khi danh sách không còn khớp hoặc bản web vượt giới hạn.
-- Lúc build web (`vite build --mode web`), `vite.config.mjs` xoá ảnh của các loài ngoài danh sách khỏi `dist/`.
+- Lúc build web (`vite build --mode web`), `vite.config.mjs` xoá ảnh của các loài ngoài danh sách khỏi `dist/`, cả các tệp của engine trận mới (`dist/pb/`) mà chỉ những loài đó cần (danh sách ở `tools/pixelmon-battle/synced-files.json`).
 - Lúc chạy trên web, `src/features/pokemon/web-roster.js` ẩn các loài đó: không gặp ngoài tự nhiên, không có trong Pokédex, giải đấu hay trứng. Pokémon các loài đó trong save, trao đổi hay quà từ người chơi APK vẫn được giữ nguyên, chỉ hiện hình Poké Ball thay ảnh.
 
 **Bản đủ mọi loài trên web** build bằng lệnh dưới đây. Bỏ `--mode web` là không xoá ảnh và không ẩn loài nào:
@@ -423,6 +423,8 @@ Các cơ chế chiến đấu:
 - Kỹ năng Ultimate theo hệ Pokémon.
 
 Pokémon của người chơi và Pokémon do AI điều khiển đều sử dụng các cơ chế chiến đấu này.
+
+**Engine trận mới (đang thử).** Bật ở Tuỳ chọn > Engine trận mới: trận hoang dã và trận với trainer (trừ PvP) đánh bằng engine, màn trận và sân đấu của pixelmon-battle (`src/features/battle/pb/`). Trận có loài engine chưa có, hay nạp engine lỗi, thì đánh bằng engine cũ. Các tệp của engine nằm ở `public/pb/`, chép từ kho pixelmon-battle (bản đã commit) bằng `node tools/sync-pixelmon-battle.mjs`, kèm bản vá riêng của pixelmon trong `tools/pixelmon-battle-patches/`. Công cụ còn ghi `src/data/pokemon/pixelmon-battle-keys.js` (loài và chiêu của pixelmon sang mã của engine; chiêu engine chưa có hiệu ứng thì bị khoá). Đổi danh sách loài của bản web thì chạy lại công cụ này sau `tools/pick-web-roster.mjs`.
 
 ### 9.4. Hiệu ứng đồ họa
 

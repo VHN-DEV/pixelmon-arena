@@ -1,0 +1,287 @@
+// Trận đấu bằng engine của pixelmon-battle (public/pb/, chép sang bởi tools/sync-pixelmon-battle.mjs), thay cho PG.Battle.
+// Bề mặt giống PG.Battle để bootstrap.js, catch-ui.js và endBattle dùng như cũ: update(dt), draw(ctx), opts, kind, party, enemies,
+// player.mon, enemy.mon, state, catchChance / resolveCatch, rng, catchBerry, fx.theme; hết trận gọi opts.onEnd(kết quả, trận).
+// Engine chạy 60 nhịp mỗi giây như trang đấu bot của pixelmon-battle (src/offline/js/main.js); màn trận ở pb-screen.js.
+// Chưa có ở đây (bản vá engine làm sau): đổi dạng / Mega, vật phẩm cầm, tiến hoá giữa trận, chữ tiếng Việt trên sân.
+import { calculateCatchChance } from '../catch-rules.js';
+import { shareBattleXp } from '../xp-rules.js';
+import { buildEngineTeam, speciesMissingFromEngine, resultForWinner } from './pb-teams.js';
+import { loadPbRuntime } from './pb-runtime.js';
+import { PbScreen, TYPE_COLORS, layoutTeams } from './pb-screen.js';
+
+(function () {
+  const TICKS_PER_SECOND = 60;
+  // khung hình trễ (máy giật, tab bị ẩn) chỉ chạy bù tối đa chừng này giây, như trang của pixelmon-battle
+  const MAX_CATCH_UP_SECONDS = 0.25;
+  // hết trận: cảnh gục ngã chạy thêm chừng này nhịp rồi mới báo kết quả; sau đó vẫn chạy tiếp tới MAX_AFTER_TICKS (như trang đó)
+  const RESULT_DELAY_TICKS = 150;
+  const MAX_AFTER_TICKS = 600;
+  const BALL_COOLDOWN_SECONDS = 4;   // thoát khỏi bóng thì chờ chừng này mới ném lại, như trận cũ
+  const PLAYER_SIDE = 0;
+  const FOE_SIDE = 1;
+  // tình trạng của engine -> của pixelmon (Pokémon giữ tình trạng sau trận, ra trận sau vẫn mang theo)
+  const STATUS_FROM_ENGINE = { psn: 'poison', brn: 'burn', par: 'paralysis', slp: 'sleep' };
+  const STATUS_TO_ENGINE = Object.fromEntries(Object.entries(STATUS_FROM_ENGINE).map(([engine, pixelmon]) => [pixelmon, engine]));
+  const FALLBACK_TRAINER = { player: 'red', foe: 'blue' };
+  const XP_TEXT_COLOR = '#7cc4ff';
+  const LEVEL_TEXT_COLOR = '#ffcb05';
+  const FLOAT_TEXT_LIFE = 80;
+  // chữ nổi trên đầu Pokémon: cao hơn đỉnh thân chừng này điểm ảnh của sân
+  const FLOAT_TEXT_RISE = 30;
+
+  // Tắt sẵn tới khi engine mới có đủ những gì trận cũ đang có (Mega, vật phẩm cầm, tiến hoá giữa trận); bật trong Tuỳ chọn để thử
+  let engineChosen = false;
+  try { engineChosen = localStorage.getItem('pg-pb-battle') === 'on'; } catch (e) { /* storage blocked: default off */ }
+
+  // Máu và tình trạng của một con trong engine chép về Pokémon của pixelmon (máu theo tỉ lệ: engine tính máu theo cấp riêng)
+  function copyHealth(fighter, mon) {
+    if (!fighter || !mon) return;
+    const isDown = fighter.fainted || fighter.hp <= 0;
+    mon.hp = isDown ? 0 : Math.max(1, Math.round((mon.maxHp * fighter.hp) / fighter.maxHp));
+    mon.status = isDown ? null : fighter.frozen > 0 ? 'freeze' : STATUS_FROM_ENGINE[fighter.status] || null;
+  }
+
+  class PbBattle {
+    // Trận này đánh được bằng engine mới không: không phải đấu với người (GĐ 4), mọi loài trong trận đều có trong engine
+    static supports(opts) {
+      if (!engineChosen || opts.pvp || !PG.PIXELMON_BATTLE_KEYS) return false;
+      const mons = [...opts.party.filter((mon) => !mon.fainted), ...opts.enemies];
+      return speciesMissingFromEngine(mons, PG.PIXELMON_BATTLE_KEYS.species).length === 0;
+    }
+
+    constructor(opts) {
+      this.opts = opts;
+      this.kind = opts.kind;
+      this.pvp = false;
+      this.party = opts.party;
+      this.enemies = opts.enemies;
+      // con vào trận (con đã ngất ở ngoài không vào): vị trí trong đội của engine
+      this.fighting = this.party.filter((mon) => !mon.fainted);
+      this.legendary = this.kind === 'wild' && Boolean(this.enemies[0].data.legendary);
+      this.fx = { theme: opts.stage ? opts.stage.theme : this.kind === 'gym' ? `gym:${opts.gym.type}` : opts.arena || 'grass' };
+      this.rng = Math.random;
+      this.catchBerry = null;
+      this.state = 'loading';   // loading | fight | choose (bảng chọn bóng) | throwing (bóng đang bay) | over
+      this.result = null;
+      this.participants = new Set();
+      this.defeated = new Set();      // vị trí trong đội đối thủ của con đã tính XP
+      this.seen = new WeakSet();      // con của mình đã ra sân (mang tình trạng vào lúc ra lần đầu)
+      this.queue = [];
+      this.tickDebt = 0;
+      this.afterTicks = 0;
+      this.ballReadyAt = 0;
+      this.screen = new PbScreen(this);
+      this.start().catch((error) => {
+        console.error('The pixelmon-battle engine failed to start this battle.', error);
+        this.screen.remove();
+        this.state = 'over';
+        opts.onLoadError(error);
+      });
+    }
+
+    async start() {
+      const runtime = await loadPbRuntime();
+      const E = runtime.engine, opts = this.opts, keys = PG.PIXELMON_BATTLE_KEYS, isWild = this.kind === 'wild';
+      const trainerKey = (key, side) => (key && runtime.trainerKeys.has(key) ? key : FALLBACK_TRAINER[side]);
+      const foeTrainer = isWild ? null : trainerKey(opts.enemyTrainer || PG.trainerFor(opts.gym.leader, opts.trainer), 'foe');
+      const teams = [
+        buildEngineTeam(this.fighting, { name: opts.playerName || PG.t('You'), trainer: trainerKey(opts.trainer, 'player'), keys }),
+        buildEngineTeam(this.enemies, { name: isWild ? this.enemies[0].name : opts.gym.leader, trainer: foeTrainer, keys, bot: true, aiSkill: opts.aiSkill, wild: isWild }),
+      ];
+      const arena = this.pickArena(E);
+      layoutTeams(teams, arena);
+      await Promise.all([E.loadRankedAssets(E.battleKeys(teams)), E.loadTrainers(teams.map((team) => team.trainer).filter(Boolean)), E.loadArena(arena)]);
+      const b = E.createBattle(await E.loadRankedAssets([]), (Math.random() * 2 ** 31) >>> 0, teams, arena);
+      this.E = E;
+      this.b = b;
+      this.catching = runtime.modules.catching;
+      this.installFeatures(runtime.modules);
+      // thời tiết ngoài bản đồ theo vào trận hoang dã, kéo dài cả trận (tới khi một chiêu gọi thời tiết khác thay nó)
+      if (opts.weather) b.rk.weather = { kind: opts.weather, until: Infinity, at: b.tick };
+      b.pbSendOutShow = true;   // mỗi bên lần lượt thả Pokémon, cận cảnh tên, rồi 3, 2, 1 (bản vá 37 của engine)
+      this.screen.attach(b, E);
+      this.state = 'fight';
+    }
+
+    // Sân của engine hợp chủ đề nơi đánh (cùng bảng với sân ảnh của trận cũ, battle-fx.js); biển dùng sân nước
+    pickArena(E) {
+      const table = PG.PIXELMON_BATTLE_ARENAS;
+      const choices = (table[this.fx.theme] || table[this.fx.theme === 'ocean' ? 'water' : 'grass']).filter((key) => E.ARENAS[key]);
+      return choices.length ? choices[Math.floor(Math.random() * choices.length)] : E.DEFAULT_ARENA;
+    }
+
+    // Các cơ chế trận của pixelmon-battle, cài như trang của nó (thứ tự cài và thứ tự chạy mỗi nhịp như main.js)
+    installFeatures(M) {
+      const b = this.b;
+      this.weather = M.weather.installWeather(b);
+      this.dayNight = M.dayNight.installDayNight(b);
+      const tera = M.tera.installTera(b);
+      const colorChange = M.colorChange.installColorChange(b, TYPE_COLORS);
+      M.hungerSwitch.installHungerSwitch(b);
+      M.drive.installDrive(b);
+      M.flowerGift.installFlowerGift(b);
+      const dancer = M.dancer.installDancer(b);
+      const gulp = M.gulpMissile.installGulpMissile(b, {});
+      const shieldsDown = M.shieldsDown.installShieldsDown(b);
+      const hover = M.hover.installHover(b);
+      const defense = M.defense.installDefense(b);
+      const commander = M.commander.installCommander(b, b.teams.map((team) => team.mons));
+      const cutIns = M.cutIns.installCutIns(b, { versus: true });
+      this.features = [this.weather, this.dayNight, commander, tera, colorChange, shieldsDown, dancer, gulp, hover, defense, cutIns];
+    }
+
+    // Pokémon của pixelmon đang ở sân bên side (null khi chưa có ai)
+    monOnField(side) {
+      const fighter = this.b?.fighters[side];
+      const index = fighter ? this.b.teams[side].mons.indexOf(fighter) : -1;
+      return index < 0 ? null : (side === PLAYER_SIDE ? this.fighting : this.enemies)[index];
+    }
+
+    get player() { return { mon: this.monOnField(PLAYER_SIDE) || this.fighting[0] }; }
+    get enemy() { return { mon: this.monOnField(FOE_SIDE) || this.enemies[0] }; }
+
+    // Lệnh của người chơi (nút, phím): engine nhận ở nhịp kế tiếp
+    send(input) {
+      if (this.state === 'fight' && !this.b.done) this.queue.push(input);
+    }
+
+    update(frameDt) {
+      if (!this.b || this.state === 'choose' || this.state === 'throwing' || this.afterTicks >= MAX_AFTER_TICKS) return;
+      // chọn con ra sân thay con vừa gục: trận chờ, như trang của pixelmon-battle
+      if (this.screen.isPicking()) { this.tickDebt = 0; return; }
+      this.tickDebt += Math.min(frameDt, MAX_CATCH_UP_SECONDS) * TICKS_PER_SECOND;
+      for (; this.tickDebt >= 1; this.tickDebt--) this.tick();
+    }
+
+    tick() {
+      const b = this.b;
+      this.screen.turnWithPhone();
+      if (!b.done) {
+        for (const feature of this.features) feature.tick();
+        this.E.stepRanked(b, this.queue.splice(0).map((input) => ({ ...input, at: b.frame, side: PLAYER_SIDE })));
+        this.watchFighters();
+      } else {
+        this.afterTicks++;
+        b.step();   // cảnh gục ngã vẫn chạy sau khi có kết quả
+        if (this.state === 'fight' && this.afterTicks > RESULT_DELAY_TICKS) this.finish(resultForWinner(this.E.winnerSide(b)));
+      }
+    }
+
+    // Mỗi nhịp: con của mình vừa ra sân (tính là đã đánh, mang tình trạng vào); con đối thủ vừa gục (chia XP)
+    watchFighters() {
+      const b = this.b, out = b.fighters[PLAYER_SIDE];
+      if (out && !out.hidden && !out.fainted && !this.seen.has(out)) {
+        this.seen.add(out);
+        const mon = this.monOnField(PLAYER_SIDE);
+        this.participants.add(mon);
+        this.carryStatusIn(out, mon);
+      }
+      b.teams[FOE_SIDE].mons.forEach((fighter, index) => {
+        if (!fighter.fainted || this.defeated.has(index)) return;
+        this.defeated.add(index);
+        copyHealth(fighter, this.enemies[index]);
+        this.awardXp(this.enemies[index]);
+      });
+    }
+
+    // Ngủ, độc, bỏng, tê liệt từ trận trước vẫn còn khi ra sân; đóng băng thì engine tự làm tan sau vài giây
+    carryStatusIn(fighter, mon) {
+      if (mon.status === 'freeze') this.b.freeze?.(fighter);
+      else if (STATUS_TO_ENGINE[mon.status]) this.b.applyStatus(this.b, fighter, STATUS_TO_ENGINE[mon.status]);
+    }
+
+    awardXp(defeated) {
+      const lead = this.monOnField(PLAYER_SIDE), levelBefore = lead?.level;
+      const shareFor = shareBattleXp({
+        defeated, participants: [...this.participants], party: this.opts.fullParty || this.party, isTrainerBattle: this.kind === 'gym',
+        charmMultiplier: this.opts.ownsItem?.('exp_charm') ? PG.ITEMS.exp_charm.xpMultiplier : 1,
+        giveXp: (mon, xp, effort) => this.opts.ui.giveXp(mon, xp, effort),
+      });
+      const fighter = this.b.fighters[PLAYER_SIDE];
+      if (!shareFor || !lead || !fighter || fighter.fainted) return;
+      this.floatText(fighter, PG.t('+{amount} XP', { amount: shareFor(lead) }), XP_TEXT_COLOR, 0);
+      if (lead.level > levelBefore) {
+        this.floatText(fighter, PG.t('Level up!'), LEVEL_TEXT_COLOR, 1);
+        PG.Audio.sfx('levelUp');
+      }
+    }
+
+    floatText(fighter, text, color, row) {
+      const y = fighter.y - (fighter.bodyH || 30) - FLOAT_TEXT_RISE * (row + 1);
+      this.b.text?.(fighter.x, y, text.toUpperCase(), { kind: 'status', color, life: FLOAT_TEXT_LIFE });
+    }
+
+    // ---------- bắt Pokémon hoang dã (nút Bóng): bảng chọn bóng của pixelmon, bóng bay trên sân như pixelmon-battle ----------
+    canThrowBall() {
+      const b = this.b;
+      if (this.kind !== 'wild' || this.state !== 'fight' || !b || b.done || b.frame < b.fightStart || b.frame < this.ballReadyAt) return false;
+      const mine = b.fighters[PLAYER_SIDE], foe = b.fighters[FOE_SIDE];
+      return Boolean(mine && foe && !mine.hidden && !foe.hidden && !mine.fainted && !foe.fainted);
+    }
+
+    promptCatch() {
+      if (!this.canThrowBall()) return;
+      // bảng chọn bóng đọc máu và tình trạng của Pokémon hoang dã (tỉ lệ bắt theo máu còn lại)
+      copyHealth(this.b.fighters[FOE_SIDE], this.enemies[0]);
+      copyHealth(this.b.fighters[PLAYER_SIDE], this.monOnField(PLAYER_SIDE));
+      this.state = 'choose';
+      this.opts.onCatch(this).then((outcome) => {
+        if (this.state === 'over') return;
+        if (outcome === 'caught') { this.awardXp(this.enemies[0]); this.finish('caught'); return; }
+        if (outcome === 'escaped') this.ballReadyAt = this.b.frame + BALL_COOLDOWN_SECONDS * TICKS_PER_SECOND;
+        this.state = 'fight';
+      });
+    }
+
+    // Tỉ lệ bắt (công thức ở catch-rules.js); berryRate: hệ số của quả vừa cho ăn, 1 nếu không
+    catchChance(ballType = 'poke_ball', berryRate = 1) {
+      return calculateCatchChance({
+        enemyMon: this.enemies[0], playerMon: this.player.mon, ballType, berryRate,
+        fightSeconds: (this.b.frame - this.b.fightStart) / TICKS_PER_SECOND, battleOpts: this.opts,
+      });
+    }
+
+    resolveCatch(ballType = 'poke_ball', berryRate = 1) {
+      return this.rng() < this.catchChance(ballType, berryRate);
+    }
+
+    // catch-ui.js gọi khi bấm Ném: bảng đã đóng, quả bóng bay từ tay trainer tới Pokémon hoang dã, lắc rồi bắt được hay thoát ra.
+    // roll: { caught, shakes } đã tính sẵn. Trận dừng trong lúc bóng bay.
+    throwOnField(ballType, roll) {
+      this.state = 'throwing';
+      return this.catching.throwBall({
+        canvas: this.screen.canvas, b: this.b, foe: this.b.fighters[FOE_SIDE], W: this.b.rkL.W, ball: ballType.replace(/_/g, ''),
+        name: this.enemies[0].name, ask: () => roll, redraw: () => this.screen.render(), side: PLAYER_SIDE,
+      });
+    }
+
+    // Nút Bỏ chạy: chỉ trận hoang dã, như trận cũ
+    run() {
+      if (this.kind === 'wild' && this.state === 'fight') this.finish('run');
+    }
+
+    finish(result) {
+      if (this.state === 'over') return;
+      this.state = 'over';
+      this.result = result;
+      this.b.teams[PLAYER_SIDE].mons.forEach((fighter, index) => copyHealth(fighter, this.fighting[index]));
+      this.b.teams[FOE_SIDE].mons.forEach((fighter, index) => copyHealth(fighter, this.enemies[index]));
+      this.screen.stopControls();
+      globalThis.pixelmonReleasePackedImages?.();
+      if (result === 'win') PG.Audio.sfx('victory');
+      else if (result === 'lose') PG.Audio.sfx('defeat');
+      this.opts.onEnd(result, this);
+    }
+
+    draw(ctx, viewWidth, viewHeight) {
+      ctx.fillStyle = '#000';
+      ctx.fillRect(0, 0, viewWidth, viewHeight);
+      if (this.b) this.screen.draw();
+    }
+  }
+
+  // Cài đặt: đánh bằng engine mới hay engine cũ (Tuỳ chọn > Màn trận)
+  PG.pbBattleOn = () => engineChosen;
+  PG.setPbBattleOn = (on) => { engineChosen = on; try { localStorage.setItem('pg-pb-battle', on ? 'on' : 'off'); } catch (e) { /* not remembered */ } };
+  PG.PbBattle = PbBattle;
+})();

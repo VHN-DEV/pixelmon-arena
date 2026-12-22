@@ -1,14 +1,14 @@
 ﻿import { defineConfig } from "vite";
-import { readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
-import { pruneSpeciesAssets } from "./tools/web-assets.mjs";
+import { pixelmonBattleFilesOffWeb, prunePixelmonBattleFiles, pruneSpeciesAssets } from "./tools/web-assets.mjs";
 
 const OFFLINE_LIST = "offline-files.json";
 
 // Ghi dist/offline-files.json: mọi file của bản build kèm tổng dung lượng, để nút "Download for offline play"
 // (src/platform/offline/offline-download.js) tải hết về máy. index.html và sw.js do service worker tự lo nên bỏ ra.
-// Bản web (vite build --mode web, Cloudflare): trước khi lập danh sách, bỏ ảnh của loài ngoài src/data/pokemon/web-roster.json
-// cho vừa giới hạn file của gói Free (tools/web-assets.mjs); bản APK (vite build) mang đủ.
+// Bản web (vite build --mode web, Cloudflare): trước khi lập danh sách, bỏ ảnh của loài ngoài src/data/pokemon/web-roster.json,
+// cả trong pb/ của engine trận mới, cho vừa giới hạn file của gói Free (tools/web-assets.mjs); bản APK (vite build) mang đủ.
 function offlineFileList() {
   let outDir = "", root = "", isWeb = false;
   return {
@@ -23,6 +23,9 @@ function offlineFileList() {
       if (isWeb) {
         const kept = JSON.parse(readFileSync(resolve(root, "src/data/pokemon/web-roster.json"), "utf8"));
         console.log(`web build: removed ${pruneSpeciesAssets(join(outDir, "assets"), kept)} images of species not on the web`);
+        if (existsSync(join(outDir, "pb"))) {
+          console.log(`web build: removed ${prunePixelmonBattleFiles(join(outDir, "pb"), pixelmonBattleFilesOffWeb())} battle engine files of species not on the web`);
+        }
       }
       const skipped = new Set(["index.html", "sw.js", OFFLINE_LIST]);
       const files = [];

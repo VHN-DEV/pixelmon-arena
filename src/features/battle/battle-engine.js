@@ -5,6 +5,8 @@ import {
   findEffectiveness, findTickHpRatio, shouldEndure, findCooldownMultiplier, shouldEatResistBerry, RESIST_BERRY_DAMAGE,
 } from './held-item-rules.js';
 import { DYNAMAX_SECONDS, GMAX_CRIT_BOOST, toMaxMove } from './max-move-rules.js';
+import { calculateCatchChance } from './catch-rules.js';
+import { shareBattleXp } from './xp-rules.js';
 import { drawBallSprite } from '../../rendering/ball-sprite.js';
 
 (function () {
@@ -56,19 +58,8 @@ import { drawBallSprite } from '../../rendering/ball-sprite.js';
   const GIGANTAMAX_SCALE = 1.6;   // Pokémon đang Gigantamax vẽ to hơn chừng này (chỗ đứng, vùng trúng đòn vẫn như cũ)
   // thu về: tia đỏ gấp khúc bắn tới Pokémon trong 20% đầu, chạm vào thì duỗi thẳng (6%), Pokémon đỏ rực một lúc rồi từ 45% co lại và bị hút vào bóng
   const RECALL_BEAM_SHARE = 0.2, RECALL_STRAIGHTEN_SHARE = 0.06, RECALL_PULL_START = 0.45;
-  // Bóng đặc biệt như trong phim: hệ số bắt khi đúng hoàn cảnh lấy theo bản gốc, sai hoàn cảnh thì chỉ như Poké Ball.
-  // Trận ở đây diễn ra liên tục nên "lượt đầu" và "số lượt" của bản gốc được đổi thành số giây.
-  // Bóng ném ngay trong trận hoang dã (nút Bóng mở màn chọn bóng, trận dừng chờ), nên thời gian là lúc đang đánh.
-  const QUICK_BALL_SECONDS = 5;          // Quick Ball: mấy giây đầu sau màn giới thiệu
-  const TIMER_BALL_FULL_SECONDS = 30;    // Timer Ball tăng dần tới ×4 sau ngần này giây
-  const FAST_BALL_MIN_SPEED = 100;       // Fast Ball: loài có chỉ số Tốc gốc từ mức này
-  // Heavy Ball: [cân nặng tối thiểu (kg, species-facts.js), hệ số], xét từ nặng nhất; nhẹ hơn 100 kg thì như Poké Ball
-  const HEAVY_BALL_TIERS = [[300, 4], [200, 3], [100, 2]];
-  // Ultra Beast như Ultra Sun / Ultra Moon: mọi bóng trừ Beast Ball (và Master Ball) chỉ còn 1/10 tác dụng
-  const ULTRA_BEAST_OTHER_BALL = 0.1;
   // Ném bóng trượt (Pokémon thoát ra) thì như mất một lượt: phải đánh tiếp ngần này giây mới ném được quả khác
   const BALL_COOLDOWN_SECONDS = 4;
-  const MAX_CATCH_CHANCE = 0.95;         // không gì chắc chắn, trừ Master Ball
   // Trạng thái như trong phim: chiêu có status { kind, chance } gây ra khi trúng (tỉ lệ của bản gốc), vùng độc/lửa trên sàn cũng có thể gây.
   // Trận diễn ra liên tục nên "mỗi lượt" của bản gốc đổi thành mỗi STATUS_TICK_SECONDS giây. Số liệu theo Guide của pixelmon-battle:
   // mỗi lần độc mất 1/10 máu, bỏng 1/16; lossCap: mất tổng chừng này phần máu vì trạng thái đó thì tự khỏi.
@@ -141,35 +132,6 @@ import { drawBallSprite } from '../../rendering/ball-sprite.js';
   const FIGHTER_LIGHT_RADIUS = 150, PROJECTILE_LIGHT_RADIUS = 70;
   const TIME_COLORS = { dawn: '#ffb27a', day: '#ffe08a', dusk: '#ff9a6a', night: '#aab8ff' };
   const BADGE_FONT = 10, BADGE_MIN_FONT = 8;
-  const BALL_RULES = {
-    net_ball: (battle, mon) => (mon.types.includes('water') || mon.types.includes('bug') ? 3.5 : 1),
-    nest_ball: (battle, mon) => Math.max(1, (41 - mon.level) / 10),
-    dusk_ball: (battle) => (battle.opts.tod && battle.opts.tod.period === 'night' ? 3 : 1),
-    quick_ball: (battle) => (battle.time <= INTRO_TIME + QUICK_BALL_SECONDS ? 5 : 1),
-    timer_ball: (battle) => 1 + 3 * Math.min(1, Math.max(0, battle.time - INTRO_TIME) / TIMER_BALL_FULL_SECONDS),
-    repeat_ball: (battle, mon) => (battle.opts.hasCaught && battle.opts.hasCaught(mon.species) ? 3.5 : 1),
-    level_ball: (battle, mon) => {
-      const levelRatio = battle.player.mon.level / mon.level;
-      if (levelRatio >= 4) return 8;
-      if (levelRatio >= 2) return 4;
-      return levelRatio > 1 ? 2 : 1;
-    },
-    lure_ball: (battle) => (battle.opts.arena === 'ocean' ? 3 : 1),
-    fast_ball: (battle, mon) => (mon.data.base.spd >= FAST_BALL_MIN_SPEED ? 4 : 1),
-    heavy_ball: (battle, mon) => {
-      const tier = HEAVY_BALL_TIERS.find(([minKg]) => (PG.SPECIES_WEIGHT_KG[mon.species] || 0) >= minKg);
-      return tier ? tier[1] : 1;
-    },
-    // cùng loài với Pokémon đang ra sân của mình nhưng khác giới tính
-    love_ball: (battle, mon) => {
-      const own = battle.player.mon;
-      return own.baseSpecies === mon.baseSpecies && own.gender && mon.gender && own.gender !== mon.gender ? 8 : 1;
-    },
-    moon_ball: (battle, mon) => ((mon.data.evolutions || []).some((evolution) => evolution.item === 'moon_stone') ? 4 : 1),
-    dive_ball: (battle) => (battle.opts.arena === 'ocean' ? 3.5 : 1),
-    dream_ball: (battle, mon) => (mon.status === 'sleep' ? 4 : 1),
-    beast_ball: (battle, mon) => (PG.ULTRA_BEASTS.includes(mon.species) ? 5 : 0.1),
-  };
   // Lá chắn của huấn luyện viên: chiêu đánh tới chỗ trainer đứng thì bị chặn lại (trainer không có máu, chỉ là hình ảnh).
   const TRAINER_SHIELD_RADIUS = 52;      // đủ bao trọn hình trainer cao 96 px
   const TRAINER_SHIELD_LIFT = 42;        // tâm lá chắn ở giữa thân, cao hơn chân trainer
@@ -1363,25 +1325,15 @@ import { drawBallSprite } from '../../rendering/ball-sprite.js';
       this.hazards = [];
     }
 
+    // Cả đội đã đánh chia XP (xp-rules.js); người chơi có Exp. Charm thì cả đội nhận thêm (key-items.js)
     awardXp(defeated) {
-      const total = defeated.xpYield(this.kind === 'gym');
-      // Everyone who fought this battle shares the XP, including those who fainted along the way.
-      const fought = [...this.participants];
-      if (!fought.length) return;
-      const each = Math.max(1, Math.floor(total / fought.length));
-      // điểm nỗ lực không chia: mỗi con được trọn phần như game gốc, nên lên cấp nhờ chiến đấu tăng chỉ số nhiều hơn nhờ kẹo
-      const effort = defeated.effortYield();
-      // con cầm Lucky Egg (xpMultiplier) nhận thêm XP; người chơi có Exp. Charm thì cả đội nhận thêm nữa (key-items.js)
-      const charmMultiplier = this.opts.ownsItem?.('exp_charm') ? PG.ITEMS.exp_charm.xpMultiplier : 1;
-      const shareFor = (m) => Math.floor(each * ((m.heldItem && m.heldItem.xpMultiplier) || 1) * charmMultiplier);
-      // XP cộng ngay giữa trận (UI.giveXp) nên Pokémon lên cấp ngay; cuối trận chỉ tổng kết phần đã tăng
       const levelBefore = this.player.mon.level;
-      for (const m of fought) this.opts.ui.giveXp(m, shareFor(m), effort);
-      // Exp. Share holders anywhere in the party get the same share without fighting.
-      for (const m of this.opts.fullParty || this.party) {
-        if (m.item === 'exp_share' && !m.fainted && !fought.includes(m)) this.opts.ui.giveXp(m, shareFor(m), effort);
-      }
-      if (this.player.mon.fainted) return;
+      const shareFor = shareBattleXp({
+        defeated, participants: [...this.participants], party: this.opts.fullParty || this.party, isTrainerBattle: this.kind === 'gym',
+        charmMultiplier: this.opts.ownsItem?.('exp_charm') ? PG.ITEMS.exp_charm.xpMultiplier : 1,
+        giveXp: (mon, xp, effort) => this.opts.ui.giveXp(mon, xp, effort),
+      });
+      if (!shareFor || this.player.mon.fainted) return;
       this.floatText(this.player.x, this.player.y - 80, PG.t('+{amount} XP', { amount: shareFor(this.player.mon) }), '#7cc4ff');
       if (this.player.mon.level > levelBefore) {
         this.floatText(this.player.x, this.player.y - 115, PG.t('Level up!'), '#ffcb05', 'big');
@@ -1467,21 +1419,12 @@ import { drawBallSprite } from '../../rendering/ball-sprite.js';
     }
 
     // Tỉ lệ bắt Pokémon hoang dã đang đánh (0..1): máu càng thấp càng dễ (đầy máu chỉ còn 1/3 phần theo máu, như bản gốc),
-    // huyền thoại khó hơn nhiều, bóng tốt nhân thêm, tối đa MAX_CATCH_CHANCE; chỉ Master Ball chắc chắn bắt được.
+    // huyền thoại khó hơn nhiều, bóng tốt nhân thêm; chỉ Master Ball chắc chắn bắt được (công thức ở catch-rules.js).
     // berryRate: hệ số của quả vừa cho Pokémon hoang dã ăn trước lần ném này (treat.catchRate trong game-data.js), 1 nếu không cho ăn
     catchChance(ballType = 'poke_ball', berryRate = 1) {
-      const m = this.enemy.mon;
-      const rule = BALL_RULES[ballType];
-      let mult = (rule ? rule(this, m) : PG.ITEMS[ballType].ball) * berryRate;
-      if (mult === Infinity) return 1;
-      // Catching Charm của người chơi: mọi quả bóng dễ bắt hơn một chút (key-items.js)
-      if (this.opts.ownsItem?.('catching_charm')) mult *= PG.ITEMS.catching_charm.catchMultiplier;
-      if (PG.ULTRA_BEASTS.includes(m.species) && ballType !== 'beast_ball') mult *= ULTRA_BEAST_OTHER_BALL;
-      const hpFactor = 1 - (2 / 3) * (m.hp / m.maxHp);
-      const levelFactor = Math.max(0.35, 1 - m.level / 80);
-      const rarity = m.data.legendary ? 0.15 : m.data.rare ? 0.5 : 1;
-      const base = m.data.legendary ? 0.12 * rarity : 0.12;
-      return Math.min(MAX_CATCH_CHANCE, (base + hpFactor * 0.85 * levelFactor * rarity) * mult);
+      return calculateCatchChance({
+        enemyMon: this.enemy.mon, playerMon: this.player.mon, ballType, berryRate, fightSeconds: this.time - INTRO_TIME, battleOpts: this.opts,
+      });
     }
 
     resolveCatch(ballType = 'poke_ball', berryRate = 1) {

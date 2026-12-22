@@ -52,6 +52,9 @@ import "../rendering/battle/battle-sprites.js";
 
 // 8. Battle engine
 import "../features/battle/battle-engine.js";
+// Trận bằng engine của pixelmon-battle (public/pb/): bảng loài và chiêu sang mã của engine, rồi lớp trận và màn trận
+import "../data/pokemon/pixelmon-battle-keys.js";
+import "../features/battle/pb/pb-battle.js";
 import "../features/battle/quick-match.js";
 import "../features/pvp/pvp-session.js";
 import "../features/pvp/ranked-session.js";

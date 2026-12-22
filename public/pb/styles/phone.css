@@ -1,0 +1,431 @@
+/* Pixelmon Battle on phones (2026-11-25). The design comes from yems's fan skin "Pixelmon Battle mobile UI" (v3.9.55, shared on the
+   Discord), built into the game's own markup here: the battle held sideways or upright on one screen with two-thumb
+   controls, touch fixes, clear battle markers, and the lobby's rank and team cards. Loaded after the look (index.html),
+   so a rule here wins over a look's rule of the same weight. The classes on <body> come from app.js:
+     myfight - a player's own live battle (not watching, not a replay, not the free-for-all: it keeps style.css's layout)
+     manualon - Manual is on (Dodge shows)    padon - the fixed stick shows (Manual on a touch phone)
+     pair    - doubles where this player runs both Pokémon (two rows of moves) */
+
+/* ================================================================ every screen size */
+
+/* Auto / Manual: the button holds both words; off a phone only the one that is on shows (as before) */
+.manual .swm, .manual.on .swa { display: none; }
+.manual.on .swm { display: inline; }
+.manual .swspot::before { content: ' ('; } .manual .swspot::after { content: ')'; }
+.manual .swspot { font-size: inherit; }
+
+/* touch: nothing on the battle screen starts a text selection or the copy / share menu, and a double tap does not zoom */
+.pb-body[data-screen=battle] #battle, .pb-body[data-screen=battle] #battle * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.pb-body[data-screen=battle] #battle { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.pb-body[data-screen=battle] #battle :is(input, textarea) { -webkit-user-select: text; user-select: text; }
+
+/* ---------------------------------------------------------------- battle markers (the moves' ready / in range marker: style.css)
+   the queued switch-in: a green frame and a NEXT tag, so a tap mid-move clearly took, and on whom */
+.pb-html .bench .mon.want { box-shadow: inset 0 0 0 3px var(--good), inset 0 0 12px -4px var(--good); background: linear-gradient(180deg, color-mix(in srgb, var(--good) 20%, var(--panel2, #221f3d)), var(--panel, #17162b)); }
+.pb-html .bench .mon.want::before { content: 'NEXT'; position: absolute; top: 3px; right: 4px; z-index: 3; padding: 0 5px; border-radius: 4px; pointer-events: none;
+  font: italic 800 11px/1.3 var(--display, sans-serif); letter-spacing: .04em; background: var(--good); color: #0b1f12; }
+.pb-html .bench.waiting .mon.want::after { background: rgba(8, 10, 20, .3); }   /* (the switch wait: the queued one stays brighter than the rest) */
+/* after a faint, the ones that can come in: a steady green frame (the pulse it had was clipped away by the looks' cut corners,
+   so it never showed). Pairs with the knockout freeze. The controller's white cursor ring stays as it is. */
+.pb-html .bench.choosing .mon:not(:disabled):not(.out):not(.cursor) { animation: none; box-shadow: inset 0 0 0 3px var(--good), inset 0 0 14px -4px var(--good); }
+/* doubles: the one out in a spot said "IN" and its spot (◀ / ▶) in one corner tag (the two rules had merged into a bar over the name) */
+.pb-html .bench .mon.out[data-spot]:not([data-spot=""])::after { content: 'IN ' attr(data-spot); right: auto; color: var(--selink, #1f2a06); font-size: 11px; }
+/* doubles on a phone (the move buttons are names only there): how well each move hits the aimed foe, as a small badge */
+@media (orientation: landscape) and (max-height: 500px), (max-width: 700px) {
+  .pb-body.pair #moves.dbl .move:is([data-eff=super], [data-eff=weak], [data-eff=none])::before { position: absolute; top: 3px; right: 13px; z-index: 3; width: 16px; height: 16px;
+    display: grid; place-items: center; border-radius: 50%; font: 900 11px/1 Arial, sans-serif; text-shadow: none; pointer-events: none; box-shadow: 0 1px 3px rgba(0,0,0,.5); }
+  .pb-body.pair #moves.dbl .move[data-eff=super]::before { content: '\2713'; background: #a6f36b; color: #0d2a08; }
+  .pb-body.pair #moves.dbl .move[data-eff=weak]::before { content: '\2212'; background: #2a2740; color: #f2f0ff; box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.35), 0 1px 3px rgba(0,0,0,.5); }
+  .pb-body.pair #moves.dbl .move[data-eff=none]::before { content: '\2715'; background: #ff5a5a; color: #2a0505; }
+}
+
+/* ================================================================ phones: the whole battle on one screen
+   (the page itself never scrolls, drags or pinch-zooms then: app.js also stops Safari's pinch gesture) */
+@media (orientation: landscape) and (max-height: 500px), (orientation: portrait) and (max-width: 700px) {
+  .pb-html:has(> .pb-body.myfight[data-screen=battle]), .pb-body.myfight[data-screen=battle] { overflow: hidden; overscroll-behavior: none; }
+  .pb-body.myfight[data-screen=battle] #battle { touch-action: none; }
+  .pb-body.myfight[data-screen=battle] main { max-width: none; margin: 0; padding: 0; }
+  .pb-body.myfight[data-screen=battle] #battle:not([hidden]) { display: grid; box-sizing: border-box; height: 100dvh; margin: 0; overflow: hidden; }
+  .pb-body.myfight[data-screen=battle] #controls:not([hidden]), .pb-body.myfight[data-screen=battle] #controls > .controls { display: contents; }
+  .pb-body.myfight[data-screen=battle] :is(#rotateHint, #replayBar) { display: none; }
+  .pb-body.myfight[data-screen=battle] #controls .mon kbd, .pb-body.myfight[data-screen=battle] #controls .move kbd, .pb-body.myfight[data-screen=battle] #megaBtn kbd { display: none; }
+  .pb-body.myfight[data-screen=battle] .stagebar { width: auto; margin: 0; min-height: 0; }
+  .pb-body.myfight[data-screen=battle] .stage { margin: 0; min-width: 0; }
+  .pb-body.myfight[data-screen=battle] .youtag .ytside { display: none; }   /* "◀ YOU", without "· left side" */
+  .pb-body.myfight[data-screen=battle] #moves.dbl .aim .aimlbl { display: none; }   /* (the aim button: just who, "auto (Charizard)") */
+
+  /* Auto / Manual: one switch with both sides, the side that is on lit */
+  .pb-body.myfight[data-screen=battle] #manualBtn { display: flex; align-items: stretch; gap: 3px; min-width: 0; margin: 0; padding: 3px; border: 0; border-radius: 999px; clip-path: none;
+    background: var(--panel, #17162b); color: var(--muted, #9a97b5); box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); font-size: 12px; letter-spacing: .04em; }
+  .pb-body.myfight[data-screen=battle] #manualBtn :is(.swa, .swm) { display: grid; place-items: center; flex: 1 1 auto; min-width: 0; padding: 0 4px; border-radius: 999px; white-space: nowrap; letter-spacing: .01em; }
+  .pb-body.myfight[data-screen=battle] #manualBtn:not(.on) .swa, .pb-body.myfight[data-screen=battle] #manualBtn.on .swm { background: var(--accent, #ffd23f); color: #1a1400; }
+  .pb-body.myfight[data-screen=battle] #manualBtn .swspot { display: none; }   /* (doubles: the picked spot is lit above its moves) */
+
+  /* the stick: a grid cell instead of fixed over the page */
+  .pb-body.myfight[data-screen=battle] #pad { grid-area: pad; position: relative; left: auto; bottom: auto; justify-self: center; align-self: end; z-index: 1; width: var(--stick); height: var(--stick); box-sizing: border-box; }
+  .pb-body.myfight[data-screen=battle] #pad i { width: 42%; height: 42%; margin: -21% 0 0 -21%; }
+
+  /* Guard and Dodge: round, the game's dark with a coloured ring; the fill sweeping across is the wait */
+  .pb-body.myfight[data-screen=battle] #controls .dodge { position: relative; inset: auto; min-width: 0; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 50%; clip-path: none; aspect-ratio: 1;
+    background: #181629; font-family: var(--display, 'Barlow Condensed', sans-serif); font-style: italic; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; text-shadow: none; z-index: 2; }
+  .pb-body.myfight[data-screen=battle] #controls #dodgeBtn { color: #ffd23f; box-shadow: inset 0 0 0 2px #ffd23f, inset 0 0 18px rgba(255,210,63,.14); }
+  .pb-body.myfight[data-screen=battle] #controls #guardBtn { color: #8cc4ff; box-shadow: inset 0 0 0 2px #6fb2ff, inset 0 0 16px rgba(111,178,255,.14); }
+  .pb-body.myfight[data-screen=battle] #controls .dodge::before { background: rgba(255,255,255,.10); }
+  .pb-body.myfight[data-screen=battle] #controls #dodgeBtn.cooling { color: rgba(255,210,63,.45); box-shadow: inset 0 0 0 2px rgba(255,210,63,.35); }
+  .pb-body.myfight[data-screen=battle] #controls #guardBtn.cooling { color: rgba(140,196,255,.45); box-shadow: inset 0 0 0 2px rgba(111,178,255,.35); }
+  .pb-body.myfight[data-screen=battle] #controls #dodgeBtn:active { background: #3a3014; transform: scale(.96); }
+  .pb-body.myfight[data-screen=battle] #controls #guardBtn:active { background: #1c2c4a; transform: scale(.96); }
+  .pb-body.myfight[data-screen=battle] #megaBtn { min-width: 0; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pb-body.myfight[data-screen=battle] #controls .move:not(:disabled):active { transform: scale(.97); }
+}
+
+/* ================================================================ phones held sideways
+   left: Auto / Manual, the team (sprite, name, HP), Mega, the stick | middle: the arena, as big as it fits | right: the moves
+   stacked over round Guard and Dodge. The things tapped most sit low under each thumb. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .pb-body.myfight[data-screen=battle] {
+    --L: clamp(108px, 14vw, 150px); --R: clamp(146px, 19vw, 190px); --bar: 32px;
+    --stick: min(calc(var(--L) - 4px), calc(100dvh - 190px));
+  }
+  .pb-body.myfight.pair[data-screen=battle] { --R: clamp(168px, 22vw, 210px); }   /* (doubles: two Pokémon's moves side by side) */
+  .pb-body.myfight[data-screen=battle] #battle:not([hidden]) {
+    grid-template-columns: var(--L) minmax(0, 1fr) var(--R); grid-template-rows: var(--bar) minmax(0, 1fr) auto auto; gap: 6px 8px;
+    grid-template-areas: "manual bar bar" "bench stage moves" "bench stage moves" "mega stage acts";
+    padding: max(4px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));
+  }
+  .pb-body.myfight.padon[data-screen=battle] #battle:not([hidden]) { grid-template-areas: "manual bar bar" "bench stage moves" "mega stage moves" "pad stage acts"; }
+  .pb-body.myfight[data-screen=battle] .stage { grid-area: stage; align-self: center; justify-self: center; width: min(100%, calc((100dvh - var(--bar) - 20px) * 16 / 9)); border-radius: 10px; }
+  .pb-body.myfight[data-screen=battle] :is(#mini, #note) { display: none !important; }   /* (!important: style.css's phone rules show #mini with it) */
+
+  /* top strip: Auto / Manual over the team; the game's slim bar over the arena and moves */
+  .pb-body.myfight[data-screen=battle] #manualBtn { grid-area: manual; height: var(--bar); min-height: 0; font-size: 11px; }
+  .pb-body.myfight[data-screen=battle] .stagebar { grid-area: bar; display: flex; align-items: center; gap: 4px; height: var(--bar); padding: 0; }
+  .pb-body.myfight[data-screen=battle] .stagebar .youtag { order: 0; margin: 0; padding: 2px 10px; font-size: 11.5px; }
+  .pb-body.myfight[data-screen=battle] .stagebar :is(.surrender, .icon) { min-height: 28px; padding-top: 0; padding-bottom: 0; }
+  .pb-body.myfight[data-screen=battle] .stagebar .surrender { padding-left: 14px; padding-right: 16px; font-size: 13px; }
+  .pb-body.myfight[data-screen=battle] .stagebar .icon { min-width: 32px; padding-left: 4px; padding-right: 4px; }
+
+  /* the team: one column, each tile the sprite with the name and HP beside it */
+  .pb-body.myfight[data-screen=battle] #bench { grid-area: bench; grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(26px, 52px); align-content: start; gap: 5px; min-height: 0; margin: 0; }
+  .pb-body.myfight[data-screen=battle] #bench .mon { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: 1fr 1fr; column-gap: 6px; align-items: center;
+    min-height: 0; padding: 2px 8px 2px 4px; text-align: left; overflow: hidden; }
+  .pb-body.myfight[data-screen=battle] #bench .mon :is(img, canvas) { grid-row: 1 / 3; width: 30px; height: 30px; }
+  .pb-body.myfight[data-screen=battle] #bench .mon > span { display: block; grid-column: 2; align-self: end; min-width: 0; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 11.5px; line-height: 1.1; }
+  .pb-body.myfight[data-screen=battle] #bench .mon .hp { grid-column: 2; align-self: start; width: 100%; height: 4px; margin-top: 3px; }
+  .pb-body.myfight[data-screen=battle] #bench .mon:disabled:not(.out) { opacity: .4; filter: grayscale(1); }
+  .pb-body.myfight[data-screen=battle] #megaBtn { grid-area: mega; align-self: end; width: 100%; min-height: 32px; height: 32px; padding: 0 8px; font-size: 12px; }
+
+  /* the moves: stacked, right on top of Guard and Dodge; the effectiveness line stays */
+  .pb-body.myfight[data-screen=battle] #moves { grid-area: moves; grid-template-columns: minmax(0, 1fr); align-self: end; align-content: end; gap: 5px; min-height: 0; margin: 0; }
+  .pb-body.myfight[data-screen=battle] #moves .move { min-height: clamp(36px, calc((100dvh - 190px) / 4), 52px); padding: 2px 16px 2px 4px; gap: 6px; }
+  .pb-body.myfight[data-screen=battle] #moves .move .ty { width: 24px; height: 24px; font-size: 8.5px; }
+  .pb-body.myfight[data-screen=battle] #moves .move .nm { font-size: 13.5px; letter-spacing: .01em; }
+  .pb-body.myfight[data-screen=battle] #moves .move .meta { display: block; font-size: 10px; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pb-body.myfight[data-screen=battle] #moves .move .pw { font-size: 15px; margin-right: 2px; }
+  /* doubles: a block per Pokémon (name + aim, then its moves 2 x 2, names only); Tag team (one Pokémon): stacked as above */
+  .pb-body.myfight[data-screen=battle] #moves.dbl { display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; }
+  .pb-body.myfight[data-screen=battle] #moves.dbl .spotrow { gap: 3px; padding: 2px; }
+  .pb-body.myfight[data-screen=battle] #moves.dbl .spothead { gap: 4px; }
+  .pb-body.myfight[data-screen=battle] #moves.dbl .spothead :is(.spotname, .aim) { flex: 1 1 0; min-width: 0; min-height: 24px; padding: 1px 6px 1px 10px; font-size: 11px; letter-spacing: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pb-body.myfight[data-screen=battle] #moves.dbl .moves { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .pb-body.myfight.pair[data-screen=battle] #moves.dbl .moves { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px; }
+  .pb-body.myfight.pair[data-screen=battle] #moves.dbl .move { min-height: 34px; padding: 2px 6px; justify-content: center; }
+  .pb-body.myfight.pair[data-screen=battle] #moves.dbl .move .nm { font-size: 11.5px; line-height: 1.1; white-space: normal; }
+  .pb-body.myfight.pair[data-screen=battle] #moves.dbl .move :is(.ty, .pw, .meta) { display: none; }
+  .pb-body.myfight:not(.pair)[data-screen=battle] #moves.dbl .spotrow { padding: 0; border: 0; }
+  .pb-body.myfight:not(.pair)[data-screen=battle] #moves.dbl .move .ty { display: grid; }
+  .pb-body.myfight:not(.pair)[data-screen=battle] #moves.dbl .move .pw { display: block; }
+  .pb-body.myfight:not(.pair)[data-screen=battle] #moves.dbl .move .nm { white-space: nowrap; }
+
+  /* Guard (smaller, low and left) and Dodge (big, higher, right under the thumb); Auto: Guard alone, a bit bigger */
+  .pb-body.myfight[data-screen=battle] #controls .dodge { grid-area: acts; }
+  .pb-body.myfight[data-screen=battle] #controls #dodgeBtn { justify-self: end; align-self: start; width: 84px; height: 84px; font-size: 13px; }
+  .pb-body.myfight[data-screen=battle] #controls #guardBtn { justify-self: start; align-self: end; width: 58px; height: 58px; font-size: 12px; }
+  .pb-body.myfight:not(.manualon)[data-screen=battle] #controls #guardBtn { justify-self: end; width: 72px; height: 72px; font-size: 13px; }
+}
+/* short screens (a phone with the browser's bars showing, ~300-360 px tall) */
+@media (orientation: landscape) and (max-height: 400px) {
+  .pb-body.myfight[data-screen=battle] { --bar: 28px; }
+  .pb-body.myfight[data-screen=battle] #battle:not([hidden]) { gap: 4px 8px; }
+  .pb-body.myfight[data-screen=battle] #bench { gap: 4px; }
+  .pb-body.myfight[data-screen=battle] #megaBtn { min-height: 28px; height: 28px; font-size: 11px; }
+  .pb-body.myfight[data-screen=battle] #moves { gap: 3px; }
+  .pb-body.myfight[data-screen=battle] #moves .move { min-height: clamp(30px, calc((100dvh - 170px) / 4), 48px); }
+  .pb-body.myfight[data-screen=battle] #moves .move .nm { font-size: 13px; letter-spacing: 0; }
+  .pb-body.myfight[data-screen=battle] #moves .move .meta { font-size: 9px; }
+  .pb-body.myfight[data-screen=battle] #moves .move .ty { width: 20px; height: 20px; font-size: 7.5px; }
+  .pb-body.myfight[data-screen=battle] #controls #dodgeBtn { width: 76px; height: 76px; }
+  .pb-body.myfight[data-screen=battle] #controls #guardBtn { width: 54px; height: 54px; }
+  .pb-body.myfight:not(.manualon)[data-screen=battle] #controls #guardBtn { width: 60px; height: 60px; }
+  .pb-body.myfight.pair[data-screen=battle] #moves.dbl { gap: 4px; }
+  .pb-body.myfight.pair[data-screen=battle] #moves.dbl .spothead :is(.spotname, .aim) { min-height: 20px; }
+  .pb-body.myfight.pair[data-screen=battle] #moves.dbl .move { min-height: 28px; }
+}
+@media (orientation: landscape) and (max-height: 340px) {
+  /* the team two across, each tile the sprite over its HP (names left out) */
+  .pb-body.myfight[data-screen=battle] #bench { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(0, 46px); }
+  .pb-body.myfight[data-screen=battle] #bench .mon { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; justify-items: center; padding: 2px 4px 3px; }
+  .pb-body.myfight[data-screen=battle] #bench .mon > span { display: none; }
+  .pb-body.myfight[data-screen=battle] #bench .mon :is(img, canvas) { grid-row: 1; width: 24px; height: 24px; }
+  .pb-body.myfight[data-screen=battle] #bench .mon .hp { grid-column: 1; grid-row: 2; margin: 2px 0 0; }
+}
+
+/* ================================================================ phones held upright
+   One screen in every format: the slim bar (with Auto / Manual in it), the arena full width, the two HP cards, then the
+   controls pinned to the bottom. Auto: the moves 2 x 2 grow into the spare room, the team in one row, Mega and Guard side by
+   side. Manual: the moves and team full width, then the stick under the left thumb and Guard / Dodge under the right. */
+@media (orientation: portrait) and (max-width: 700px) {
+  .pb-body.myfight[data-screen=battle] { --reserve: 360px; --stick: min(150px, 100%); }
+  .pb-body.myfight.pair[data-screen=battle] { --reserve: 420px; }
+  .pb-body.myfight[data-screen=battle] #battle:not([hidden]) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 8px; row-gap: 6px;
+    grid-template-rows: auto auto auto minmax(0, 1fr) auto auto auto;
+    grid-template-areas: "bar bar" "stage stage" "mini mini" "moves moves" "bench bench" "mega guard" "note note";
+    padding: env(safe-area-inset-top) 8px calc(8px + env(safe-area-inset-bottom));
+  }
+  .pb-body.myfight[data-screen=battle]:not(:has(#megaBtn:not([hidden]):not(.done))) #guardBtn { grid-column: 1 / -1; }
+  .pb-body.myfight[data-screen=battle] .stage { grid-area: stage; justify-self: center; width: min(calc(100% + 16px), calc((100dvh - var(--reserve)) * 16 / 9)); border-radius: 0; }
+  .pb-body.myfight[data-screen=battle] #mini { grid-area: mini; display: grid; width: auto; padding: 0; gap: 6px; }
+  .pb-body.myfight[data-screen=battle] #mini .side { padding: 5px 8px; }
+  .pb-body.myfight[data-screen=battle] #note { grid-area: note; margin: 0; font-size: 12px; line-height: 1.3; }
+  .pb-body.myfight[data-screen=battle] #note:empty { display: none; }
+
+  /* the bar: Auto / Manual sits at its left end, over the bar's own padding */
+  .pb-body.myfight[data-screen=battle] .stagebar { grid-area: bar; grid-column: 1 / -1; display: flex; align-items: center; gap: 4px; min-height: 40px; padding: 0 0 0 calc(var(--mw) + 8px); --mw: 118px; }
+  .pb-body.myfight[data-screen=battle] #manualBtn { grid-area: bar; justify-self: start; align-self: center; width: var(--mw, 118px); height: 30px; min-height: 0; z-index: 6; --mw: 118px; }
+  .pb-body.myfight[data-screen=battle] .stagebar .youtag { flex: none; padding: 2px 8px; font-size: 11px; }
+  .pb-body.myfight[data-screen=battle] .stagebar .surrender { min-height: 30px; padding: 0 12px 0 10px; font-size: 12px; }
+  .pb-body.myfight[data-screen=battle] .stagebar .icon { min-width: 30px; min-height: 30px; padding: 0 4px; }
+  @media (max-width: 399px) { .pb-body.myfight[data-screen=battle] .stagebar #reportBtn2 { display: none; } }   /* (no room; Report is in the menus) */
+
+  /* the team: always one row, however many */
+  .pb-body.myfight[data-screen=battle] #bench { grid-area: bench; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; margin: 0; }
+  .pb-body.myfight[data-screen=battle] #bench .mon { min-height: 0; padding: 3px 2px 4px; gap: 2px; font-size: 10px; }
+  .pb-body.myfight[data-screen=battle] #bench .mon :is(img, canvas) { width: 32px; height: 32px; }
+  .pb-body.myfight[data-screen=battle] #bench .mon > span { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .pb-body.myfight[data-screen=battle] #bench .mon .hp { height: 4px; }
+  .pb-body.myfight[data-screen=battle] #bench .mon:disabled:not(.out) { opacity: .4; filter: grayscale(1); }
+  @media (min-height: 780px) { .pb-body.myfight:not(.manualon)[data-screen=battle] #bench .mon { padding: 5px 2px 6px; } .pb-body.myfight:not(.manualon)[data-screen=battle] #bench .mon :is(img, canvas) { width: 40px; height: 40px; } }
+
+  .pb-body.myfight[data-screen=battle] #megaBtn { grid-area: mega; min-height: 54px; height: 54px; padding: 0 8px; font-size: 14px; white-space: normal; line-height: 1.05; }
+  .pb-body.myfight[data-screen=battle] #megaBtn.done { display: none; }   /* (used: its room goes back to the others) */
+  .pb-body.myfight[data-screen=battle] #controls #guardBtn { grid-area: guard; }
+  /* Auto: Guard is a wide button beside Mega (round only next to the stick or Dodge) */
+  .pb-body.myfight:not(.manualon)[data-screen=battle] #controls #guardBtn { aspect-ratio: auto; height: 54px; border-radius: 14px; font-size: 20px; }
+
+  /* the moves: 2 x 2, growing into the spare room (up to ~110 px a row; the round end of a tall button would be a half moon) */
+  .pb-body.myfight[data-screen=battle] #moves { grid-area: moves; align-self: end; margin: 0; min-height: 0; gap: 6px; }
+  .pb-body.myfight[data-screen=battle] #moves:not(.dbl) { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(52px, 1fr); max-height: 230px; height: 100%; }
+  .pb-body.myfight[data-screen=battle] #moves:not(.dbl) .move { min-height: 0; height: 100%; border-radius: 22px 0 0 22px; }
+  .pb-body.myfight[data-screen=battle] #moves:not(.dbl) .move .nm { font-size: 16px; }
+  .pb-body.myfight[data-screen=battle] #moves .move .tx { min-width: 0; flex: 1; }
+  /* doubles: a row each (name + aim, then four name-only moves); Tag team (one Pokémon): 2 x 2 with type, power and effectiveness */
+  .pb-body.myfight[data-screen=battle] #moves.dbl { gap: 6px; }
+  .pb-body.myfight[data-screen=battle] #moves.dbl .spotrow { gap: 3px; padding: 2px; }
+  .pb-body.myfight[data-screen=battle] #moves.dbl .spothead .spotname { min-width: 0; min-height: 26px; padding: 2px 8px; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pb-body.myfight[data-screen=battle] #moves.dbl .spothead .aim { max-width: 60%; min-height: 26px; padding: 2px 8px; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pb-body.myfight.pair[data-screen=battle] #moves.dbl .moves { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+  .pb-body.myfight.pair[data-screen=battle] #moves.dbl .move { min-height: 46px; padding: 3px 4px; justify-content: center; text-align: center; }
+  .pb-body.myfight.pair[data-screen=battle] #moves.dbl .move .nm { font-size: 11.5px; line-height: 1.1; letter-spacing: 0; white-space: normal; }
+  .pb-body.myfight.pair[data-screen=battle] #moves.dbl .move :is(.ty, .pw, .meta) { display: none; }
+  .pb-body.myfight.pair[data-screen=battle] #bench .mon > span { display: none; }
+  /* Auto: the doubles rows grow into the spare room too (a move up to ~64 px tall) */
+  .pb-body.myfight:not(.manualon)[data-screen=battle] #moves.dbl { display: flex; flex-direction: column; justify-content: flex-end; height: 100%; }
+  .pb-body.myfight:not(.manualon)[data-screen=battle] #moves.dbl .spotrow { flex: 0 1 auto; display: flex; flex-direction: column; }
+  .pb-body.myfight.pair:not(.manualon)[data-screen=battle] #moves.dbl .moves { grid-auto-rows: clamp(46px, calc((100dvh - 640px) / 2 + 46px), 64px); }
+  .pb-body.myfight.pair:not(.manualon)[data-screen=battle] #moves.dbl .move { height: 100%; }
+  .pb-body.myfight.pair:not(.manualon)[data-screen=battle] #moves.dbl .move .nm { font-size: 13px; }
+  .pb-body.myfight:not(.pair)[data-screen=battle] #moves.dbl .spotrow { padding: 0; border: 0; }
+  .pb-body.myfight:not(.pair)[data-screen=battle] #moves.dbl .moves { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .pb-body.myfight:not(.pair)[data-screen=battle] #moves.dbl .move { min-height: 54px; padding: 4px 18px 4px 6px; }
+  .pb-body.myfight:not(.pair)[data-screen=battle] #moves.dbl .move .ty { display: grid; }
+  .pb-body.myfight:not(.pair)[data-screen=battle] #moves.dbl .move .pw { display: block; }
+  .pb-body.myfight:not(.pair)[data-screen=battle] #moves.dbl .move .meta { display: block; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pb-body.myfight:not(.pair)[data-screen=battle] #moves.dbl .move .nm { font-size: 15px; white-space: nowrap; }
+
+  /* Manual (Dodge shows) */
+  .pb-body.myfight.manualon[data-screen=battle] #battle:not([hidden]) {
+    grid-template-rows: auto auto auto minmax(0, 1fr) auto auto auto auto;
+    grid-template-areas: "bar bar" "stage stage" "mini mini" "gap gap" "note note" "moves moves" "bench bench" "mega mega";
+  }
+  .pb-body.myfight.manualon[data-screen=battle] #megaBtn { min-height: 34px; height: 34px; }
+  .pb-body.myfight.manualon[data-screen=battle] #moves:not(.dbl) { grid-auto-rows: 52px; height: auto; }
+  /* ...on a short phone (no room for the stick): the moves on the left, Guard and Dodge a column on the right */
+  .pb-body.myfight.manualon[data-screen=battle] #battle:not([hidden]) { grid-template-columns: minmax(0, 1fr) 88px; }
+  .pb-body.myfight.manualon:not(.padon)[data-screen=battle] #battle:not([hidden]) {
+    grid-template-areas: "bar bar" "stage stage" "mini mini" "gap gap" "note note" "moves dodge" "moves guard" "bench bench" "mega mega";
+    grid-template-rows: auto auto auto minmax(0, 1fr) auto auto auto auto auto;
+  }
+  .pb-body.myfight.manualon:not(.padon)[data-screen=battle] #controls #dodgeBtn { grid-area: dodge; justify-self: center; align-self: end; width: 80px; height: 80px; font-size: 15px; }
+  .pb-body.myfight.manualon:not(.padon)[data-screen=battle] #controls #guardBtn { grid-area: guard; justify-self: center; align-self: start; width: 64px; height: 64px; font-size: 13px; }
+  /* ...with the stick: the stick bottom left, Guard and Dodge bottom right, the arena still full width */
+  .pb-body.myfight.manualon.padon[data-screen=battle] #battle:not([hidden]) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto auto auto auto auto auto auto minmax(96px, 1fr);
+    grid-template-areas: "bar bar" "stage stage" "mini mini" "note note" "moves moves" "bench bench" "mega mega" "pad acts";
+  }
+  .pb-body.myfight.manualon.padon[data-screen=battle] #pad { align-self: center; width: auto; height: min(150px, 100%); aspect-ratio: 1; }
+  .pb-body.myfight.manualon.padon[data-screen=battle] #controls :is(#dodgeBtn, #guardBtn) { grid-area: acts; }
+  .pb-body.myfight.manualon.padon[data-screen=battle] #controls #dodgeBtn { justify-self: end; align-self: start; width: auto; height: min(104px, 92%, 27vw); margin-right: 6px; font-size: 18px; }
+  .pb-body.myfight.manualon.padon[data-screen=battle] #controls #guardBtn { justify-self: start; align-self: end; width: auto; height: min(76px, 66%, 19vw); margin-left: 6px; font-size: 14px; }
+  .pb-body.myfight.manualon.padon[data-screen=battle] #bench .mon > span { display: none; }
+}
+
+/* ================================================================ team cards (every screen; app.js teamSprite)
+   the in-game sprite standing on a soft shadow; the card being edited: a lime frame, an EDITING tag on its bottom edge, and
+   the Pokémon doing its win hop. Mastery: two stripes across the top-left corner in its colour, the win stars inside them. */
+.pb-html .team li .tsprite { --ts: 64px; position: relative; display: block; flex: none; width: var(--ts); height: calc(var(--ts) * 1.25); margin: calc(var(--ts) * -.16) 0 0; }
+.pb-html .team li .tsprite::before { content: ''; position: absolute; left: 50%; bottom: calc(var(--ts) * .05); width: var(--shw, 60%); height: calc(var(--ts) * .15); translate: -50% 0; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(0,0,0,.45), rgba(0,0,0,.22) 65%, transparent); pointer-events: none; }
+.pb-html .team li .tsprite canvas { position: relative; display: block; width: 100%; height: 100%; image-rendering: pixelated; background: none; box-shadow: none; border-radius: 0; margin: 0; }
+.pb-html .team li .tsprite > img { width: 100%; height: 100%; object-fit: contain; }   /* (no sheet: the portrait, as before) */
+.pb-html .team li.filled.editing::before { display: none; }   /* (the look's arrow above the card: often scrolled out of view on a phone) */
+.pb-html .team li.filled.editing::after { content: 'EDITING \25BE'; position: absolute; left: 50%; bottom: 0; translate: -50% 0; z-index: 4; pointer-events: none; white-space: nowrap;
+  font: italic 800 10px/1 var(--display, 'Barlow Condensed', sans-serif); letter-spacing: .1em; padding: 2px 12px 1px 10px; background: var(--sel, #d6f531); color: var(--selink, #1f2a06);
+  clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); }
+.pb-html .team li.filled.editing > button:not(.rmx) { box-shadow: inset 0 0 0 3px var(--sel, #d6f531), 0 0 16px -4px var(--sel, #d6f531); }
+.pb-html .team li > button:is(.mastered, .starred)::before { content: ''; position: absolute; top: 0; left: 0; z-index: 1; width: 52px; height: 52px; pointer-events: none; border-top-left-radius: inherit;
+  background: linear-gradient(135deg, transparent 0 21%, var(--mastery, #4a4580) 21% 41%, transparent 41% 46%, var(--mastery, #4a4580) 46% 50%, transparent 50%); opacity: .9; }
+.pb-html .team li > button .wstars { top: 16px; left: 16px; right: auto; z-index: 2; transform: translate(-50%, -50%) rotate(-45deg); font-size: 10px; letter-spacing: 1px; white-space: nowrap; color: #fff; text-shadow: 0 1px 1px rgba(0,0,0,.5); }
+.pb-html .team li.filled.editing > button.mastered::after { display: none; }   /* (its name would sit under the EDITING tag; the stripes keep its colour) */
+@media (max-width: 700px) { .pb-html .team li .tsprite { --ts: clamp(52px, 8.5svh, 72px); } }
+
+/* ================================================================ the lobby on a phone (yems's fan skin, 2026-11-25)
+   The battle setup as one card: your rank first, big and centred, rank and points under it; the arena and who is online on
+   one row; the formats as an even grid with each one's players; My team / Random and Ranked / Unranked as two clear toggles. */
+#formats .cnt.low { opacity: .4; }   /* (every screen: one or two players is shown softly) */
+@media (max-width: 700px) {
+  #builder .setup { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px 8px; padding: 14px 12px 12px; }
+  #builder .setup :is(.setuprow, .setupfoot) { display: contents; }
+  #builder .setup .setupfoot .grow { display: none; }
+  #builder .setup #rating { grid-column: 1 / -1; order: -3; }
+  #builder .setup #arenaBtn { order: -2; justify-self: start; align-self: center; margin: 0; }
+  #builder .setup #activity { order: -2; justify-self: end; align-self: center; }
+  #builder .setup #arenaBox { order: -1; grid-column: 1 / -1; }
+  #builder .setup #arenaBox select { flex: 1 1 140px; }
+  #builder .setup :is(#formats, #fmtNote, #anonRow) { grid-column: 1 / -1; margin: 0; }
+
+  /* the rank: the wheel big, the rank and points under it ("Unranked" with the emblem dimmed before a first ranked battle) */
+  #builder .setup #rating { text-align: center; }
+  #builder .setup #rating.mstand { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 2px 0 12px; border-bottom: 1px solid var(--line); }
+  #builder .setup #rating .rwheel.mw { width: 118px; height: 118px; }
+  #builder .setup #rating .rwheel.mw .wrank { display: block; }
+  #builder .setup #rating .rwheel.mw :is(.wfill, .wtrack) { stroke-width: 12; }
+  #builder .setup #rating .mtx { align-items: center; gap: 3px; }
+  #builder .setup #rating .mtx b { font-size: 30px; line-height: 1; }
+  #builder .setup #rating .mtx small { font-size: 14px; color: var(--muted); }
+  #builder .setup #rating.fresh .rwheel { filter: grayscale(1) brightness(.8); }
+  #builder .setup #rating:not(.mstand) { padding: 4px 0 10px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 14px; }   /* (Unranked: "no rating change") */
+
+  /* the formats: an even grid, four across */
+  .pb-html #builder .setup #formats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; overflow: visible; max-width: none; padding: 4px; border-radius: 12px; clip-path: none; background: rgba(0, 0, 0, .3); }
+  /* My team / Random and Ranked / Unranked: two halves each, side by side */
+  .pb-html #builder .setup :is(#teamKind, #modes) { display: flex; gap: 3px; min-width: 0; margin: 0; padding: 4px; border-radius: 12px; clip-path: none; background: rgba(0, 0, 0, .3); }
+  .pb-html #builder .setup :is(#formats, #teamKind, #modes) button { display: flex; align-items: center; justify-content: center; gap: 4px; flex: 1 1 0; min-width: 0; min-height: 38px;
+    margin: 0; padding: 0 4px; border-radius: 9px; clip-path: none; box-shadow: none; font-size: 13px; letter-spacing: 0; white-space: nowrap; }
+  .pb-html #builder .setup :is(#formats, #teamKind, #modes) button::before { content: none; }   /* (the look's ➤ cursor: no room in a grid cell) */
+  .pb-html #builder .setup :is(#formats, #teamKind, #modes) button:not([aria-selected=true]) { background: transparent; color: var(--muted); }
+  .pb-html #builder .setup #formats .cnt { margin: 0; font-size: 10px; vertical-align: 0; }
+}
+
+/* ================================================================ dropdowns and scrollbars (every screen; yems's fan skin)
+   the game's colours instead of the browser's grey: a flat dark field with its own arrow, lime when open; slim square
+   scrollbars (Chrome / Edge / Opera; Firefox takes the colours and width only) */
+.pb-html[data-look] select { -webkit-appearance: none; appearance: none; border-radius: 0; border: 0; padding-right: 32px; cursor: pointer;
+  background-color: var(--panel2, #1f222b); color: var(--text, #f2efe8); font-family: Barlow, sans-serif; font-weight: 600;
+  background-image: linear-gradient(45deg, transparent 50%, var(--muted, #8f94a1) 50%), linear-gradient(135deg, var(--muted, #8f94a1) 50%, transparent 50%);
+  background-position: right 16px top 50%, right 11px top 50%; background-size: 5px 5px, 5px 5px; background-repeat: no-repeat;
+  box-shadow: inset 0 -2px 0 var(--line, #2c303b); transition: box-shadow .12s, background-color .12s; }
+.pb-html[data-look] select:hover { background-color: color-mix(in srgb, var(--panel2, #1f222b) 88%, #fff); box-shadow: inset 0 -2px 0 var(--muted, #8f94a1); }
+.pb-html[data-look] select:focus-visible { outline: none; box-shadow: inset 0 -2px 0 var(--sel, #d6f531); }
+.pb-html[data-look] select:disabled { opacity: .6; cursor: default; }
+.pb-html[data-look] select option { background: var(--panel, #16181f); color: var(--text, #f2efe8); }
+.pb-html[data-look] ::-webkit-scrollbar { width: 10px; height: 10px; }
+.pb-html[data-look] ::-webkit-scrollbar-track, .pb-html[data-look] ::-webkit-scrollbar-corner { background: var(--bg, #0b0c10); }
+.pb-html[data-look] ::-webkit-scrollbar-thumb { background: var(--line, #2c303b); border: 2px solid var(--bg, #0b0c10); }
+.pb-html[data-look] ::-webkit-scrollbar-thumb:hover { background: var(--muted, #8f94a1); }
+.pb-html[data-look] ::-webkit-scrollbar-thumb:active { background: var(--sel, #d6f531); }
+@supports (-moz-appearance: none) { .pb-html[data-look] { scrollbar-width: thin; scrollbar-color: var(--line, #2c303b) var(--bg, #0b0c10); } }
+
+/* ================================================================ the leaderboard (yems's fan skin)
+   trainers as their in-game sprites (app.js boardTrainer); the podium as Broadcast blocks with scanlines and a darker base;
+   on a phone the formats as an even grid and Own teams / Random as a toggle */
+#board { --lb-gold: #f4c94a; --lb-silver: #c3cbd8; --lb-bronze: #cf8a52; }
+.pb-html[data-look] #board .table td canvas.trsprite { width: 40px; height: calc(40px * var(--trh, 1)); margin-right: 8px; vertical-align: middle; image-rendering: pixelated; border-radius: 0; background: none; box-shadow: none; }
+.pb-html[data-look] #board .table td canvas.trsprite.framed { box-shadow: 0 2px 0 -1px var(--frame); }
+#board .pspot canvas.pface { width: 72px; height: calc(72px * var(--trh, 1)); image-rendering: pixelated; filter: drop-shadow(0 3px 0 rgba(0,0,0,.35)); }
+#board .pspot.p1 canvas.pface { width: 92px; height: calc(92px * var(--trh, 1)); }
+#board .pspot { --medal: var(--lb-bronze); } #board .pspot.p1 { --medal: var(--lb-gold); } #board .pspot.p2 { --medal: var(--lb-silver); }
+#board .pspot .pface { padding-top: 6px; background: radial-gradient(60% 50% at 50% 62%, color-mix(in srgb, var(--medal) 32%, transparent), transparent 72%); }
+#board .pspot .pname { font-family: var(--display, 'Barlow Condensed', sans-serif); font-style: italic; font-weight: 800; text-transform: uppercase; letter-spacing: .02em; font-size: 17px; line-height: 1.1; }
+#board .pspot .pname { color: var(--text); }
+#board .pspot :is(.ppts, .prec) { font-family: var(--mono, ui-monospace, monospace); }
+#board .pspot .ppts { font-size: 15px; font-weight: 700; }
+#board .pspot .pblock { position: relative; margin-top: 8px; border-radius: 0; clip-path: polygon(10px 0, 100% 0, 100% 100%, 0 100%, 0 10px);
+  font-family: var(--display, 'Barlow Condensed', sans-serif); font-style: italic; font-weight: 800; color: #1a1408; text-shadow: 0 2px 0 rgba(255,255,255,.35);
+  background: repeating-linear-gradient(0deg, rgba(0,0,0,.07) 0 1px, transparent 1px 3px),
+    linear-gradient(180deg, color-mix(in srgb, var(--medal) 75%, #fff) 0 8px, var(--medal) 8px, color-mix(in srgb, var(--medal) 82%, #000));
+  box-shadow: inset 0 -5px 0 color-mix(in srgb, var(--medal) 62%, #000); }
+#board .pspot.p1 .pblock { background: repeating-linear-gradient(0deg, rgba(0,0,0,.07) 0 1px, transparent 1px 3px), linear-gradient(90deg, #f4c94a, #fff1a8 50%, #f4c94a); }
+#board .pspot.you .pblock { box-shadow: inset 0 -5px 0 color-mix(in srgb, var(--medal) 62%, #000), inset 0 0 0 3px var(--sel, #d6f531); }
+#board .pspot.you .pname::after { color: var(--sel, #d6f531); }
+/* the look's medals on the table's first three rows: with the podium above, those rows are 4th to 6th, so a plain number */
+.pb-html[data-look] #board:has(#boardPodium:not([hidden])) .table tbody tr:nth-child(-n+3) td:first-child { background: linear-gradient(180deg, var(--panel2), var(--panel)); color: #c9c3ef; }
+@media (max-width: 700px) {
+  #board > .row.wrap { gap: 8px; }
+  #board > .row.wrap > h1 { flex: 1 1 auto; margin: 0; }
+  .pb-html #board :is(#boardFormats, #boardKind) { display: grid; flex: 1 1 100%; gap: 3px; padding: 4px; margin: 0; overflow: visible; max-width: none; border-radius: 12px; clip-path: none;
+    background: rgba(0, 0, 0, .3); -webkit-mask-image: none; mask-image: none; }
+  .pb-html #board #boardFormats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .pb-html #board #boardKind { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pb-html #board :is(#boardFormats, #boardKind) button { min-width: 0; min-height: 36px; margin: 0; padding: 0 4px; border-radius: 9px; clip-path: none; box-shadow: none; font-size: 12.5px; letter-spacing: 0; white-space: nowrap; }
+  .pb-html #board :is(#boardFormats, #boardKind) button::before { content: none; }
+  .pb-html #board :is(#boardFormats, #boardKind) button:not([aria-selected=true]) { background: transparent; color: var(--muted); }
+  .pb-html[data-look] #board .table td { padding: 7px 6px; }
+  .pb-html[data-look] #board .table td canvas.trsprite { width: 34px; height: calc(34px * var(--trh, 1)); margin-right: 4px; }
+  #board .podium { gap: 6px; } #board .pspot .pname { font-size: 13.5px; } #board .pspot .ppts { font-size: 13px; }
+  #board .pspot canvas.pface { width: 60px; height: calc(60px * var(--trh, 1)); } #board .pspot.p1 canvas.pface { width: 76px; height: calc(76px * var(--trh, 1)); }
+}
+
+/* ================================================================ Your trainer (the profile sheet; yems's fan skin)
+   the tabs as an even bar; one scroll area (the trainer grid grows instead of scrolling inside the scrolling pane);
+   bigger switches; the custom portrait as one row */
+.pb-html #profile #profTabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; width: 100%; box-sizing: border-box; padding: 4px; margin: 0 0 12px;
+  border-radius: 12px; clip-path: none; background: rgba(0, 0, 0, .3); }
+.pb-html #profile #profTabs button { min-width: 0; min-height: 36px; margin: 0; padding: 0 4px; border-radius: 9px; clip-path: none; box-shadow: none; font-size: 13px; letter-spacing: .02em; }
+.pb-html #profile #profTabs button::before { content: none; }
+.pb-html #profile #profTabs button:not([aria-selected=true]) { background: transparent; color: var(--muted); }
+.pb-html #profile .profpane[data-pane=me] > #profTrainers { flex: none; height: auto; min-height: 0; max-height: none; overflow: visible; -webkit-mask: none; mask: none; padding-bottom: 4px; }
+.pb-html #profile .profpane input[type=checkbox] { width: 22px; height: 22px; flex: none; accent-color: var(--sel, #d6f531); }
+
+/* ================================================================ Tournaments (the create / open sheet; yems's fan skin)
+   the name across the sheet, the settings as an even grid of dropdowns, bigger checkboxes, Create full width on a phone */
+.pb-html #cupForm, .pb-html #cupForm * { box-sizing: border-box; }
+.pb-html #cupForm #cupNameIn { display: block; width: calc(100% - 40px); max-width: none; }   /* (the sheet gives its children 20 px side margins: 100% ran past the edge) */
+.pb-html #cupForm .cupopts { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.pb-html #cupForm .cupopts > select { width: 100%; min-width: 0; margin: 0; }
+.pb-html #cupForm .cupopts > select[hidden] { display: none; }
+.pb-html #cupForm #cupRulesBox label { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; }
+.pb-html #cupForm #cupRulesBox input[type=checkbox] { width: 22px; height: 22px; flex: none; margin: 0; accent-color: var(--sel, #d6f531); }
+.pb-html #cupForm #cupRulesBox summary { min-height: 32px; cursor: pointer; }
+.pb-html #cupForm #crBanIn, .pb-html #cupForm #cupCodeIn { flex: 1 1 auto; min-width: 0; }
+@media (max-width: 700px) {
+  .pb-html #cupForm .cupopts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pb-html #cupForm #cupNew { width: 100%; }
+  .pb-html #cupForm .row:has(> #cupNew) > .grow { display: none; }
+}
+
+/* ================================================================ Vote next fighter (phones; yems's fan skin)
+   the search stays at the top while scrolling; the fighters as small tiles, three a row */
+@media (max-width: 700px) {
+  .pb-html #vote > .row.wrap:has(#voteSearch) { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; gap: 6px; margin: 0 -4px; padding: 8px 4px;
+    background: color-mix(in srgb, var(--bg, #0b0c10) 92%, transparent); backdrop-filter: blur(6px); }
+  .pb-html #vote #voteSearch { flex: 1 1 100%; min-width: 0; }
+  .pb-html #vote :is(#voteGen, #voteSort) { flex: 1 1 0; min-width: 0; max-width: none; }
+  .pb-html #vote #voteGrid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .pb-html #vote #voteGrid .vcard { min-width: 0; padding: 8px 6px; gap: 2px; }
+  .pb-html #vote #voteGrid .vcard :is(img, canvas) { width: 52px; height: 52px; margin: 0 auto; }
+  .pb-html #vote #voteGrid .vcard b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; }
+  .pb-html #vote #voteGrid .vcard .muted.small { display: none; }
+  .pb-html #vote #voteGrid .vcard button { width: 100%; min-height: 30px; margin-top: 4px; padding: 4px; font-size: 12px; }
+}
