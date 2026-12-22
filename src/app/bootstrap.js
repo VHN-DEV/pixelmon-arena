@@ -819,7 +819,11 @@
       // Thẻ huấn luyện viên: bỏ chạy không tính là một trận
       const stats = this.state.stats;
       if (result !== 'run') stats.battles++;
-      if (result === 'win') stats.wins++;
+      if (result === 'win') {
+        stats.wins++;
+        // mỗi con đã ra sân được tính một trận thắng (Battle Bond của Greninja cần 100, form-unlocks.js)
+        for (const mon of battle.participants) mon.battleWins++;
+      }
       if (battle.opts.tournament) return this.endTournamentBattle(result, battle);
       if (battle.opts.quickMatch) return this.endQuickMatch(result, battle);
       const s = this.state;

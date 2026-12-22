@@ -1370,6 +1370,13 @@ import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-s
         <span><b>${mon.fusedWith ? PG.t('Separate') : PG.t('Change form')}</b><small>${formNote}</small></span>
       </div>
       <div class="pd-candy-list">${formItems.map(id => `<button class="btn sm" data-act="form" data-id="${id}" title="${ITEMS[id].name}: ${ITEMS[id].desc}" ${isFormReady(id) ? '' : 'disabled'}>${itemIcon(id)} ${ITEMS[id].name}</button>`).join('')}</div>`;
+      // Hệ của Arceus: hệ Thường và hệ của mỗi Plate nó đã dùng, chọn lúc nào cũng được (mỗi nút một hệ, hệ đang mang thì mờ)
+      const typeForms = mon.rememberedForms();
+      const typeBlock = typeForms.length < 2 ? '' : `<div class="pd-candy">
+        ${itemIcon(SPECIES[typeForms[1]].formItem)}
+        <span><b>${PG.t('Change type')}</b><small>${PG.t('Pick one of the types of the Plates it has used.')}</small></span>
+      </div>
+      <div class="pd-candy-list">${typeForms.map(id => `<button class="btn sm" data-act="pick-form" data-id="${id}" ${id === mon.species ? 'disabled' : ''}>${typeBadge(SPECIES[id].types[0])}</button>`).join('')}</div>`;
       // dạng không có dòng tiến hoá riêng (Silvally hệ Lửa, Maushold bốn con) hiện dòng tiến hoá của loài gốc
       const hasOwnLine = SPECIES[mon.baseSpecies].evolutions || evolutionRoot(mon.baseSpecies) !== mon.baseSpecies;
       const lineSpecies = hasOwnLine ? mon.baseSpecies : SPECIES[mon.baseSpecies].formOf || mon.baseSpecies;
@@ -1442,6 +1449,7 @@ import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-s
             ${megaBlock}
             ${gmaxBlock}
             ${formBlock}
+            ${typeBlock}
             <div class="pd-foot"><span>Pokédex <b>#${String(mon.data.dex).padStart(3, '0')}</b></span>${lookName ? `<span>${PG.t('Form')} <b>${lookName}</b></span>` : ''}<span>${PG.t('Level')} <b>${mon.level}</b></span></div>
           </section>
           <div class="pd-col">
@@ -1527,6 +1535,10 @@ import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-s
           case 'feed':
           case 'form':
             this.useItem(game, b.dataset.id, mon).then(() => { game.save(); this.updateWorldHud(game); reopen(); });
+            return;
+          case 'pick-form':
+            if (!mon.rememberedForms().includes(b.dataset.id)) return;
+            this.changeMonForm(game, mon, b.dataset.id).then(() => { game.save(); reopen(); });
             return;
           // chăm sóc chỉ thay khối độ thân thiết tại chỗ (không dựng lại cả hộp) và thả một trái tim lên ảnh Pokémon
           case 'care':
@@ -1636,11 +1648,15 @@ import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-s
         return;
       }
       if (item.forms) {
-        // đổi dạng: chọn dạng (DNA Splicers ghép với Zekrom hoặc Reshiram); đồ quan trọng còn nguyên, mật hoa uống là hết; đóng bảng chọn thì giữ món
+        // đổi dạng: chọn dạng (DNA Splicers ghép với Zekrom hoặc Reshiram); đồ quan trọng còn nguyên, mật hoa uống là hết và Plate dùng
+        // lên Arceus là mất, con đó nhớ món ấy (mở dạng trong trận, hệ chọn được của Arceus); đóng bảng chọn thì giữ món
         this.closeModal();
         const into = await this.pickForm(game, mon, id);
         if (!into) return;
-        if (!item.key) s.items[id]--;
+        if (!item.key) {
+          s.items[id]--;
+          mon.rememberFormItem(id);
+        }
         await this.changeMonForm(game, mon, into);
         return;
       }
@@ -1826,7 +1842,7 @@ import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-s
           `<button class="${key === pocket ? 'on' : ''}" data-act="pocket" data-pocket="${key}" title="${title}" aria-label="${title}">${itemIcon(POCKET_ICONS[key])}</button>`).join('')}</div>
         <h3>${PG.POCKETS[pocket]}</h3>
         ${pocket === 'tms' ? `<div class="tm-types">${Object.keys(TYPES).map(t => `<button class="${t === tmType ? 'on' : ''}" data-act="tm-type" data-type="${t}">${typeBadge(t)}</button>`).join('')}</div>` : ''}
-        <div class="shop">${Object.entries(ITEMS).filter(([, it]) => it.pocket === pocket && (!it.tm || MOVES[it.tm].type === tmType)).map(([id, it]) => {
+        <div class="shop">${Object.entries(ITEMS).filter(([, it]) => it.pocket === pocket && it.sold !== false && (!it.tm || MOVES[it.tm].type === tmType)).map(([id, it]) => {
           const owned = ownedCount(s, id);
           const qtys = it.ball && id !== 'master_ball' ? [1, 5, 10] : [1];
           if (it.key && owned) return `<div class="shop-item"><span class="shop-icon">${itemIcon(id, 'large')}</span>

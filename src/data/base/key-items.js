@@ -16,6 +16,8 @@ Object.assign(PG.ITEMS, {
   rotom_bike: { name: 'Rotom Bike', pocket: 'key', price: 5000, key: true, bike: true, desc: PG.t('A bike that Rotom hops into for a turbo boost. Ride across the world much faster: press C or tap 🚲 to get on and off.') },
   poke_flute: { name: 'Poké Flute', pocket: 'key', price: 5000, key: true, use: true, cures: ['sleep'], desc: PG.t('A flute with such a beautiful tone that even sleeping Pokémon wake up. It is never used up.') },
   pokemon_box_link: { name: 'Pokémon Box Link', pocket: 'key', price: 10000, key: true, opensPc: true, desc: PG.t('A device that opens your Pokémon storage from anywhere. Use it from the Bag.') },
+  // Tera Orb: có trong túi thì Terapagos hoá được dạng Stellar trong trận (engine mới, features/pokemon/form-unlocks.js STELLAR_ITEM)
+  tera_orb: { name: 'Tera Orb', pocket: 'key', price: 5000, key: true, desc: PG.t('An orb that holds the power of Terastallization. With it in the Bag, Terapagos can take its Stellar Form in battle.') },
   // Đồ sưu tầm: vật phẩm chìa khoá của game gốc mà game này chưa có hệ thống cho chúng (câu cá, Contest, trồng cây, cốt truyện...)
   roller_skates: { name: 'Roller Skates', pocket: 'key', price: 5000, key: true, desc: PG.t('Skates that clip onto your shoes for gliding around and doing tricks.') },
   bike_voucher: { name: 'Bike Voucher', pocket: 'key', price: 5000, key: true, desc: PG.t('A voucher for a free Bicycle from the bike shop in Cerulean City.') },

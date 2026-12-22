@@ -95,7 +95,7 @@ test('money: keeps whole positive amounts up to the limit', () => {
   for (const raw of [undefined, null, 0, -5, 1.5, '1500', NaN, 10000000]) assert.equal(sanitizeTradedMoney(raw), 0);
 });
 
-test('a switchable form must match its held item, and a fused form keeps only the right partner', () => {
+test('Arceus keeps only a type from a Plate it has used, and a fused form keeps only the right partner', () => {
   const formTables = {
     ...tables,
     species: {
@@ -104,12 +104,14 @@ test('a switchable form must match its held item, and a fused form keeps only th
       kyurem: { name: 'Kyurem', changeForms: ['kyurem_black'] },
       kyurem_black: { name: 'Kyurem', formOf: 'kyurem', formItem: 'dna_splicers', fusePartner: 'zekrom' }, zekrom: { name: 'Zekrom' },
     },
-    items: { ...tables.items, flame_plate: { hold: true }, dna_splicers: { key: true } },
+    items: { ...tables.items, flame_plate: { hold: true, use: true, remembered: true, forms: ['Arceus-Fire'] }, dna_splicers: { key: true, use: true, forms: ['Kyurem-Black'] } },
   };
-  const arceus = { ...validMon, species: 'arceus_fire', item: 'flame_plate' };
+  const arceus = { ...validMon, species: 'arceus_fire', usedFormItems: ['flame_plate'] };
   assert.equal(sanitizeTradedMon(arceus, formTables).species, 'arceus_fire');
-  assert.equal(sanitizeTradedMon({ ...arceus, item: 'oran_berry' }, formTables).species, 'arceus');
-  assert.equal(sanitizeTradedMon({ ...validMon, species: 'arceus', item: 'flame_plate' }, formTables).species, 'arceus_fire');
+  assert.deepEqual(sanitizeTradedMon(arceus, formTables).usedFormItems, ['flame_plate']);
+  assert.equal(sanitizeTradedMon({ ...arceus, usedFormItems: ['dna_splicers', 'constructor', 'oran_berry'] }, formTables).species, 'arceus');
+  assert.equal(sanitizeTradedMon({ ...arceus, usedFormItems: 'flame_plate' }, formTables).usedFormItems, undefined);
+  assert.equal(sanitizeTradedMon({ ...validMon, species: 'arceus', item: 'flame_plate' }, formTables).species, 'arceus');
 
   const zekrom = { ...validMon, species: 'zekrom' };
   const fused = sanitizeTradedMon({ ...validMon, species: 'kyurem_black', fusedWith: zekrom }, formTables);

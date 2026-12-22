@@ -4,7 +4,7 @@ import {
   calculateIvPercent, MAX_FRIENDSHIP, FRIENDSHIP_GAINS, readFriendship, addFriendship, findCareWaitMs, readCareTimes, findEvolution,
   findBirthForm,
 } from './growth-rules.js';
-import { findLegalForm, listFormFamily, listItemForms } from './form-rules.js';
+import { findLegalForm, listFormFamily, listItemForms, listRememberedForms } from './form-rules.js';
 import { LOOK_RULES, findCloak, findEvolvedLook, findLook, findLookTable, findTrimEnd, readLook, rollBirthLook } from './look-rules.js';
 import { DYNAMAX_HP_MULT, GMAX_FACTOR_CHANCE, GMAX_MOVES } from '../battle/max-move-rules.js';
 
@@ -217,6 +217,11 @@ import { DYNAMAX_HP_MULT, GMAX_FACTOR_CHANCE, GMAX_MOVES } from '../battle/max-m
       // Pokémon đang ghép vào (Zekrom trong Kyurem-Black) nằm trong save của con này; dạng theo món cầm, chiêu hay Pokémon ghép
       // luôn đúng với chúng (form-rules.js), kể cả save cũ hay dữ liệu bị sửa
       this.fusedWith = opts.fusedWith ? Pokemon.fromJSON(opts.fusedWith) : null;
+      // món đổi dạng dùng hết mà con này đã dùng (mật hoa đã hút, Plate đã dùng), nhớ mãi kể cả khi trao đổi: mở dạng trong trận
+      // (form-unlocks.js) và hệ chọn được của Arceus
+      this.usedFormItems = Array.isArray(opts.usedFormItems) ? [...new Set(opts.usedFormItems.filter(id => Object.hasOwn(ITEMS, id)))] : [];
+      // số trận người chơi thắng mà con này có ra sân (Battle Bond của Greninja, form-unlocks.js); không đi theo khi trao đổi
+      this.battleWins = Number.isInteger(opts.battleWins) && opts.battleWins > 0 ? opts.battleWins : 0;
       this.species = this.legalForm();
       this.recalc();
       this.hp = opts.hp !== undefined ? Math.min(opts.hp, this.maxHp) : this.maxHp;
@@ -362,7 +367,7 @@ import { DYNAMAX_HP_MULT, GMAX_FACTOR_CHANCE, GMAX_MOVES } from '../battle/max-m
       const lookForm = this.look && `${rule.into}_${this.look}`;
       if (lookForm && SPECIES[lookForm]?.dex === SPECIES[rule.into].dex) return { ...rule, into: lookForm };
       const into = findBirthForm(SPECIES[rule.into], this.gender, individualRoll(this.uid + rule.into))
-        || findLegalForm(SPECIES, ITEMS, { species: rule.into, item: this.item, moves: this.moves });
+        || findLegalForm(SPECIES, ITEMS, { species: rule.into, item: this.item, moves: this.moves, usedFormItems: this.usedFormItems });
       return into === rule.into ? rule : { ...rule, into };
     }
 
@@ -519,9 +524,9 @@ import { DYNAMAX_HP_MULT, GMAX_FACTOR_CHANCE, GMAX_MOVES } from '../battle/max-m
     }
 
     // ---------- dạng đổi được ngoài trận (form-rules.js) ----------
-    // Dạng đúng với món đang cầm, chiêu đang biết và Pokémon đang ghép
+    // Dạng đúng với món đang cầm, chiêu đang biết, Pokémon đang ghép và món đã dùng
     legalForm() {
-      return findLegalForm(SPECIES, ITEMS, { species: this.species, item: this.item, moves: this.moves, partner: this.fusedWith?.species });
+      return findLegalForm(SPECIES, ITEMS, { species: this.species, item: this.item, moves: this.moves, partner: this.fusedWith?.species, usedFormItems: this.usedFormItems });
     }
 
     // Đổi sang dạng into cùng họ: hệ, chỉ số và hình mới, máu giữ tỉ lệ như khi quay lại dạng trước tiến hoá. Chiêu của dạng cũ
@@ -548,9 +553,20 @@ import { DYNAMAX_HP_MULT, GMAX_FACTOR_CHANCE, GMAX_MOVES } from '../battle/max-m
       return true;
     }
 
-    // Các dạng con này đổi sang được bằng món itemId dùng từ túi (đồ quan trọng, mật hoa)
+    // Các dạng con này đổi sang được bằng món itemId dùng từ túi (đồ quan trọng, mật hoa, Plate); Plate đã dùng rồi thì không dùng lại
     itemForms(itemId) {
-      return this.megaFrom ? [] : listItemForms(SPECIES, ITEMS, this.species, itemId);
+      if (this.megaFrom || (ITEMS[itemId]?.remembered && this.usedFormItems.includes(itemId))) return [];
+      return listItemForms(SPECIES, ITEMS, this.species, itemId);
+    }
+
+    // Dùng món đổi dạng dùng hết (mật hoa, Plate): con này nhớ món đó; gọi trước khi đổi dạng để dạng mới hợp lệ (legalForm)
+    rememberFormItem(itemId) {
+      if (!this.usedFormItems.includes(itemId)) this.usedFormItems.push(itemId);
+    }
+
+    // Các hệ chọn được ngoài trận của Arceus (hệ Thường và hệ của mỗi Plate đã dùng); [] với loài khác
+    rememberedForms() {
+      return this.megaFrom ? [] : listRememberedForms(SPECIES, ITEMS, this.species, this.usedFormItems) || [];
     }
 
     // Đồ quan trọng đổi dạng của họ con này (đồ điện cho Rotom, DNA Splicers cho Kyurem), để trang chi tiết hiện nút đổi dạng
@@ -578,7 +594,7 @@ import { DYNAMAX_HP_MULT, GMAX_FACTOR_CHANCE, GMAX_MOVES } from '../battle/max-m
       // luôn ghi loài gốc; mega: dạng Mega hoá ngoài trận (dạng hoá trong trận không lưu, kể cả khi lưu giữa trận);
       // fusedWith: Pokémon đang ghép vào, đi cùng con này khi lưu, trao đổi hay đấu với bạn
       // hp: lưu giữa trận lúc đang Gigantamax thì ghi máu của dáng thường
-      return { uid: this.uid, species: this.baseSpecies, mega: this.megaFrom && !this.battleForm ? this.species : undefined, level: this.level, xp: this.xp, hp: this.data.gmax ? Math.ceil(this.hp / DYNAMAX_HP_MULT) : this.hp, moves: this.moves, nickname: this.nickname, item: this.item, ivs: this.ivs, evs: this.evs, friendship: this.friendship, careAt: this.careAt, nature: this.nature, gender: this.gender, shiny: this.shiny, gmaxFactor: this.gmaxFactor || undefined, look: findLookTable(PG.SPECIES_LOOKS, this.baseSpecies) ? this.look : undefined, lookUntil: this.lookUntil || undefined, status: this.status, ball: this.ball, fusedWith: this.fusedWith ? this.fusedWith.toJSON() : undefined };
+      return { uid: this.uid, species: this.baseSpecies, mega: this.megaFrom && !this.battleForm ? this.species : undefined, level: this.level, xp: this.xp, hp: this.data.gmax ? Math.ceil(this.hp / DYNAMAX_HP_MULT) : this.hp, moves: this.moves, nickname: this.nickname, item: this.item, ivs: this.ivs, evs: this.evs, friendship: this.friendship, careAt: this.careAt, nature: this.nature, gender: this.gender, shiny: this.shiny, gmaxFactor: this.gmaxFactor || undefined, look: findLookTable(PG.SPECIES_LOOKS, this.baseSpecies) ? this.look : undefined, lookUntil: this.lookUntil || undefined, status: this.status, ball: this.ball, fusedWith: this.fusedWith ? this.fusedWith.toJSON() : undefined, usedFormItems: this.usedFormItems.length ? this.usedFormItems : undefined, battleWins: this.battleWins || undefined };
     }
 
     static fromJSON(o) {
