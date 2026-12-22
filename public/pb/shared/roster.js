@@ -231,6 +231,30 @@ const takesGimmick = (key) => fillsGimmick(INFO[key]),
       key: 'driftveil',
       name: 'Driftveil Gym',
     },
+    {
+      key: 'grassstadium',
+      name: 'Grass Stadium',
+    },
+    {
+      key: 'forestclearing',
+      name: 'Forest Clearing',
+    },
+    {
+      key: 'seasidedeck',
+      name: 'Seaside Deck',
+    },
+    {
+      key: 'volcaniccrater',
+      name: 'Volcanic Crater',
+    },
+    {
+      key: 'frozenrink',
+      name: 'Frozen Rink',
+    },
+    {
+      key: 'unownruins',
+      name: 'Unown Ruins',
+    },
   ],
   arenaName = (key) => ARENAS.find((arena) => arena.key === key)?.name || 'Random arena',
   canMega = (key) => !!(INFO[key]?.mega || INFO[key]?.gmax),

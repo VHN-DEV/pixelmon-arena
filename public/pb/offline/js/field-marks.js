@@ -23,8 +23,8 @@ const OFF_FLOOR_Z = 12;
 const PER_SPLASH = { crater: 11, crack: 12 };
 const MIN_SPLASH = 0.4;
 const MAX_SPLASH = 2;
-/** A crater this wide or wider breaks through ice, over this share of its radius, px. */
-const ICE_BREAKING_RADIUS = 12;
+/** A crater this wide or wider breaks through ice (or planks, or thin rock), over this share of its radius, px. */
+const BREAKING_RADIUS = 12;
 const HOLE_SHARE = 1.1;
 
 const SPRAY = { water: [[0, [240, 250, 255], 0.75], [1, [176, 218, 244], 0]], lava: [[0, [255, 190, 90], 0.6], [1, [90, 40, 30], 0]] };
@@ -62,11 +62,11 @@ export function isEarthy(particle, breaking) {
 }
 
 class FieldMarks {
-  constructor(b, grid, liquid, breakIce) {
+  constructor(b, grid, liquid, breakFloor) {
     this.b = b;
     this.grid = grid;
     this.liquid = liquid;
-    this.breakIce = breakIce;
+    this.breakFloor = breakFloor;
     this.mask = document.createElement('canvas');    // opaque where the floor is liquid
     this.iceWash = document.createElement('canvas'); // ICE_WASH where the floor is ice
     this.layer = document.createElement('canvas');   // what a move draws on the floor, before the liquid is cut out of it
@@ -121,7 +121,7 @@ class FieldMarks {
           if (name !== 'scorch') liquid.splash(x, y, Math.min(MAX_SPLASH, Math.max(MIN_SPLASH, size / PER_SPLASH[name])));
           return undefined;
         }
-        if (name === 'crater' && size >= ICE_BREAKING_RADIUS && grid.at(x, y) === GROUND.ICE) field.breakIce(x, y, size * HOLE_SHARE);
+        if (name === 'crater' && size >= BREAKING_RADIUS) field.breakFloor(x, y, size * HOLE_SHARE);
         return mark.call(this, x, y, size, ...rest);
       };
     }
@@ -165,7 +165,7 @@ class FieldMarks {
       let marks = FLOOR_BREAKERS.has(type), looked = 0;
       effect.draw = (context, frame, age, ...rest) => {
         const paint = inner => draw.call(effect, inner, frame, age, ...rest);
-        if (this.isEarth) return paint(context);
+        if (this.isEarth || this.grid.gone) return paint(context);
         if (!marks && age >= MARK_TEST_AGES[looked]) { looked++; marks = this.paintsDark(paint); }
         return marks ? this.drawOnSolid(context, paint) : paint(context);
       };
@@ -240,12 +240,12 @@ class FieldMarks {
  * @param {object} b the engine's battle
  * @param {import('./field-grid.js').FieldGrid} grid the field's floor
  * @param {import('./field-liquid.js').FieldLiquid} liquid its water or lava
- * @param {(x: number, y: number, radius: number) => void} breakIce a blow breaks through the ice there
+ * @param {(x: number, y: number, radius: number) => void} breakFloor a heavy blow lands there: the floor breaks if it can
  * @returns {{ refresh: (box: { x0: number, y0: number, x1: number, y1: number }) => void,
  *   layOut: () => void, drawInLiquid: (context: CanvasRenderingContext2D, draw: (context: CanvasRenderingContext2D) => void, box: object) => void }}
  *   refresh: call it when the floor changed in a box; layOut: when the arena turned; drawInLiquid: draws something under the surface, within a box, cut off at the shore
  */
-export function installFieldMarks(b, grid, liquid, breakIce) {
-  const marks = new FieldMarks(b, grid, liquid, breakIce);
+export function installFieldMarks(b, grid, liquid, breakFloor) {
+  const marks = new FieldMarks(b, grid, liquid, breakFloor);
   return { refresh: box => marks.refresh(box), layOut: () => marks.layOut(), drawInLiquid: (context, draw, box) => marks.drawInLiquid(context, draw, box) };
 }

@@ -34,11 +34,13 @@ export class FieldLiquid {
    * @param {object} b the engine's battle
    * @param {import('./field-grid.js').FieldGrid} grid
    * @param {'water'|'lava'} medium
+   * @param {'water'|'hole'|'lava'} [look]  of its surface (field-waves.js)
    */
-  constructor(b, grid, medium) {
+  constructor(b, grid, medium, look = medium) {
     this.b = b;
     this.grid = grid;
     this.medium = medium;
+    this.look = look;
     this.splashes = [];        // the last splashes: { x, y, tick }
     this.mouths = new Map();   // burrow mouths open in the liquid: 'x,y' → { x, y, radius, seenAt }
     this.plops = { tick: -1, count: 0 };
@@ -56,7 +58,7 @@ export class FieldLiquid {
   layOut() {
     const { width, height } = this.grid;
     this.waves = new WaveSurface(width, height, this.medium === 'lava' ? LAVA_WAVES : {});
-    this.view = new SurfaceView(this.waves, width, height, this.medium);
+    this.view = new SurfaceView(this.waves, width, height, this.look);
     this.refresh({ x0: 0, y0: 0, x1: width, y1: height });
   }
 

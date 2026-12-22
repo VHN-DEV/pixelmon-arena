@@ -1,10 +1,13 @@
 // The battle field's floor as a grid, one cell a pixel: what each spot of the floor is (land, water, ice, lava, cooled crust,
 // grass, scorched grass), the layout each field starts with, and the changes moves make to it (Ice freezes water, Fire melts ice
-// and crust, Water cools lava). Pure: no DOM, no engine, so its rules are testable. field.js keeps one grid per battle,
+// and crust, Water cools lava, a heavy blow breaks planks and rock on the picture arenas: arena-floor.js). Pure: no DOM, no engine, so its rules are testable. field.js keeps one grid per battle,
 // field-paint.js draws it.
 
 /** What a spot of the floor is. */
-export const GROUND = Object.freeze({ LAND: 0, WATER: 1, ICE: 2, LAVA: 3, CRUST: 4, GRASS: 5, SCORCHED: 6 });
+export const GROUND = Object.freeze({ LAND: 0, WATER: 1, ICE: 2, LAVA: 3, CRUST: 4, GRASS: 5, SCORCHED: 6, WOOD: 7 });
+
+/** What a heavy blow does to a floor that breaks: planks and ice give way to the water under them, rock to the lava. */
+export const BREAK = Object.freeze({ PLANKS: 'planks', ROCK: 'rock', ICE: 'shatter' });
 
 /** Whether a GROUND is liquid: nothing cracks it, marks it or rests on it. */
 export const isLiquid = kind => kind === GROUND.WATER || kind === GROUND.LAVA;
@@ -16,7 +19,17 @@ const CHANGES_BY_ELEMENT = {
   thaw: [[GROUND.ICE, GROUND.WATER]],   // fire off the lava field: Groudon's rock in the sea stays rock
   water: [[GROUND.LAVA, GROUND.CRUST]],
   magma: [[GROUND.WATER, GROUND.CRUST]],   // Groudon's heat boils the water away; its magma cools into rock
+  [BREAK.PLANKS]: [[GROUND.WOOD, GROUND.WATER], [GROUND.SCORCHED, GROUND.WATER]],
+  [BREAK.ICE]: [[GROUND.ICE, GROUND.WATER]],
+  [BREAK.ROCK]: [[GROUND.LAND, GROUND.LAVA], [GROUND.CRUST, GROUND.LAVA]],
 };
+
+/** The planks of the Seaside Deck, along its floor's longer side, measured in its picture (678 px across them): joint n is
+ *  first + each * n + grow * n * n px from the floor's far side, for they are drawn a little wider near you. */
+const PLANKS = { across: 678, first: 9, each: 20.6, grow: 0.075 };
+const jointAt = n => PLANKS.first + PLANKS.each * n + PLANKS.grow * n * n;
+/** The plank at a distance from the far side, px of the picture. */
+const plankAt = distance => Math.floor((Math.sqrt(PLANKS.each ** 2 + 4 * PLANKS.grow * (distance - PLANKS.first)) - PLANKS.each) / (2 * PLANKS.grow));
 
 /** How far apart the samples are when a ray or a ring is searched, in px. */
 const SEARCH_STEP_PX = 2;
@@ -69,11 +82,18 @@ export class FieldGrid {
     // how deep the water is at each cell, px: its distance from the shore of the basin as laid (measureDepth); ice and floes keep
     // the depth of the water under them
     this.depths = new Float32Array(this.width * this.height);
+    this.laid = null;      // the cells as the floor was laid, once keepLaid is called
+    this.gone = false;     // the floor is away (Giratina's world lies in its place): plain land until it is back
+  }
+
+  /** Remembers the floor as it is now as the one it was laid as: where cells differ from it, moves changed it. */
+  keepLaid() {
+    this.laid = this.cells.slice();
   }
 
   /** The GROUND at a point; a point off the floor counts as its nearest edge. */
   at(x, y) {
-    return this.cells[this.indexOf(x, y)];
+    return this.gone ? GROUND.LAND : this.cells[this.indexOf(x, y)];
   }
 
   /** How deep the water is at a point, px (0 on the land the floor was laid with). */
@@ -92,12 +112,14 @@ export class FieldGrid {
     this.height = Math.ceil(height);
     this.cells = new Uint8Array(this.width * this.height);
     this.depths = new Float32Array(this.width * this.height);
+    if (old.laid) this.laid = new Uint8Array(this.cells.length);
     for (let row = 0, i = 0; row < this.height; row++) {
       const down = (row + 0.5) / this.height, x = Math.floor((upright ? 1 - down : down) * old.width);
       for (let column = 0; column < this.width; column++, i++) {
         const across = (column + 0.5) / this.width, from = Math.floor((upright ? across : 1 - across) * old.height) * old.width + x;
         this.cells[i] = old.cells[from];
         this.depths[i] = old.depths[from];
+        if (old.laid) this.laid[i] = old.laid[from];
       }
     }
   }
@@ -150,19 +172,20 @@ export class FieldGrid {
 
   /**
    * What a move's element does to the floor in a circle: Ice freezes water, Fire melts ice and crust, Water and Ice cool lava, Groudon's
-   * magma makes rock of water.
+   * magma makes rock of water, a heavy blow (BREAK) makes a hole.
    * @param {number} x
    * @param {number} y
    * @param {number} radius px
-   * @param {'ice'|'fire'|'thaw'|'water'|'magma'} element
+   * @param {'ice'|'fire'|'thaw'|'water'|'magma'|'planks'|'rock'|'shatter'} element
    * @returns {{ x0: number, y0: number, x1: number, y1: number, count: number } | null} the box of the cells changed, if any
    */
   change(x, y, radius, element) {
     const pairs = CHANGES_BY_ELEMENT[element];
-    if (!pairs) return null;
+    if (!pairs || this.gone) return null;
+    const isInside = element === BREAK.PLANKS ? this.brokenPlanks(x, y, radius) : element === BREAK.ROCK || element === BREAK.ICE ? jaggedHole(x, y, radius) : (column, row) => (column + 0.5 - x) ** 2 + (row + 0.5 - y) ** 2 <= radius * radius;
     const box = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity, count: 0 };
     this.forEachIn(x - radius, y - radius, x + radius, y + radius, (column, row, index) => {
-      if ((column + 0.5 - x) ** 2 + (row + 0.5 - y) ** 2 > radius * radius) return;
+      if (!isInside(column, row)) return;
       const pair = pairs.find(([from]) => from === this.cells[index]);
       if (!pair) return;
       this.cells[index] = pair[1];
@@ -171,6 +194,17 @@ export class FieldGrid {
       box.count++;
     });
     return box.count ? box : null;
+  }
+
+  /** The outline of a hole in a deck: whole planks gone, each broken off at its own length. */
+  brokenPlanks(x, y, radius) {
+    const upright = this.height > this.width, scale = Math.min(this.width, this.height) / PLANKS.across;
+    return (column, row) => {
+      const at = (upright ? column : row) + 0.5, plank = plankAt(at / scale), across = jointAt(plank + 0.5) * scale - (upright ? x : y), along = upright ? row + 0.5 - y : column + 0.5 - x;
+      if (Math.abs(across) > radius) return false;
+      const jag = Math.sin(plank * 12.9898 + (along > 0 ? 78.233 : 0) + Math.floor(x)) * 43758.5453, splinters = 2.5 * Math.sin(at * 1.9 + plank * 5) + 1.5 * Math.sin(at * 4.3 + plank);
+      return Math.abs(along) < Math.sqrt(radius * radius - across * across) * (0.65 + 0.6 * (jag - Math.floor(jag))) + 2 + splinters;
+    };
   }
 
   /** Sets every cell of one GROUND in a circle to another (a grass fire burning out: GRASS → SCORCHED). */
@@ -227,6 +261,14 @@ export class FieldGrid {
     const c1 = Math.min(this.width, Math.ceil(x1)), r1 = Math.min(this.height, Math.ceil(y1));
     for (let row = r0; row < r1; row++) for (let column = c0; column < c1; column++) visit(column, row, row * this.width + column);
   }
+}
+
+/** The outline of a hole in rock or ice: jagged all round, no two alike. */
+function jaggedHole(x, y, radius) {
+  return (column, row) => {
+    const dx = column + 0.5 - x, dy = row + 0.5 - y, angle = Math.atan2(dy, dx);
+    return Math.hypot(dx, dy) < radius * (0.88 + 0.14 * Math.sin(angle * 3 + x) + 0.08 * Math.sin(angle * 7 + y));
+  };
 }
 
 /** Three random lobes for a blob's edge, so no two islands or pools are the same shape; scale: how deep they cut. */

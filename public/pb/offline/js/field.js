@@ -4,16 +4,19 @@
 // moves change the field (Ice freezes water into floes, Fire melts ice and crust and burns grass, Water cools lava). Swimmers swim
 // half under and dive to dodge; Suicune and its kind run on the water; Groudon boils away the water it steps on, its magma cooling into rock.
 // The water answers all of it (field-liquid.js): splashes, waves, wakes; a heavy blow breaks through ice.
-// Used by main.js: installField once the battle is made on FIELD_ARENA, its tick each engine tick, its status for the field tag.
+// The arenas painted as one picture (engine patch 41) are battle fields too: their floor is the picture itself, of grass, planks, ice or
+// rock (arena-floor.js), which burns, breaks through to the water or the lava under it, and lights up.
+// Used by main.js: installField once the battle is made on FIELD_ARENA or on one of those, its tick each engine tick, its status for the field tag.
 // Hooks into the engine's own: b.terrain (each fighter each tick, after it moves), b.hit, b.frost / b.wet / b.fireAt / b.impactAt
 // (where moves touch the ground), b.props.onFrost (slippery ground), b.sootoisle.isWater (the engine splashes on water instead of
 // cracking it), a fighter's underground flag (every hit but Earthquake's misses it), the Silver Conference's rocks (the boulders).
-import { GROUND, buildFieldGrid, isLiquid } from './field-grid.js';
+import { ArenaAir, buildArenaGrid } from './arena-floor.js';
+import { BREAK, GROUND, buildFieldGrid, isLiquid } from './field-grid.js';
 import { canDive, canSwim, fliesOver, makesLand, runsOnWater, shunsWater, walksOnLava } from './field-fit.js';
 import { FIELDS, FIELD_RULES as RULES } from './field-data.js';
 import { FieldLiquid } from './field-liquid.js';
 import { installFieldMarks } from './field-marks.js';
-import { drawFieldMotion, paintField, pickSparkles } from './field-paint.js';
+import { drawFieldMotion, paintField, paintOnPicture, pickSparkles } from './field-paint.js';
 import { drawSwimming, loadSplashArt, sprayBehind } from './field-swim.js';
 
 /** Higher than this, a Pokémon is off the ground (a hop, a jump) and may pass over anything, px. */
@@ -67,10 +70,21 @@ const FLAME = [[0, [255, 244, 170], 1], [0.4, [255, 150, 40], 0.95], [1, [120, 4
 const STEAM = [[0, [244, 244, 244], 0.55], [1, [214, 214, 214], 0]];
 const ROCK_CHIPS = [[0, [204, 172, 130], 1], [1, [118, 94, 70], 0]];
 const ICE_CHIPS = [[0, [255, 255, 255], 1], [1, [150, 215, 255], 0]];
+const WOOD_CHIPS = [[0, [214, 172, 118], 1], [1, [112, 74, 48], 0]];
 const BUBBLE = [[0, [255, 230, 140], 1], [1, [255, 110, 40], 0]];
 
 /** Fire thaws ice over a smaller circle than it scorches (a Flamethrower cuts a channel, not a lake). */
 const THAW_SHARE = 0.6;
+/** What burns when Fire strikes it. */
+const BURNS = new Set([GROUND.GRASS, GROUND.WOOD]);
+/** A picture arena's floor breaks into holes of this size at least and at most, px, and not again for so many ticks; a move that breaks it
+ *  as a crater does has at least this reach (landingRadius: power 85 and more), and opens a hole this share of it wide. */
+const HOLE_PX = [15, 27];
+const HOLE_GAP_TICKS = 150;
+const STRONG_REACH_PX = 32;
+const STRONG_HOLE_SHARE = 0.7;
+/** A mark the engine stamps on an arena's ground reaches this far, px: a hole under it is painted again. */
+const STAMP_REACH_PX = 52;
 /** A move's reach on the floor where it lands, px, by its power. */
 const landingRadius = move => Math.min(38, Math.max(18, 18 + (move.power || 40) / 6));
 /** A share of a fighter's max HP, at least 1. */
@@ -92,10 +106,13 @@ function traitsOf(f) {
 const shouldGlide = ({ flies, spec }) => !flies && !spec.soar && !spec.hover && fliesOver(spec) && !canSwim(spec);
 
 class BattleField {
-  constructor(b, kind) {
+  constructor(b, kind, floor) {
     this.b = b;
     this.kind = kind;
-    this.grid = buildFieldGrid(kind, b.W, b.H, (Math.random() * 2 ** 31) >>> 0);
+    this.floor = floor;                // a picture arena's floor (arena-floor.js), none on the fields laid on FIELD_ARENA
+    this.grid = floor ? buildArenaGrid(floor, this.arenaPicture()) : buildFieldGrid(kind, b.W, b.H, (Math.random() * 2 ** 31) >>> 0);
+    this.holes = [];                   // broken in a picture arena's floor: { x, y, r, until } (until: a hole of lava has cooled)
+    this.nextHoleAt = 0;
     this.states = new WeakMap();      // fighter → its state on the field (see stateOf)
     this.seenThreats = new WeakSet();  // the engine's threats, and the foes' moves (their action), a swimmer has answered
     this.fires = [];                   // grass fires: { x, y, r, until }
@@ -116,13 +133,48 @@ class BattleField {
     if (b.silverconf && this.kind === 'rock') { this.boulders = b.silverconf.rocks; this.broken = new Set(); }
     this.placeBoulders();
     if (this.kind === 'water' || this.kind === 'ice') b.sootoisle ??= { isWater: (x, y) => this.grid.at(x, y) === GROUND.WATER };
-    if (b.ground) paintField(b.ground, this.grid, this.kind);
+    if (b.ground && !this.floor) paintField(b.ground, this.grid, this.kind);
     if (this.kind === 'water' || this.kind === 'ice' || this.kind === 'lava') {
       loadSplashArt();
-      this.liquid = new FieldLiquid(b, this.grid, this.kind === 'lava' ? 'lava' : 'water');
-      this.marks = installFieldMarks(b, this.grid, this.liquid, (x, y, radius) => this.breakIce(x, y, radius));
+      this.liquid = new FieldLiquid(b, this.grid, this.kind === 'lava' ? 'lava' : 'water', this.floor?.ground === GROUND.WOOD ? 'hole' : undefined);
+      this.marks = installFieldMarks(b, this.grid, this.liquid, (x, y, radius) => this.breakFloor(x, y, radius));
     }
-    b.visual?.({ layer: 'ground', owner: 'arena', draw: (context, frame) => { this.liquid?.draw(context, frame); drawFieldMotion(context, frame, this.grid, this.sparkles, this.fires); } });
+    if (this.floor) { this.air = new ArenaAir(b, this.floor); this.takeArena(); }
+    b.visual?.({ layer: 'ground', owner: 'arena', draw: (context, frame) => {
+      if (this.grid.gone) return;
+      this.liquid?.draw(context, frame);
+      drawFieldMotion(context, frame, this.grid, this.sparkles, this.fires);
+      this.air?.draw(context, frame);
+    } });
+  }
+
+  /** A picture arena's floor as the engine has painted it: the picture, before any move. */
+  arenaPicture() {
+    const { W, H, pa: { clean } } = this.b, pad = Math.round((clean.width - W) / 2);
+    return clean.getContext('2d').getImageData(pad, pad, W, H);
+  }
+
+  /** Follows the picture arena the engine shows: a new one when the phone was turned, none while Giratina's world lies in its place. What
+   *  moves have done to the floor is painted on it again. */
+  takeArena() {
+    const { b, grid } = this, arena = b.pa;
+    if (!arena && !grid.gone) for (const f of b.fighters) if (f) { this.endDive(f, this.stateOf(f), false); this.states.delete(f); }
+    grid.gone = !arena;
+    if (!arena || arena === this.arena) return;
+    this.arena = arena;
+    const picture = this.arenaPicture(), { scar } = arena;
+    this.sheet = { picture, painted: new Uint8Array(grid.cells.length) };
+    this.air.layOut(picture);
+    this.liquid?.layOut();
+    this.marks?.layOut();
+    this.dirty = { x0: 0, y0: 0, x1: grid.width, y1: grid.height };
+    this.repaint();
+    // (the engine's stamp where a blow lands: none on water or lava, and none left over a hole beside it)
+    arena.scar = (x, y, ...rest) => {
+      if (isLiquid(grid.at(x, y))) return;
+      scar.call(arena, x, y, ...rest);
+      if (this.liquid?.exists) this.markDirty({ x0: x - STAMP_REACH_PX, y0: y - STAMP_REACH_PX, x1: x + STAMP_REACH_PX, y1: y + STAMP_REACH_PX });
+    };
   }
 
   placeBoulders() {
@@ -138,12 +190,13 @@ class BattleField {
    */
   turn(turned) {
     const { b, grid, kind } = this;
-    for (const thing of [...this.fires, ...this.boulders || []]) Object.assign(thing, turned(thing));
+    for (const thing of [...this.fires, ...this.holes, ...this.boulders || []]) Object.assign(thing, turned(thing));
     this.placeBoulders();
     grid.turn(b.W, b.H);
     this.sparkles = pickSparkles(grid, SPARKLE_COUNT, 7);
     this.states = new WeakMap();   // (their moves were given up, and with them their dives and leaps)
     this.dirty = null;
+    if (this.floor) return this.takeArena();
     if (b.ground) paintField(b.ground, grid, kind);
     this.liquid?.layOut();
     this.marks?.layOut();
@@ -325,6 +378,9 @@ class BattleField {
 
   /** Each tick, before the engine steps: swimming, diving, fires, the floor's effects on whoever stands on it, repainting. */
   tick() {
+    if (this.floor) this.takeArena();
+    if (this.grid.gone) return;
+    this.air?.tick();
     for (const f of this.b.fighters) {
       if (!f) continue;
       this.hookFighter(f);
@@ -337,6 +393,7 @@ class BattleField {
       this.applyFloor(f, traits, state);
     }
     this.tickFires();
+    this.tickHoles();
     this.tickLava();
     this.liquid?.tick();
     if (this.dirty && this.b.tick - this.paintedAt >= REPAINT_EVERY_TICKS) this.repaint();
@@ -344,7 +401,8 @@ class BattleField {
 
   /** The floor drawn again where it changed, and its water, marks and waves with it. */
   repaint() {
-    paintField(this.b.ground, this.grid, this.kind, this.dirty);
+    if (this.floor) paintOnPicture([this.arena.ground, this.arena.clean], this.grid, this.kind, this.sheet, this.dirty);
+    else paintField(this.b.ground, this.grid, this.kind, this.dirty);
     this.marks?.refresh(this.dirty);
     this.liquid?.refresh(this.dirty);
     this.dirty = null;
@@ -484,6 +542,7 @@ class BattleField {
       const result = hit.call(b, attacker, target, move, factor === 1 ? opts : { ...opts, mul14: (opts?.mul14 ?? 1) * factor });
       if (!opts?.dry14 && target.hp < hpBefore) {
         this.touchGround(target.x, target.y, landingRadius(move), move.type);
+        this.air?.answer(move.type);
         if (target.z <= AIRBORNE_Z) this.stirByHit(target, move);
       }
       return result;
@@ -533,18 +592,42 @@ class BattleField {
     }
     if (type === 'fire') this.ignite(x, y, radius);
     if (type === 'water') this.douse(x, y, radius);
+    if (radius >= STRONG_REACH_PX && this.floor?.erupts?.includes(type)) this.breakFloor(x, y, radius * STRONG_HOLE_SHARE);
     if (this.boulders && (type === 'fighting' || type === 'ground' || type === 'rock')) this.smashBouldersNear(x, y, radius * 0.6);
   }
 
-  /** A heavy blow on ice goes through it: a hole with water in it, the broken ice thrown up. */
-  breakIce(x, y, radius) {
-    const box = this.grid.change(x, y, radius, 'thaw');
+  /** A heavy blow goes through ice: a hole with water in it, the broken ice thrown up. So it does through a picture arena's planks, and
+   *  through its rock to the lava; that floor holds once it has its share of holes. */
+  breakFloor(x, y, radius) {
+    const { b, floor } = this, ground = this.grid.at(x, y), how = ground === GROUND.ICE ? BREAK.ICE : floor?.breaks?.[ground];
+    if (!how) return;
+    if (how !== BREAK.ICE) {
+      if (this.holes.length >= floor.holes || b.tick < this.nextHoleAt) return;
+      radius = Math.min(HOLE_PX[1], Math.max(HOLE_PX[0], radius));
+    }
+    const box = this.grid.change(x, y, radius, how);
     if (!box) return;
+    if (how !== BREAK.ICE) {
+      this.nextHoleAt = b.tick + HOLE_GAP_TICKS;
+      this.holes.push({ x, y, r: radius, until: floor.closesAfter ? b.tick + floor.closesAfter : Infinity });
+    }
     this.markDirty(box);
     this.repaint();
     this.liquid.splash(x, y, Math.min(1.6, radius / IMPACT_PER_SPLASH));
-    this.burst(x, y, ICE_CHIPS, 14, 'shard');
-    this.sound('ice', 'freeze', 0.6, x);
+    const [chips, shape, sound] = how === BREAK.PLANKS ? [WOOD_CHIPS, 'shard', 'rock'] : how === BREAK.ROCK ? [ROCK_CHIPS, 'px', 'rock'] : [ICE_CHIPS, 'shard', 'freeze'];
+    this.burst(x, y, chips, 14, shape);
+    this.sound('ice', sound, 0.6, x);
+  }
+
+  /** The lava that came up through a picture arena's rock cools over after a while, or at once under Water or Ice. */
+  tickHoles() {
+    for (const hole of this.holes.filter(({ until }) => this.b.tick >= until)) {
+      this.holes.splice(this.holes.indexOf(hole), 1);
+      const box = this.grid.change(hole.x, hole.y, hole.r * 1.5, 'water');
+      if (!box) continue;
+      this.markDirty(box);
+      this.puff(hole.x, hole.y, hole.r, STEAM, 6);
+    }
   }
 
   changeEffects(x, y, radius, type) {
@@ -557,9 +640,9 @@ class BattleField {
     this.sound('steam', this.kind === 'lava' && type !== 'fire' ? 'lm17_sizzle' : 'steam', 0.5, x);
   }
 
-  /** Fire on grass: a blaze that burns for a while, then leaves scorched earth. */
+  /** Fire on grass (or a deck's planks): a blaze that burns for a while, then leaves scorched earth. */
   ignite(x, y, radius) {
-    if (this.kind !== 'grass' || this.grid.at(x, y) !== GROUND.GRASS) return;
+    if (!BURNS.has(this.grid.at(x, y))) return;
     const near = this.fires.find(fire => Math.hypot(x - fire.x, y - fire.y) < fire.r);
     if (near) { near.until = this.b.tick + RULES.fireBurnTicks; return; }
     this.fires.push({ x, y, r: radius * 1.1, until: this.b.tick + RULES.fireBurnTicks });
@@ -575,7 +658,7 @@ class BattleField {
 
   burnOut(fire) {
     this.fires.splice(this.fires.indexOf(fire), 1);
-    this.grid.replaceIn(fire.x, fire.y, fire.r, GROUND.GRASS, GROUND.SCORCHED);
+    for (const ground of BURNS) this.grid.replaceIn(fire.x, fire.y, fire.r, ground, GROUND.SCORCHED);
     this.markDirty({ x0: fire.x - fire.r, y0: fire.y - fire.r, x1: fire.x + fire.r, y1: fire.y + fire.r });
   }
 
@@ -671,6 +754,8 @@ class BattleField {
   }
 
   status() {
+    if (this.grid.gone) return null;
+    if (this.floor) return { kind: this.kind, icon: this.floor.icon, label: this.floor.label, seconds: null, color: this.floor.color, help: this.floor.help };
     const field = FIELDS[this.kind];
     return { kind: this.kind, icon: field.icon, label: field.name, seconds: null, color: field.color, help: field.help };
   }
@@ -678,13 +763,14 @@ class BattleField {
 
 /**
  * Lays a field over a battle and runs its rules.
- * @param {object} b the engine's battle, made on FIELD_ARENA
- * @param {'water'|'ice'|'lava'|'rock'|'grass'} kind
+ * @param {object} b the engine's battle, made on FIELD_ARENA, or on the floor's arena
+ * @param {'water'|'ice'|'lava'|'rock'|'grass'|'stone'} kind
+ * @param {import('./arena-floor.js').ArenaFloor} [floor] a picture arena's own floor
  * @returns {{ tick: () => void, turn: (turned: (spot: { x: number, y: number }) => { x: number, y: number }) => void,
  *   status: () => ({ kind: string, icon: string, label: string, seconds: null, color: string, help: string }) }}
  *   tick: once per engine tick, before it steps; turn: the arena has just turned; status: the field for the tag over the arena
  */
-export function installField(b, kind) {
-  const field = new BattleField(b, kind);
+export function installField(b, kind, floor) {
+  const field = new BattleField(b, kind, floor);
   return { tick: () => field.tick(), turn: turned => field.turn(turned), status: () => field.status() };
 }

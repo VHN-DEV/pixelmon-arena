@@ -155,6 +155,12 @@ export const LOOKS = {
     limits: [-0.95, -0.5, 0.48, 0.86, 1.22],
     wind: 1, drift: 0.16, foam: [[250, 254, 255, 0.92], [206, 240, 250, 0.42]], caustics: [222, 250, 250, 0.34],
   },
+  // the sea in a hole of a deck: in its shade, no shore for the waves to wash up
+  hole: {
+    shades: [[8, 38, 96, 0.4], [14, 58, 124, 0.24], [0, 0, 0, 0], [120, 196, 232, 0.2], [170, 224, 248, 0.38], [232, 248, 255, 0.7]],
+    limits: [-0.95, -0.5, 0.48, 0.86, 1.22],
+    wind: 0.8, drift: 0.12, foam: null, caustics: null,
+  },
   lava: {
     shades: [[96, 22, 10, 0.5], [150, 40, 12, 0.3], [0, 0, 0, 0], [255, 196, 84, 0.3], [255, 226, 130, 0.5], [255, 248, 208, 0.85]],
     limits: [-0.9, -0.5, 0.55, 0.95, 1.35],
@@ -197,11 +203,11 @@ export class SurfaceView {
    * @param {WaveSurface} waves
    * @param {number} width the floor's width, px
    * @param {number} height px
-   * @param {'water'|'lava'} liquid
+   * @param {'water'|'hole'|'lava'} look
    */
-  constructor(waves, width, height, liquid) {
+  constructor(waves, width, height, look) {
     this.waves = waves;
-    this.look = LOOKS[liquid];
+    this.look = LOOKS[look];
     this.cell = width * height > FINE_PIXELS ? 2 : 1;     // floor px a drawn cell
     this.columns = Math.ceil(width / this.cell);
     this.rows = Math.ceil(height / this.cell);

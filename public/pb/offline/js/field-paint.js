@@ -1,6 +1,7 @@
 // Draws a battle field's floor in the arena's pixel-art style: painted once into the arena's ground canvas (so the engine's own
 // craters, scorch marks and puddles land on top of it, as on any floor), again where a move changes it, plus what moves every frame
-// (glints on the ice, the lava's glow, grass fires; the water's surface is field-waves.js's). Used by field.js; the floor is field-grid.js's FieldGrid.
+// (glints on the ice, the lava's glow, grass fires; the water's surface is field-waves.js's). A picture arena keeps its picture: only
+// what moves changed on its floor is painted over it (paintOnPicture). Used by field.js; the floor is field-grid.js's FieldGrid.
 import { GROUND } from './field-grid.js';
 
 /** How far from a change of ground the shading looks (foam, sand rims, lava crust), px. */
@@ -25,6 +26,7 @@ const PALETTE = {
   grass: [98, 172, 66], grassDark: [74, 144, 52], grassLight: [138, 206, 92], grassShade: [58, 120, 44],
   ash: [76, 62, 50], ashDark: [54, 44, 36], ashSpeck: [116, 108, 98], singed: [140, 126, 54],
   curb: [190, 184, 172], curbShade: [138, 132, 124],
+  plankEnd: [66, 42, 30], plankEndDark: [40, 26, 22], iceEnd: [120, 172, 216], rockEnd: [46, 30, 32],
 };
 const FLOWERS = [[250, 250, 244], [252, 222, 88], [244, 150, 180]];
 
@@ -193,6 +195,79 @@ export function paintField(ground, grid, field, box = { x0: 0, y0: 0, x1: grid.w
       data[i] = colour[0]; data[i + 1] = colour[1]; data[i + 2] = colour[2]; data[i + 3] = 255;
     }
   context.putImageData(image, x0 + pad, y0 + pad);
+}
+
+/** On a picture's floor, the thickness of what was broken shows on a hole's far side, this deep, px; its rim is splintered or heated this wide. */
+const BROKEN_EDGE_PX = 4;
+const RIM_PX = 6;
+/** What a hole's far side shows, by the ground it was broken in. */
+const EDGE_COLOURS = { [GROUND.WOOD]: PALETTE.plankEnd, [GROUND.SCORCHED]: PALETTE.plankEndDark, [GROUND.ICE]: PALETTE.iceEnd, [GROUND.LAND]: PALETTE.rockEnd, [GROUND.CRUST]: PALETTE.rockEnd };
+
+/**
+ * Paints what moves have changed on a picture arena's floor over its picture, and the picture back where the floor is as it was laid.
+ * Other pixels are left alone: the engine's own marks stay on them.
+ * @param {HTMLCanvasElement[]} canvases  the arena's ground and its clean copy (the floor plus an equal margin on every side)
+ * @param {import('./field-grid.js').FieldGrid} grid  with its laid floor kept (keepLaid)
+ * @param {string} field  the field kind
+ * @param {{ picture: ImageData, painted: Uint8Array }} floor  the floor's picture, and which cells are painted over now (kept up to date here)
+ * @param {{ x0: number, y0: number, x1: number, y1: number }} [box]
+ */
+export function paintOnPicture(canvases, grid, field, { picture, painted }, box = { x0: 0, y0: 0, x1: grid.width, y1: grid.height }) {
+  const { width, height, cells, laid } = grid;
+  const x0 = Math.max(0, Math.floor(box.x0) - RIM_PX), y0 = Math.max(0, Math.floor(box.y0) - RIM_PX), x1 = Math.min(width, Math.ceil(box.x1) + RIM_PX), y1 = Math.min(height, Math.ceil(box.y1) + RIM_PX);
+  if (x1 <= x0 || y1 <= y0) return;
+  const edgeAt = edgeDistances(grid, { x0, y0, x1, y1 }), changes = [];
+  const base = (i) => [picture.data[i * 4], picture.data[i * 4 + 1], picture.data[i * 4 + 2]];
+  for (let y = y0; y < y1; y++)
+    for (let x = x0; x < x1; x++) {
+      const i = y * width + x, changed = cells[i] !== laid[i];
+      const colour = changed ? changedColour(field, grid, x, y, edgeAt(x, y), base(i), laid[i]) : edgeAt(x, y) < RIM_PX ? rimColour(grid, x, y, base(i)) : null;
+      if (colour) changes.push([x, y, colour]);
+      else if (painted[i]) changes.push([x, y, base(i)]);
+      painted[i] = colour ? 1 : 0;
+    }
+  for (const canvas of canvases) {
+    const pad = Math.round((canvas.width - width) / 2), context = canvas.getContext('2d'), image = context.getImageData(x0 + pad, y0 + pad, x1 - x0, y1 - y0);
+    for (const [x, y, colour] of changes) image.data.set(colour, ((y - y0) * (x1 - x0) + x - x0) * 4);
+    context.putImageData(image, x0 + pad, y0 + pad);
+  }
+}
+
+/** A changed spot of a picture's floor. */
+function changedColour(field, grid, x, y, edge, base, laid) {
+  const kind = grid.at(x, y);
+  if (kind === GROUND.SCORCHED && laid === GROUND.WOOD) return charred(x, y, edge, base);
+  if (kind === GROUND.CRUST) return isCrack(x, y, 14, 52, 0.02) ? PALETTE.crustCrack : mix(base, PALETTE.crustDark, 0.55 + 0.2 * noise(x, y, 6, 86));   // (the rock's own grain, darker)
+  if (kind === GROUND.WATER || kind === GROUND.LAVA)
+    for (let up = 1; up <= BROKEN_EDGE_PX; up++) {
+      const above = y >= up ? grid.at(x, y - up) : kind;
+      if (above !== kind) return mix(EDGE_COLOURS[above] || PALETTE.plankEnd, [0, 0, 0], (up / BROKEN_EDGE_PX) * 0.35 + hash(x, y, 81) * 0.15);
+    }
+  if (kind === GROUND.WATER && laid !== GROUND.ICE) return mix(mix(PALETTE.deeper, PALETTE.mid, smoothstep(edge / 16)), PALETTE.deeper, noise(x, y * 2, 12, 87) * 0.4);   // (the sea, in the deck's shade)
+  return colourOf(field, grid, x, y, edge);
+}
+
+/** Burnt planks: the wood's own grain gone to charcoal, brown at the rim, a few embers in it. */
+function charred(x, y, edge, base) {
+  const light = (base[0] * 0.3 + base[1] * 0.59 + base[2] * 0.11) / 255, coal = [18 + light * 52, 15 + light * 42, 15 + light * 38];
+  if (hash(x, y, 82) > 0.988) return PALETTE.ember;
+  return edge < 5 && noise(x, y, 5, 83) * 6 > edge ? mix(base, [70, 42, 26], 0.6) : coal;
+}
+
+/** The floor beside a spot moves changed: splintered or frosted at a hole, red-hot at lava, singed at a burnt patch; null when nothing near has changed. */
+function rimColour(grid, x, y, base) {
+  const { width, height, cells, laid } = grid;
+  for (let reach = 1; reach <= RIM_PX; reach++)
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+      const column = x + dx * reach, row = y + dy * reach, i = row * width + column;
+      if (column < 0 || row < 0 || column >= width || row >= height || cells[i] === laid[i]) continue;
+      const t = 1 - reach / (RIM_PX + 1);
+      if (cells[i] === GROUND.LAVA) return mix(base, [226, 92, 34], t * 0.75);
+      if (cells[i] === GROUND.SCORCHED) return noise(x, y, 4, 84) < t ? mix(base, [58, 44, 30], 0.55) : null;
+      if (cells[i] !== GROUND.WATER || reach > 2) return null;
+      return laid[y * width + x] === GROUND.ICE ? PALETTE.iceRim : mix(base, hash(x, y, 85) > 0.4 ? [70, 44, 30] : [224, 188, 138], 0.6);
+    }
+  return null;
 }
 
 /** Spots for the moving details, picked once: glints on ice, glowing spots on lava. */

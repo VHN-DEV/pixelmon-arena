@@ -60,10 +60,16 @@ export const ARENA_INFO = {
   mtpyre2: { region: 'Hoenn', color: '#8b71a4', about: 'Đỉnh núi nghĩa trang, nơi giữ hai viên Orb của Groudon và Kyogre.' },
   mtchimney: { region: 'Hoenn', color: '#7f584b', about: 'Miệng núi lửa nơi Team Magma và Team Aqua chạm trán.' },
   driftveil: { region: 'Unova', color: '#8e6e4d', about: 'Gym hệ Ground của Clay, sân đấu nằm sâu trong hầm mỏ.' },
+  grassstadium: { region: 'Sân vận động', color: '#5cb53b', about: 'Sân cỏ kẻ vạch giữa hàng cây và cờ xanh.' },
+  forestclearing: { region: 'Rừng sâu', color: '#a08a4e', about: 'Khoảng đất trống giữa rừng, nắng rọi qua tán lá.' },
+  seasidedeck: { region: 'Bờ biển', color: '#b98d5c', about: 'Sàn gỗ dựng trên mặt biển, rào bằng dây thừng.' },
+  volcaniccrater: { region: 'Núi lửa', color: '#8a3b22', about: 'Nền đá nứt giữa hồ nham thạch.' },
+  frozenrink: { region: 'Vùng băng tuyết', color: '#9dcdf2', about: 'Sàn băng giữa vách tuyết và tinh thể.' },
+  unownruins: { region: 'Phế tích cổ', color: '#a8926f', about: 'Nền gạch cổ khắc hình Unown giữa những hàng cột đổ.' },
 };
 
 /** The small pictures of all the maps in one sheet, in the order of their numbers, for the wheel's slices and its middle. */
-export const THUMBS = { url: 'pb/assets/maps/thumbs.webp', columns: 10, rows: 6 };
+export const THUMBS = { url: 'pb/assets/maps/thumbs.webp', columns: 10, rows: 7 };
 
 /**
  * A map of the wheel.

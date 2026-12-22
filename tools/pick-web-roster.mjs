@@ -24,8 +24,9 @@ const PB_WEB_FILES = fs.existsSync(PB_DIR) ? countFiles(PB_DIR) - pixelmonBattle
 const WEB_FILE_TARGET = CLOUDFLARE_FREE_FILE_LIMIT - 5000 + 86 + PB_WEB_FILES;
 // hành động của sheet PMD mà một loài cần để coi là đủ hoạt ảnh trên bản đồ (roster.js sprite)
 const FULL_ANIMS = ['idle', 'walk', 'attack', 'hurt', 'charge', 'shoot'];
-// chỗ không tính là code game gọi loài: chính dữ liệu loài, bản dịch và test
-const NOT_GAME_CODE = /[\\/]data[\\/]pokemon[\\/]|[\\/]i18n[\\/]|\.test\./;
+// chỗ không tính là code game gọi loài: chính dữ liệu loài, bản dịch, test, và màn trận engine pixelmon-battle (khoá loài của
+// engine, không phải loài của pixelmon)
+const NOT_GAME_CODE = /[\\/]data[\\/]pokemon[\\/]|[\\/]i18n[\\/]|\.test\.|[\\/]battle[\\/]pb[\\/]/;
 
 // dữ liệu game gắn vào window.PG như trong trình duyệt; PG.t chỉ cần trả chữ gốc
 globalThis.window = globalThis;

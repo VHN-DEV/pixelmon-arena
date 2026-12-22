@@ -20,6 +20,7 @@ import { installHeadlessEnvironment, toSourcePath } from './pixelmon-battle/head
 import { matchSpecies, chooseMoveIds } from './pixelmon-battle/key-map.mjs';
 import { scopeForShadowRoot } from './pixelmon-battle/css-scope.mjs';
 import PIXELMON_PATCHES from './pixelmon-battle-patches/index.mjs';
+import { mergeEngineInfo, buildFormFamilies, buildPmdMegas, listBattleFormKeys, buildFormsTable } from '../src/features/battle/pb/pb-form-families.js';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 const OUTPUT_DIR = path.join(ROOT, 'public', OUTPUT_PREFIX);
@@ -181,13 +182,14 @@ function makeLoadTeam(key) {
   return { name: 'pixelmon', trainer: 'red', mons: [key], moves: [[]], monBoons: [['ownmoves']], gimmick: null, bot: true, level: 3 };
 }
 
-// Hỏi engine (chạy trong Node) mỗi loài cần những tệp nào: loài trên web trước, để tệp dùng chung thuộc về web
-async function discoverSpeciesFiles(engine, speciesKeys, webSpecies, requests) {
+// Hỏi engine (chạy trong Node) mỗi loài cần những tệp nào: loài trên web trước, để tệp dùng chung thuộc về web.
+// Dạng chỉ có trong trận (đổi dạng, Mega PMD, lõi Minior, huyền thoại vòng của Hoopa...) tính là tệp của loài đó
+async function discoverSpeciesFiles(engine, speciesKeys, webSpecies, requests, formKeysOf) {
   const filesBySpecies = new Map();
   const ordered = Object.entries(speciesKeys).sort(([first], [second]) => Number(webSpecies.has(second)) - Number(webSpecies.has(first)));
   for (const [id, key] of ordered) {
     const before = requests.length;
-    await engine.loadRankedAssets(engine.battleKeys([makeLoadTeam(key)]));
+    await engine.loadRankedAssets([...engine.battleKeys([makeLoadTeam(key)]), ...formKeysOf(key)]);
     filesBySpecies.set(id, requests.slice(before).filter((request) => request.found).map((request) => request.sourcePath));
   }
   return filesBySpecies;
@@ -278,10 +280,14 @@ async function main() {
   const { poolIds, kits } = await readEngineMoves(engine, adventureSpecies);
   const moveMatch = chooseMoveIds(pixelmon.moves, poolIds, kits, moveVariant);
 
+  const formTables = await readFormTables(engine, adventureSpecies);
+  const formKeysOf = (key) => listBattleFormKeys(key, formTables);
+  writeOutput('forms.json', JSON.stringify(buildFormsTable(formTables, [...new Set(Object.values(speciesMatch.keys))], { extraKeys: formTables.extraKeys, engineKeys: new Set(Object.keys(engine.INFO)) })));
+
   const webSpecies = new Set(JSON.parse(fs.readFileSync(WEB_ROSTER_FILE, 'utf8')));
   const wantedKeys = Object.fromEntries(Object.entries(speciesMatch.keys).filter(([id]) => !options.only || options.only.has(id)));
   const baseRequestCount = requests.length;
-  const filesBySpecies = await discoverSpeciesFiles(engine, wantedKeys, webSpecies, requests);
+  const filesBySpecies = await discoverSpeciesFiles(engine, wantedKeys, webSpecies, requests, formKeysOf);
   const sharedFiles = requests.slice(0, baseRequestCount).filter((request) => request.found).map((request) => request.sourcePath);
 
   // tệp -> có loài trên web cần không; rồi chia tệp thành thư mục ảnh loài, ảnh chân dung, tệp chép nguyên
@@ -310,6 +316,16 @@ async function main() {
   console.log(`loài: ${Object.keys(speciesMatch.keys).length} có trong engine, ${speciesMatch.missing.length} chưa có (${speciesMatch.missing.slice(0, 12).join(', ')}…)`);
   console.log(`chiêu: ${Object.keys(moveMatch.moves).length} có hiệu ứng, ${moveMatch.locked.length} bị khoá`);
   console.log(`ảnh: ${folderFiles.size} thư mục loài + ${portraitFiles.length} chân dung gộp thành ${writtenFiles.length} tệp; ${plainFiles.length} tệp chép nguyên`);
+}
+
+// Họ dạng, Mega PMD của engine (pb-form-families.js), và khoá cơ chế riêng của một loài gọi thêm trong trận (mô-đun đã chép sang):
+// lõi của Minior, huyền thoại vòng của Hoopa triệu hồi, mồi của Cramorant
+async function readFormTables(engine, adventureSpecies) {
+  const moduleOf = (file) => import(pathToFileURL(path.join(OUTPUT_DIR, 'offline/js', file)).href);
+  const [{ CORE_KEYS }, { SUMMON_KEYS }, { PREY_KEYS }] = await Promise.all(['shields-down.js', 'hyperspace-hole.js', 'gulp-missile.js'].map(moduleOf));
+  const { info, rosterKeys, skins } = mergeEngineInfo(engine.INFO, adventureSpecies);
+  const extraKeys = { minior: CORE_KEYS, hoopa: SUMMON_KEYS, hoopaunbound: SUMMON_KEYS, cramorant: PREY_KEYS };
+  return { info, familyOf: buildFormFamilies(info, skins), pmdMegas: buildPmdMegas(info, rosterKeys), extraKeys };
 }
 
 // Loài có ảnh chân dung "Normal" của pixelmon-battle: loài pixelmon -> số dex của engine (tên tệp ảnh chân dung)
