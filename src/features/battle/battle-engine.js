@@ -426,7 +426,7 @@ import { drawBallSprite } from '../../rendering/ball-sprite.js';
       // con của người chơi có thể tiến hoá giữa trận khi lên cấp (evolveOnField): tải sẵn hình dạng tiến hoá
       if (!this.pvp) {
         for (const m of this.party) {
-          for (const rule of m.data.evolutions) PG.loadBattleMon(rule.into, m);
+          for (const rule of m.data.evolutions || []) PG.loadBattleMon(rule.into, m);
         }
       }
       this.enemyIndex = 0;
