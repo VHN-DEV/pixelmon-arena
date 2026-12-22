@@ -106,11 +106,16 @@ export class PbScreen {
         :host { position: fixed; inset: 0; pointer-events: auto; }
         .pb-html, .pb-body { height: 100%; overflow: hidden; }
         .pbloading { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; font-weight: 800; }
-        /* nút Bóng ở ô của nút Mega (phone.css "mega"): điện thoại cầm dọc thì Guard không trải cả hàng đè lên nó */
+        /* nút Bóng, nút vòng triệu hồi ở ô của nút Mega (phone.css "mega"): điện thoại cầm dọc thì Guard không trải cả hàng đè lên chúng */
         @media (orientation: portrait) and (max-width: 700px) {
-          .pb-body.myfight[data-screen=battle]:has(#ballBtn) #controls #guardBtn { grid-area: guard; }
+          .pb-body.myfight[data-screen=battle]:has(#ballBtn) #controls #guardBtn,
+          .pb-body.myfight[data-screen=battle]:has(#ringBtn:not([hidden])) #controls #guardBtn { grid-area: guard; }
           .pb-body.myfight[data-screen=battle] #ballBtn { min-height: 54px; height: 54px; font-size: 14px; }
           .pb-body.myfight.manualon[data-screen=battle] #ballBtn { min-height: 34px; height: 34px; }
+        }
+        /* Hoopa trong trận hoang dã, màn rộng: nút dạng, nút vòng và nút Bóng chia nhau một hàng, không đẩy nút Tự điều khiển xuống dòng */
+        @media (min-width: 701px) and (min-height: 501px) {
+          .pb-body.myfight[data-screen=battle] .controls:has(#ringBtn:not([hidden])):has(#ballBtn) .sigbtns > button { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         }
       </style>
       <div class="pb-html" data-look="broadcast"><div class="pb-body myfight" data-screen="battle"><main>
@@ -121,7 +126,7 @@ export class PbScreen {
             <div id="moves" class="moves"></div>
             <div class="controls">
               <div id="bench" class="bench"></div>
-              <div class="sigbtns"><button id="megaBtn" class="mega" hidden></button>${isWild ? '<button id="ballBtn" class="mega"></button>' : ''}</div>
+              <div class="sigbtns"><button id="megaBtn" class="mega" hidden></button><button id="ringBtn" class="mega" hidden></button>${isWild ? '<button id="ballBtn" class="mega"></button>' : ''}</div>
               <button id="dodgeBtn" class="dodge" hidden></button>
               <button id="guardBtn" class="dodge guard"></button>
               <button id="manualBtn" class="manual" aria-pressed="false"></button>
@@ -148,6 +153,8 @@ export class PbScreen {
     this.manualButton = $('manualBtn');
     this.ballButton = $('ballBtn');
     this.leaveButton = $('leaveBtn');
+    this.megaButton = $('megaBtn');
+    this.ringButton = $('ringBtn');
     this.guardButton.textContent = PG.t('Guard');
     this.guardButton.title = PG.t('Guard: blocks for half a second; a hit in that time deals 65% less damage (Shift)');
     this.dodgeButton.textContent = PG.t('Dodge');
@@ -185,6 +192,8 @@ export class PbScreen {
     this.manualButton.onclick = () => this.setManual(!this.manual);
     if (this.ballButton) this.ballButton.onclick = () => battle.promptCatch();
     if (this.leaveButton) this.leaveButton.onclick = () => battle.run();
+    this.megaButton.onclick = () => battle.forms.pressFormButton();
+    this.ringButton.onclick = () => battle.forms.pressRingButton();
     this.onKeyDown = (event) => {
       if (event.target.matches?.('input, select, textarea') || PG.UI.modalOpen) return;
       if (KEY_STEER[event.code]) { this.heldKeys.add(event.code); this.steerByKeys(); event.preventDefault(); }
@@ -192,6 +201,7 @@ export class PbScreen {
       else if (event.key === 'Shift') battle.send({ kind: 'guard' });
       else if (event.code === 'Space' && this.manual) { battle.send({ kind: 'dodge' }); event.preventDefault(); }
       else if (event.code === 'KeyB') battle.promptCatch();
+      else if (event.code === 'KeyX' && !this.megaButton.hidden) this.megaButton.click();   // (phím Mega của trận cũ)
     };
     this.onKeyUp = (event) => { if (this.heldKeys.delete(event.code)) this.steerByKeys(); };
     addEventListener('keydown', this.onKeyDown);
@@ -248,12 +258,12 @@ export class PbScreen {
     if (this.canvas.width !== layout.W || this.canvas.height !== layout.H) Object.assign(this.canvas, { width: layout.W, height: layout.H });
   }
 
-  // Sân xoay theo điện thoại: giữa hai chiêu, không lúc đang thả Pokémon hay tiến hoá Mega
+  // Sân xoay theo điện thoại: giữa hai chiêu, không lúc đang thả Pokémon, tiến hoá Mega hay vòng của Hoopa đang làm việc
   turnWithPhone() {
     const { b } = this.battle;
     const isBusy = (fighter) => fighter && !fighter.hidden && (fighter.megaing || fighter.appearT > 0 || fighter.recallT > 0);
     if (b.rkL.landscape !== PHONE_UPRIGHT.matches) { this.turnWait = 0; return; }
-    if (b.over || b.cinematic || b.frame < b.fightStart || b.teams.some((team) => team.ctl) || b.fighters.some(isBusy)) return;
+    if (b.over || b.cinematic || b.frame < b.fightStart || b.teams.some((team) => team.ctl) || b.fighters.some(isBusy) || this.battle.forms.isBusy()) return;
     if (b.fighters.some((fighter) => fighter?.action) && ++this.turnWait < TURN_WAIT_TICKS) return;
     b.pbTurnArena();
     this.fitCanvas();
@@ -401,6 +411,7 @@ export class PbScreen {
     this.dodgeButton.hidden = !this.manual;
     this.dodgeButton.classList.toggle('cooling', dodgeWait > 0);
     this.dodgeButton.style.setProperty('--cd', `${Math.min(1, dodgeWait / DODGE_COOLDOWN_TICKS) * 100}%`);
+    this.battle.forms.paintButtons(this.megaButton, this.ringButton);
     if (this.ballButton) this.ballButton.disabled = !this.battle.canThrowBall();
     if (this.leaveButton) this.leaveButton.disabled = this.battle.state !== 'fight';
   }

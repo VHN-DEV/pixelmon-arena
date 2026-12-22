@@ -24,14 +24,18 @@ export function engineMoveIds(moves, moveKeys) {
   return moves.map((id) => moveKeys[id]).filter(Boolean).slice(0, MAX_MOVES);
 }
 
+// Loài vào trận: con đã hoá Mega ngoài trận vào trận bằng loài gốc rồi tự hoá Mega khi ra sân (engine dựng dạng Mega từ loài gốc)
+const fightingSpecies = (mon) => mon.baseSpecies || mon.species;
+
 /** Loài pixelmon nào trong danh sách engine chưa có (trận có loài đó phải đánh bằng engine cũ). */
 export function speciesMissingFromEngine(mons, speciesKeys) {
-  return mons.filter((mon) => !speciesKeys[mon.species]).map((mon) => mon.species);
+  return mons.map(fightingSpecies).filter((species) => !speciesKeys[species]);
 }
 
 /**
  * Một đội cho engine.
- * @param {{ species: string, level: number, hp: number, maxHp: number, moves: string[], shiny?: boolean }[]} mons  chỉ con còn đánh được
+ * @param {{ species: string, baseSpecies?: string, level: number, hp: number, maxHp: number, moves: string[], shiny?: boolean }[]} mons
+ *   chỉ con còn đánh được
  * @param {{ name: string, trainer: string|null, keys: { species: Record<string,string>, moves: Record<string,string> },
  *   bot?: boolean, aiSkill?: number, wild?: boolean }} options
  */
@@ -39,7 +43,7 @@ export function buildEngineTeam(mons, { name, trainer, keys, bot = false, aiSkil
   return {
     name,
     trainer: trainer || null,
-    mons: mons.map((mon) => keys.species[mon.species]),
+    mons: mons.map((mon) => keys.species[fightingSpecies(mon)]),
     moves: mons.map((mon) => engineMoveIds(mon.moves, keys.moves)),
     monBoons: mons.map((mon) => [`lv:${mon.level}`]),
     monHp: mons.map((mon) => mon.hp / mon.maxHp),
@@ -48,6 +52,36 @@ export function buildEngineTeam(mons, { name, trainer, keys, bot = false, aiSkil
     ...(bot ? { level: botLevelFor(aiSkill) } : {}),
     ...(wild ? { boons: [WILD_BOON] } : {}),
   };
+}
+
+// Nhãn dạng Mega mặc định của engine khi loài không ghi megaLabel
+const DEFAULT_MEGA_LABEL = 'Mega';
+export const GMAX_LABEL = 'gmax';
+const normalizeLabel = (text) => String(text).toLowerCase().replace(/[^a-z0-9]/g, '');
+
+/** Nhãn dạng Mega của pixelmon, bỏ tên loài gốc: "Mega Charizard X" -> "megax", "Primal Kyogre" -> "primal". */
+export function megaLabelOf(formName, baseName) {
+  return normalizeLabel(formName.replace(baseName, ''));
+}
+
+/**
+ * Engine làm dạng Mega / Nguyên thuỷ / Gigantamax này thế nào:
+ *   { form: '' | 'alt' | 'gmax' }  đá của engine (đội mang trong gimmicks: '' dạng Mega đầu, 'alt' dạng thứ hai);
+ *   { pmdKey }                       dạng Mega chỉ loài PMD có (Mega Mewtwo Y): cơ chế một lần mỗi trận của trang trận;
+ *   null                             engine không có dạng đó.
+ * @param {string} label   megaLabelOf, hay GMAX_LABEL
+ * @param {string} baseKey khoá engine của loài gốc
+ * @param {Record<string, object>} info  bảng loài engine (pb-form-families.js mergeEngineInfo)
+ * @param {Record<string, string[]>} pmdMegas  khoá loài -> dạng Mega PMD (buildPmdMegas)
+ */
+export function findEngineGimmick(label, baseKey, info, pmdMegas) {
+  const species = info[baseKey];
+  if (!species) return null;
+  if (label === GMAX_LABEL) return species.gmax ? { form: GMAX_LABEL } : null;
+  if (species.mega && normalizeLabel(species.megaLabel || DEFAULT_MEGA_LABEL) === label) return { form: '' };
+  if (species.altMega && normalizeLabel(species.altMegaLabel || DEFAULT_MEGA_LABEL) === label) return { form: 'alt' };
+  const pmdKey = (pmdMegas[species.skinOf || baseKey] || []).find((key) => normalizeLabel(info[key].name.match(/\((.+)\)/)?.[1] || '') === label);
+  return pmdKey ? { pmdKey } : null;
 }
 
 /** Bên thắng theo engine (0: người chơi, 1: đối thủ, còn lại: hoà) -> kết quả trận của pixelmon. */

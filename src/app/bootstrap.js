@@ -592,6 +592,8 @@
         hasCaught: (species) => this.state.caught.includes(species),
         // bùa của người chơi (Exp. Charm, Catching Charm) có tác dụng trong trận
         ownsItem: (id) => Boolean(this.state.items[id]),
+        // dạng cần một Pokémon khác (Kyurem đen / trắng cần Zekrom / Reshiram): có trong đội, PC, hay đang ghép với một con
+        ownsSpecies: (id) => [...this.state.party, ...this.state.box].some((mon) => mon.baseSpecies === id || mon.fusedWith?.species === id),
         // nút Bóng trong trận hoang dã: màn chọn bóng, trả về 'caught' | 'escaped' | 'back'
         onCatch: (battle) => UI.openCatchScreen(this, battle),
         // lên cấp giữa trận: tiến hoá ngay trên sân, trả về true nếu đã tiến hoá (battle-engine.js evolveOnField)

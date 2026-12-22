@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { botLevelFor, buildEngineTeam, speciesMissingFromEngine, resultForWinner } from './pb-teams.js';
+import { botLevelFor, buildEngineTeam, speciesMissingFromEngine, resultForWinner, megaLabelOf, findEngineGimmick, GMAX_LABEL } from './pb-teams.js';
 
 const keys = {
   species: { magikarp: 'magikarpNM', pikachu: 'pikachu' },
@@ -46,7 +46,30 @@ test('only a bot team gets a bot level, only a wild team gets the wild boon', ()
 
 test('species the engine lacks are listed; the winner side maps to the battle result', () => {
   assert.deepEqual(speciesMissingFromEngine([{ species: 'pikachu' }, { species: 'missingno' }], keys.species), ['missingno']);
+  // con đã hoá Mega ngoài trận vào trận bằng loài gốc
+  assert.deepEqual(speciesMissingFromEngine([{ species: 'pikachu_mega', baseSpecies: 'pikachu' }], keys.species), []);
+  assert.deepEqual(buildEngineTeam([{ species: 'pikachu_mega', baseSpecies: 'pikachu', level: 5, hp: 1, maxHp: 1, moves: [] }], { name: 'You', trainer: 'red', keys }).mons, ['pikachu']);
   assert.equal(resultForWinner(0), 'win');
   assert.equal(resultForWinner(1), 'lose');
   assert.equal(resultForWinner(-1), 'draw');
+});
+
+test('pixelmon Mega, Primal and G-Max forms map to the engine stone, a PMD-only Mega, or nothing', () => {
+  const info = {
+    charizard: { name: 'Charizard', mega: 'charizardX', megaLabel: 'Mega X', altMega: 'charizardYMega', altMegaLabel: 'Mega Y', gmax: {} },
+    kyogre: { name: 'KYOGRE', mega: 'kyogreP', megaLabel: 'Primal' },
+    greninja: { name: 'Greninja', mega: 'greninjaAsh', megaLabel: 'Ash-Greninja', altMega: 'greninjaJJM', altMegaLabel: 'Mega', bond: true },
+    mewtwo: { name: 'Mewtwo' }, mewtwomegay: { name: 'Mewtwo (Mega Y)' },
+  };
+  const pmdMegas = { mewtwo: ['mewtwomegay'] };
+  assert.equal(megaLabelOf('Mega Charizard X', 'Charizard'), 'megax');
+  assert.equal(megaLabelOf('Primal Kyogre', 'Kyogre'), 'primal');
+  assert.deepEqual(findEngineGimmick('megax', 'charizard', info, pmdMegas), { form: '' });
+  assert.deepEqual(findEngineGimmick('megay', 'charizard', info, pmdMegas), { form: 'alt' });
+  assert.deepEqual(findEngineGimmick(GMAX_LABEL, 'charizard', info, pmdMegas), { form: GMAX_LABEL });
+  assert.deepEqual(findEngineGimmick('primal', 'kyogre', info, pmdMegas), { form: '' });
+  assert.deepEqual(findEngineGimmick('mega', 'greninja', info, pmdMegas), { form: 'alt' });
+  assert.deepEqual(findEngineGimmick('megay', 'mewtwo', info, pmdMegas), { pmdKey: 'mewtwomegay' });
+  assert.equal(findEngineGimmick('megax', 'mewtwo', info, pmdMegas), null);
+  assert.equal(findEngineGimmick(GMAX_LABEL, 'kyogre', info, pmdMegas), null);
 });

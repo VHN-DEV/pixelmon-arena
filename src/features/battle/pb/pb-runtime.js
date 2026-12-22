@@ -4,6 +4,8 @@
 const PB_ROOT = 'pb/';
 const ENGINE_FILE = 'engine.bundle.js';
 const TRAINERS_FILE = 'trainers.json';
+// họ dạng, Mega PMD và loài Adventure màn trận cần (pb-forms.js); công cụ đồng bộ ghi
+const FORMS_FILE = 'forms.json';
 // Mô-đun mà màn trận dùng, như trang đấu bot của pixelmon-battle (src/offline/js/main.js)
 const MODULE_FILES = {
   weather: 'offline/js/weather.js',
@@ -21,26 +23,33 @@ const MODULE_FILES = {
   commander: 'offline/js/commander.js',
   cutIns: 'offline/js/cut-ins.js',
   catching: 'adventure/catch.js',
+  distortionWorld: 'offline/js/distortion-world.js',
+  hyperspaceHole: 'offline/js/hyperspace-hole.js',
+  formMoves: 'offline/js/form-moves.js',
+  originMoves: 'offline/js/origin-moves.js',
 };
 
 let runtimePromise = null;
 
 export const pbUrl = (file) => new URL(PB_ROOT + file, document.baseURI).href;
 
+const fetchJson = (file) => fetch(pbUrl(file)).then((response) => (response.ok ? response.json() : Promise.reject(new Error(`${file} ${response.status}`))));
+
 /**
- * @returns {Promise<{ engine: object, modules: Record<string, object>, trainerKeys: Set<string> }>}
+ * @returns {Promise<{ engine: object, modules: Record<string, object>, trainerKeys: Set<string>, forms: object }>}
  *   engine: các hàm engine xuất ra (createBattle, stepRanked, makeView...); modules: theo tên trong MODULE_FILES;
- *   trainerKeys: trainer engine có ảnh
+ *   trainerKeys: trainer engine có ảnh; forms: pb/forms.json (info, familyOf, pmdMegas)
  */
 export function loadPbRuntime() {
   runtimePromise ||= (async () => {
     const names = Object.keys(MODULE_FILES);
-    const [engine, trainers, ...modules] = await Promise.all([
+    const [engine, trainers, forms, ...modules] = await Promise.all([
       import(/* @vite-ignore */ pbUrl(ENGINE_FILE)),
-      fetch(pbUrl(TRAINERS_FILE)).then((response) => (response.ok ? response.json() : Promise.reject(new Error(`${TRAINERS_FILE} ${response.status}`)))),
+      fetchJson(TRAINERS_FILE),
+      fetchJson(FORMS_FILE),
       ...names.map((name) => import(/* @vite-ignore */ pbUrl(MODULE_FILES[name]))),
     ]);
-    return { engine, modules: Object.fromEntries(names.map((name, index) => [name, modules[index]])), trainerKeys: new Set(trainers.map((trainer) => trainer.key)) };
+    return { engine, modules: Object.fromEntries(names.map((name, index) => [name, modules[index]])), trainerKeys: new Set(trainers.map((trainer) => trainer.key)), forms };
   })().catch((error) => {
     // lần sau thử nạp lại (mất mạng giữa chừng)
     runtimePromise = null;
