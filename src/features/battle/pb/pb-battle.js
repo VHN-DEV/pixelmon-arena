@@ -2,14 +2,15 @@
 // Bề mặt giống PG.Battle để bootstrap.js, catch-ui.js và endBattle dùng như cũ: update(dt), draw(ctx), opts, kind, party, enemies,
 // player.mon, enemy.mon, state, catchChance / resolveCatch, rng, catchBerry, fx.theme; hết trận gọi opts.onEnd(kết quả, trận).
 // Engine chạy 60 nhịp mỗi giây như trang đấu bot của pixelmon-battle (src/offline/js/main.js); màn trận ở pb-screen.js, Mega và
-// đổi dạng trong trận ở pb-forms.js.
-// Chưa có ở đây (bản vá engine làm sau): vật phẩm cầm, tiến hoá giữa trận, chữ tiếng Việt trên sân.
+// đổi dạng trong trận ở pb-forms.js, món cầm ở pb-held-items.js.
+// Chưa có ở đây (bản vá engine làm sau): món cầm cần vá engine (ghi ở pb-held-items.js), tiến hoá giữa trận, chữ tiếng Việt trên sân.
 import { calculateCatchChance } from '../catch-rules.js';
 import { shareBattleXp } from '../xp-rules.js';
-import { buildEngineTeam, speciesMissingFromEngine, resultForWinner } from './pb-teams.js';
+import { buildEngineTeam, speciesMissingFromEngine, resultForWinner, STATUS_FROM_ENGINE, STATUS_TO_ENGINE } from './pb-teams.js';
 import { loadPbRuntime } from './pb-runtime.js';
 import { PbScreen, TYPE_COLORS, layoutTeams } from './pb-screen.js';
 import { PbForms } from './pb-forms.js';
+import { PbHeldItems } from './pb-held-items.js';
 
 (function () {
   const TICKS_PER_SECOND = 60;
@@ -21,9 +22,6 @@ import { PbForms } from './pb-forms.js';
   const BALL_COOLDOWN_SECONDS = 4;   // thoát khỏi bóng thì chờ chừng này mới ném lại, như trận cũ
   const PLAYER_SIDE = 0;
   const FOE_SIDE = 1;
-  // tình trạng của engine -> của pixelmon (Pokémon giữ tình trạng sau trận, ra trận sau vẫn mang theo)
-  const STATUS_FROM_ENGINE = { psn: 'poison', brn: 'burn', par: 'paralysis', slp: 'sleep' };
-  const STATUS_TO_ENGINE = Object.fromEntries(Object.entries(STATUS_FROM_ENGINE).map(([engine, pixelmon]) => [pixelmon, engine]));
   const FALLBACK_TRAINER = { player: 'red', foe: 'blue' };
   const XP_TEXT_COLOR = '#7cc4ff';
   const LEVEL_TEXT_COLOR = '#ffcb05';
@@ -31,7 +29,7 @@ import { PbForms } from './pb-forms.js';
   // chữ nổi trên đầu Pokémon: cao hơn đỉnh thân chừng này điểm ảnh của sân
   const FLOAT_TEXT_RISE = 30;
 
-  // Tắt sẵn tới khi engine mới có đủ những gì trận cũ đang có (vật phẩm cầm, tiến hoá giữa trận); bật trong Tuỳ chọn để thử
+  // Tắt sẵn tới khi engine mới có đủ những gì trận cũ đang có (món cầm, tiến hoá giữa trận); bật trong Tuỳ chọn để thử
   let engineChosen = false;
   try { engineChosen = localStorage.getItem('pg-pb-battle') === 'on'; } catch (e) { /* storage blocked: default off */ }
 
@@ -101,6 +99,8 @@ import { PbForms } from './pb-forms.js';
       this.catching = runtime.modules.catching;
       this.forms.attach(b, teams, arena);   // (trước thời tiết: Ice Face bọc b.hit trước)
       this.installFeatures(runtime.modules);
+      this.heldItems = new PbHeldItems(this);
+      this.heldItems.attach(b);   // (sau các cơ chế: bọc b.hit ngoài cùng, như engine cài món của nó)
       // thời tiết ngoài bản đồ theo vào trận hoang dã, kéo dài cả trận (tới khi một chiêu gọi thời tiết khác thay nó)
       if (opts.weather) b.rk.weather = { kind: opts.weather, until: Infinity, at: b.tick };
       b.pbSendOutShow = true;   // mỗi bên lần lượt thả Pokémon, cận cảnh tên, rồi 3, 2, 1 (bản vá 37 của engine)
@@ -145,9 +145,11 @@ import { PbForms } from './pb-forms.js';
     get player() { return { mon: this.monOnField(PLAYER_SIDE) || this.fighting[0] }; }
     get enemy() { return { mon: this.monOnField(FOE_SIDE) || this.enemies[0] }; }
 
-    // Lệnh của người chơi (nút, phím): engine nhận ở nhịp kế tiếp
+    // Lệnh của người chơi (nút, phím): engine nhận ở nhịp kế tiếp; chiêu bị món cầm khoá (Choice, Assault Vest) thì bỏ
     send(input) {
-      if (this.state === 'fight' && !this.b.done) this.queue.push(input);
+      if (this.state !== 'fight' || this.b.done) return;
+      if (input.kind === 'move' && !input.cancel && this.heldItems.blocksMove(PLAYER_SIDE, input.name)) return;
+      this.queue.push(input);
     }
 
     update(frameDt) {
@@ -164,6 +166,7 @@ import { PbForms } from './pb-forms.js';
       if (!b.done) {
         this.forms.tick();
         for (const feature of this.features) feature.tick();
+        this.heldItems.tick();
         this.E.stepRanked(b, this.queue.splice(0).map((input) => ({ ...input, at: b.frame, side: PLAYER_SIDE })));
         this.watchFighters();
       } else {
@@ -273,6 +276,7 @@ import { PbForms } from './pb-forms.js';
       this.b.teams[PLAYER_SIDE].mons.forEach((fighter, index) => copyHealth(fighter, this.fighting[index]));
       this.b.teams[FOE_SIDE].mons.forEach((fighter, index) => copyHealth(fighter, this.enemies[index]));
       this.screen.stopControls();
+      this.heldItems?.detach();
       globalThis.pixelmonReleasePackedImages?.();
       if (result === 'win') PG.Audio.sfx('victory');
       else if (result === 'lose') PG.Audio.sfx('defeat');

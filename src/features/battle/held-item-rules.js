@@ -55,6 +55,13 @@ export function findCritMultiplier(item, holder) {
   return item && item.critMultiplier && worksFor(item, holder) ? item.critMultiplier : 1;
 }
 
+// Engine pixelmon-battle tung chí mạng một lần với tỉ lệ gốc của nó (baseChance): món tăng tỉ lệ được tung thêm một lần trước,
+// với tỉ lệ này, để tổng cộng đúng bằng tỉ lệ gốc × multiplier (tối đa là chắc chắn chí mạng).
+export function findExtraCritChance(baseChance, multiplier) {
+  const wanted = Math.min(1, baseChance * multiplier);
+  return wanted <= baseChance ? 0 : (wanted - baseChance) / (1 - baseChance);
+}
+
 // Hệ số khắc hệ khi bên trúng đòn cầm món: Air Balloon (đòn hệ Đất không trúng), Iron Ball (hệ Bay vẫn trúng đòn hệ Đất),
 // Ring Target (bỏ mọi miễn nhiễm do hệ). effectivenessOf(moveType, types) là PG.effectiveness.
 export function findEffectiveness(item, moveType, defenderTypes, effectivenessOf) {

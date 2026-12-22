@@ -344,16 +344,20 @@ export class PbScreen {
   }
 
   paintMove(button, move) {
-    const isReady = move.charge >= 1, eff = move.eff == null ? null : EFFECTIVENESS.find(([value]) => move.eff <= value)[1];
+    // món cầm của pixelmon khoá chiêu này (Choice, Assault Vest): engine không biết món đó nên vẫn báo chiêu sẵn sàng
+    const heldBy = this.battle.heldItems.holdReason(this.battle.b.fighters[0], move);
+    const isReady = move.charge >= 1 && !heldBy, eff = move.eff == null ? null : EFFECTIVENESS.find(([value]) => move.eff <= value)[1];
     button.querySelector('.cd').style.width = isReady ? '0%' : `${(1 - move.charge) * 100}%`;
     button.classList.toggle('ready', isReady);
     button.classList.toggle('near', Boolean(move.inRange));
     button.classList.toggle('called', Boolean(move.called));
     button.disabled = !isReady && !move.called;
     const usesLeft = move.left == null ? '' : `${move.left === 1 ? PG.t('1 use left') : PG.t('{count} uses left', { count: move.left })} · `;
-    button.querySelector('.meta').textContent = move.locked
+    // (ổ khoá thay số sức mạnh, tên món ở dòng dưới: nút chiêu hẹp, nhất là màn dọc)
+    button.querySelector('.pw').textContent = heldBy ? '🔒' : move.power ? String(move.power) : '—';
+    button.querySelector('.meta').textContent = heldBy || (move.locked
       ? (move.heal || move.battleCap ? PG.t('Used up for this battle') : PG.t('Used up · switch out to reset'))
-      : usesLeft + (eff ? PG.t(eff) : move.cat === 'status' ? PG.t('Status') : PG.TYPES[move.type]?.name || move.type);
+      : usesLeft + (eff ? PG.t(eff) : move.cat === 'status' ? PG.t('Status') : PG.TYPES[move.type]?.name || move.type));
     button.dataset.eff = move.eff == null ? '' : move.eff > 1 ? 'super' : move.eff === 0 ? 'none' : move.eff < 1 ? 'weak' : '';
   }
 

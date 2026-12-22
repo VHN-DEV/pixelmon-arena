@@ -9,6 +9,9 @@ const HIGHEST_AI_SKILL = 0.97;
 const BOT_LEVEL_COUNT = 5;
 const MAX_MOVES = 4;
 export const WILD_BOON = 'wild';
+// tình trạng của engine -> của pixelmon và ngược lại (Pokémon giữ tình trạng sau trận; quả mọng chữa đúng tình trạng)
+export const STATUS_FROM_ENGINE = { psn: 'poison', brn: 'burn', par: 'paralysis', slp: 'sleep' };
+export const STATUS_TO_ENGINE = Object.fromEntries(Object.entries(STATUS_FROM_ENGINE).map(([engine, pixelmon]) => [pixelmon, engine]));
 
 /** Độ khéo AI của pixelmon (0.35..0.97) -> mức bot của engine (1..5), chia đều khoảng đó. */
 export function botLevelFor(aiSkill) {

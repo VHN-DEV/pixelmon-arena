@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   findStatMultiplier, findPowerMultiplier, findCritMultiplier, findEffectiveness, findTickHpRatio, shouldEndure,
-  findCooldownMultiplier, QUICK_CLAW_COOLDOWN, shouldEatResistBerry,
+  findCooldownMultiplier, QUICK_CLAW_COOLDOWN, shouldEatResistBerry, findExtraCritChance,
 } from './held-item-rules.js';
 
 const anyone = { species: 'pikachu', canEvolve: true };
@@ -58,6 +58,17 @@ test('crit items, effectiveness changes and per-tick HP', () => {
   assert.equal(findTickHpRatio(leftovers, ['normal']), 1 / 16);
   assert.equal(findTickHpRatio(blackSludge, ['poison']), 1 / 16);
   assert.equal(findTickHpRatio(blackSludge, ['normal']), -1 / 8);
+});
+
+test('the extra crit roll for the new engine adds up to the item multiplier, capped at a sure crit', () => {
+  // engine mới: lần tung thêm q rồi lần tung gốc c, tổng là q + (1 - q) * c
+  const total = (base, multiplier) => { const extra = findExtraCritChance(base, multiplier); return extra + (1 - extra) * base; };
+  assert.equal(findExtraCritChance(1 / 20, 1), 0);
+  assert.ok(Math.abs(total(1 / 20, 2) - 1 / 10) < 1e-12);
+  assert.ok(Math.abs(total(1 / 20, 3) - 3 / 20) < 1e-12);
+  assert.ok(Math.abs(total(1 / 8, 4) - 1 / 2) < 1e-12);
+  assert.equal(findExtraCritChance(1 / 8, 8), 1);
+  assert.equal(findExtraCritChance(1 / 8, 16), 1);
 });
 
 test('Focus Sash holds at full HP only, Focus Band by chance, and Quick Claw sometimes halves the cooldown', () => {
