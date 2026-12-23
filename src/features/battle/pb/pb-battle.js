@@ -3,7 +3,7 @@
 // player.mon, enemy.mon, state, catchChance / resolveCatch, rng, catchBerry, fx.theme; hết trận gọi opts.onEnd(kết quả, trận).
 // Engine chạy 60 nhịp mỗi giây như trang đấu bot của pixelmon-battle (src/offline/js/main.js); màn trận ở pb-screen.js, Mega và
 // đổi dạng trong trận ở pb-forms.js, món cầm ở pb-held-items.js, lên cấp và tiến hoá giữa trận ở pb-growth.js, hiệu ứng chiêu to dần
-// theo cấp ở pb-effect-size.js, chữ tiếng Việt trên sân ở pb-text.js.
+// theo cấp ở pb-effect-size.js, chữ tiếng Việt trên sân ở pb-text.js, sân có luật nền theo nơi đánh ở pb-floors.js.
 import { calculateCatchChance } from '../catch-rules.js';
 import { shareBattleXp } from '../xp-rules.js';
 import { buildEngineTeam, speciesMissingFromEngine, resultForWinner, STATUS_FROM_ENGINE, STATUS_TO_ENGINE } from './pb-teams.js';
@@ -14,6 +14,7 @@ import { PbHeldItems } from './pb-held-items.js';
 import { PbGrowth } from './pb-growth.js';
 import { attachEffectSize } from './pb-effect-size.js';
 import { attachEngineText, loadVietnameseFonts } from './pb-text.js';
+import { pickFloor } from './pb-floors.js';
 
 (function () {
   const TICKS_PER_SECOND = 60;
@@ -87,13 +88,15 @@ import { attachEngineText, loadVietnameseFonts } from './pb-text.js';
       const E = runtime.engine, opts = this.opts, keys = PG.PIXELMON_BATTLE_KEYS, isWild = this.kind === 'wild';
       const trainerKey = (key, side) => (key && runtime.trainerKeys.has(key) ? key : FALLBACK_TRAINER[side]);
       const foeTrainer = isWild ? null : trainerKey(opts.enemyTrainer || PG.trainerFor(opts.gym.leader, opts.trainer), 'foe');
+      const M = runtime.modules, place = this.pickPlace(E, M), arena = place.arena;
+      // sân có luật: huấn luyện viên đối thủ đưa con hợp sân nhất ra trước (như bot của pixelmon-battle), đội người chơi giữ thứ tự
+      if (place.kind && !isWild) this.enemies = M.fieldFit.leadForField(this.enemies, place.kind, (mon) => ({ types: mon.types, dex: mon.data.dex }));
       const teams = [
         buildEngineTeam(this.fighting, { name: opts.playerName || PG.t('You'), trainer: trainerKey(opts.trainer, 'player'), keys }),
         buildEngineTeam(this.enemies, { name: isWild ? this.enemies[0].name : opts.gym.leader, trainer: foeTrainer, keys, bot: true, aiSkill: opts.aiSkill, wild: isWild }),
       ];
       this.forms = new PbForms(this, runtime, TYPE_COLORS);
       const formKeys = this.forms.prepare(teams);
-      const arena = this.pickArena(E);
       layoutTeams(teams, arena);
       this.growth = new PbGrowth(this);
       this.growth.preload(E, this.fighting);   // (cùng lúc với tải trận, không chờ)
@@ -102,9 +105,9 @@ import { attachEngineText, loadVietnameseFonts } from './pb-text.js';
       this.E = E;
       this.b = b;
       attachEffectSize(b);
-      this.catching = runtime.modules.catching;
-      this.forms.attach(b, teams, arena);   // (trước thời tiết: Ice Face bọc b.hit trước)
-      this.installFeatures(runtime.modules);
+      this.catching = M.catching;
+      this.forms.attach(b, teams, arena, !place.field);   // (trước thời tiết: Ice Face bọc b.hit trước)
+      this.installFeatures(M, place);
       this.heldItems = new PbHeldItems(this);
       this.heldItems.attach(b);   // (sau các cơ chế: bọc b.hit ngoài cùng, như engine cài món của nó)
       // thời tiết ngoài bản đồ theo vào trận hoang dã, kéo dài cả trận (tới khi một chiêu gọi thời tiết khác thay nó)
@@ -115,17 +118,29 @@ import { attachEngineText, loadVietnameseFonts } from './pb-text.js';
       this.state = 'fight';
     }
 
-    // Sân của engine hợp chủ đề nơi đánh (cùng bảng với sân ảnh của trận cũ, battle-fx.js); biển dùng sân nước
-    pickArena(E) {
+    // Sân của trận: sân có luật nền theo nơi đánh (pb-floors.js) hay sân ảnh hợp chủ đề, như main.js của pixelmon-battle.
+    // field: sân luật trên nền Silver Conference; floor: nền của sân ảnh (arena-floor.js); kind: luật field.js chạy (null: không luật)
+    pickPlace(E, M) {
+      const known = new Set(E.ARENAS.map((entry) => entry.key));
+      const pick = pickFloor(this.fx.theme, Boolean(this.opts.stage), this.rng);
+      const field = pick?.field || null;
+      const arena = field ? M.fieldData.FIELD_ARENA : known.has(pick?.arena) ? pick.arena : this.pickArena(E, known);
+      const floor = M.arenaFloor.ARENA_FLOORS[arena] || null;
+      return { arena, field, floor, kind: field || floor?.kind || null };
+    }
+
+    // Sân ảnh của engine hợp chủ đề nơi đánh (cùng bảng với sân ảnh của trận cũ, battle-fx.js); biển dùng sân nước
+    pickArena(E, known) {
       const table = PG.PIXELMON_BATTLE_ARENAS;
-      const choices = (table[this.fx.theme] || table[this.fx.theme === 'ocean' ? 'water' : 'grass']).filter((key) => E.ARENAS[key]);
+      const choices = (table[this.fx.theme] || table[this.fx.theme === 'ocean' ? 'water' : 'grass']).filter((key) => known.has(key));
       return choices.length ? choices[Math.floor(Math.random() * choices.length)] : E.DEFAULT_ARENA;
     }
 
     // Các cơ chế trận của pixelmon-battle, cài như trang của nó (thứ tự cài và thứ tự chạy mỗi nhịp như main.js)
-    installFeatures(M) {
+    installFeatures(M, place) {
       const b = this.b;
       this.weather = M.weather.installWeather(b);
+      this.field = place.kind ? M.field.installField(b, place.kind, place.floor) : null;
       this.dayNight = M.dayNight.installDayNight(b);
       const tera = M.tera.installTera(b);
       const colorChange = M.colorChange.installColorChange(b, TYPE_COLORS);
@@ -139,7 +154,7 @@ import { attachEngineText, loadVietnameseFonts } from './pb-text.js';
       const defense = M.defense.installDefense(b);
       const commander = M.commander.installCommander(b, b.teams.map((team) => team.mons));
       const cutIns = M.cutIns.installCutIns(b, { versus: true });
-      this.features = [this.weather, this.dayNight, commander, tera, colorChange, shieldsDown, dancer, gulp, hover, defense, cutIns];
+      this.features = [this.field, this.weather, this.dayNight, commander, tera, colorChange, shieldsDown, dancer, gulp, hover, defense, cutIns].filter(Boolean);
     }
 
     // Pokémon của pixelmon đang ở sân bên side (null khi chưa có ai)

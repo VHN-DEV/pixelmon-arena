@@ -199,13 +199,14 @@ export class PbForms {
    * @param {object} b trận của engine
    * @param {object[]} teams đội đã đưa vào createBattle
    * @param {string} arena
+   * @param {boolean} [worldAllowed] thế giới của Giratina được mở: không trên sân luật (sân luật giữ nền của nó, như main.js)
    */
-  attach(b, teams, arena) {
+  attach(b, teams, arena, worldAllowed = true) {
     const { engine, info, modules } = this;
     this.b = b;
     this.teams = teams;
     const { installDistortionWorld, DISTORTION_WORLD_ARENA } = modules.distortionWorld;
-    this.world = installDistortionWorld(b, { native: arena === DISTORTION_WORLD_ARENA, allowed: true });
+    this.world = installDistortionWorld(b, { native: arena === DISTORTION_WORLD_ARENA, allowed: worldAllowed });
     const plainSpec = (key) => b.speciesTable[engine.rankedKey(key, engine.legalMoves(key, []), info[key]?.adv ? ['ownmoves'] : [])];
     const isLoaded = (spec) => Boolean(spec?.dex && b.assets.species[spec.dex]);
     this.summons = this.summonKeys.map((key) => ({ key, spec: plainSpec(key) })).filter((summon) => isLoaded(summon.spec));

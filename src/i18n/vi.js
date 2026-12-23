@@ -1602,6 +1602,7 @@ export default {
   'Used up · switch out to reset': 'Đã dùng hết · đổi ra để dùng lại',
   '{seconds}s left': 'còn {seconds} giây',
   'Time of day': 'Thời gian',
+  'Battle field': 'Sàn đấu',
   'Choose a Pokémon': 'Chọn Pokémon',
   'On': 'Bật',
   'Off': 'Tắt',

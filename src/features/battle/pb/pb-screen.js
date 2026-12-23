@@ -121,7 +121,7 @@ export class PbScreen {
       <div class="pb-html" data-look="broadcast"><div class="pb-body myfight" data-screen="battle"><main>
         <section id="battle" class="screen">
           <div class="stagebar"><span class="grow"></span>${isWild ? '<button id="leaveBtn" class="ghost small"></button>' : ''}</div>
-          <div class="stage" id="stage"><canvas id="c"></canvas><div class="fieldtags"><span id="wxTag" class="wxtag" hidden></span><span id="timeTag" class="wxtag" hidden></span></div><div id="stick" class="stick" hidden><i></i></div><p class="pbloading"></p></div>
+          <div class="stage" id="stage"><canvas id="c"></canvas><div class="fieldtags"><span id="wxTag" class="wxtag" hidden></span><span id="timeTag" class="wxtag" hidden></span><span id="fieldTag" class="wxtag" hidden></span></div><div id="stick" class="stick" hidden><i></i></div><p class="pbloading"></p></div>
           <div id="controls">
             <div id="moves" class="moves"></div>
             <div class="controls">
@@ -147,6 +147,7 @@ export class PbScreen {
     this.benchBox = $('bench');
     this.weatherTag = $('wxTag');
     this.timeTag = $('timeTag');
+    this.fieldTag = $('fieldTag');
     this.stickBox = $('stick');
     this.guardButton = $('guardBtn');
     this.dodgeButton = $('dodgeBtn');
@@ -265,7 +266,8 @@ export class PbScreen {
     if (b.rkL.landscape !== PHONE_UPRIGHT.matches) { this.turnWait = 0; return; }
     if (b.over || b.cinematic || b.frame < b.fightStart || b.teams.some((team) => team.ctl) || b.fighters.some(isBusy) || this.battle.forms.isBusy()) return;
     if (b.fighters.some((fighter) => fighter?.action) && ++this.turnWait < TURN_WAIT_TICKS) return;
-    b.pbTurnArena();
+    const turned = b.pbTurnArena();
+    this.battle.field?.turn(turned);   // (nền sân có luật xoay theo)
     this.fitCanvas();
     b.updateCamera();
     this.canvas.animate([{ opacity: 0 }, { opacity: 1 }], TURN_FADE_MS);
@@ -409,6 +411,7 @@ export class PbScreen {
     });
     this.showTag(this.weatherTag, this.battle.weather.status(), PG.t('Weather'));
     this.showTag(this.timeTag, this.battle.dayNight.status(), PG.t('Time of day'));
+    this.showTag(this.fieldTag, this.battle.field?.status() || null, PG.t('Battle field'));
     const guardWait = Math.min(E.guardReadyIn?.(b, 0, 0) ?? 0, GUARD_COOLDOWN_TICKS), dodgeWait = this.manual ? E.dodgeReadyIn(b, 0, 0) : 0;
     this.guardButton.classList.toggle('cooling', guardWait > 0);
     this.guardButton.style.setProperty('--cd', `${(guardWait / GUARD_COOLDOWN_TICKS) * 100}%`);

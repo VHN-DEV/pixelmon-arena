@@ -9,6 +9,10 @@ const FORMS_FILE = 'forms.json';
 // Mô-đun mà màn trận dùng, như trang đấu bot của pixelmon-battle (src/offline/js/main.js)
 const MODULE_FILES = {
   weather: 'offline/js/weather.js',
+  field: 'offline/js/field.js',
+  fieldFit: 'offline/js/field-fit.js',
+  fieldData: 'offline/js/field-data.js',
+  arenaFloor: 'offline/js/arena-floor.js',
   dayNight: 'offline/js/day-night.js',
   tera: 'offline/js/tera.js',
   colorChange: 'offline/js/color-change.js',
