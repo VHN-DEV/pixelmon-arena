@@ -18,4 +18,9 @@ export default [
     prelude: [fileOf('01-packed-images', 'prelude.js')],
     edits: (await import('./01-packed-images/edits.mjs')).default,
   },
+  {
+    name: '02-held-items',
+    summary: 'Món cầm của pixelmon cần chỗ trong engine: Ring Target, Utility Umbrella, Covert Cloak, Heavy-Duty Boots, đá thời tiết; mở vài hàm cho pb-held-items.js.',
+    edits: (await import('./02-held-items/edits.mjs')).default,
+  },
 ];

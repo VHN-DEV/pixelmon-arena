@@ -3,12 +3,13 @@
 // (o1e / VDa trong engine.bundle.js): bọc b.hit, b.chip, b.changeStage, nối b.hpFloor và hai móc toàn cục của engine,
 // rkItemHold (bot không chọn chiêu bị món khoá) và rkWalkK (tốc độ chạy). Món dùng một lần (quả mọng, Gem, Focus Sash...)
 // mất khỏi Pokémon luôn, như trận cũ.
-// Chưa có ở đây (cần vá engine): Ring Target, Utility Umbrella, Heavy-Duty Boots, Covert Cloak, đá thời tiết, Big Root,
-// món theo đòn tiếp xúc (Rocky Helmet, Sticky Barb bám sang, Protective Pads), lú lẫn vì ghét vị quả, Quick Claw, Lagging Tail,
-// Full Incense, Custap Berry. Leppa Berry không có tác dụng: engine không có PP.
+// Món cần chỗ trong engine (Ring Target, Utility Umbrella, Covert Cloak, Heavy-Duty Boots, đá thời tiết) đọc f.pixelmonItem và
+// globalThis.pixelmonWeatherTicks qua bản vá tools/pixelmon-battle-patches/02-held-items; bản vá đó cũng mở globalThis.pixelmonEngine
+// (đòn tiếp xúc, lú lẫn, thời gian hồi chiêu) cho Rocky Helmet, Sticky Barb, quả ghét vị, Quick Claw, Lagging Tail, Custap Berry.
+// Leppa Berry không có tác dụng: engine không có PP.
 import {
-  HELD_ITEM_TICK_SECONDS, GEM_POWER, RESIST_BERRY_DAMAGE, findStatMultiplier, findPowerMultiplier, findCritMultiplier,
-  findExtraCritChance, findTickHpRatio, shouldEatResistBerry,
+  HELD_ITEM_TICK_SECONDS, GEM_POWER, RESIST_BERRY_DAMAGE, WEATHER_ROCK_DURATION, findStatMultiplier, findPowerMultiplier,
+  findCritMultiplier, findExtraCritChance, findEffectiveness, findTickHpRatio, findCooldownMultiplier, shouldEatResistBerry,
 } from '../held-item-rules.js';
 import { STATUS_FROM_ENGINE, STATUS_TO_ENGINE } from './pb-teams.js';
 
@@ -22,8 +23,8 @@ const HIGH_CRIT_CHANCE = 1 / 8;
 const ENGINE_STAT = { atk: 'atk', def: 'def', spAtk: 'spa', spDef: 'spd', spd: 'spe' };
 const ENGINE_STATS = Object.values(ENGINE_STAT);
 const CATEGORY_OF = { phys: 'physical', spec: 'special' };
-// quả ăn khi máu thấp mà có tác dụng ở engine này (Custap Berry chờ bản vá hồi chiêu)
-const EAT_EFFECTS = ['healHp', 'healRatio', 'boosts', 'randomBoost', 'critMultiplier', 'sureHit'];
+// quả ăn khi máu thấp mà có tác dụng ở engine này
+const EAT_EFFECTS = ['healHp', 'healRatio', 'boosts', 'randomBoost', 'critMultiplier', 'sureHit', 'resetsCooldown'];
 // sát thương mỗi nhịp của bão cát, mưa đá: engine gọi b.chip với đúng hai màu này (Safety Goggles chặn)
 const WEATHER_CHIP_COLORS = new Set(['#d8b878', '#bfe8ff']);
 const ITEM_TEXT_COLOR = '#ffd27f';
@@ -36,12 +37,14 @@ const DEFAULT_BODY_HEIGHT = 30;
 // trận đang chạy, cho hai móc toàn cục của engine (mỗi lúc chỉ có một trận)
 let active = null;
 
-// Bot (và chế độ Tự đánh) hỏi rkItemHold trước khi chọn chiêu; mỗi bước chạy nhân tốc độ với rkWalkK. Nối một lần mỗi lần nạp engine.
+// Bot (và chế độ Tự đánh) hỏi rkItemHold trước khi chọn chiêu; mỗi bước chạy nhân tốc độ với rkWalkK; engine đã vá hỏi
+// pixelmonWeatherTicks khi gọi thời tiết. Nối một lần mỗi lần nạp engine.
 function hookEngineGlobals() {
   if (globalThis.rkItemHold?.pixelmon) return;
   const engineHold = globalThis.rkItemHold, engineWalk = globalThis.rkWalkK;
   globalThis.rkItemHold = Object.assign((fighter, move) => active?.holdReason(fighter, move) || engineHold?.(fighter, move) || null, { pixelmon: true });
   globalThis.rkWalkK = (fighter, speed) => engineWalk(fighter, speed) * (active?.speedMultiplier(fighter) ?? 1);
+  globalThis.pixelmonWeatherTicks = (fighter, kind, ticks) => active?.weatherTicks(fighter, kind, ticks);
 }
 
 // Một lần ra chiêu: engine ghi nhịp bắt đầu chiêu vào lastUsed, mọi nhát của lần đó cùng khoá này (như khoá "eff_" của engine)
@@ -55,6 +58,7 @@ export class PbHeldItems {
     this.battle = battle;
     this.states = new Map();   // con của engine -> món của nó trong trận
     this.braced = new Set();   // con được Focus Sash / Focus Band giữ lại 1 máu trong nhát đang tính
+    this.drainMoves = new Set(Object.values(PG.MOVES).filter((move) => move.drain).map((move) => move.name));   // cho Big Root
   }
 
   attach(b) {
@@ -63,7 +67,11 @@ export class PbHeldItems {
       const mon = mons[index];
       if (mon) this.states.set(fighter, this.newState(fighter, mon));
     }));
-    for (const state of this.states.values()) this.boostStats(state);
+    for (const [fighter, state] of this.states) {
+      this.boostStats(state);
+      // bản vá 02-held-items đọc món đang cầm ở đây (Ring Target, Utility Umbrella, Covert Cloak, Heavy-Duty Boots)
+      Object.defineProperty(fighter, 'pixelmonItem', { get: () => state.mon.heldItem, configurable: true });
+    }
     this.wrapHit();
     this.wrapChip();
     this.wrapChangeStage();
@@ -83,7 +91,7 @@ export class PbHeldItems {
       out: false, itemTicks: 0, boostedSt: null, serial: null,
       repeatMove: null, repeatCount: 0, lock: null, critBoost: 1, sureHitNext: false, sureHitKey: null,
       gemKey: null, resistKey: null, recoilKey: null, recoilDue: false, floatKey: null, evadeKey: null, evaded: false,
-      herbDue: false, mirrored: null, amuletShownAt: null,
+      herbDue: false, mirrored: null, amuletShownAt: null, helmetKey: null, cooldownDue: null, hpSeen: fighter.hp,
     };
   }
 
@@ -116,7 +124,10 @@ export class PbHeldItems {
     const b = this.b;
     if (b.phase !== 'fight' || b.over) return;
     const paused = Boolean(b.rkKoFreeze || b.cinematic);
-    for (const state of this.states.values()) this.tickFighter(state, paused);
+    for (const state of this.states.values()) {
+      this.tickFighter(state, paused);
+      state.hpSeen = state.fighter.hp;
+    }
     this.dropHeldWish();
   }
 
@@ -130,7 +141,13 @@ export class PbHeldItems {
     state.out = true;
     this.noteUse(state);
     const item = state.mon.heldItem;
+    if (state.cooldownDue && !(f.action && f.actionSerial === state.cooldownDue.serial)) this.adjustCooldown(state, item);
     if (!item) return;
+    // Big Root: máu tăng trong lúc ra chiêu hút máu là phần hút được (mỗi chiêu tự hồi máu riêng, không qua hàm chung): thêm phần này
+    // shortcut: máu engine hồi cùng lúc vì việc khác (Grassy Terrain, Rain Dish) cũng được thêm; vá từng chiêu hút máu nếu thành vấn đề
+    if (item.drainBoost && f.actionIsMove && this.drainMoves.has(f.lastMove?.name) && f.hp > state.hpSeen) {
+      this.heal(f, Math.max(1, Math.round((f.hp - state.hpSeen) * (item.drainBoost - 1))));
+    }
     if (item.grounded) f.rkSmacked = true;   // Iron Ball: như bị Smack Down, đòn hệ Đất trúng cả Pokémon bay
     if (state.recoilDue) {
       state.recoilDue = false;
@@ -148,7 +165,7 @@ export class PbHeldItems {
   leaveField(state) {
     Object.assign(state, {
       out: false, itemTicks: 0, lock: null, critBoost: 1, sureHitNext: false, repeatMove: null, repeatCount: 0,
-      recoilDue: false, herbDue: false, mirrored: null,
+      recoilDue: false, herbDue: false, mirrored: null, cooldownDue: null,
     });
   }
 
@@ -162,6 +179,23 @@ export class PbHeldItems {
     state.repeatMove = move.name;
     if (state.mon.heldItem?.choiceLock && !state.lock) state.lock = move.name;
     if (state.sureHitNext) Object.assign(state, { sureHitNext: false, sureHitKey: useKeyOf(f, move) });
+    state.cooldownDue = { serial: f.actionSerial, move };
+  }
+
+  // Lagging Tail, Full Incense: chiêu vừa dùng hồi lâu hơn; Quick Claw: thỉnh thoảng hồi nhanh gấp đôi. Làm khi lần ra chiêu xong,
+  // vì engine (và khoá mỗi lần ra chiêu ở đây) lấy nhịp bắt đầu chiêu trong lastUsed làm khoá của lần đó.
+  adjustCooldown(state, item) {
+    const f = state.fighter, move = state.cooldownDue.move;
+    state.cooldownDue = null;
+    const multiplier = findCooldownMultiplier(item, item?.quickClawChance ? this.b.rng.range(0, 1) : 1);
+    const ticks = Math.round((move.cooldown || 0) * Math.abs(multiplier - 1));
+    if (!ticks) return;
+    if (multiplier > 1) {
+      globalThis.pixelmonEngine.delayMove(f, move.name, ticks);
+      return;
+    }
+    globalThis.pixelmonEngine.hasteMove(this.b, f, move, ticks);
+    this.showItem(state, item);
   }
 
   // Lệnh chiêu người chơi xếp hàng trước lúc Choice khoá chiêu khác thì bỏ
@@ -207,10 +241,14 @@ export class PbHeldItems {
     // máu của engine tính theo cấp riêng: số máu cố định (Oran Berry, Berry Juice) đổi theo tỉ lệ máu tối đa
     if (berry.healHp) this.heal(f, Math.max(1, Math.round((berry.healHp / state.mon.maxHp) * f.maxHp)));
     if (berry.healRatio) this.heal(f, Math.floor(f.maxHp * berry.healRatio));
+    // Figy, Wiki, Mago, Aguav, Iapapa: tính cách giảm đúng chỉ số đó thì ghét vị quả, bị lú lẫn
+    if (berry.dislikedStat && PG.NATURES[state.mon.nature]?.down === berry.dislikedStat) globalThis.pixelmonEngine.confuse(b, f);
     if (berry.boosts) this.raise(f, berry.boosts);
     if (berry.randomBoost) b.changeStage(f, ENGINE_STATS[Math.floor(b.rng.range(0, ENGINE_STATS.length))], berry.randomBoost);
     if (berry.critMultiplier) state.critBoost = berry.critMultiplier;
     if (berry.sureHit) state.sureHitNext = true;
+    // Custap Berry: mọi chiêu hồi xong ngay
+    if (berry.resetsCooldown) for (const move of f.moves || []) globalThis.pixelmonEngine.hasteMove(b, f, move, Infinity);
   }
 
   // Chữa tình trạng quả chữa được (như Lum Berry của engine); true nếu có chữa
@@ -263,9 +301,11 @@ export class PbHeldItems {
       const sureHit = Boolean(opts.sureHit || move.sureHit || (atk && atk.sureHitKey === key));
       if (!sureHit && this.evades(def, targetItem, key, opts)) return undefined;
       const flyingIgnored = target.roosting || (target.rkSmacked && move.type === 'ground');
-      const eff = b.typeEff(move.type, target.types.filter((type) => !(flyingIgnored && type === 'flying')));
+      const eff = findEffectiveness(targetItem, move.type, target.types.filter((type) => !(flyingIgnored && type === 'flying')), b.typeEff);
       const boosts = this.attackBoosts(atk, def, key, move, opts, eff);
       const options = { ...opts, ...(sureHit && { sureHit }), ...boosts.options };
+      // Covert Cloak: như Shield Dust của engine, đòn không kèm khựng hay tình trạng (hạ chỉ số kèm theo: bản vá 02-held-items)
+      if (targetItem?.blocksSecondary) Object.assign(options, { flinch: undefined, status: undefined });
       if (boosts.multiplier !== 1) options.mul14 = (opts.mul14 ?? 1) * boosts.multiplier;
       const hpBefore = target.hp, braced = this.braces(def, targetItem);
       let dealt;
@@ -284,7 +324,7 @@ export class PbHeldItems {
         this.useUp(def, boosts.resistBerry, true);
       }
       if (braced && lost > 0 && dealt >= hpBefore && !target.fainted) this.showItem(def, targetItem, targetItem.endure.fullHp);
-      if (lost > 0) this.afterHit(attacker, atk, def, move, key, lost, eff);
+      if (lost > 0) this.afterHit(attacker, atk, def, move, key, lost, eff, Boolean(globalThis.pixelmonEngine.isContact(move, opts)));
       return dealt;
     };
   }
@@ -341,7 +381,7 @@ export class PbHeldItems {
   }
 
   // Món có tác dụng sau một nhát gây sát thương (lost: máu bên trúng đòn vừa mất), như heldItemsAfterHit của trận cũ
-  afterHit(attacker, atk, def, move, key, lost, eff) {
+  afterHit(attacker, atk, def, move, key, lost, eff, contact) {
     const item = atk?.mon.heldItem;
     // Shell Bell: hồi một phần sát thương gây ra; Life Orb: mất máu một lần mỗi lần ra chiêu, ở nhịp sau như engine làm
     if (item?.damageHeal) this.heal(attacker, Math.max(1, Math.floor(lost * item.damageHeal)));
@@ -354,6 +394,21 @@ export class PbHeldItems {
       this.useUp(def, targetItem, true);
       this.hurt(attacker, Math.max(1, Math.floor(attacker.maxHp * berry.foeHpRatio)));
       return;
+    }
+    // Rocky Helmet: đòn tiếp xúc làm bên đánh mất máu (một lần mỗi lần ra chiêu); Sticky Barb bám sang bên đánh đang không cầm gì.
+    // Protective Pads của bên đánh chặn cả hai.
+    if (contact && attacker && !attacker.fainted && !item?.noContactEffects) {
+      if (targetItem.contactDamage && def.helmetKey !== key) {
+        def.helmetKey = key;
+        this.showItem(def, targetItem);
+        this.hurt(attacker, Math.max(1, Math.floor(attacker.maxHp * targetItem.contactDamage)));
+      }
+      if (targetItem.sticky && atk && !atk.mon.item) {
+        atk.mon.item = def.mon.item;
+        def.mon.item = null;
+        this.showItem(atk, targetItem);
+        return;
+      }
     }
     if (targetItem.airBalloon) { this.useUp(def, targetItem); return; }   // bóng vỡ khi trúng đòn
     if (target.fainted || target.hp <= 0) return;
@@ -385,6 +440,14 @@ export class PbHeldItems {
       if (rival?.mon.heldItem?.copiesBoosts) (rival.mirrored ||= {})[stat] = (rival.mirrored[stat] || 0) + after - before;
       return after;
     };
+  }
+
+  // Đá thời tiết: thời tiết do Pokémon cầm đá đúng loại gọi kéo dài hơn (engine hỏi qua globalThis.pixelmonWeatherTicks)
+  weatherTicks(fighter, kind, ticks) {
+    const state = this.states.get(fighter), item = state?.mon.heldItem;
+    if (item?.weatherRock !== kind) return ticks;
+    this.showItem(state, item);
+    return Math.round(ticks * WEATHER_ROCK_DURATION);
   }
 
   rivalOf(fighter) {
