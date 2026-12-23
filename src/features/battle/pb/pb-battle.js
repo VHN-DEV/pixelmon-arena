@@ -3,8 +3,7 @@
 // player.mon, enemy.mon, state, catchChance / resolveCatch, rng, catchBerry, fx.theme; hết trận gọi opts.onEnd(kết quả, trận).
 // Engine chạy 60 nhịp mỗi giây như trang đấu bot của pixelmon-battle (src/offline/js/main.js); màn trận ở pb-screen.js, Mega và
 // đổi dạng trong trận ở pb-forms.js, món cầm ở pb-held-items.js, lên cấp và tiến hoá giữa trận ở pb-growth.js, hiệu ứng chiêu to dần
-// theo cấp ở pb-effect-size.js.
-// Chưa có ở đây (làm sau): chữ tiếng Việt trên sân.
+// theo cấp ở pb-effect-size.js, chữ tiếng Việt trên sân ở pb-text.js.
 import { calculateCatchChance } from '../catch-rules.js';
 import { shareBattleXp } from '../xp-rules.js';
 import { buildEngineTeam, speciesMissingFromEngine, resultForWinner, STATUS_FROM_ENGINE, STATUS_TO_ENGINE } from './pb-teams.js';
@@ -14,6 +13,7 @@ import { PbForms } from './pb-forms.js';
 import { PbHeldItems } from './pb-held-items.js';
 import { PbGrowth } from './pb-growth.js';
 import { attachEffectSize } from './pb-effect-size.js';
+import { attachEngineText, loadVietnameseFonts } from './pb-text.js';
 
 (function () {
   const TICKS_PER_SECOND = 60;
@@ -97,7 +97,7 @@ import { attachEffectSize } from './pb-effect-size.js';
       layoutTeams(teams, arena);
       this.growth = new PbGrowth(this);
       this.growth.preload(E, this.fighting);   // (cùng lúc với tải trận, không chờ)
-      await Promise.all([E.loadRankedAssets([...E.battleKeys(teams), ...formKeys]), E.loadTrainers(teams.map((team) => team.trainer).filter(Boolean)), E.loadArena(arena)]);
+      await Promise.all([E.loadRankedAssets([...E.battleKeys(teams), ...formKeys]), E.loadTrainers(teams.map((team) => team.trainer).filter(Boolean)), E.loadArena(arena), loadVietnameseFonts()]);
       const b = E.createBattle(await E.loadRankedAssets([]), (Math.random() * 2 ** 31) >>> 0, teams, arena);
       this.E = E;
       this.b = b;
@@ -110,6 +110,7 @@ import { attachEffectSize } from './pb-effect-size.js';
       // thời tiết ngoài bản đồ theo vào trận hoang dã, kéo dài cả trận (tới khi một chiêu gọi thời tiết khác thay nó)
       if (opts.weather) b.rk.weather = { kind: opts.weather, until: Infinity, at: b.tick };
       b.pbSendOutShow = true;   // mỗi bên lần lượt thả Pokémon, cận cảnh tên, rồi 3, 2, 1 (bản vá 37 của engine)
+      attachEngineText(this.screen.canvas.getContext('2d'));
       this.screen.attach(b, E);
       this.state = 'fight';
     }
@@ -266,10 +267,14 @@ import { attachEffectSize } from './pb-effect-size.js';
     // roll: { caught, shakes } đã tính sẵn. Trận dừng trong lúc bóng bay.
     throwOnField(ballType, roll) {
       this.state = 'throwing';
-      return this.catching.throwBall({
+      const thrown = this.catching.throwBall({
         canvas: this.screen.canvas, b: this.b, foe: this.b.fighters[FOE_SIDE], W: this.b.rkL.W, ball: ballType.replace(/_/g, ''),
         name: this.enemies[0].name, ask: () => roll, redraw: () => this.screen.render(), side: PLAYER_SIDE,
       });
+      // lời khi bắt (Gotcha!...) vẽ trên canvas phủ riêng mà catch.js vừa thêm vào trang
+      const overlays = document.querySelectorAll('canvas.hl-throw');
+      if (overlays.length) attachEngineText(overlays[overlays.length - 1].getContext('2d'));
+      return thrown;
     }
 
     // Nút Bỏ chạy: chỉ trận hoang dã, như trận cũ
