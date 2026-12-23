@@ -50,6 +50,9 @@ function hookEngineGlobals() {
 // Một lần ra chiêu: engine ghi nhịp bắt đầu chiêu vào lastUsed, mọi nhát của lần đó cùng khoá này (như khoá "eff_" của engine)
 const useKeyOf = (fighter, move) => `${fighter?.side}:${move.name}:${fighter?.lastUsed?.[move.name]}`;
 
+// Pokémon cầm món, cho món theo loài (Light Ball, Eviolite...): loài gốc (không tính dạng Mega), còn tiến hoá được không
+const holderOf = (mon) => ({ species: mon.baseSpecies, canEvolve: Boolean(mon.data.evolves) });
+
 const isOnField = (b, fighter) => (!fighter.hidden || Boolean(fighter.rkSelfHide)) && !fighter.fainted && b.fighters.includes(fighter);
 
 export class PbHeldItems {
@@ -87,7 +90,7 @@ export class PbHeldItems {
 
   newState(fighter, mon) {
     return {
-      fighter, mon, holder: { species: mon.baseSpecies, canEvolve: Boolean(mon.data.evolves) },
+      fighter, mon, holder: holderOf(mon),
       out: false, itemTicks: 0, boostedSt: null, serial: null,
       repeatMove: null, repeatCount: 0, lock: null, critBoost: 1, sureHitNext: false, sureHitKey: null,
       gemKey: null, resistKey: null, recoilKey: null, recoilDue: false, floatKey: null, evadeKey: null, evaded: false,
@@ -205,11 +208,12 @@ export class PbHeldItems {
   }
 
   // Món nhân chỉ số (Choice, Assault Vest, Eviolite, Light Ball...): nhân vào bảng chỉ số của engine một lần, nhân lại khi engine
-  // dựng bảng mới (đổi dạng, Mega), như engine làm với món của nó
+  // dựng bảng mới (đổi dạng, Mega, lên cấp, tiến hoá giữa trận: món theo loài xét lại loài), như engine làm với món của nó
   boostStats(state) {
     const f = state.fighter;
     if (!f.st || f.st === state.boostedSt) return;
     state.boostedSt = f.st;
+    state.holder = holderOf(state.mon);
     for (const [stat, key] of Object.entries(ENGINE_STAT)) {
       const multiplier = findStatMultiplier(state.mon.heldItem, stat, state.holder);
       if (multiplier !== 1) f.st[key] = Math.round(f.st[key] * multiplier);

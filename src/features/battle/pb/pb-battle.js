@@ -2,8 +2,8 @@
 // Bề mặt giống PG.Battle để bootstrap.js, catch-ui.js và endBattle dùng như cũ: update(dt), draw(ctx), opts, kind, party, enemies,
 // player.mon, enemy.mon, state, catchChance / resolveCatch, rng, catchBerry, fx.theme; hết trận gọi opts.onEnd(kết quả, trận).
 // Engine chạy 60 nhịp mỗi giây như trang đấu bot của pixelmon-battle (src/offline/js/main.js); màn trận ở pb-screen.js, Mega và
-// đổi dạng trong trận ở pb-forms.js, món cầm ở pb-held-items.js.
-// Chưa có ở đây (bản vá engine làm sau): món cầm cần vá engine (ghi ở pb-held-items.js), tiến hoá giữa trận, chữ tiếng Việt trên sân.
+// đổi dạng trong trận ở pb-forms.js, món cầm ở pb-held-items.js, lên cấp và tiến hoá giữa trận ở pb-growth.js.
+// Chưa có ở đây (làm sau): chữ tiếng Việt trên sân.
 import { calculateCatchChance } from '../catch-rules.js';
 import { shareBattleXp } from '../xp-rules.js';
 import { buildEngineTeam, speciesMissingFromEngine, resultForWinner, STATUS_FROM_ENGINE, STATUS_TO_ENGINE } from './pb-teams.js';
@@ -11,6 +11,7 @@ import { loadPbRuntime } from './pb-runtime.js';
 import { PbScreen, TYPE_COLORS, layoutTeams } from './pb-screen.js';
 import { PbForms } from './pb-forms.js';
 import { PbHeldItems } from './pb-held-items.js';
+import { PbGrowth } from './pb-growth.js';
 
 (function () {
   const TICKS_PER_SECOND = 60;
@@ -29,7 +30,7 @@ import { PbHeldItems } from './pb-held-items.js';
   // chữ nổi trên đầu Pokémon: cao hơn đỉnh thân chừng này điểm ảnh của sân
   const FLOAT_TEXT_RISE = 30;
 
-  // Tắt sẵn tới khi engine mới có đủ những gì trận cũ đang có (món cầm, tiến hoá giữa trận); bật trong Tuỳ chọn để thử
+  // Tắt sẵn tới khi engine mới có đủ những gì trận cũ đang có (chữ tiếng Việt trên sân...); bật trong Tuỳ chọn để thử
   let engineChosen = false;
   try { engineChosen = localStorage.getItem('pg-pb-battle') === 'on'; } catch (e) { /* storage blocked: default off */ }
 
@@ -92,6 +93,8 @@ import { PbHeldItems } from './pb-held-items.js';
       const formKeys = this.forms.prepare(teams);
       const arena = this.pickArena(E);
       layoutTeams(teams, arena);
+      this.growth = new PbGrowth(this);
+      this.growth.preload(E, this.fighting);   // (cùng lúc với tải trận, không chờ)
       await Promise.all([E.loadRankedAssets([...E.battleKeys(teams), ...formKeys]), E.loadTrainers(teams.map((team) => team.trainer).filter(Boolean)), E.loadArena(arena)]);
       const b = E.createBattle(await E.loadRankedAssets([]), (Math.random() * 2 ** 31) >>> 0, teams, arena);
       this.E = E;
@@ -163,6 +166,7 @@ import { PbHeldItems } from './pb-held-items.js';
     tick() {
       const b = this.b;
       this.screen.turnWithPhone();
+      this.growth.tick();   // (cả lúc vừa có kết quả: con hạ đối thủ cuối vẫn tiến hoá trên sân)
       if (!b.done) {
         this.forms.tick();
         for (const feature of this.features) feature.tick();
@@ -212,6 +216,7 @@ import { PbHeldItems } from './pb-held-items.js';
       if (lead.level > levelBefore) {
         this.floatText(fighter, PG.t('Level up!'), LEVEL_TEXT_COLOR, 1);
         PG.Audio.sfx('levelUp');
+        this.growth.grew(fighter, lead);
       }
     }
 

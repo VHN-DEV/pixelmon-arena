@@ -237,13 +237,17 @@ export class PbForms {
       if (SUMMON_KEY.test(key) && this.summons.length) {
         this.rings.set(fighter, { readyAt: 0, wanted: false, isBot, botLevel, use: null, plan: null, lastKey: null, outSince: null, banishAt: 0 });
       }
-      // trước khi đánh: engine xử lý ability gọi thời tiết khi con đó ra sân
-      modules.weather.grantWeatherAbility(fighter.spec, info[key], b.speciesTable);
-      this.grantSignatureAbility(fighter.spec, info[key]?.ability);
+      this.grantAbilities(fighter.spec, key);
       if (side === PLAYER_SIDE && fighter.spec.school39 && !canSchool(this.battle.fighting[index])) this.scatterSchool(fighter);
     });
     this.finishTerapagos(team, side, fighters);
     this.finishMinior(team, side, fighters, isLoaded);
+  }
+
+  /** Ability engine cần mà dữ liệu loài bỏ sót, gán trước khi đánh: gọi thời tiết khi ra sân, cơ chế đặc trưng (cả con tiến hoá giữa trận). */
+  grantAbilities(spec, key) {
+    this.modules.weather.grantWeatherAbility(spec, this.info[key], this.b.speciesTable);
+    this.grantSignatureAbility(spec, this.info[key]?.ability);
   }
 
   // Mỗi dạng một spec dựng như engine dựng đội (rankedKey), với chiêu của con đó đổi theo dạng (form-moves.js) và cấp của nó
