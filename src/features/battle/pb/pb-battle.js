@@ -2,7 +2,8 @@
 // Bề mặt giống PG.Battle để bootstrap.js, catch-ui.js và endBattle dùng như cũ: update(dt), draw(ctx), opts, kind, party, enemies,
 // player.mon, enemy.mon, state, catchChance / resolveCatch, rng, catchBerry, fx.theme; hết trận gọi opts.onEnd(kết quả, trận).
 // Engine chạy 60 nhịp mỗi giây như trang đấu bot của pixelmon-battle (src/offline/js/main.js); màn trận ở pb-screen.js, Mega và
-// đổi dạng trong trận ở pb-forms.js, món cầm ở pb-held-items.js, lên cấp và tiến hoá giữa trận ở pb-growth.js.
+// đổi dạng trong trận ở pb-forms.js, món cầm ở pb-held-items.js, lên cấp và tiến hoá giữa trận ở pb-growth.js, hiệu ứng chiêu to dần
+// theo cấp ở pb-effect-size.js.
 // Chưa có ở đây (làm sau): chữ tiếng Việt trên sân.
 import { calculateCatchChance } from '../catch-rules.js';
 import { shareBattleXp } from '../xp-rules.js';
@@ -12,6 +13,7 @@ import { PbScreen, TYPE_COLORS, layoutTeams } from './pb-screen.js';
 import { PbForms } from './pb-forms.js';
 import { PbHeldItems } from './pb-held-items.js';
 import { PbGrowth } from './pb-growth.js';
+import { attachEffectSize } from './pb-effect-size.js';
 
 (function () {
   const TICKS_PER_SECOND = 60;
@@ -99,6 +101,7 @@ import { PbGrowth } from './pb-growth.js';
       const b = E.createBattle(await E.loadRankedAssets([]), (Math.random() * 2 ** 31) >>> 0, teams, arena);
       this.E = E;
       this.b = b;
+      attachEffectSize(b);
       this.catching = runtime.modules.catching;
       this.forms.attach(b, teams, arena);   // (trước thời tiết: Ice Face bọc b.hit trước)
       this.installFeatures(runtime.modules);
