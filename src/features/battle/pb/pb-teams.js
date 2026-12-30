@@ -12,6 +12,13 @@ export const WILD_BOON = 'wild';
 // tình trạng của engine -> của pixelmon và ngược lại (Pokémon giữ tình trạng sau trận; quả mọng chữa đúng tình trạng)
 export const STATUS_FROM_ENGINE = { psn: 'poison', brn: 'burn', par: 'paralysis', slp: 'sleep' };
 export const STATUS_TO_ENGINE = Object.fromEntries(Object.entries(STATUS_FROM_ENGINE).map(([engine, pixelmon]) => [pixelmon, engine]));
+// bậc chỉ số của pixelmon (battle-engine.js: spd là Tốc độ) -> của engine (spd là Phòng thủ ĐB, spe là Tốc độ)
+const STAGE_TO_ENGINE = { atk: 'atk', def: 'def', spAtk: 'spa', spDef: 'spd', spd: 'spe' };
+
+/** Bậc chỉ số theo khoá của engine, như đối thủ giải đấu mang vào sân (Tournament.matchStages); khoá lạ bỏ qua. */
+export function stagesForEngine(stages = {}) {
+  return Object.fromEntries(Object.entries(stages).filter(([key]) => STAGE_TO_ENGINE[key]).map(([key, value]) => [STAGE_TO_ENGINE[key], value]));
+}
 
 /** Độ khéo AI của pixelmon (0.35..0.97) -> mức bot của engine (1..5), chia đều khoảng đó. */
 export function botLevelFor(aiSkill) {

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { botLevelFor, buildEngineTeam, speciesMissingFromEngine, resultForWinner, megaLabelOf, findEngineGimmick, GMAX_LABEL } from './pb-teams.js';
+import { botLevelFor, buildEngineTeam, speciesMissingFromEngine, resultForWinner, megaLabelOf, findEngineGimmick, GMAX_LABEL, stagesForEngine } from './pb-teams.js';
 
 const keys = {
   species: { magikarp: 'magikarpNM', pikachu: 'pikachu' },
@@ -72,4 +72,10 @@ test('pixelmon Mega, Primal and G-Max forms map to the engine stone, a PMD-only 
   assert.deepEqual(findEngineGimmick('megay', 'mewtwo', info, pmdMegas), { pmdKey: 'mewtwomegay' });
   assert.equal(findEngineGimmick('megax', 'mewtwo', info, pmdMegas), null);
   assert.equal(findEngineGimmick(GMAX_LABEL, 'kyogre', info, pmdMegas), null);
+});
+
+test('tournament stat stages take the engine keys: speed is spe, Sp. Def is spd', () => {
+  assert.deepEqual(stagesForEngine({ atk: 1, def: 1, spd: 1 }), { atk: 1, def: 1, spe: 1 });
+  assert.deepEqual(stagesForEngine({ spAtk: 2, spDef: -1 }), { spa: 2, spd: -1 });
+  assert.deepEqual(stagesForEngine(undefined), {});
 });

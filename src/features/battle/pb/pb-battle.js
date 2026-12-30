@@ -6,7 +6,7 @@
 // theo cấp ở pb-effect-size.js, chữ tiếng Việt trên sân ở pb-text.js, sân có luật nền theo nơi đánh ở pb-floors.js.
 import { calculateCatchChance } from '../catch-rules.js';
 import { shareBattleXp } from '../xp-rules.js';
-import { buildEngineTeam, speciesMissingFromEngine, resultForWinner, STATUS_FROM_ENGINE, STATUS_TO_ENGINE } from './pb-teams.js';
+import { buildEngineTeam, speciesMissingFromEngine, resultForWinner, stagesForEngine, STATUS_FROM_ENGINE, STATUS_TO_ENGINE } from './pb-teams.js';
 import { loadPbRuntime } from './pb-runtime.js';
 import { PbScreen, TYPE_COLORS, layoutTeams } from './pb-screen.js';
 import { PbForms } from './pb-forms.js';
@@ -74,6 +74,8 @@ import { pickFloor } from './pb-floors.js';
       this.tickDebt = 0;
       this.afterTicks = 0;
       this.ballReadyAt = 0;
+      this.foeStages = stagesForEngine(opts.enemyStages);
+      this.boostedFoe = null;
       this.screen = new PbScreen(this);
       this.start().catch((error) => {
         console.error('The pixelmon-battle engine failed to start this battle.', error);
@@ -207,6 +209,13 @@ import { pickFloor } from './pb-floors.js';
         const mon = this.monOnField(PLAYER_SIDE);
         this.participants.add(mon);
         this.carryStatusIn(out, mon);
+      }
+      // giải đấu từ tứ kết: mỗi lần một Pokémon đối thủ vào sân, nó mang sẵn bậc chỉ số đã tăng (Tournament.matchStages), như trận
+      // cũ; trận của pixelmon chạy chế độ đội của engine (teamMode) nên bậc chỉ số không tự hết, engine xoá chúng khi con đó rút về
+      const foe = b.fighters[FOE_SIDE];
+      if (foe && foe !== this.boostedFoe && !foe.hidden) {
+        this.boostedFoe = foe;
+        Object.assign(foe.stages ||= {}, this.foeStages);
       }
       b.teams[FOE_SIDE].mons.forEach((fighter, index) => {
         if (!fighter.fainted || this.defeated.has(index)) return;
