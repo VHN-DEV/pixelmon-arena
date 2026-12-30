@@ -6,7 +6,7 @@
 // Món cần chỗ trong engine (Ring Target, Utility Umbrella, Covert Cloak, Heavy-Duty Boots, đá thời tiết) đọc f.pixelmonItem và
 // globalThis.pixelmonWeatherTicks qua bản vá tools/pixelmon-battle-patches/02-held-items; bản vá đó cũng mở globalThis.pixelmonEngine
 // (đòn tiếp xúc, lú lẫn, thời gian hồi chiêu) cho Rocky Helmet, Sticky Barb, quả ghét vị, Quick Claw, Lagging Tail, Custap Berry.
-// Leppa Berry không có tác dụng: engine không có PP.
+// Engine không có PP: Leppa Berry trả lại lượt dùng cho chiêu engine vừa khoá vì dùng hết (restoreUses).
 import {
   HELD_ITEM_TICK_SECONDS, GEM_POWER, RESIST_BERRY_DAMAGE, WEATHER_ROCK_DURATION, findStatMultiplier, findPowerMultiplier,
   findCritMultiplier, findExtraCritChance, findEffectiveness, findTickHpRatio, findCooldownMultiplier, shouldEatResistBerry,
@@ -33,6 +33,10 @@ const ITEM_HURT_COLOR = '#ff8080';
 const HEAL_TEXT_LIFE = 40;
 const HEAL_TEXT_RISE = 20;
 const DEFAULT_BODY_HEIGHT = 30;
+// engine khoá chiêu đã dùng hết lượt bằng cách đặt lastUsed của nó thành số này (fY trong engine.bundle.js)
+const ENGINE_LOCKED_AT = 1e9;
+// lastUsed của chiêu chưa dùng lần nào (engine đặt khi mở khoá lúc về bóng)
+const NEVER_USED = -1e9;
 
 // trận đang chạy, cho hai móc toàn cục của engine (mỗi lúc chỉ có một trận)
 let active = null;
@@ -236,6 +240,10 @@ export class PbHeldItems {
   // Quả mọng đang cầm: ăn khi máu xuống tới berry.eatAt, hay ngay khi dính tình trạng mà quả chữa được (eatBerry của trận cũ)
   eatBerry(state, item) {
     const f = state.fighter, b = this.b, berry = item.berry;
+    if (berry.restorePp) {
+      this.restoreUses(state, item);
+      return;
+    }
     if (berry.cures) {
       if (this.cure(f, berry.cures)) this.useUp(state, item, true);
       return;
@@ -253,6 +261,28 @@ export class PbHeldItems {
     if (berry.sureHit) state.sureHitNext = true;
     // Custap Berry: mọi chiêu hồi xong ngay
     if (berry.resetsCooldown) for (const move of f.moves || []) globalThis.pixelmonEngine.hasteMove(b, f, move, Infinity);
+  }
+
+  // Leppa Berry: engine giới hạn số lần dùng chiêu hồi máu (cả trận), chiêu tăng chỉ số, Fake Out (mỗi lần ra sân), Parting Shot
+  // (cả trận) và khoá chiêu dùng hết. Chiêu vừa bị khoá dùng lại được như lúc mới ra sân, một lần mỗi quả (duyệt ngày 2026-12-30).
+  restoreUses(state, item) {
+    const f = state.fighter;
+    // đợi xong việc đang làm: engine lấy lastUsed làm khoá của lần ra chiêu đang chạy
+    if (f.action || !f.moves.some((move) => (f.lastUsed[move.name] ?? 0) >= ENGINE_LOCKED_AT)) return;
+    const locked = this.battle.E.moveStatus(this.b, f.side).filter((move) => move.locked);
+    if (!locked.length) return;
+    this.useUp(state, item, true);
+    for (const { name } of locked) {
+      // về nhịp bắt đầu lần dùng cuối để hồi chiêu chạy tiếp; lượt đếm về 0 với cùng nhịp đó nên engine không đếm lại lần ấy
+      const at = f.rkUses?.[name]?.t ?? NEVER_USED;
+      f.lastUsed[name] = at;
+      (f.rkUses ||= {})[name] = { t: at, c: 0 };
+      if (f.rkBattleUses) delete f.rkBattleUses[name];
+    }
+    f.rkHealLock = f.rkHealLock?.filter((name) => !locked.some((move) => move.name === name)) || null;
+    if (locked.some((move) => move.heal)) f.rkHeals = 0;
+    // shortcut: số lần tăng chỉ số chung về 0 cả khi chiêu bị khoá là Fake Out; tách ra nếu cần đúng từng loại
+    if (locked.some((move) => !move.heal && !move.battleCap)) f.rkBoosts = 0;
   }
 
   // Chữa tình trạng quả chữa được (như Lum Berry của engine); true nếu có chữa

@@ -1408,7 +1408,8 @@ import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-s
       const movePanel = (id) => {
         const m = MOVES[id];
         const [kindIcon] = (KIND_LABEL[m.kind] || m.kind).split(' ');
-        const tiles = [[PG.t('Power'), m.power || '—'], ['PP', PG.movePP(m)], [PG.t('Cooldown'), PG.moveCooldown(mon, m).toFixed(1) + 's'], [PG.t('Reach'), MOVE_REACH[m.kind]]];
+        // engine trận mới không có PP (giới hạn lượt dùng riêng): ẩn ô PP khi bật nó
+        const tiles = [[PG.t('Power'), m.power || '—'], ...(PG.pbBattleOn() ? [] : [['PP', PG.movePP(m)]]), [PG.t('Cooldown'), PG.moveCooldown(mon, m).toFixed(1) + 's'], [PG.t('Reach'), MOVE_REACH[m.kind]]];
         return `<section class="pd-panel pd-move-info" style="--c:${TYPES[m.type].color}">
           <div class="pd-move-head"><h3>${m.name}</h3>${typeBadge(m.type)}${categoryIcon(m)}<button class="pd-close" data-act="hide-move" title="${PG.t('Close')}" aria-label="${PG.t('Close')}">${uiIcon('close')}</button></div>
           <div class="pd-move-art"><span>${kindIcon}</span><small>${KIND_LABEL[m.kind] || m.kind}</small></div>
