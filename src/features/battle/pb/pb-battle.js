@@ -15,6 +15,7 @@ import { PbGrowth } from './pb-growth.js';
 import { attachEffectSize } from './pb-effect-size.js';
 import { attachEngineText, loadVietnameseFonts } from './pb-text.js';
 import { pickFloor } from './pb-floors.js';
+import { QUALITIES } from './pb-resolution.js';
 
 (function () {
   const TICKS_PER_SECOND = 60;
@@ -330,5 +331,10 @@ import { pickFloor } from './pb-floors.js';
   // Cài đặt: đánh bằng engine mới hay engine cũ (Tuỳ chọn > Màn trận)
   PG.pbBattleOn = () => engineChosen;
   PG.setPbBattleOn = (on) => { engineChosen = on; try { localStorage.setItem('pg-pb-battle', on ? 'on' : 'off'); } catch (e) { /* not remembered */ } };
+  // Cài đặt: độ phân giải màn trận (pb-resolution.js QUALITIES), mặc định Tự động
+  PG.pbQuality = () => {
+    try { return QUALITIES.find((quality) => quality === localStorage.getItem('pg-pb-quality')) || 'auto'; } catch (e) { return 'auto'; }
+  };
+  PG.setPbQuality = (quality) => { try { localStorage.setItem('pg-pb-quality', quality); } catch (e) { /* not remembered */ } };
   PG.PbBattle = PbBattle;
 })();

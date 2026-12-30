@@ -3,6 +3,7 @@
 // một shadow root nên không lẫn với CSS của pixelmon; .pb-html và .pb-body thay cho <html> và <body> của trang đó.
 // Thêm nút riêng của pixelmon theo cùng kiểu: Bóng và Bỏ chạy (trận hoang dã). Chiêu engine chưa có hiệu ứng hiện tên nhưng bị khoá.
 import { pbUrl } from './pb-runtime.js';
+import { PbResolution } from './pb-resolution.js';
 
 const STYLESHEETS = ['styles/style.css', 'styles/looks/broadcast.css', 'styles/phone.css', 'offline/css/main.css'];
 const FONT_FACES = 'styles/fonts.css';
@@ -175,6 +176,7 @@ export class PbScreen {
       viewer: () => 0, scale: 1, plates: () => innerWidth > 700 || !E.LAYOUT.landscape, bannerText: () => null,
       winner: () => (b.done ? E.winnerSide(b) : undefined),
     });
+    this.resolution = new PbResolution(this.canvas, PG.pbQuality());   // (sau makeView: nó gỡ setTransform riêng của khung vẽ)
     b.pbSmartCam = true;   // camera tự bám theo các Pokémon (bản vá 26 của engine)
     this.body.classList.add('flatview');
     this.fitCanvas();
@@ -274,7 +276,10 @@ export class PbScreen {
   }
 
   render() {
-    this.view?.();
+    if (!this.view) return;
+    const { b, state } = this.battle;
+    this.resolution.beforeDraw(performance.now(), state === 'fight' && !b.done && !this.pick);
+    this.view();
   }
 
   draw() {

@@ -1584,6 +1584,10 @@ export default {
   // màn trận của engine pixelmon-battle (features/battle/pb)
   'New battle engine': 'Engine trận mới',
   'In testing: wild and trainer battles use the Pixelmon Battle engine and battle screen': 'Đang thử: trận hoang dã và trận với trainer dùng engine và màn trận của Pixelmon Battle',
+  'Battle resolution': 'Độ phân giải trận',
+  'Sharp draws the battle at full resolution, Smooth at half for more frames per second; Auto starts sharp and lowers it when the device slows down': 'Đẹp vẽ trận ở độ phân giải đầy đủ, Mượt vẽ một nửa để được nhiều khung hình hơn; Tự động bắt đầu ở Đẹp và giảm dần khi máy chậm',
+  'Sharp': 'Đẹp',
+  'Smooth': 'Mượt',
   'Loading the battle…': 'Đang tải trận…',
   'Run': 'Bỏ chạy',
   'Manual': 'Tự điều khiển',

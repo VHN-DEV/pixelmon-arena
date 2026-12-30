@@ -1246,6 +1246,11 @@ import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-s
             <div class="tcard-toggle" role="group" aria-label="${PG.t('New battle engine')}">${[[false, PG.t('Off')], [true, PG.t('On')]].map(([on, label]) =>
               `<button class="${PG.pbBattleOn() === on ? 'on' : ''}" data-act="pb-battle" data-on="${on}" aria-pressed="${PG.pbBattleOn() === on}">${label}</button>`).join('')}</div>
           </div>
+          ${PG.pbBattleOn() ? `<div class="sound-panel">
+            <span class="opt-label">${PG.t('Battle resolution')}<small>${PG.t('Sharp draws the battle at full resolution, Smooth at half for more frames per second; Auto starts sharp and lowers it when the device slows down')}</small></span>
+            <div class="tcard-toggle" role="group" aria-label="${PG.t('Battle resolution')}">${[['auto', PG.t('Auto')], ['sharp', PG.t('Sharp')], ['smooth', PG.t('Smooth')]].map(([quality, label]) =>
+              `<button class="${PG.pbQuality() === quality ? 'on' : ''}" data-act="pb-quality" data-quality="${quality}" aria-pressed="${PG.pbQuality() === quality}">${label}</button>`).join('')}</div>
+          </div>` : ''}
           ${this.offlinePanel()}
           <div class="sound-panel credits-panel">
             <span class="opt-label">${PG.t('Credits')}<small>${PG.t('Who made the pictures, data and fonts in this game')}</small></span>
@@ -1269,6 +1274,7 @@ import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-s
           case 'sound': setSoundOn(b.dataset.on === 'true'); this.openMenu(game); return;
           case 'calm-camera': PG.setCalmCamera(b.dataset.on === 'true'); this.openMenu(game); return;
           case 'pb-battle': PG.setPbBattleOn(b.dataset.on === 'true'); this.openMenu(game); return;
+          case 'pb-quality': PG.setPbQuality(b.dataset.quality); this.openMenu(game); return;
           case 'language':
             if (b.dataset.lang === PG.lang) return;
             game.save();
