@@ -16,6 +16,7 @@ import { attachEffectSize } from './pb-effect-size.js';
 import { attachEngineText, loadVietnameseFonts } from './pb-text.js';
 import { pickFloor } from './pb-floors.js';
 import { QUALITIES } from './pb-resolution.js';
+import { addShinySheets } from './pb-shiny.js';
 
 (function () {
   const TICKS_PER_SECOND = 60;
@@ -104,7 +105,9 @@ import { QUALITIES } from './pb-resolution.js';
       this.growth = new PbGrowth(this);
       this.growth.preload(E, this.fighting);   // (cùng lúc với tải trận, không chờ)
       await Promise.all([E.loadRankedAssets([...E.battleKeys(teams), ...formKeys]), E.loadTrainers(teams.map((team) => team.trainer).filter(Boolean)), E.loadArena(arena), loadVietnameseFonts()]);
-      const b = E.createBattle(await E.loadRankedAssets([]), (Math.random() * 2 ** 31) >>> 0, teams, arena);
+      const assets = await E.loadRankedAssets([]);
+      const b = E.createBattle(assets, (Math.random() * 2 ** 31) >>> 0, teams, arena);
+      await addShinySheets(assets, b.teams.flatMap((team) => team.mons));
       this.E = E;
       this.b = b;
       attachEffectSize(b);

@@ -6,8 +6,22 @@ export function normalizeName(text) {
   return String(text).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
 }
 
+// Dạng của pixelmon mà tên không trùng engine (duyệt ngày 2026-12-30). Engine có hình riêng của dạng đó, là loài hay skin (skin là
+// cùng Pokémon vẽ khác, đội đấu dùng thẳng khoá của nó); Maushold gốc của engine là nhà bốn con, Gourgeist gốc của engine là cỡ nhỏ.
+// Dạng không có hình riêng ở đâu mà cùng hệ với dạng gốc thì mượn hình dạng gốc. Loài không có hình nào vẫn đánh bằng trận cũ.
+export const SPECIES_KEY_FIXES = {
+  meowstic_f: 'meowsticfemale', indeedee_f: 'indeedeefemale', basculegion_f: 'basculegionfemale', calyrex_ice: 'calyrexicerider',
+  basculin_blue_striped: 'basculinblue', tatsugiri_stretchy: 'tatsugiristretchy', tatsugiri_droopy: 'tatsugiridroopy',
+  genesect_douse: 'genesectdouse', genesect_shock: 'genesectshock', genesect_burn: 'genesectburn', genesect_chill: 'genesectchill',
+  maushold: 'mausholdthree', maushold_four: 'maushold', gourgeist: 'gourgeistP', gourgeist_small: 'gourgeist',
+  // mượn hình dạng gốc
+  gourgeist_large: 'gourgeistP', gourgeist_super: 'gourgeistP', sinistea_antique: 'sinistea', polteageist_antique: 'polteageist',
+  poltchageist_artisan: 'poltchageist', sinistcha_masterpiece: 'sinistcha', dudunsparce_three_segment: 'dudunsparce', oinkologne_f: 'oinkologne',
+};
+
 /**
- * Loài của pixelmon -> khoá loài của engine: trùng tên trước; loài gốc (không phải một dạng) thì trùng số Pokédex.
+ * Loài của pixelmon -> khoá loài của engine: bảng SPECIES_KEY_FIXES trước, rồi trùng tên; loài gốc (không phải một dạng) thì trùng
+ * số Pokédex.
  * @param {Record<string, { name: string, dex: number, formOf?: string }>} pixelmonSpecies
  * @param {{ key: string, name: string, num?: number, dex?: string }[]} engineSpecies  loài đấu hạng rồi tới loài Adventure
  * @returns {{ keys: Record<string, string>, missing: string[] }}
@@ -24,7 +38,7 @@ export function matchSpecies(pixelmonSpecies, engineSpecies) {
   const keys = {};
   const missing = [];
   for (const [id, species] of Object.entries(pixelmonSpecies)) {
-    const key = byName.get(normalizeName(species.name)) || (!species.formOf ? byDex.get(Number(species.dex)) : undefined);
+    const key = SPECIES_KEY_FIXES[id] || byName.get(normalizeName(species.name)) || (!species.formOf ? byDex.get(Number(species.dex)) : undefined);
     if (key) keys[id] = key;
     else missing.push(id);
   }

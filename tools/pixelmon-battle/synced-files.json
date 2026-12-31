@@ -2,7 +2,8 @@
  "source": {
   "commit": "367ae8be63b8e18577d991f7986e4b728ab8871a",
   "patches": [
-   "01-packed-images"
+   "01-packed-images",
+   "02-held-items"
   ]
  },
  "notOnWeb": [
@@ -148,6 +149,7 @@
   "assets/sprites/0545.pack.1.png",
   "assets/sprites/0546.pack.0.png",
   "assets/sprites/0549-0001.pack.0.png",
+  "assets/sprites/0550-0001.pack.0.png",
   "assets/sprites/0550.pack.0.png",
   "assets/sprites/0551.pack.0.png",
   "assets/sprites/0552.pack.0.png",
@@ -247,6 +249,7 @@
   "assets/sprites/0710-0002.pack.0.png",
   "assets/sprites/0710-0003.pack.0.png",
   "assets/sprites/0710.pack.0.png",
+  "assets/sprites/0711.pack.0.png",
   "assets/sprites/0712.pack.0.png",
   "assets/sprites/0713-0001.pack.0.png",
   "assets/sprites/0714.pack.0.png",
@@ -452,6 +455,7 @@
   "assets/sprites/0874.pack.0.png",
   "assets/sprites/0875-0001.pack.0.png",
   "assets/sprites/0875.pack.0.png",
+  "assets/sprites/0876-f.pack.0.png",
   "assets/sprites/0876.pack.0.png",
   "assets/sprites/0877-0001.pack.0.png",
   "assets/sprites/0877.pack.0.png",
@@ -477,7 +481,12 @@
   "assets/sprites/0895.pack.0.png",
   "assets/sprites/0896.pack.0.png",
   "assets/sprites/0897.pack.0.png",
+  "assets/sprites/0898-0001.pack.0.png",
+  "assets/sprites/0898-0001.pack.1.png",
+  "assets/sprites/0898-0001.pack.2.png",
   "assets/sprites/0898.pack.0.png",
+  "assets/sprites/0902-f.pack.0.png",
+  "assets/sprites/0902-f.pack.1.png",
   "assets/sprites/0902.pack.0.png",
   "assets/sprites/0902.pack.1.png",
   "assets/sprites/0905-0001.pack.0.png",
@@ -502,6 +511,7 @@
   "assets/sprites/0921.pack.0.png",
   "assets/sprites/0922.pack.0.png",
   "assets/sprites/0924.pack.0.png",
+  "assets/sprites/0925-0001.pack.0.png",
   "assets/sprites/0925.pack.0.png",
   "assets/sprites/0926.pack.0.png",
   "assets/sprites/0927.pack.0.png",
@@ -540,6 +550,8 @@
   "assets/sprites/0975.pack.1.png",
   "assets/sprites/0977.pack.0.png",
   "assets/sprites/0977.pack.1.png",
+  "assets/sprites/0978-0001.pack.0.png",
+  "assets/sprites/0978-0002.pack.0.png",
   "assets/sprites/0978.pack.0.png",
   "assets/sprites/0990.pack.0.png",
   "assets/sprites/0996.pack.0.png",

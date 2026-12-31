@@ -7,9 +7,11 @@
 // Mọi đường dẫn trong mã của họ được đổi sang pb/ (tools/pixelmon-battle/path-rewrite.mjs).
 // Ghi thêm:
 //   - src/data/pokemon/pixelmon-battle-keys.js: loài và chiêu của pixelmon -> mã của engine (chiêu không có thì bị khoá);
-//   - tools/pixelmon-battle/synced-files.json: tệp nào thuộc loài nào trên web, để bản build web bỏ ảnh loài không có trên web.
-// Chạy: node tools/sync-pixelmon-battle.mjs [--source <thư mục pixelmon-battle>] [--only id1,id2]
-//   (mặc định nguồn là biến PIXELMON_BATTLE_DIR hay D:/Projects/pixelmon-battle; --only chỉ lấy vài loài khi thử)
+//   - tools/pixelmon-battle/synced-files.json: tệp nào thuộc loài nào trên web, để bản build web bỏ ảnh loài không có trên web;
+//   - pb/shiny-palettes.json: bảng đổi màu shiny của từng loài (tools/pixelmon-battle/shiny-palette.mjs), thay cho 509 MB ảnh shiny.
+// Chạy: node tools/sync-pixelmon-battle.mjs [--source <thư mục pixelmon-battle>] [--commit <bản>] [--only id1,id2]
+//   (mặc định nguồn là biến PIXELMON_BATTLE_DIR hay D:/Projects/pixelmon-battle, bản HEAD của nó; --commit đồng bộ lại một bản cũ hơn,
+//   như bản ghi trong synced-files.json; --only chỉ lấy vài loài khi thử)
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -17,8 +19,10 @@ import { openSourceRepo } from './pixelmon-battle/source-repo.mjs';
 import { createPathRewriter, OUTPUT_PREFIX } from './pixelmon-battle/path-rewrite.mjs';
 import { packImages } from './pixelmon-battle/folder-pack.mjs';
 import { installHeadlessEnvironment, toSourcePath } from './pixelmon-battle/headless-env.mjs';
-import { matchSpecies, chooseMoveIds } from './pixelmon-battle/key-map.mjs';
+import { matchSpecies, chooseMoveIds, SPECIES_KEY_FIXES } from './pixelmon-battle/key-map.mjs';
 import { scopeForShadowRoot } from './pixelmon-battle/css-scope.mjs';
+import { derivePalette } from './pixelmon-battle/shiny-palette.mjs';
+import sharp from 'sharp';
 import PIXELMON_PATCHES from './pixelmon-battle-patches/index.mjs';
 import { mergeEngineInfo, buildFormFamilies, buildPmdMegas, listBattleFormKeys, buildFormsTable } from '../src/features/battle/pb/pb-form-families.js';
 
@@ -64,9 +68,10 @@ const PACK_CONCURRENCY = 6;
 const MODULE_IMPORT = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)(["'])\/([^"'\n]+)\1/g;
 
 function parseArgs(argv) {
-  const options = { source: DEFAULT_SOURCE, only: null };
+  const options = { source: DEFAULT_SOURCE, commit: 'HEAD', only: null };
   for (let index = 0; index < argv.length; index++) {
     if (argv[index] === '--source') options.source = argv[++index];
+    else if (argv[index] === '--commit') options.commit = argv[++index];
     else if (argv[index] === '--only') options.only = new Set(argv[++index].split(','));
     else throw new Error(`Không hiểu tham số ${argv[index]}`);
   }
@@ -124,7 +129,7 @@ function syncDataFiles(repo) {
   for (const servedPath of DATA_FILES) {
     const bytes = repo.readServedFile(servedPath);
     if (!bytes) throw new Error(`pixelmon-battle (HEAD) không có ${servedPath}`);
-    // ảnh shiny riêng chỉ vào APK lúc build (509 MB): bản chung coi như không có, engine tô màu shiny từ ảnh thường
+    // ảnh shiny riêng (509 MB) không chép: engine coi như không có, pb-shiny.js tô màu shiny từ ảnh thường theo shiny-palettes.json
     const content = servedPath === 'shiny.json' ? JSON.stringify({ ...JSON.parse(bytes), dex: {} }) : bytes;
     writeOutput(servedPath, content);
   }
@@ -250,8 +255,8 @@ async function packFolders(repo, folderFiles, portraitFiles) {
 
 async function main() {
   const options = parseArgs(process.argv.slice(2));
-  const repo = openSourceRepo(options.source);
-  console.log(`pixelmon-battle ${repo.headCommit.slice(0, 9)} (${repo.changedPaths.size} tệp đang sửa ở đó, lấy bản HEAD)`);
+  const repo = openSourceRepo(options.source, options.commit);
+  console.log(`pixelmon-battle ${repo.headCommit.slice(0, 9)} (${repo.changedPaths.size} tệp trên đĩa khác bản này, lấy theo bản này)`);
   const rewriter = createPathRewriter(repo.listServedRootNames(), RELATIVE_ASSET_DIRS);
 
   fs.rmSync(OUTPUT_DIR, { recursive: true, force: true });
@@ -276,6 +281,8 @@ async function main() {
   const adventureSpecies = JSON.parse(repo.readServedFile('adventure/species.json'));
   // (bản "boss" của một loài là trận đặc biệt của Adventure, chỉ 3 chiêu riêng: không dùng cho Pokémon thường)
   const engineSpecies = [...Object.values(engine.INFO).filter((species) => !species.boss), ...Object.values(adventureSpecies).filter((species) => !species.skinOf)];
+  const unknownFixes = Object.values(SPECIES_KEY_FIXES).filter((key) => !engine.INFO[key] && !adventureSpecies[key]);
+  if (unknownFixes.length) throw new Error(`SPECIES_KEY_FIXES trỏ tới loài engine không có: ${unknownFixes.join(', ')}`);
   const speciesMatch = matchSpecies(pixelmon.species, engineSpecies);
   const { poolIds, kits } = await readEngineMoves(engine, adventureSpecies);
   const moveMatch = chooseMoveIds(pixelmon.moves, poolIds, kits, moveVariant);
@@ -310,11 +317,14 @@ async function main() {
   portraitFiles.sort((first, second) => Number(webNeeded.get(`${PORTRAIT_FOLDER}/${second}`)) - Number(webNeeded.get(`${PORTRAIT_FOLDER}/${first}`)) || first.localeCompare(second));
   const { packs, writtenFiles } = await packFolders(repo, folderFiles, portraitFiles);
   writeOutput('packs.json', JSON.stringify(packs));
+  const palettes = await buildShinyPalettes(repo, folderFiles);
+  writeOutput('shiny-palettes.json', JSON.stringify(palettes));
 
   writeKeysFile(speciesMatch.keys, moveMatch.moves, portraitDexes(speciesMatch.keys, engine.INFO, adventureSpecies));
   writeManifest(repo, { webNeeded, plainFiles, writtenFiles });
   console.log(`loài: ${Object.keys(speciesMatch.keys).length} có trong engine, ${speciesMatch.missing.length} chưa có (${speciesMatch.missing.slice(0, 12).join(', ')}…)`);
   console.log(`chiêu: ${Object.keys(moveMatch.moves).length} có hiệu ứng, ${moveMatch.locked.length} bị khoá`);
+  console.log(`shiny: ${Object.keys(palettes).length} loài có bảng màu`);
   console.log(`ảnh: ${folderFiles.size} thư mục loài + ${portraitFiles.length} chân dung gộp thành ${writtenFiles.length} tệp; ${plainFiles.length} tệp chép nguyên`);
 }
 
@@ -351,6 +361,41 @@ function writeKeysFile(speciesKeys, moveIds, portraits) {
 
 // Bản build web bỏ tệp chỉ loài ngoài web cần (tools/web-assets.mjs đọc tệp này).
 // Một tấm gộp ở lại nếu có ảnh nào trong nó loài trên web cần; ảnh của tấm bị bỏ cũng bị bỏ khỏi pb/packs.json.
+// Bảng màu shiny của mọi loài có ảnh thường đã chép ở đây và ảnh shiny ở nguồn (baked2/shiny/<dex>/<Tên>.png, cùng cỡ với
+// baked2/<dex>/<Tên>.png hay assets/sprites/<dex>/<Tên>-Anim.png)
+const SHINY_FOLDER = 'public/baked2/shiny';
+async function buildShinyPalettes(repo, folderFiles) {
+  const rgbaOf = async (bytes) => {
+    const { data, info } = await sharp(bytes).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    return { data, size: `${info.width}x${info.height}` };
+  };
+  const queue = Object.keys(JSON.parse(repo.readServedFile('shiny.json')).dex || {}).sort();
+  const shinyFiles = new Map();   // dex -> ảnh shiny của nó (một lần liệt kê cả thư mục, không gọi git cho từng loài)
+  for (const repoPath of repo.listRepoFiles(SHINY_FOLDER)) {
+    const [dex, file] = repoPath.slice(SHINY_FOLDER.length + 1).split('/');
+    if (file?.endsWith('.png')) shinyFiles.set(dex, [...(shinyFiles.get(dex) || []), repoPath]);
+  }
+  const palettes = {};
+  await Promise.all(Array.from({ length: PACK_CONCURRENCY }, async () => {
+    for (let dex; (dex = queue.shift()); ) {
+      const baked = folderFiles.has(`baked2/${dex}`);
+      if (!baked && !folderFiles.has(`assets/sprites/${dex}`)) continue;
+      const pairs = [];
+      for (const repoPath of shinyFiles.get(dex) || []) {
+        const name = path.posix.basename(repoPath, '.png');
+        const normalBytes = repo.readServedFile(baked ? `baked2/${dex}/${name}.png` : `assets/sprites/${dex}/${name}-Anim.png`);
+        const shinyBytes = repo.readRepoFile(repoPath);
+        if (!normalBytes || !shinyBytes) continue;
+        const [normal, shiny] = await Promise.all([rgbaOf(normalBytes), rgbaOf(shinyBytes)]);
+        if (normal.size === shiny.size) pairs.push({ normal: normal.data, shiny: shiny.data });
+      }
+      const palette = derivePalette(pairs);
+      if (palette) palettes[dex] = palette;
+    }
+  }));
+  return Object.fromEntries(Object.entries(palettes).sort(([first], [second]) => first.localeCompare(second)));
+}
+
 function writeManifest(repo, { webNeeded, plainFiles, writtenFiles }) {
   const packedNotOnWeb = writtenFiles
     .filter(({ folder, names }) => !names.some((name) => webNeeded.get(`${folder}/${name}`)))
