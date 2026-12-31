@@ -11,6 +11,7 @@ import { findFacing } from './townsfolk.js';
 import { findTilePath } from './townsfolk-schedule.js';
 import { followers } from './follower.js';
 import { drawBallSprite } from '../../rendering/ball-sprite.js';
+import { findTutor } from '../moves/tutors.js';
 
 (function () {
   const TS = 40;                 // tile size inside buildings
@@ -45,6 +46,13 @@ import { drawBallSprite } from '../../rendering/ball-sprite.js';
   const STAFF_GLANCE_SECONDS = [3, 7];
   const STAFF_GLANCES = ['down', 'down', 'left', 'right'];
   const STAFF_NOTICE_TILES = 3.5;
+  // người dạy chiêu trong Trung tâm Pokémon: chỗ đứng (ô phòng), chỗ người chơi đứng nói chuyện ngay dưới, chân chặn đường như đồ đạc
+  const TUTOR_SPOT = [1.5, 3.3];
+  const TUTOR_NPC = 'gentleman';
+  const TUTOR_TALK_GAP = 1.1;
+  const TUTOR_FOOT_WIDTH = 0.7;
+  const TUTOR_FOOT_TOP = 0.2;
+  const TUTOR_FOOT_HEIGHT = 0.45;
   // Chỗ nằm ngủ trên đồ đạc, tính theo ô từ góc trên-trái món đó: giữa người nằm, đầu quay về đâu (gối), và phần ảnh chăn
   // (cột ảnh từ..tới trong khung atlas) vẽ đè lên người. Giường đôi nằm hai người; giường xanh gối bên phải, giường nâu bên trái.
   const SLEEP_PLACES = {
@@ -186,9 +194,15 @@ import { drawBallSprite } from '../../rendering/ball-sprite.js';
         const to = PG.currentRegion === 1 ? 2 : 1;
         this.stations.push({ id: 'portal', to, x: 10, y: 6.2, icon: '🌀', label: PG.t('Portal to {region} ({town})', { region: PG.REGIONS[to].name, town: PG.REGIONS[to].home }) });
       }
+      // người dạy chiêu của thị trấn (data/pokemon/move-tutors.js, ui/moves-ui.js) đứng ở góc sảnh bên trái, dưới giá tạp chí
+      const town = kind === 'center' && this.building ? game.world.townAt(this.building.doorX, this.building.doorY) : null;
+      this.tutor = town ? findTutor(PG.region(), PG.MOVE_TUTORS, town.name) : null;
+      const [tutorX, tutorY] = TUTOR_SPOT;
+      if (this.tutor) this.stations.push({ id: 'tutor', x: tutorX, y: tutorY + TUTOR_TALK_GAP, label: PG.t('Move Tutor (learn a move)'), icon: '📜' });
       // đồ đạc chặn đường bằng phần dưới khung (quầy Mart có vùng chặn riêng); quầy chặn cả mặt trước
       this.solids = [
         ...this.L.solid,
+        ...(this.tutor ? [[tutorX - TUTOR_FOOT_WIDTH / 2, tutorY + TUTOR_FOOT_TOP, TUTOR_FOOT_WIDTH, TUTOR_FOOT_HEIGHT]] : []),
         ...this.L.counters.map(([x, y, width]) => [x, y + 0.2, width, COUNTER_DEPTH - 0.4]),
         ...this.furniture.filter(([name]) => name !== 'martCounter').map(([name, x, y]) => {
           const [, , w, h] = INDOOR_ATLAS[name], tilesW = w / ATLAS_TILE, tilesH = h / ATLAS_TILE;
@@ -224,7 +238,8 @@ import { drawBallSprite } from '../../rendering/ball-sprite.js';
           if (roomPerson.sleepSpot) this.fallAsleep(roomPerson);
         }
       }
-      this.staff = this.L.staff.map(([x, y, npc]) => ({ x, y, npc, dir: 'down', timer: randomBetween(STAFF_GLANCE_SECONDS) }));
+      this.staff = [...this.L.staff, ...(this.tutor ? [[tutorX, tutorY, TUTOR_NPC]] : [])]
+        .map(([x, y, npc]) => ({ x, y, npc, dir: 'down', timer: randomBetween(STAFF_GLANCE_SECONDS) }));
       // giữa máy hồi máu: y tá quay sang máy trong lúc hồi máu
       const healMachine = (this.L.behindCounter || []).find(([name]) => name === 'healMachine');
       this.healMachineX = healMachine ? healMachine[1] + INDOOR_ATLAS.healMachine[2] / ATLAS_TILE / 2 : null;
@@ -310,6 +325,7 @@ import { drawBallSprite } from '../../rendering/ball-sprite.js';
         case 'dex': UI.openDex(game); break;
         case 'daycare': UI.openDaycare(game); break;
         case 'groom': UI.openGroomer(game); break;
+        case 'tutor': UI.openTutor(game, this.tutor); break;
         case 'shop': game.openMart(); break;
         case 'league': game.openLeague(); break;
         case 'talk': {

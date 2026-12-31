@@ -4,7 +4,10 @@
 //     ▶ Xem thử trên hình nộm (features/moves/move-preview.js). Thẻ gọn, bấm vào mới mở mô tả và nút.
 //   - hộp quên chiêu, thẻ "đã học" và thẻ lên cấp như Adventure của nó (src/adventure/menu.js forgetMove, learned, levelUp).
 // Số liệu là của engine trận mới (src/data/pokemon/pixelmon-battle-moves.js); chiêu engine chưa có hiệu ứng thì có ổ khoá.
+//   - người dạy chiêu ở Trung tâm Pokémon (như Adventure: ow.js tutor), dạy 3–4 chiêu theo hệ của thị trấn, lấy tiền mỗi lần dạy.
 import { playMovePreview } from '../features/moves/move-preview.js';
+import { canLearnFromTutor } from '../features/moves/tutors.js';
+import { createNpcPortrait } from '../features/world/npc-sprites.js';
 
 (function () {
   const UI = PG.UI;
@@ -42,7 +45,9 @@ import { playMovePreview } from '../features/moves/move-preview.js';
     return parts.join(' · ');
   }
 
-  const canPreview = (mon, id) => Boolean(PG.PIXELMON_BATTLE_KEYS.species[mon.baseSpecies || mon.species] && PG.PIXELMON_BATTLE_KEYS.moves[id]);
+  const canPreview = (mon, id) => Boolean(mon && PG.PIXELMON_BATTLE_KEYS.species[mon.baseSpecies || mon.species] && PG.PIXELMON_BATTLE_KEYS.moves[id]);
+  // người dạy chiêu: dáng như người dạy chiêu của Adventure (npc_gentleman)
+  const TUTOR_NPC = 'gentleman';
 
   /**
    * Thẻ một chiêu: hàng gọn (biểu tượng hệ, tên, số liệu, nhãn bên phải); mở ra thì có mô tả, ▶ Xem thử và các nút actions.
@@ -253,6 +258,50 @@ import { playMovePreview } from '../features/moves/move-preview.js';
         if (button && !handlePreviewButton(button.dataset.act, button) && button.dataset.act === 'preview') startPreview(box, mon, moveId);
       });
       return waitForOk(box);
+    },
+
+    // ---------- người dạy chiêu (Trung tâm Pokémon, features/world/interior.js) ----------
+    // tutor: { moves, price } (features/moves/tutors.js findTutor). Mở thẻ một chiêu thì thấy con nào trong đội học được, bấm con đó là dạy;
+    // chỉ trả tiền khi con đó thật sự học (thôi không học ở hộp quên chiêu thì không mất tiền).
+    async openTutor(game, tutor, { greet = true, openId = null } = {}) {
+      const tutorName = PG.t('Move Tutor'), portrait = createNpcPortrait(TUTOR_NPC);
+      if (greet) await PG.Dialogue.say([PG.t('I can teach your Pokémon a move, for ₽{price} a lesson.', { price: tutor.price.toLocaleString() })], tutorName, portrait);
+      stopPreview();
+      const s = game.state, canPay = s.money >= tutor.price;
+      const learnersOf = (id) => s.party.filter((mon) => canLearnFromTutor(mon, id, PG.TUTOR_LEARNERS));
+      const tiles = tutor.moves.map((id) => {
+        const learners = learnersOf(id);
+        const actions = learners.length
+          ? learners.map((mon) => `<button class="btn sm" data-act="teach" data-id="${id}" data-uid="${mon.uid}" ${canPay ? '' : 'disabled'}>${PG.t('Teach {name}', { name: mon.name })}</button>`).join('')
+          : `<small class="muted">${PG.t('None of your Pokémon can learn it.')}</small>`;
+        return moveTile(learners[0] || null, id, { open: id === openId, badge: learners.length ? `${learners.length}` : '', actions });
+      }).join('');
+      const box = UI.modal(`
+        <div class="modal-head"><h2>${tutorName}</h2>
+          <button class="tcard-close" data-act="close" aria-label="${PG.t('Close')}">${uiIcon('close')}</button></div>
+        <div class="mv-body">
+          <p class="muted small">${PG.t('₽{price} a lesson · you have ₽{money}', { price: tutor.price.toLocaleString(), money: s.money.toLocaleString() })}${canPay ? '' : ` · ${PG.t('You do not have enough money.')}`}</p>
+          <div class="pd-move-list">${tiles}</div>
+        </div>`, { cls: MOVES_MODAL });
+      box.onclick = async (event) => {
+        const button = event.target.closest('[data-act]');
+        if (!button || button.disabled || handlePreviewButton(button.dataset.act, button)) return;
+        const act = button.dataset.act, id = button.dataset.id;
+        if (act === 'close') { stopPreview(); this.closeModal(); return; }
+        if (act === 'preview') { startPreview(box, learnersOf(id)[0], id); return; }
+        if (act === 'open') { this.openTutor(game, tutor, { greet: false, openId: id === openId ? null : id }); return; }
+        if (act !== 'teach') return;
+        const mon = s.party.find((member) => String(member.uid) === button.dataset.uid);
+        if (!mon || s.money < tutor.price) return;
+        stopPreview();
+        this.closeModal();
+        await this.offerMove(mon, id);
+        if (mon.moves.includes(id)) {
+          s.money -= tutor.price;
+          game.save();
+        }
+        this.openTutor(game, tutor, { greet: false, openId: id });
+      };
     },
 
     // Thẻ lên cấp như Adventure: Pokémon, Lv cũ → mới, hệ, từng chỉ số và mức tăng
