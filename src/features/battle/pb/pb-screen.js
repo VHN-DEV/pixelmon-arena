@@ -26,6 +26,8 @@ const PORTRAIT_SCREEN = matchMedia('(orientation: portrait)');
 // hai bề rộng khung vẽ của engine (ngang, dọc)
 const WIDE_CANVAS = 1920;
 const NARROW_CANVAS = 1080;
+// đấu với người: khung sân cố định 16:9 (trận tính theo cỡ sân nên hai máy phải cùng một cỡ)
+const PVP_CANVAS_HEIGHT = (WIDE_CANVAS * 9) / 16;
 // xoay máy: sân xoay theo giữa hai chiêu (hay sau chừng này nhịp thì bỏ chiêu đang dở), mờ dần chừng này ms
 const TURN_WAIT_TICKS = 90;
 const TURN_FADE_MS = 450;
@@ -62,9 +64,9 @@ const typeChip = (type) => {
 const statusOf = (fighter) => (fighter.fainted || !fighter.status ? '' : fighter.toxic ? 'tox' : fighter.status);
 
 /** Sân 2D rộng thêm để có chỗ chạy, và xếp dọc khi điện thoại cầm dọc (đặt lên mảng đội trước createBattle, như main.js). */
-export function layoutTeams(teams, arena) {
+export function layoutTeams(teams, arena, upright = PHONE_UPRIGHT.matches) {
   if (!OWN_SIZE_ARENAS.has(arena)) teams.arenaGrowth = ARENA_GROWTH_2D;
-  teams.arenaUpright = PHONE_UPRIGHT.matches;
+  teams.arenaUpright = upright;
 }
 
 // @font-face phải khai báo ở tài liệu chính, shadow root không nhận
@@ -94,7 +96,7 @@ export class PbScreen {
 
   build() {
     loadFontFaces();
-    const isWild = this.battle.kind === 'wild';
+    const isWild = this.battle.kind === 'wild', hasLeave = isWild || this.battle.pvp;
     document.getElementById('hud').classList.add('hidden');
     document.body.classList.remove('stadium-battle');
     const hud = document.getElementById('battle-hud');
@@ -107,6 +109,10 @@ export class PbScreen {
         :host { position: fixed; inset: 0; pointer-events: auto; }
         .pb-html, .pb-body { height: 100%; overflow: hidden; }
         .pbloading { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; font-weight: 800; }
+        /* đấu với người: chờ lệnh đối thủ, mất kết nối; khung sân cố định co vào sân khấu, giữ tỉ lệ */
+        .pvpwait { pointer-events: none; text-shadow: 0 2px 4px #000; }
+        .pvpwait[hidden] { display: none; }
+        .pb-body.pvpfixed .stage canvas { object-fit: contain; }
         /* nút Bóng, nút vòng triệu hồi ở ô của nút Mega (phone.css "mega"): điện thoại cầm dọc thì Guard không trải cả hàng đè lên chúng */
         @media (orientation: portrait) and (max-width: 700px) {
           .pb-body.myfight[data-screen=battle]:has(#ballBtn) #controls #guardBtn,
@@ -121,8 +127,8 @@ export class PbScreen {
       </style>
       <div class="pb-html" data-look="broadcast"><div class="pb-body myfight" data-screen="battle"><main>
         <section id="battle" class="screen">
-          <div class="stagebar"><span class="grow"></span>${isWild ? '<button id="leaveBtn" class="ghost small"></button>' : ''}</div>
-          <div class="stage" id="stage"><canvas id="c"></canvas><div class="fieldtags"><span id="wxTag" class="wxtag" hidden></span><span id="timeTag" class="wxtag" hidden></span><span id="fieldTag" class="wxtag" hidden></span></div><div id="stick" class="stick" hidden><i></i></div><p class="pbloading"></p></div>
+          <div class="stagebar"><span class="grow"></span>${hasLeave ? '<button id="leaveBtn" class="ghost small"></button>' : ''}</div>
+          <div class="stage" id="stage"><canvas id="c"></canvas><p class="pbloading pvpwait" hidden></p><div class="fieldtags"><span id="wxTag" class="wxtag" hidden></span><span id="timeTag" class="wxtag" hidden></span><span id="fieldTag" class="wxtag" hidden></span></div><div id="stick" class="stick" hidden><i></i></div><p class="pbloading"></p></div>
           <div id="controls">
             <div id="moves" class="moves"></div>
             <div class="controls">
@@ -142,7 +148,8 @@ export class PbScreen {
     this.stage = $('stage');
     this.canvas = $('c');
     this.canvas.setAttribute('aria-label', PG.t('Battle'));
-    this.loading = root.querySelector('.pbloading');
+    this.loading = root.querySelector('.pbloading:not(.pvpwait)');
+    this.waitNotice = root.querySelector('.pvpwait');
     this.loading.textContent = PG.t('Loading the battle…');
     this.movesBox = $('moves');
     this.benchBox = $('bench');
@@ -166,17 +173,17 @@ export class PbScreen {
       this.ballButton.textContent = PG.t('Ball');
       this.ballButton.title = PG.t("Throw a ball (B): the lower the wild Pokémon's HP, the easier it is to catch");
     }
-    if (this.leaveButton) this.leaveButton.textContent = PG.t('Run');
+    if (this.leaveButton) this.leaveButton.textContent = this.battle.pvp ? PG.t('Give up') : PG.t('Run');
   }
 
   // Trận đã dựng: khung vẽ của engine, hàng Pokémon dự bị, nút và phím
   attach(b, E) {
     this.loading.remove();
-    this.view = E.makeView(this.canvas, b, {
-      viewer: () => 0, scale: 1, plates: () => innerWidth > 700 || !E.LAYOUT.landscape, bannerText: () => null,
+    this.viewOptions = {
+      viewer: () => this.battle.side, scale: 1, plates: () => innerWidth > 700 || !E.LAYOUT.landscape, bannerText: () => null,
       winner: () => (b.done ? E.winnerSide(b) : undefined),
-    });
-    this.resolution = new PbResolution(this.canvas, PG.pbQuality());   // (sau makeView: nó gỡ setTransform riêng của khung vẽ)
+    };
+    this.buildView();
     b.pbSmartCam = true;   // camera tự bám theo các Pokémon (bản vá 26 của engine)
     this.body.classList.add('flatview');
     this.fitCanvas();
@@ -195,8 +202,9 @@ export class PbScreen {
     this.manualButton.onclick = () => this.setManual(!this.manual);
     if (this.ballButton) this.ballButton.onclick = () => battle.promptCatch();
     if (this.leaveButton) this.leaveButton.onclick = () => battle.run();
-    this.megaButton.onclick = () => battle.forms.pressFormButton();
-    this.ringButton.onclick = () => battle.forms.pressRingButton();
+    // (thành lệnh như nút chiêu: đấu với người thì máy kia đổi dạng ở cùng nhịp)
+    this.megaButton.onclick = () => battle.send({ kind: 'form' });
+    this.ringButton.onclick = () => battle.send({ kind: 'rings' });
     this.onKeyDown = (event) => {
       if (event.target.matches?.('input, select, textarea') || PG.UI.modalOpen) return;
       if (KEY_STEER[event.code]) { this.heldKeys.add(event.code); this.steerByKeys(); event.preventDefault(); }
@@ -250,14 +258,38 @@ export class PbScreen {
     this.host.remove();
   }
 
+  // Cách vẽ sân. Đấu với người trên điện thoại cầm dọc: sân ngang (trận tính trên sân đó) vẽ xoay dọc lấp đầy sân khấu, mình ở dưới,
+  // như trận online của pixelmon-battle; còn lại vẽ như thường (đấu với người: sân ngang co vào sân khấu, giữ tỉ lệ)
+  buildView() {
+    const { b, E, lockstep } = this.battle;
+    this.turned = Boolean(lockstep) && PHONE_UPRIGHT.matches;
+    this.view = this.turned ? E.makeTurnedView(this.canvas, b, { ...this.viewOptions, bottom: this.battle.side, height: this.turnedHeight() })
+      : E.makeView(this.canvas, b, this.viewOptions);
+    this.resolution = new PbResolution(this.canvas, PG.pbQuality());   // (sau khi dựng: makeView gỡ setTransform riêng của khung vẽ)
+    this.body.classList.toggle('pvpfixed', Boolean(lockstep) && !this.turned);
+  }
+
+  // chiều cao khung vẽ xoay dọc (bề rộng NARROW_CANVAS) cho vừa sân khấu
+  turnedHeight() {
+    return Math.max(1, Math.round((NARROW_CANVAS * this.stage.clientHeight) / (this.stage.clientWidth || NARROW_CANVAS)));
+  }
+
   // Khung vẽ lấy đúng hình của sân khấu (16:9, hay cả chỗ trên cụm nút khi điện thoại cầm dọc): camera tự đóng khung các Pokémon
+  // Đấu với người: khung cố định (cả khi sân khấu chưa có cỡ); xoay máy giữa trận chỉ đổi cách vẽ (buildView), trận không đổi
   fitCanvas() {
     const { b, E } = this.battle, layout = b.rkL;
-    if (!this.stage.clientWidth) return;
-    layout.W = layout.landscape || !PHONE_UPRIGHT.matches ? WIDE_CANVAS : NARROW_CANVAS;
-    layout.H = Math.round((layout.W * this.stage.clientHeight) / this.stage.clientWidth);
+    if (this.battle.lockstep) {
+      layout.W = WIDE_CANVAS;
+      layout.H = PVP_CANVAS_HEIGHT;
+      if (this.turned !== PHONE_UPRIGHT.matches) this.buildView();
+    } else {
+      if (!this.stage.clientWidth) return;
+      layout.W = layout.landscape || !PHONE_UPRIGHT.matches ? WIDE_CANVAS : NARROW_CANVAS;
+      layout.H = Math.round((layout.W * this.stage.clientHeight) / this.stage.clientWidth);
+    }
     E.inArena(b);   // (engine giữ một bản bố cục của trận: LAYOUT)
     Object.assign(E.LAYOUT, { W: layout.W, H: layout.H });
+    if (this.turned) { this.view.resize(this.turnedHeight()); return; }
     if (this.canvas.width !== layout.W || this.canvas.height !== layout.H) Object.assign(this.canvas, { width: layout.W, height: layout.H });
   }
 
@@ -313,7 +345,7 @@ export class PbScreen {
   }
 
   buildBench() {
-    const mons = this.battle.fighting;
+    const mons = this.battle.teamMons(this.battle.side);
     this.benchBox.style.setProperty('--bench-cols', String(mons.length));
     this.benchBox.replaceChildren(...mons.map((mon, index) => {
       const button = el('button', 'mon'), hp = el('div', 'hp'), status = el('em', 'bst');
@@ -328,7 +360,7 @@ export class PbScreen {
 
   // Chiêu bị khoá của con đang ra sân: pixelmon có, engine chưa có hiệu ứng
   lockedMoveNames() {
-    const mon = this.battle.player.mon, moveKeys = PG.PIXELMON_BATTLE_KEYS.moves;
+    const mon = this.battle.monOnField(this.battle.side), moveKeys = PG.PIXELMON_BATTLE_KEYS.moves;
     return mon ? mon.moves.filter((id) => !moveKeys[id]).map((id) => PG.MOVES[id].name) : [];
   }
 
@@ -352,7 +384,7 @@ export class PbScreen {
 
   paintMove(button, move) {
     // món cầm của pixelmon khoá chiêu này (Choice, Assault Vest): engine không biết món đó nên vẫn báo chiêu sẵn sàng
-    const heldBy = this.battle.heldItems.holdReason(this.battle.b.fighters[0], move);
+    const heldBy = this.battle.heldItems.holdReason(this.battle.b.fighters[this.battle.side], move);
     const isReady = move.charge >= 1 && !heldBy, eff = move.eff == null ? null : EFFECTIVENESS.find(([value]) => move.eff <= value)[1];
     button.querySelector('.cd').style.width = isReady ? '0%' : `${(1 - move.charge) * 100}%`;
     button.classList.toggle('ready', isReady);
@@ -370,7 +402,7 @@ export class PbScreen {
 
   drawMoves() {
     const { E, b } = this.battle;
-    const status = this.moveStatus = E.moveStatus(b, 0) || [];
+    const status = this.moveStatus = E.moveStatus(b, this.battle.side) || [];
     const locked = this.lockedMoveNames().slice(0, Math.max(0, MOVE_SLOTS - status.length));
     const key = `${status.map((move) => move.name).join('|')}#${locked.join('|')}`;
     if (this.movesKey !== key) {
@@ -387,16 +419,18 @@ export class PbScreen {
   }
 
   drawControls() {
-    const { E, b } = this.battle, side = b.rk.sides[0], out = b.fighters[0], fighters = b.teams[0].mons;
+    const { E, b } = this.battle, own = this.battle.side, side = b.rk.sides[own], out = b.fighters[own], fighters = b.teams[own].mons;
     this.drawMoves();
+    this.showWaitNotice();
     // như trang đó: không đổi lúc đang tung chiêu hay trước khi hết thời gian chờ đổi, nên giữ lệnh tới lúc đó
-    if (this.wantSwitch != null && out && !out.action && (E.switchReady(b, 0) ?? 1) >= 1) {
+    if (this.wantSwitch != null && out && !out.action && (E.switchReady(b, own) ?? 1) >= 1) {
       this.battle.send({ kind: 'switch', to: this.wantSwitch });
       this.wantSwitch = null;
     }
     const isChoosing = Boolean(side?.choosing) && !b.done;
     this.benchBox.classList.toggle('choosing', isChoosing);
     if (isChoosing && !this.wasChoosing) this.openPick(fighters);
+    if (!isChoosing && this.wasChoosing) this.closePick();   // (đấu với người: hết giờ chọn thì engine tự chọn)
     this.wasChoosing = isChoosing;
     [...this.benchBox.children].forEach((button, index) => {
       const fighter = fighters[index], isOut = fighter === out && !fighter.hidden && !fighter.fainted, hp = Math.max(0, fighter.hp / fighter.maxHp);
@@ -417,7 +451,7 @@ export class PbScreen {
     this.showTag(this.weatherTag, this.battle.weather.status(), PG.t('Weather'));
     this.showTag(this.timeTag, this.battle.dayNight.status(), PG.t('Time of day'));
     this.showTag(this.fieldTag, this.battle.field?.status() || null, PG.t('Battle field'));
-    const guardWait = Math.min(E.guardReadyIn?.(b, 0, 0) ?? 0, GUARD_COOLDOWN_TICKS), dodgeWait = this.manual ? E.dodgeReadyIn(b, 0, 0) : 0;
+    const guardWait = Math.min(E.guardReadyIn?.(b, own, 0) ?? 0, GUARD_COOLDOWN_TICKS), dodgeWait = this.manual ? E.dodgeReadyIn(b, own, 0) : 0;
     this.guardButton.classList.toggle('cooling', guardWait > 0);
     this.guardButton.style.setProperty('--cd', `${(guardWait / GUARD_COOLDOWN_TICKS) * 100}%`);
     this.dodgeButton.hidden = !this.manual;
@@ -425,7 +459,16 @@ export class PbScreen {
     this.dodgeButton.style.setProperty('--cd', `${Math.min(1, dodgeWait / DODGE_COOLDOWN_TICKS) * 100}%`);
     this.battle.forms.paintButtons(this.megaButton, this.ringButton);
     if (this.ballButton) this.ballButton.disabled = !this.battle.canThrowBall();
-    if (this.leaveButton) this.leaveButton.disabled = this.battle.state !== 'fight';
+    if (this.leaveButton) this.leaveButton.disabled = this.battle.state !== 'fight' || (this.battle.pvp && b.done);
+  }
+
+  // Đấu với người: lệnh đối thủ đến chậm, hay mất kết nối và đang vào lại phòng (pvp-session.js), như trận cũ
+  showWaitNotice() {
+    const lockstep = this.battle.lockstep;
+    const notice = !lockstep || this.battle.b.done ? '' : lockstep.connection.reconnecting ? PG.t('Connection lost. Reconnecting…')
+      : lockstep.isWaiting() ? PG.t('Waiting for your opponent…') : '';
+    this.waitNotice.hidden = !notice;
+    if (this.waitNotice.textContent !== notice) this.waitNotice.textContent = notice;
   }
 
   // Thời tiết, ngày đêm: biểu tượng dưới đồng hồ trận, tên và số giây còn lại khi rê chuột; ẩn khi không có
@@ -450,7 +493,7 @@ export class PbScreen {
     box.setAttribute('aria-label', PG.t('Choose your next Pokémon'));
     box.style.cssText = `--cols:${columns};--rows:${Math.ceil(fighters.length / columns)}`;
     row.append(...fighters.map((fighter, index) => {
-      const mon = this.battle.fighting[index], card = el('button', 'pcard'), types = el('div', 'types'), bar = el('div', 'php'), fill = el('i'), numbers = el('div', 'pnums');
+      const mon = this.battle.teamMons(this.battle.side)[index], card = el('button', 'pcard'), types = el('div', 'types'), bar = el('div', 'php'), fill = el('i'), numbers = el('div', 'pnums');
       const hp = Math.max(0, fighter.hp / fighter.maxHp), status = statusOf(fighter);
       mon.types.forEach((type) => types.append(typeChip(type)));
       fill.style.width = `${hp * 100}%`;

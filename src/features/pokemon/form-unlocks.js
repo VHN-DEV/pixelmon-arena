@@ -63,6 +63,27 @@ function hasFormItem(itemId, mon, context) {
   return context.hasItemInBag(itemId) || mon.item === itemId || Boolean(mon.usedFormItems?.includes(itemId));
 }
 
+/**
+ * Những món và Pokémon ghép mà các luật trên hỏi tới, người chơi này có. Đấu PvP gửi kèm đội để máy bên kia xét dạng của họ
+ * y như chính máy họ xét (formUnlockContext).
+ * @returns {{ items: string[], species: string[] }}
+ */
+export function collectFormUnlocks(speciesData, hasItemInBag, ownsSpecies) {
+  const items = new Set([STELLAR_ITEM]), partners = new Set();
+  for (const unlock of Object.values(BATTLE_ONLY_UNLOCKS)) if (unlock.item) items.add(unlock.item);
+  for (const species of Object.values(speciesData)) {
+    if (species.formItem) items.add(species.formItem);
+    if (species.fusePartner) partners.add(species.fusePartner);
+  }
+  return { items: [...items].filter(hasItemInBag), species: [...partners].filter(ownsSpecies) };
+}
+
+/** Túi đồ và Pokémon đã có của một người chơi từ collectFormUnlocks, cho context của filterUnlockedForms. */
+export const formUnlockAnswers = (unlocks) => ({
+  hasItemInBag: (id) => unlocks.items.includes(id),
+  ownsSpecies: (id) => unlocks.species.includes(id),
+});
+
 /** Terapagos hoá Stellar được không (cần Tera Orb trong túi). */
 export const canUseStellar = (context) => context.hasItemInBag(STELLAR_ITEM);
 

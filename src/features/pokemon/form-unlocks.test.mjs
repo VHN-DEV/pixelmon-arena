@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { filterUnlockedForms, canUseStellar, canSchool, canBattleBond, SCHOOLING_LEVEL, BATTLE_BOND_WINS } from './form-unlocks.js';
+import { filterUnlockedForms, canUseStellar, canSchool, canBattleBond, collectFormUnlocks, formUnlockAnswers, SCHOOLING_LEVEL, BATTLE_BOND_WINS } from './form-unlocks.js';
 import { MAX_FRIENDSHIP } from './growth-rules.js';
 
 // Bảng loài thu nhỏ theo dạng roster.js; khoá engine -> loài pixelmon như PG.PIXELMON_BATTLE_KEYS đảo ngược
@@ -69,4 +69,17 @@ test('Stellar needs a Tera Orb, Schooling a level, Battle Bond full friendship a
   assert.equal(canBattleBond({ friendship: MAX_FRIENDSHIP, battleWins: BATTLE_BOND_WINS - 1 }), false);
   assert.equal(canBattleBond({ friendship: MAX_FRIENDSHIP - 1, battleWins: BATTLE_BOND_WINS }), false);
   assert.equal(canBattleBond({ friendship: MAX_FRIENDSHIP, battleWins: BATTLE_BOND_WINS }), true);
+});
+
+test('PvP: only the unlock items and fusion partners the player has travel with the team, and give the same forms on the other phone', () => {
+  const bag = ['washing_machine', 'tera_orb', 'potion', 'dna_splicers'];
+  const unlocks = collectFormUnlocks(SPECIES, (id) => bag.includes(id), (id) => ['zekrom', 'pikachu'].includes(id));
+  assert.deepEqual(unlocks.items.sort(), ['dna_splicers', 'tera_orb', 'washing_machine']);
+  assert.deepEqual(unlocks.species, ['zekrom']);
+  const remote = { speciesData: SPECIES, pixelmonIdOf: (key) => PIXELMON_ID[key], ...formUnlockAnswers(unlocks) };
+  const local = contextWith({ bag, owned: ['zekrom', 'pikachu'] });
+  for (const [family, current] of [[['rotom', 'rotomheat', 'rotomwash'], 'rotom'], [['kyurem', 'kyuremblack', 'kyuremwhite'], 'kyurem']]) {
+    assert.deepEqual(filterUnlockedForms(family, current, {}, remote), filterUnlockedForms(family, current, {}, local));
+  }
+  assert.equal(canUseStellar(remote), true);
 });

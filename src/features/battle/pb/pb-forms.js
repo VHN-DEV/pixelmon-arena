@@ -1,6 +1,7 @@
 // Đổi dạng trong trận, Mega và cơ chế đặc trưng cho trận đánh bằng engine pixelmon-battle, chép từ trang đấu bot của kho đó
 // (src/offline/js/main.js: startBattle, formTick, useSig, changeForm, ringTick, drawControls). Luật của pixelmon thêm vào:
-//   - Pokémon của người chơi chỉ có dạng đã mở khoá (pokemon/form-unlocks.js); đối thủ có mọi dạng;
+//   - Pokémon của người chơi chỉ có dạng đã mở khoá (pokemon/form-unlocks.js); đối thủ có mọi dạng. Đấu PvP với người thì hai bên
+//     đều là người chơi, mỗi bên theo món của chính mình (opts.formUnlocks, gửi kèm đội);
 //   - Mega, Nguyên thuỷ, Gigantamax theo luật cũ của pixelmon: mỗi con một dạng (battleGimmickForm), mỗi bên một lần mỗi trận
 //     (Nguyên thuỷ không tính), Nguyên thuỷ và con đã hoá Mega ngoài trận tự hoá khi ra sân; đối thủ không tự bấm Mega.
 // Engine làm Mega bằng "đá" của đội (gimmicks, bản vá 03-held-gimmicks); dạng Mega chỉ loài PMD có thì trang này chạy như cơ chế
@@ -8,9 +9,8 @@
 import { findDragonAscentMega, formLabel } from './pb-form-families.js';
 import { createSignatures } from './pb-signatures.js';
 import { megaLabelOf, findEngineGimmick, GMAX_LABEL } from './pb-teams.js';
-import { filterUnlockedForms, canUseStellar, canSchool, canBattleBond } from '../../pokemon/form-unlocks.js';
+import { filterUnlockedForms, canUseStellar, canSchool, canBattleBond, formUnlockAnswers } from '../../pokemon/form-unlocks.js';
 
-const PLAYER_SIDE = 0;
 // nhịp chờ giữa hai lần đổi dạng thường (2 giây)
 const FORM_COOLDOWN_TICKS = 120;
 // cơ chế đặc trưng: ánh sáng tụ lại chừng ấy nhịp rồi mới đổi dạng; cảnh tụ sáng dài chừng ấy nhịp
@@ -107,7 +107,9 @@ export class PbForms {
   prepare(teams) {
     const { info, engine } = this;
     this.plans = teams.map((team, side) => team.mons.map((key, index) => this.planMember(team, side, key, index)));
-    this.keepOnlyOutOfBattleMega(this.plans[PLAYER_SIDE]);
+    // bên do người điều khiển (không phải bot): luật Mega và mở dạng của người chơi
+    this.humanSides = teams.flatMap((team, side) => (team.bot ? [] : [side]));
+    for (const side of this.humanSides) this.keepOnlyOutOfBattleMega(this.plans[side]);
     teams.forEach((team, side) => { team.gimmicks = this.plans[side].flatMap((plan, index) => (plan.gimmick ? [{ kind: 'mega', mon: index, ...plan.gimmick }] : [])); });
     const withShiny = (team, index, keys) => (team.shiny?.[index] ? [...keys, ...keys.map((key) => key + engine.SHINY_MARK)] : keys);
     const formKeys = teams.flatMap((team, side) => team.mons.flatMap((key, index) => {
@@ -124,14 +126,14 @@ export class PbForms {
 
   // Một con: họ dạng được dùng, đá Mega (người chơi), Mega PMD hay Dragon Ascent, lõi của Minior
   planMember(team, side, key, index) {
-    const isPlayer = side === PLAYER_SIDE;
-    const mon = (isPlayer ? this.battle.fighting : this.battle.enemies)[index];
+    const isPlayer = !team.bot;
+    const mon = this.battle.teamMons(side)[index];
     const plan = { family: null, gimmick: null, pmdKey: null, pmdSignature: null, minorCore: null };
     const mega = this.planMega(mon, key, team.moves[index], isPlayer);
     if (mega?.pmdKey) Object.assign(plan, { pmdKey: mega.pmdKey, pmdSignature: mega.signature, autoMega: mega.auto });
     else if (mega) plan.gimmick = mega.gimmick;
     const family = this.familyOf[key];
-    if (family && !plan.gimmick) plan.family = isPlayer ? filterUnlockedForms(family, key, mon, this.unlockContext()) : family;
+    if (family && !plan.gimmick) plan.family = isPlayer ? filterUnlockedForms(family, key, mon, this.unlockContext(side)) : family;
     if (plan.family?.length < 2) plan.family = null;
     if (this.signatureOf(key) === this.signatures.signatures.minior) {
       const cores = this.modules.shieldsDown.CORE_KEYS;
@@ -178,17 +180,19 @@ export class PbForms {
     return megaKey && knowsMove ? { pmdKey: megaKey, signature: this.signatures.dragonAscentSignature, auto: false } : null;
   }
 
-  // Bối cảnh mở khoá dạng của người chơi: túi đồ, Pokémon đang có, đổi khoá engine sang loài pixelmon
-  unlockContext() {
-    if (this.unlocks) return this.unlocks;
+  // Bối cảnh mở khoá dạng của người điều khiển bên side: túi đồ, Pokémon đang có (đấu với người: của người đó, gửi kèm đội),
+  // đổi khoá engine sang loài pixelmon
+  unlockContext(side) {
+    this.unlocks ||= [];
+    if (this.unlocks[side]) return this.unlocks[side];
     const pixelmonIds = {};
     for (const [id, key] of Object.entries(PG.PIXELMON_BATTLE_KEYS.species)) pixelmonIds[key] ||= id;
-    const opts = this.battle.opts;
-    this.unlocks = {
+    const opts = this.battle.opts, sent = opts.formUnlocks?.[side];
+    this.unlocks[side] = {
       speciesData: PG.SPECIES, pixelmonIdOf: (key) => pixelmonIds[key],
-      hasItemInBag: (id) => Boolean(opts.ownsItem?.(id)), ownsSpecies: (id) => Boolean(opts.ownsSpecies?.(id)),
+      ...(sent ? formUnlockAnswers(sent) : { hasItemInBag: (id) => Boolean(opts.ownsItem?.(id)), ownsSpecies: (id) => Boolean(opts.ownsSpecies?.(id)) }),
     };
-    return this.unlocks;
+    return this.unlocks[side];
   }
 
   // ---------- sau khi dựng trận ----------
@@ -234,12 +238,12 @@ export class PbForms {
       if (family) this.attachFamily(fighter, team, index, key, family, isLoaded, newState);
       if (plan.pmdKey) this.attachPmdMega(fighter, team, index, key, plan, isLoaded, newState);
       // (đối thủ: engine bot tự hoá đá của nó theo nhịp của mức bot)
-      if ((side === PLAYER_SIDE && plan.gimmick?.auto) || (plan.pmdKey && plan.autoMega)) this.autoMegaFighters.add(fighter);
+      if ((!isBot && plan.gimmick?.auto) || (plan.pmdKey && plan.autoMega)) this.autoMegaFighters.add(fighter);
       if (SUMMON_KEY.test(key) && this.summons.length) {
         this.rings.set(fighter, { readyAt: 0, wanted: false, isBot, botLevel, use: null, plan: null, lastKey: null, outSince: null, banishAt: 0 });
       }
       this.grantAbilities(fighter.spec, key);
-      if (side === PLAYER_SIDE && fighter.spec.school39 && !canSchool(this.battle.fighting[index])) this.scatterSchool(fighter);
+      if (!isBot && fighter.spec.school39 && !canSchool(this.battle.teamMons(side)[index])) this.scatterSchool(fighter);
     });
     this.finishTerapagos(team, side, fighters);
     this.finishMinior(team, side, fighters, isLoaded);
@@ -277,7 +281,7 @@ export class PbForms {
 
   // Terapagos: Stellar là dạng thứ ba (người chơi cần Tera Orb)
   finishTerapagos(team, side, fighters) {
-    const stellarAllowed = side !== PLAYER_SIDE || canUseStellar(this.unlockContext());
+    const stellarAllowed = team.bot || canUseStellar(this.unlockContext(side));
     team.mons.forEach((key, index) => {
       const state = fighters[index] && this.states.get(fighters[index]);
       if (state?.signature !== this.signatures.signatures.terapagos || !state.specs[1] || !stellarAllowed) return;
@@ -348,7 +352,7 @@ export class PbForms {
     const b = this.b;
     if (!b || b.done) return;
     this.useAutoMegas();
-    this.dropOtherGimmicks(b.rk.sides[PLAYER_SIDE]);
+    for (const side of this.humanSides) this.dropOtherGimmicks(side);
     if (this.states.size) this.tickForms();
     if (this.rings.size) this.tickRings();
   }
@@ -366,10 +370,10 @@ export class PbForms {
 
   // Mỗi bên một lần Mega / Gigantamax mỗi trận (luật cũ của pixelmon): một con đã dùng thì đá của các con khác thôi dùng được.
   // (engine không ghi lên đá đã dùng: con đã hoá có mega, đang hoá có megaing)
-  dropOtherGimmicks(side) {
-    const fighters = this.b.teams[PLAYER_SIDE].mons;
+  dropOtherGimmicks(sideIndex) {
+    const side = this.b.rk.sides[sideIndex], fighters = this.b.teams[sideIndex].mons;
     const isUsedEntry = (entry) => !entry.primal && (fighters[entry.mon]?.mega || fighters[entry.mon]?.megaing);
-    const megaStates = [...this.states].filter(([fighter, state]) => state.isMega && fighter.side === PLAYER_SIDE);
+    const megaStates = [...this.states].filter(([fighter, state]) => state.isMega && fighter.side === sideIndex);
     if (!side.gimmicks?.some(isUsedEntry) && !megaStates.some(([, state]) => state.isSpent)) return;
     // (đá đã dùng ở lại: nút hiện "Đã tiến hóa Mega ✓" khi con đó ở sân)
     for (let i = (side.gimmicks?.length || 0) - 1; i >= 0; i--) if (!side.gimmicks[i].primal && !isUsedEntry(side.gimmicks[i])) side.gimmicks.splice(i, 1);
@@ -600,29 +604,30 @@ export class PbForms {
     return [...this.rings.values()].some((rings) => rings.use);
   }
 
-  // ---------- nút của người chơi ----------
+  // ---------- nút của người chơi (bên side: đấu với người thì lệnh của cả hai máy tới đây, pb-battle.js takeInputs) ----------
 
-  // Con của người chơi đang ở sân, đổi dạng được và không cầm đá Mega: { fighter, state }
-  formHere() {
-    const b = this.b, fighter = b?.fighters[PLAYER_SIDE], state = fighter && this.states.get(fighter);
-    return state && !b.rk.sides[PLAYER_SIDE]?.gimmick && !fighter.fainted ? { fighter, state } : null;
+  // Con của bên side đang ở sân, đổi dạng được và không cầm đá Mega: { fighter, state }
+  formHere(side) {
+    const b = this.b, fighter = b?.fighters[side], state = fighter && this.states.get(fighter);
+    return state && !b.rk.sides[side]?.gimmick && !fighter.fainted ? { fighter, state } : null;
   }
 
-  ringsHere() {
-    const fighter = this.b?.fighters[PLAYER_SIDE], rings = fighter && this.rings.get(fighter);
+  ringsHere(side) {
+    const fighter = this.b?.fighters[side], rings = fighter && this.rings.get(fighter);
     return rings && !fighter.fainted ? rings : null;
   }
 
-  /** Nút Mega / Đổi dạng: hoá Mega (đá của engine), hay xin đổi dạng (bấm lần nữa lúc đang chờ là huỷ). */
-  pressFormButton() {
-    const here = this.formHere();
-    if (!here) { this.battle.send({ kind: 'mega' }); return; }
+  /** Nút Mega / Đổi dạng: xin đổi dạng (bấm lần nữa lúc đang chờ là huỷ); false khi không có dạng để đổi (thì là Mega của engine). */
+  pressFormButton(side) {
+    const here = this.formHere(side);
+    if (!here) return false;
     const { state } = here;
     state.wantedIndex = state.wantedIndex != null ? null : state.signature ? 0 : (state.index + 1) % state.specs.length;
+    return true;
   }
 
-  pressRingButton() {
-    const rings = this.ringsHere();
+  pressRingButton(side) {
+    const rings = this.ringsHere(side);
     if (rings) rings.wanted = !rings.wanted;
   }
 
@@ -632,26 +637,26 @@ export class PbForms {
    * @param {HTMLButtonElement} ringButton
    */
   paintButtons(formButton, ringButton) {
-    const b = this.b, side = b.rk.sides[PLAYER_SIDE];
+    const b = this.b, own = this.battle.side, side = b.rk.sides[own];
     formButton.hidden = !side?.gimmick;
     formButton.title = '';
-    if (side?.gimmick) this.paintGimmickButton(formButton, side);
-    const here = this.formHere();
+    if (side?.gimmick) this.paintGimmickButton(formButton, side, own);
+    const here = this.formHere(own);
     if (here) this.paintFormButton(formButton, here);
-    const rings = this.ringsHere();
+    const rings = this.ringsHere(own);
     ringButton.hidden = !rings;
     if (rings) this.paintRingButton(ringButton, rings);
   }
 
-  paintGimmickButton(button, side) {
-    const b = this.b, entry = side.gimmick, fighter = b.teams[PLAYER_SIDE].mons[entry.mon], name = this.battle.fighting[entry.mon].name;
+  paintGimmickButton(button, side, sideIndex) {
+    const b = this.b, entry = side.gimmick, fighter = b.teams[sideIndex].mons[entry.mon], name = this.battle.teamMons(sideIndex)[entry.mon].name;
     const action = entry.act === 'mega' || !entry.act ? PG.t('Mega Evolve') : GIMMICK_ACTIONS[entry.act];
     const state = side.megaDone ? 'done' : fighter.fainted ? 'gone' : 'ready';
     const doneAction = entry.act === 'mega' || !entry.act ? PG.t('Mega Evolved') : GIMMICK_ACTIONS[entry.act];
     setText(button, state === 'done' ? `${doneAction} ✓` : state === 'gone' ? PG.t('{action}: {name} fainted', { action, name }) : `${action} ${name}`);
     button.disabled = state !== 'ready' || b.done;
     button.classList.toggle('done', state !== 'ready');
-    button.classList.toggle('waiting', state === 'ready' && fighter !== b.fighters[PLAYER_SIDE]);
+    button.classList.toggle('waiting', state === 'ready' && fighter !== b.fighters[sideIndex]);
     button.classList.toggle('want', state === 'ready' && Boolean(side.wantMega));
   }
 

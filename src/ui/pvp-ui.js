@@ -87,7 +87,7 @@
         this.cancelRoomInvites('battle', room.code);
         this.openFriendBattle(game);
       };
-      const profile = { name: game.state.playerName, trainer: game.state.trainer, team: team.map(mon => mon.toJSON()) };
+      const profile = { name: game.state.playerName, trainer: game.state.trainer, team: team.map(mon => mon.toJSON()), unlocks: PG.Pvp.formUnlocks(game) };
       const current = PG.Pvp.connect({ code: room.code, role: room.role, profile }, {
         onWaiting: () => {
           const status = box.querySelector('.pvp-status');

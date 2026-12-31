@@ -595,23 +595,36 @@ import { loadPbSound, battleTracksFor } from '../features/battle/pb/pb-sound.js'
         ui: UI,
         fullParty: this.state.party,
         hasCaught: (species) => this.state.caught.includes(species),
-        // bùa của người chơi (Exp. Charm, Catching Charm) có tác dụng trong trận
-        ownsItem: (id) => Boolean(this.state.items[id]),
-        // dạng cần một Pokémon khác (Kyurem đen / trắng cần Zekrom / Reshiram): có trong đội, PC, hay đang ghép với một con
-        ownsSpecies: (id) => [...this.state.party, ...this.state.box].some((mon) => mon.baseSpecies === id || mon.fusedWith?.species === id),
+        ownsItem: (id) => this.ownsItem(id),
+        ownsSpecies: (id) => this.ownsSpecies(id),
         // nút Bóng trong trận hoang dã: màn chọn bóng, trả về 'caught' | 'escaped' | 'back'
         onCatch: (battle) => UI.openCatchScreen(this, battle),
         // lên cấp giữa trận: tiến hoá ngay trên sân, trả về true nếu đã tiến hoá (battle-engine.js evolveOnField)
         evolveInBattle: (mon) => UI.evolveInBattle(this, mon),
         onEnd: (result, battle) => this.endBattle(result, battle),
       };
-      // Đánh bằng engine của pixelmon-battle khi trận đó đánh được (pb/pb-battle.js); nạp engine lỗi thì đánh bằng engine cũ
+      // Đánh bằng engine của pixelmon-battle khi trận đó đánh được (pb/pb-battle.js); nạp engine lỗi thì đánh bằng engine cũ.
+      // Đấu với người thì không: máy kia đang đánh bằng engine mới, trận cũ ở máy này sẽ lệch, nên dừng trận
       if (PG.PbBattle.supports(battleOpts)) {
-        const battle = new PG.PbBattle({ ...battleOpts, onLoadError: () => { if (this.battle === battle) this.startClassicBattle(battleOpts); } });
+        const battle = new PG.PbBattle({ ...battleOpts, onLoadError: () => {
+          if (this.battle !== battle) return;
+          if (battleOpts.lockstep) this.stopPvpBattle(PG.t('The battle could not load on this device, so it was stopped.'), 'draw');
+          else this.startClassicBattle(battleOpts);
+        } });
         this.battle = battle;
         return;
       }
       this.startClassicBattle(battleOpts);
+    },
+
+    // bùa của người chơi (Exp. Charm, Catching Charm) có tác dụng trong trận; món mở dạng trong trận (form-unlocks.js)
+    ownsItem(id) {
+      return Boolean(this.state.items[id]);
+    },
+
+    // dạng cần một Pokémon khác (Kyurem đen / trắng cần Zekrom / Reshiram): có trong đội, PC, hay đang ghép với một con
+    ownsSpecies(id) {
+      return [...this.state.party, ...this.state.box].some((mon) => mon.baseSpecies === id || mon.fusedWith?.species === id);
     },
 
     startClassicBattle(battleOpts) {
@@ -631,7 +644,7 @@ import { loadPbSound, battleTracksFor } from '../features/battle/pb/pb-sound.js'
       UI.hideTitleMenu();
       this.beginBattle({
         kind: 'gym', pvp: true, ranked: Boolean(ranked), seed, localSide, lockstep: match,
-        party: host.team, enemies: guest.team,
+        party: host.team, enemies: guest.team, formUnlocks: [host.unlocks, guest.unlocks],
         trainer: host.trainer, enemyTrainer: guest.trainer, playerName: host.name,
         gym: { id: null, leader: guest.name, type: guest.team[0].types[0], name: ranked ? RANKED_BATTLE_NAME : PG.t('Friend Battle') },
         stage: stages[seed % stages.length],
@@ -691,6 +704,7 @@ import { loadPbSound, battleTracksFor } from '../features/battle/pb/pb-sound.js'
     // một mình được); mất kết nối thì không báo, máy chủ chốt theo báo cáo của đối thủ hoặc huỷ trận khi quá hạn
     stopPvpBattle(message, rankedReport = null) {
       if (!this.battle || !this.battle.pvp) return;
+      this.battle.close?.();   // (trận engine mới: thôi nghe phím, tắt nhạc trận)
       if (this.pvpConnection) this.pvpConnection.close();
       this.pvpConnection = null;
       if (this.rankedMatch) {

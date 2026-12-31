@@ -14,6 +14,7 @@ const UNSAFE_NAME_CHARACTERS = /[<>&"'`\u0000-\u001f\u007f]/g;
 const DEFAULT_PLAYER_NAME = 'Trainer';
 const NEUTRAL_NATURE = 'hardy';      // không tăng giảm chỉ số nào
 const AXIS_STEPS = 1000;             // cần điều khiển làm tròn 3 chữ số cho tin gửi đi gọn
+const MAX_UNLOCK_IDS = 300;          // món / loài mở dạng gửi kèm hồ sơ: nhiều hơn là bất thường
 
 function isPlainObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -50,7 +51,15 @@ export function sanitizeBattleMon(raw, tables) {
     look: mon.look === undefined ? null : mon.look,
     nature: typeof mon.nature === 'string' && Object.hasOwn(tables.natures, mon.nature) ? mon.nature : NEUTRAL_NATURE,
     friendship: readFriendship(raw.friendship),
+    // số trận thắng khi có mặt trên sân: Battle Bond của Greninja cần (form-unlocks.js)
+    battleWins: Number.isInteger(raw.battleWins) && raw.battleWins > 0 ? raw.battleWins : 0,
   };
+}
+
+// Món và Pokémon ghép mở dạng trong trận của người gửi (form-unlocks.js collectFormUnlocks): chỉ giữ mã có thật, không trùng
+function readIdList(raw, table) {
+  if (!Array.isArray(raw)) return [];
+  return [...new Set(raw)].filter((id) => typeof id === 'string' && Object.hasOwn(table, id)).slice(0, MAX_UNLOCK_IDS);
 }
 
 // Mọi chiêu loài speciesId (kể cả các dạng trước khi tiến hoá) học được tới cấp level, không trùng, theo thứ tự học.
@@ -78,6 +87,7 @@ export function sanitizeProfile(raw, tables) {
     name: sanitizePlayerName(raw.name),
     trainer: tables.trainerKeys.includes(raw.trainer) ? raw.trainer : tables.trainerKeys[0],
     team,
+    unlocks: { items: readIdList(raw.unlocks?.items, tables.items), species: readIdList(raw.unlocks?.species, tables.species) },
   };
 }
 

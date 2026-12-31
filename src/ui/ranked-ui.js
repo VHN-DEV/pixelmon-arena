@@ -189,7 +189,7 @@
 
     // Vào phòng trận đã ghép (mã phòng là mã trận), như đấu với bạn
     enterRankedRoom(game, team, match, role) {
-      const profile = { name: game.state.playerName, trainer: game.state.trainer, team: team.map(mon => mon.toJSON()) };
+      const profile = { name: game.state.playerName, trainer: game.state.trainer, team: team.map(mon => mon.toJSON()), unlocks: PG.Pvp.formUnlocks(game) };
       const isInBattle = () => Boolean(game.battle && game.battle.pvp);
       // Trận đã ghép mà không đánh được (đối thủ không vào phòng, mất kết nối trước khi bắt đầu): báo "không đánh xong"
       // để đối thủ không tự nhận thắng một mình được, rồi mới đóng kết nối xếp hạng

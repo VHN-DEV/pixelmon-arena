@@ -13,7 +13,6 @@ import {
 } from '../held-item-rules.js';
 import { STATUS_FROM_ENGINE, STATUS_TO_ENGINE } from './pb-teams.js';
 
-const PLAYER_SIDE = 0;
 const TICKS_PER_SECOND = 60;
 const ITEM_TICKS = HELD_ITEM_TICK_SECONDS * TICKS_PER_SECOND;
 // tỉ lệ chí mạng gốc của engine: thường 1/20, chiêu dễ chí mạng (highCrit) 1/8
@@ -205,10 +204,12 @@ export class PbHeldItems {
     this.showItem(state, item);
   }
 
-  // Lệnh chiêu người chơi xếp hàng trước lúc Choice khoá chiêu khác thì bỏ
+  // Lệnh chiêu người chơi xếp hàng trước lúc Choice khoá chiêu khác thì bỏ (đấu với người: cả hai bên)
   dropHeldWish() {
-    const side = this.b.rk?.sides?.[PLAYER_SIDE], wish = side?.wantMove;
-    if (wish && this.holdReason(wish.f, wish.f?.moves?.find((move) => move.name === wish.name))) side.wantMove = null;
+    for (const side of this.b.rk?.sides || []) {
+      const wish = !side?.bot && side?.wantMove;
+      if (wish && this.holdReason(wish.f, wish.f?.moves?.find((move) => move.name === wish.name))) side.wantMove = null;
+    }
   }
 
   // Món nhân chỉ số (Choice, Assault Vest, Eviolite, Light Ball...): nhân vào bảng chỉ số của engine một lần, nhân lại khi engine

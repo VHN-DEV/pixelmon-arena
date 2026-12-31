@@ -3,6 +3,7 @@
 // Chủ phòng là bên 'player' của trận, khách là bên 'enemy'; mỗi máy chỉ đổi góc nhìn (Battle.localSide).
 import { isNativeApp } from '../../platform/native-app.js';
 import { sanitizeProfile, sanitizeCommand, sanitizeBattleMon, sanitizeOrder } from './pvp-rules.js';
+import { collectFormUnlocks } from '../pokemon/form-unlocks.js';
 
 const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // bỏ I, O, 0, 1 cho khỏi đọc nhầm
 const ROOM_CODE_LENGTH = 6;
@@ -107,6 +108,13 @@ class LockstepMatch {
     this.checksums = { local: new Map(), remote: new Map() };  // bước -> dấu vân tay
     this.waitingSince = 0;
     this.input = new LocalPvpInput(partySize);
+    // engine của trận: đọc lệnh máy này, lọc lệnh máy kia, dấu vân tay trạng thái; mặc định là trận cũ, trận engine mới tự thay (useEngine)
+    this.engine = {
+      read: () => this.input.read(),
+      sanitize: (command) => sanitizeCommand(command, partySize),
+      checksum: calculateChecksum,
+      empty: EMPTY_COMMAND,
+    };
     this.onDesync = () => {};
     // Battle đọc lệnh của từng bên qua đây (cùng dạng với localControls trong battle-engine.js)
     this.controls = {
@@ -114,6 +122,9 @@ class LockstepMatch {
       enemy: { read: () => this.current.enemy, discard: () => {} },
     };
   }
+
+  // Trận engine mới (pb-battle.js) dùng lệnh và dấu vân tay của nó; gọi trước bước đầu tiên
+  useEngine(engine) { this.engine = engine; }
 
   isWaiting() {
     return this.waitingSince > 0 && performance.now() - this.waitingSince > WAITING_NOTICE_MS;
@@ -127,15 +138,15 @@ class LockstepMatch {
       this.sendLocalCommand(this.step + INPUT_DELAY_STEPS);
     }
     const isEarly = this.step < INPUT_DELAY_STEPS;   // mấy bước đầu chưa ai kịp gửi lệnh
-    const local = isEarly ? EMPTY_COMMAND : this.commands[this.localSide].get(this.step);
-    const remote = isEarly ? EMPTY_COMMAND : this.commands[this.remoteSide].get(this.step);
-    if (!remote || !local) {
+    const local = isEarly ? this.engine.empty : this.commands[this.localSide].get(this.step);
+    const remote = isEarly ? this.engine.empty : this.commands[this.remoteSide].get(this.step);
+    if (remote === undefined || local === undefined) {
       if (!this.waitingSince) this.waitingSince = performance.now();
       return false;
     }
     this.waitingSince = 0;
     this.current[this.localSide] = local;
-    this.current[this.remoteSide] = remote;
+    this.current[this.remoteSide] = isEarly ? remote : this.engine.sanitize(remote);
     this.commands[this.localSide].delete(this.step);
     this.commands[this.remoteSide].delete(this.step);
     return true;
@@ -143,7 +154,7 @@ class LockstepMatch {
 
   finishStep(battle) {
     if (this.step % CHECKSUM_EVERY_STEPS === 0 && battle.state !== 'over') {
-      const checksum = calculateChecksum(battle);
+      const checksum = this.engine.checksum(battle);
       this.checksums.local.set(this.step, checksum);
       this.connection.send({ t: 'sum', s: this.step, h: checksum });
       this.compareChecksum(this.step);
@@ -152,7 +163,7 @@ class LockstepMatch {
   }
 
   sendLocalCommand(step) {
-    const command = this.input.read();
+    const command = this.engine.read();
     this.commands[this.localSide].set(step, command);
     this.sent.set(step, command);
     this.sent.delete(step - COMMAND_HISTORY_STEPS);
@@ -168,7 +179,8 @@ class LockstepMatch {
     const step = message.s;
     if (!Number.isInteger(step) || step < this.step || step > this.step + MAX_STEPS_AHEAD) return;
     if (this.commands[this.remoteSide].has(step)) return;
-    this.commands[this.remoteSide].set(step, sanitizeCommand(message.c, this.partySize));
+    // lọc lúc dùng (prepareStep): lệnh có thể tới trước khi trận engine mới nạp xong và gọi useEngine
+    this.commands[this.remoteSide].set(step, message.c ?? null);
   }
 
   receiveChecksum(message) {
@@ -264,7 +276,7 @@ class PvpConnection {
   handlePaired(message) {
     if (!Number.isInteger(message.seed) || this.seed !== null) return;
     this.seed = message.seed >>> 0;
-    this.send({ t: 'hello', build: BUILD_ID, name: this.profile.name, trainer: this.profile.trainer, team: this.profile.team });
+    this.send({ t: 'hello', build: BUILD_ID, name: this.profile.name, trainer: this.profile.trainer, team: this.profile.team, unlocks: this.profile.unlocks });
     this.startMatch();
   }
 
@@ -345,10 +357,16 @@ PG.Pvp = {
     return Array.from(values, (value) => ROOM_CODE_ALPHABET[value % ROOM_CODE_ALPHABET.length]).join('');
   },
 
-  // profile: { name, trainer, team: [dữ liệu Pokemon.toJSON()] }; role: 'host' tạo phòng, 'guest' vào phòng.
+  // profile: { name, trainer, team: [dữ liệu Pokemon.toJSON()], unlocks: formUnlocks }; role: 'host' tạo phòng, 'guest' vào phòng.
   // code: mã phòng với bạn, hoặc mã trận xếp hạng (ranked-session.js)
   connect({ code, role, profile }, handlers) {
     return new PvpConnection({ code, role, profile, handlers });
+  },
+
+  // Món và Pokémon ghép mở dạng trong trận mà người chơi có (form-unlocks.js): gửi kèm đội trong profile, máy kia xét dạng của
+  // họ như chính máy họ xét (trận engine mới, pb-forms.js)
+  formUnlocks(game) {
+    return collectFormUnlocks(PG.SPECIES, (id) => game.ownsItem(id), (id) => game.ownsSpecies(id));
   },
 
   // Trận xếp hạng với bot: không có máy kia nhưng lệnh vẫn đi như đấu với người (xem LocalPvpInput)

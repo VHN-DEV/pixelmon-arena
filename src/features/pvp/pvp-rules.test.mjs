@@ -92,3 +92,11 @@ test('a form keeps the moves its line learned before evolving, like the game doe
   const profile = sanitizeProfile({ name: 'Nam', trainer: 'red', team: [{ species: 'pikachu_cap', level: 20, moves: ['thunder_shock', 'spark'] }] }, formTables);
   assert.deepEqual(profile.team[0].moves, ['thunder_shock', 'spark']);
 });
+
+test('the form unlocks sent with a team keep only real item and species ids, once each', () => {
+  const team = [{ species: 'pikachu', level: 5, moves: ['spark'], battleWins: 120 }];
+  const profile = sanitizeProfile({ name: 'x', team, unlocks: { items: ['oran_berry', 'oran_berry', 'nope', 7], species: ['pichu', '<b>'] } }, tables);
+  assert.deepEqual(profile.unlocks, { items: ['oran_berry'], species: ['pichu'] });
+  assert.equal(profile.team[0].battleWins, 120);
+  assert.deepEqual(sanitizeProfile({ name: 'x', team, unlocks: 'all' }, tables).unlocks, { items: [], species: [] });
+});

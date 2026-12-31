@@ -1583,7 +1583,7 @@ export default {
   'No screen shake or zoom in battles': 'Không rung màn hình, không phóng to khi đấu',
   // màn trận của engine pixelmon-battle (features/battle/pb)
   'New battle engine': 'Engine trận mới',
-  'Wild and trainer battles use the Pixelmon Battle engine and battle screen; Off goes back to the old battles. PvP still uses the old battles': 'Trận hoang dã và trận với trainer dùng engine và màn trận của Pixelmon Battle; Tắt để về trận cũ. PvP vẫn dùng trận cũ',
+  'Wild and trainer battles use the Pixelmon Battle engine and battle screen; Off goes back to the old battles. PvP always uses the new engine': 'Trận hoang dã và trận với trainer dùng engine và màn trận của Pixelmon Battle; Tắt để về trận cũ. PvP luôn dùng engine mới',
   'Battle resolution': 'Độ phân giải trận',
   'Sharp draws the battle at full resolution, Smooth at half for more frames per second; Auto starts sharp and lowers it when the device slows down': 'Đẹp vẽ trận ở độ phân giải đầy đủ, Mượt vẽ một nửa để được nhiều khung hình hơn; Tự động bắt đầu ở Đẹp và giảm dần khi máy chậm',
   'Sharp': 'Đẹp',
@@ -1658,6 +1658,7 @@ export default {
   '{ball} Rank {level}': 'Hạng {ball} {level}',
   '{ball} Rank': 'Hạng {ball}',
   'The battle went out of sync between your devices, so it was stopped.': 'Trận đấu bị lệch giữa hai máy nên đã dừng lại.',
+  'The battle could not load on this device, so it was stopped.': 'Máy này không nạp được trận đấu nên trận đã dừng lại.',
   '{rival} left the battle.': '{rival} đã rời trận.',
   'Lost the connection to {rival}.': 'Mất kết nối với {rival}.',
   'Your rank will update once the result is confirmed.': 'Hạng của bạn sẽ được cập nhật khi kết quả được xác nhận.',
