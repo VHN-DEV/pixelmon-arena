@@ -2,10 +2,12 @@
 // Tên riêng (Pokémon, chiêu, vật phẩm, địa danh, người, huy hiệu) giữ tiếng Anh nên không đưa qua PG.t.
 import { translate } from './translate.js';
 import VI from './vi.js';
+import MOVE_DESC_VI from './move-desc-vi.js';
 
 window.PG = window.PG || {};
 
-const DICTIONARIES = { vi: VI };
+// mô tả chiêu của engine trận mới nằm riêng một tệp (sinh từ dữ liệu engine, dịch tay)
+const DICTIONARIES = { vi: { ...MOVE_DESC_VI, ...VI } };
 const LANGUAGE_STORAGE_KEY = 'pixelmon-language';
 
 PG.LANGUAGES = { en: 'English', vi: 'Tiếng Việt' };

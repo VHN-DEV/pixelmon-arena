@@ -1,0 +1,51 @@
+/* Màn chiêu thức (ui/moves-ui.js): kiểu Trainer Card, thẻ chiêu dùng hàng .pd-move của trang chi tiết */
+.modal.moves-modal { width: min(100%, 760px); }
+.mv-body { display: flex; flex-direction: column; gap: 14px; padding-top: 14px; }
+.mv-mon { display: flex; align-items: center; gap: 10px; }
+.mv-mon img { width: 48px; height: 48px; image-rendering: pixelated; }
+.mv-name { display: flex; flex-direction: column; margin-right: auto; }
+.mv-name small { color: var(--muted); }
+
+/* thẻ chiêu: hàng gọn, mở ra có mô tả, xem thử và nút */
+.mv-tile { --c: #888; border-radius: 12px; }
+.mv-tile.open { background: rgba(0,0,0,0.2); box-shadow: 0 0 0 1px color-mix(in srgb, var(--c) 55%, transparent); }
+.mv-tile.new .pd-move { border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
+.mv-tile .mv-newtag { background: var(--accent); color: #1a1a1a; }
+.mv-more { display: flex; flex-direction: column; gap: 8px; padding: 8px 10px 10px; }
+.mv-desc { margin: 0; font-size: 13px; line-height: 1.45; }
+.mv-more .row { display: flex; flex-wrap: wrap; gap: 6px; }
+.mv-more [hidden] { display: none; }
+
+/* ▶ xem thử: khung 16:9; toàn màn hình phủ cả trang */
+.mv-preview { display: flex; flex-direction: column; gap: 6px; }
+.mv-canvas { display: block; width: 100%; aspect-ratio: 16 / 9; height: auto; border-radius: 8px; background: #0b0d16; image-rendering: pixelated; }
+.mv-bar { display: flex; align-items: center; gap: 6px; }
+.mv-note { margin-right: auto; font-size: 12px; color: var(--muted); font-weight: 700; }
+.mv-bar .btn.on { background: var(--accent); color: #1a1a1a; }
+.mv-preview.full { position: fixed; inset: 0; z-index: 40; justify-content: center; padding: 12px; background: #05070d; }
+.mv-preview.full .mv-canvas { width: auto; max-width: 100%; max-height: calc(100% - 48px); margin: 0 auto; object-fit: contain; }
+
+/* thẻ loại chiêu và thứ tự, như trang chọn chiêu của pixelmon-battle */
+.mv-sorts { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.mv-tabs { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.mv-tabs button { font-size: 13px; letter-spacing: 0.03em; padding: 5px 9px; white-space: nowrap; }
+.mv-tabs button:disabled { opacity: 0.4; cursor: default; }
+
+/* hộp quên chiêu, thẻ "đã học", thẻ lên cấp: Pokémon ở đầu */
+.modal.mv-card { width: min(100%, 520px); padding-top: 18px; }
+.mv-card-head { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; }
+.mv-card-head img.big { flex: none; width: 96px; height: 96px; margin: 0; }
+.mv-card-head p { margin: 0; }
+.mv-lvhead { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.mv-lvup { width: 100%; font-size: 18px; font-weight: 800; color: var(--accent); }
+.mv-lvstats { display: grid; grid-template-columns: 1fr auto 3em; gap: 6px 12px; margin-bottom: 14px; font-size: 14px; }
+.mv-lvstats span { color: var(--muted); }
+.mv-lvstats b { text-align: right; }
+.mv-lvstats small { font-weight: 800; }
+
+/* điện thoại dọc: tiêu đề nhỏ lại để nút đóng nằm cùng hàng; thẻ loại chiêu gọn cho vừa một hàng */
+@media (max-width: 480px) {
+  .moves-modal .modal-head { flex-wrap: nowrap; }
+  .moves-modal .modal-head h2 { font-size: 22px; }
+  .mv-tabs button { font-size: 11px; letter-spacing: 0; padding: 5px 6px; }
+}

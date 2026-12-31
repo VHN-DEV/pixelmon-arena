@@ -250,13 +250,6 @@ import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-s
   function moveCategory(m) { return !m.power ? 'Status' : m.special ? 'Special' : 'Physical'; }
   const CATEGORY_LABELS = { Physical: PG.t('Physical'), Special: PG.t('Special'), Status: PG.t('Status') };
 
-  function moveLine(id) {
-    const m = MOVES[id];
-    const power = m.power ? PG.t('{power} pow', { power: m.power }) : KIND_NAMES[m.kind] || m.kind;
-    return `<span class="move-chip" style="border-color:${TYPES[m.type].color}">
-      <b>${m.name}</b><small>${TYPES[m.type].name} · ${categoryIcon(m)} ${power} · ${KIND_LABEL[m.kind] || m.kind}${m.recharge ? ` · ⏳ ${PG.t('{times}× cooldown', { times: m.recharge })}` : ''}</small></span>`;
-  }
-
   // Effectiveness of a damaging move against the current opponent, as a small badge.
   function effBadge(m, foe) {
     if (!m.power) return '';
@@ -1411,16 +1404,19 @@ import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-s
           <p class="pd-note">${PG.t('Effort points (EV): {count}/{max}. Defeating Pokémon raises the stat they are best at; candy gives none.', { count: `<b>${PG.countEvs(mon.evs)}</b>`, max: PG.MAX_EV_TOTAL })}</p>
         </section>`;
       };
+      // trận mới: số liệu và mô tả của engine (moves-ui.js), không phải của engine cũ
+      const engineFacts = (id) => (PG.pbBattleOn() ? this.moveFacts(id) : null);
       const movePanel = (id) => {
-        const m = MOVES[id];
+        const m = MOVES[id], facts = engineFacts(id);
         const [kindIcon] = (KIND_LABEL[m.kind] || m.kind).split(' ');
         // engine trận mới không có PP (giới hạn lượt dùng riêng): ẩn ô PP khi bật nó
-        const tiles = [[PG.t('Power'), m.power || '—'], ...(PG.pbBattleOn() ? [] : [['PP', PG.movePP(m)]]), [PG.t('Cooldown'), PG.moveCooldown(mon, m).toFixed(1) + 's'], [PG.t('Reach'), MOVE_REACH[m.kind]]];
+        const tiles = facts ? [[PG.t('Power'), facts.power || '—'], ...(facts.locked ? [] : [[PG.t('Cooldown'), facts.seconds.toFixed(1) + 's'], [PG.t('Reach'), facts.reachName || '—']])]
+          : [[PG.t('Power'), m.power || '—'], ['PP', PG.movePP(m)], [PG.t('Cooldown'), PG.moveCooldown(mon, m).toFixed(1) + 's'], [PG.t('Reach'), MOVE_REACH[m.kind]]];
         return `<section class="pd-panel pd-move-info" style="--c:${TYPES[m.type].color}">
           <div class="pd-move-head"><h3>${m.name}</h3>${typeBadge(m.type)}${categoryIcon(m)}<button class="pd-close" data-act="hide-move" title="${PG.t('Close')}" aria-label="${PG.t('Close')}">${uiIcon('close')}</button></div>
           <div class="pd-move-art"><span>${kindIcon}</span><small>${KIND_LABEL[m.kind] || m.kind}</small></div>
           <div class="pd-tiles">${tiles.map(([label, value]) => `<div><small>${label}</small><b>${value}</b></div>`).join('')}</div>
-          <ul class="pd-move-desc">${moveDetails(m).map(line => `<li>${line}</li>`).join('')}</ul>
+          <ul class="pd-move-desc">${(facts ? [facts.desc].filter(Boolean) : moveDetails(m)).map(line => `<li>${line}</li>`).join('')}</ul>
         </section>`;
       };
 
@@ -1486,11 +1482,11 @@ import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-s
           <section class="pd-panel">
             <h3>${PG.t('Moves ({count}/{max})', { count: mon.moves.length, max: CONFIG.MAX_MOVES })}</h3>
             <div class="pd-move-list">${mon.moves.map(id => {
-              const m = MOVES[id];
+              const m = MOVES[id], facts = engineFacts(id), power = facts ? facts.power : m.power;
               return `<button class="pd-move ${id === moveId ? 'on' : ''}" data-act="move" data-id="${id}" style="--c:${TYPES[m.type].color}">
                 <i>${typeIcon(m.type)}</i>
-                <span><b>${m.name}</b><small>${categoryIcon(m)} ${KIND_LABEL[m.kind] || m.kind}${m.power ? ` · ${PG.t('{power} power', { power: m.power })}` : ''}</small></span>
-                <em title="${PG.t('Cooldown at the current HP')}">${PG.moveCooldown(mon, m).toFixed(1)}s</em>
+                <span><b>${m.name}</b><small>${categoryIcon(m)} ${facts ? facts.reachName : KIND_LABEL[m.kind] || m.kind}${power ? ` · ${PG.t('{power} power', { power })}` : ''}</small></span>
+                ${facts?.locked ? '<em>🔒</em>' : facts ? `<em title="${PG.t('Cooldown')}">${facts.seconds.toFixed(1)}s</em>` : `<em title="${PG.t('Cooldown at the current HP')}">${PG.moveCooldown(mon, m).toFixed(1)}s</em>`}
               </button>`;
             }).join('')}</div>
             <button class="btn primary pd-wide" data-act="moves">${PG.t('Change moves')}${learnable ? ` <span class="dot-new">${learnable}</span>` : ''}</button>
@@ -1882,50 +1878,6 @@ import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-s
           game.save();
           reopen();
         }
-      };
-    },
-
-    // ---------- Move Relearner ----------
-    // Shows current moves, every unlocked move that can be (re)learned, and what's coming at later levels.
-    openMoves(game, mon, back) {
-      const learnable = mon.learnableMoves();
-      const upcoming = mon.upcomingMoves();
-      const box = this.modal(`
-        <div class="modal-head"><h2>${PG.t("{name}'s moves", { name: mon.name })}</h2><button class="btn" data-act="close" aria-label="${PG.t('Close')}">${uiIcon('close')}</button></div>
-        ${monCard(mon)}
-        <h3>${PG.t('Current moves ({count}/{max})', { count: mon.moves.length, max: CONFIG.MAX_MOVES })} <small class="muted">${PG.t('— the order is the battle key: move 1 is on key 1, and so on')}</small></h3>
-        <div class="move-list">${mon.moves.map((id, i) => `<div class="move-row"><span class="move-key">${i + 1}</span>${moveLine(id)}
-          <span class="move-order">
-            <button class="btn xs" data-act="up" data-i="${i}" ${i === 0 ? 'disabled' : ''} title="${PG.t('Move up')}">▲</button>
-            <button class="btn xs" data-act="down" data-i="${i}" ${i === mon.moves.length - 1 ? 'disabled' : ''} title="${PG.t('Move down')}">▼</button>
-          </span>
-          ${mon.moves.length > 1 ? `<button class="btn xs" data-act="forget" data-i="${i}">${PG.t('Forget')}</button>` : ''}</div>`).join('')}</div>
-        <h3>${PG.t('Ready to learn ({count})', { count: learnable.length })} <small class="muted">${PG.t('— tap to teach')}</small></h3>
-        <div class="move-list">${learnable.length ? learnable.map(id => `<button class="move-row pick-move" data-act="learn" data-move="${id}">${moveLine(id)}<span class="btn xs primary">${PG.t('Learn')}</span></button>`).join('')
-          : `<p class="muted small">${PG.t('Nothing new right now. Level up to unlock more moves.')}</p>`}</div>
-        <h3>${PG.t('Coming up')}</h3>
-        <div class="move-list">${upcoming.length ? upcoming.map(u => `<div class="move-row locked">${moveLine(u.move)}<span class="pill">Lv ${u.level}</span></div>`).join('')
-          : `<p class="muted small">${PG.t('No more level-up moves.')}</p>`}</div>`, { cls: 'wide' });
-      box.onclick = async (ev) => {
-        const b = ev.target.closest('[data-act]');
-        if (!b) return;
-        if (b.dataset.act === 'close') { this.closeModal(); if (back) back(); return; }
-        if (b.dataset.act === 'up' || b.dataset.act === 'down') {
-          // swap with the neighbour: this decides which battle key (1-4) uses the move
-          const i = +b.dataset.i, j = b.dataset.act === 'up' ? i - 1 : i + 1;
-          if (j < 0 || j >= mon.moves.length) return;
-          [mon.moves[i], mon.moves[j]] = [mon.moves[j], mon.moves[i]];
-        }
-        if (b.dataset.act === 'forget') {
-          const old = mon.forgetMove(+b.dataset.i);
-          this.toast(PG.t('{name} forgot {move}.', { name: mon.name, move: MOVES[old].name }));
-        }
-        if (b.dataset.act === 'learn') {
-          this.closeModal();
-          await this.offerMove(mon, b.dataset.move);
-        }
-        game.save();
-        this.openMoves(game, mon, back);
       };
     },
 
@@ -2412,9 +2364,11 @@ import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-s
       }
       await this.showXpResults(results, headline || PG.t('Battle results'), money);
       for (const [mon, gain] of gains) {
+        // thẻ lên cấp (moves-ui.js) gộp từ cấp đầu tới cấp cuối, trước khi hỏi học chiêu
+        const fromLevel = Math.floor(gain.from);
+        if (mon.level > fromLevel) await this.showLevelUp(mon, fromLevel, gain.statsBefore, readStats(mon));
         for (const ev of gain.events) {
-          if (ev.type === 'level') PG.Audio.sfx('levelUp');
-          else if (ev.type === 'learn') await this.offerMove(mon, ev.move);
+          if (ev.type === 'learn') await this.offerMove(mon, ev.move);
         }
         for (const move of gain.evolutionMoves) await this.offerMove(mon, move);
         for (const extra of gain.extraEvolutions) await this.receiveExtraEvolution(game, extra);
@@ -2593,33 +2547,6 @@ import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-s
       });
     },
 
-    // Learn a move: auto-add if there's room, otherwise the player replaces one or discards the new move.
-    offerMove(mon, moveId) {
-      if (mon.moves.includes(moveId)) return Promise.resolve();
-      if (mon.tryLearn(moveId)) return this.message(`${PG.t('{name} learned {move}!', { name: `<b>${mon.name}</b>`, move: `<b>${MOVES[moveId].name}</b>` })}<br>${moveLine(moveId)}`, mon.species);
-      return new Promise(res => {
-        const box = this.modal(`
-          <h2>${PG.t('{name} wants to learn {move}', { name: mon.name, move: MOVES[moveId].name })}</h2>
-          <p>${PG.t('New: {move}', { move: moveLine(moveId) })}</p>
-          <p>${PG.t('{name} already knows {count} moves. Pick one to forget, or discard the new move.', { name: mon.name, count: CONFIG.MAX_MOVES })}</p>
-          <div class="list">${mon.moves.map((id, i) => `<button class="pick" data-i="${i}">${PG.t('Forget {move}', { move: moveLine(id) })}</button>`).join('')}</div>
-          <div class="row"><button class="btn danger" data-skip="1">${PG.t('Discard {move}', { move: MOVES[moveId].name })}</button></div>`);
-        box.onclick = (ev) => {
-          const p = ev.target.closest('.pick');
-          if (p) {
-            const old = mon.moves[+p.dataset.i];
-            mon.replaceMove(+p.dataset.i, moveId);
-            this.closeModal();
-            this.toast(PG.t('{name} forgot {old} and learned {move}!', { name: mon.name, old: MOVES[old].name, move: MOVES[moveId].name }));
-            res();
-          } else if (ev.target.closest('[data-skip]')) {
-            this.closeModal();
-            this.toast(PG.t('{name} did not learn {move}.', { name: mon.name, move: MOVES[moveId].name }));
-            res();
-          }
-        };
-      });
-    },
   };
 
   // Keyboard: Enter / Space presses the pop-up's main button (marked data-enter), e.g. Continue after XP.
@@ -2638,7 +2565,7 @@ import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-s
   document.addEventListener('pointerdown', (e) => { if (e.target.closest && e.target.closest('button')) PG.Audio.sfx('click'); }, true);
 
   // hàm dựng HTML dùng chung cho các màn nằm ở file riêng (ui/trade-ui.js)
-  UI.markup = { escapeHtml, portraitImg, animatedPortraitImg, itemIcon, nameMarks, typeBadge, typeDot, uiIcon, evolutionLine, hpColor, SHINY_STAR };
+  UI.markup = { escapeHtml, portraitImg, animatedPortraitImg, itemIcon, nameMarks, typeBadge, typeDot, typeIcon, uiIcon, evolutionLine, hpColor, SHINY_STAR, STAT_NAMES, STAT_COLORS };
 
   PG.UI = UI;
 })();

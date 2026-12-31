@@ -7,6 +7,7 @@
 // Mọi đường dẫn trong mã của họ được đổi sang pb/ (tools/pixelmon-battle/path-rewrite.mjs).
 // Ghi thêm:
 //   - src/data/pokemon/pixelmon-battle-keys.js: loài và chiêu của pixelmon -> mã của engine (chiêu không có thì bị khoá);
+//   - src/data/pokemon/pixelmon-battle-moves.js: số liệu và mô tả chiêu của engine cho màn chiêu (tools/write-pb-move-info.mjs);
 //   - tools/pixelmon-battle/synced-files.json: tệp nào thuộc loài nào trên web, để bản build web bỏ ảnh loài không có trên web;
 //   - pb/shiny-palettes.json: bảng đổi màu shiny của từng loài (tools/pixelmon-battle/shiny-palette.mjs), thay cho 509 MB ảnh shiny;
 //   - âm thanh: nhạc trận, nhạc Adventure chép nguyên; 5.836 tiếng hiệu ứng gộp thành vài tệp (pb/audio/sfx-packs.json,
@@ -25,6 +26,7 @@ import { matchSpecies, chooseMoveIds, SPECIES_KEY_FIXES } from './pixelmon-battl
 import { scopeForShadowRoot } from './pixelmon-battle/css-scope.mjs';
 import { derivePalette } from './pixelmon-battle/shiny-palette.mjs';
 import { packSounds } from './pixelmon-battle/sound-pack.mjs';
+import { writeMoveInfoFile } from './write-pb-move-info.mjs';
 import sharp from 'sharp';
 import PIXELMON_PATCHES from './pixelmon-battle-patches/index.mjs';
 import { mergeEngineInfo, buildFormFamilies, buildPmdMegas, listBattleFormKeys, buildFormsTable } from '../src/features/battle/pb/pb-form-families.js';
@@ -337,6 +339,7 @@ async function main() {
   writeOutput('shiny-palettes.json', JSON.stringify(palettes));
 
   writeKeysFile(speciesMatch.keys, moveMatch.moves, portraitDexes(speciesMatch.keys, engine.INFO, adventureSpecies));
+  writeMoveInfoFile(engine, adventureSpecies, moveMatch.moves);
   writeManifest(repo, { webNeeded, plainFiles, writtenFiles });
   console.log(`loài: ${Object.keys(speciesMatch.keys).length} có trong engine, ${speciesMatch.missing.length} chưa có (${speciesMatch.missing.slice(0, 12).join(', ')}…)`);
   console.log(`chiêu: ${Object.keys(moveMatch.moves).length} có hiệu ứng, ${moveMatch.locked.length} bị khoá`);

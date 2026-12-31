@@ -54,6 +54,7 @@ import "../rendering/battle/battle-sprites.js";
 import "../features/battle/battle-engine.js";
 // Trận bằng engine của pixelmon-battle (public/pb/): bảng loài và chiêu sang mã của engine, rồi lớp trận và màn trận
 import "../data/pokemon/pixelmon-battle-keys.js";
+import "../data/pokemon/pixelmon-battle-moves.js";
 import "../features/battle/pb/pb-battle.js";
 import "../features/battle/quick-match.js";
 import "../features/pvp/pvp-session.js";
@@ -75,6 +76,8 @@ import "../features/eggs/egg-service.js";
 
 // 10. User interface
 import "../ui/ui.js";
+// Màn chiêu thức, hộp quên chiêu, thẻ lên cấp (thay openMoves/offerMove của ui.js), dùng UI.markup nên nạp ngay sau ui.js
+import "../ui/moves-ui.js";
 import "../ui/trade-ui.js";
 // Màn bắt Pokémon sau khi hạ nó, dùng khung của màn trao đổi nên nạp sau trade-ui.js
 import "../ui/catch-ui.js";
