@@ -1242,7 +1242,7 @@ import { findCardSceneLayout, findFigureShape } from '../features/trainer/card-s
               `<button class="${PG.calmCamera() === on ? 'on' : ''}" data-act="calm-camera" data-on="${on}" aria-pressed="${PG.calmCamera() === on}">${label}</button>`).join('')}</div>
           </div>
           <div class="sound-panel">
-            <span class="opt-label">${PG.t('New battle engine')}<small>${PG.t('In testing: wild and trainer battles use the Pixelmon Battle engine and battle screen')}</small></span>
+            <span class="opt-label">${PG.t('New battle engine')}<small>${PG.t('Wild and trainer battles use the Pixelmon Battle engine and battle screen; Off goes back to the old battles. PvP still uses the old battles')}</small></span>
             <div class="tcard-toggle" role="group" aria-label="${PG.t('New battle engine')}">${[[false, PG.t('Off')], [true, PG.t('On')]].map(([on, label]) =>
               `<button class="${PG.pbBattleOn() === on ? 'on' : ''}" data-act="pb-battle" data-on="${on}" aria-pressed="${PG.pbBattleOn() === on}">${label}</button>`).join('')}</div>
           </div>

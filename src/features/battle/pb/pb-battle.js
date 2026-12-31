@@ -35,9 +35,9 @@ import { addShinySheets } from './pb-shiny.js';
   // chữ nổi trên đầu Pokémon: cao hơn đỉnh thân chừng này điểm ảnh của sân
   const FLOAT_TEXT_RISE = 30;
 
-  // Tắt sẵn tới khi engine mới có đủ những gì trận cũ đang có (chữ tiếng Việt trên sân...); bật trong Tuỳ chọn để thử
-  let engineChosen = false;
-  try { engineChosen = localStorage.getItem('pg-pb-battle') === 'on'; } catch (e) { /* storage blocked: default off */ }
+  // Bật sẵn (xong GĐ 1+2); người chơi đã chọn Tắt trong Tuỳ chọn thì giữ trận cũ. PvP và loài engine chưa có vẫn đánh bằng trận cũ.
+  let engineChosen = true;
+  try { engineChosen = localStorage.getItem('pg-pb-battle') !== 'off'; } catch (e) { /* storage blocked: default on */ }
 
   // Máu và tình trạng của một con trong engine chép về Pokémon của pixelmon (máu theo tỉ lệ: engine tính máu theo cấp riêng)
   function copyHealth(fighter, mon) {
