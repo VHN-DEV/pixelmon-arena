@@ -1,9 +1,14 @@
 // Game controller: scenes, save/load, main loop.
+import { mapTrackFor } from '../platform/audio/map-music.js';
+import { loadPbSound, battleTracksFor } from '../features/battle/pb/pb-sound.js';
+
 (function () {
   const { CONFIG, GYMS, UI } = PG;
   const SPECIES_TYPE = (o) => PG.SPECIES[o.team[0][0]].types[0];
   const SAVE_KEY = 'pg-save-v1';
   const RANKED_BATTLE_NAME = PG.t('Ranked Battle');
+  // màn tiêu đề phát bài thị trấn chung của Adventure, như trước đây phát nhạc thị trấn
+  const TITLE_TRACK = 'town';
   // Thẻ HLV: Pokémon bạn đồng hành đứng bên phải HLV, cả khi đứng trước (nhỏ hơn người) lẫn đứng sau (to hơn người)
   const DEFAULT_PARTNER_SIDES = { front: 'right', behind: 'right' };
   // ở lại phòng thêm chút sau trận PvP để máy đối thủ (có thể chậm hơn vài bước) nhận đủ lệnh và tự kết thúc trận
@@ -796,7 +801,7 @@
       this.state.money += prize;
       // The League fully restores your team after every match, win or lose.
       for (const m of this.leaguePool()) m.heal();
-      PG.Audio.sfx('heal');
+      PG.Audio.sfx('partyHeal');
       UI.toast(PG.t('The League nurse restored your Pokémon to full health.'));
       if (t.status === 'champion') {
         this.state.champions = this.state.champions || {};
@@ -855,7 +860,7 @@
         }
         // The gym restores your team after a leader battle (a loss already heals you at the Poké Center).
         for (const m of s.party) m.heal();
-        PG.Audio.sfx('heal');
+        PG.Audio.sfx('partyHeal');
         UI.toast(PG.t('The gym restored your Pokémon to full health.'));
       }
       // hoà vì hai bên cùng hết Pokémon thì đội cũng ngất hết như thua; hoà vì hết giờ thì đội vẫn còn đứng
@@ -908,14 +913,24 @@
       this.save();
     },
 
+    // Nhạc nền theo cảnh: bài Adventure theo nơi đứng (map-music.js); trận engine mới tự phát nhạc trận của nó (pb-sound.js),
+    // trận engine cũ (PvP) phát bài trận Adventure cùng cách chọn
+    musicTrack() {
+      if (this.scene === 'battle' && this.battle) return this.battle.constructor === PG.PbBattle ? null : battleTracksFor(this.battle.opts, false)[0];
+      if (this.scene !== 'world' && this.scene !== 'interior') return TITLE_TRACK;
+      const p = this.world.player, tx = Math.floor(p.x / CONFIG.TILE), ty = Math.floor(p.y / CONFIG.TILE);
+      return mapTrackFor({
+        interiorKind: this.scene === 'interior' ? this.interior.kind : null,
+        town: this.world.townAt(tx, ty),   // (trong nhà người chơi vẫn đứng ở cửa ngoài trời)
+        cave: Boolean(this.world.cave),
+        biome: this.world.biome[this.world.idx(tx, ty)],
+      });
+    },
+
     update(dt) {
       this.time += dt;
       if (this.scene !== 'title') this.state.stats.playTime += dt;
-      // background music follows the scene (and time of day outdoors)
-      PG.Audio.music(this.scene === 'battle' && this.battle
-        ? (this.battle.opts.tournament ? 'league' : this.battle.kind === 'gym' ? 'gym' : 'battle')
-        : this.scene === 'interior' ? 'town'
-        : this.scene === 'world' ? (this.world.cave || PG.timeOfDay(this.time).dark > 0.25 ? 'night' : 'world') : 'town');
+      PG.Audio.music(this.musicTrack());
       // Cảnh tiêu đề vẫn chạy khi đang mở hộp thoại đặt tên / chọn Pokémon
       if (this.scene === 'title') { this.titleScene.update(dt); return; }
       // đấu với bạn không dừng được: máy bên kia vẫn đánh tiếp trong lúc mình mở bảng đổi Pokémon
@@ -1019,5 +1034,6 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden) game.save(); });
 
   PG.game = game;
+  loadPbSound();   // (nhạc bản đồ, jingle, tiếng menu là của pixelmon-battle)
   game.begin();
 })();

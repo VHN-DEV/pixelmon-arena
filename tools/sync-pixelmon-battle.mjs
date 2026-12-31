@@ -8,7 +8,9 @@
 // Ghi thêm:
 //   - src/data/pokemon/pixelmon-battle-keys.js: loài và chiêu của pixelmon -> mã của engine (chiêu không có thì bị khoá);
 //   - tools/pixelmon-battle/synced-files.json: tệp nào thuộc loài nào trên web, để bản build web bỏ ảnh loài không có trên web;
-//   - pb/shiny-palettes.json: bảng đổi màu shiny của từng loài (tools/pixelmon-battle/shiny-palette.mjs), thay cho 509 MB ảnh shiny.
+//   - pb/shiny-palettes.json: bảng đổi màu shiny của từng loài (tools/pixelmon-battle/shiny-palette.mjs), thay cho 509 MB ảnh shiny;
+//   - âm thanh: nhạc trận, nhạc Adventure chép nguyên; 5.836 tiếng hiệu ứng gộp thành vài tệp (pb/audio/sfx-packs.json,
+//     tools/pixelmon-battle/sound-pack.mjs).
 // Chạy: node tools/sync-pixelmon-battle.mjs [--source <thư mục pixelmon-battle>] [--commit <bản>] [--only id1,id2]
 //   (mặc định nguồn là biến PIXELMON_BATTLE_DIR hay D:/Projects/pixelmon-battle, bản HEAD của nó; --commit đồng bộ lại một bản cũ hơn,
 //   như bản ghi trong synced-files.json; --only chỉ lấy vài loài khi thử)
@@ -22,6 +24,7 @@ import { installHeadlessEnvironment, toSourcePath } from './pixelmon-battle/head
 import { matchSpecies, chooseMoveIds, SPECIES_KEY_FIXES } from './pixelmon-battle/key-map.mjs';
 import { scopeForShadowRoot } from './pixelmon-battle/css-scope.mjs';
 import { derivePalette } from './pixelmon-battle/shiny-palette.mjs';
+import { packSounds } from './pixelmon-battle/sound-pack.mjs';
 import sharp from 'sharp';
 import PIXELMON_PATCHES from './pixelmon-battle-patches/index.mjs';
 import { mergeEngineInfo, buildFormFamilies, buildPmdMegas, listBattleFormKeys, buildFormsTable } from '../src/features/battle/pb/pb-form-families.js';
@@ -48,10 +51,13 @@ const ENGINE_FILE = 'engine.bundle.js';
 // Dữ liệu engine và các mô-đun đọc
 const DATA_FILES = [
   'roster.json', 'trainers.json', 'legends.json', 'bosses.json', 'roster-history.json', 'shiny.json',
-  'adventure/species.json', 'adventure/anims.json', 'assets/sprites/anims.json',
+  'adventure/species.json', 'adventure/anims.json', 'assets/sprites/anims.json', 'audio/manifest.json',
 ];
 // Thư mục chép nguyên (ít tệp): hiệu ứng chiêu tải lúc tung chiêu nên không dò trước được
-const WHOLE_FOLDERS = ['assets/fx', 'assets/trainers', 'assets/npcs', 'assets/arena', 'assets/fonts'];
+const WHOLE_FOLDERS = ['assets/fx', 'assets/trainers', 'assets/npcs', 'assets/arena', 'assets/fonts', 'audio/music', 'adventure/audio'];
+// Tiếng hiệu ứng: gộp theo thứ tự tên thành tệp chừng này byte (trận lấy từng tiếng bằng Range; máy chủ không hỗ trợ thì tải cả tệp)
+const SFX_FOLDER = 'audio/sfx';
+const SFX_PAGE_BYTES = 2 * 1024 * 1024;
 // Bảng kiểu của trang đấu bot của pixelmon-battle (src/index.html), đúng thứ tự trang đó nạp: màn trận của pixelmon dùng nguyên
 // giao diện đó, trong một shadow root (tools/pixelmon-battle/css-scope.mjs); @font-face gom vào một tệp cho tài liệu chính
 const STYLESHEETS = ['styles/style.css', 'styles/looks/broadcast.css', 'styles/phone.css', 'offline/css/main.css'];
@@ -173,6 +179,15 @@ function syncWholeFolders(repo) {
   return count;
 }
 
+function syncSoundEffects(repo) {
+  const sounds = repo.listRepoFiles(`public/${SFX_FOLDER}`).filter((file) => file.endsWith('.mp3')).sort()
+    .map((repoPath) => ({ name: path.posix.basename(repoPath, '.mp3'), bytes: repo.readRepoFile(repoPath) }));
+  const { pages, index } = packSounds(sounds, SFX_PAGE_BYTES);
+  pages.forEach((page, number) => writeOutput(`${SFX_FOLDER}.pack.${number}.bin`, page));
+  writeOutput(`${SFX_FOLDER}-packs.json`, JSON.stringify(index));
+  return pages.length;
+}
+
 // Dữ liệu loài, chiêu của pixelmon (gắn vào PG như trong trình duyệt; PG.t chỉ cần trả chữ gốc)
 async function loadPixelmonData() {
   globalThis.window = globalThis;
@@ -264,8 +279,9 @@ async function main() {
   const modules = syncModules(repo, rewriter);
   syncDataFiles(repo);
   const wholeFolderFiles = syncWholeFolders(repo);
+  const soundPages = syncSoundEffects(repo);
   syncStylesheets(repo);
-  console.log(`engine ${(engineInfo.bytes / 1e6).toFixed(1)} MB (${engineInfo.rewrites} đường dẫn đổi sang pb/), ${modules.length} mô-đun, ${wholeFolderFiles} tệp hiệu ứng/trainer/sân`);
+  console.log(`engine ${(engineInfo.bytes / 1e6).toFixed(1)} MB (${engineInfo.rewrites} đường dẫn đổi sang pb/), ${modules.length} mô-đun, ${wholeFolderFiles} tệp hiệu ứng/trainer/sân/nhạc, tiếng hiệu ứng gộp thành ${soundPages} tệp`);
 
   const pixelmon = await loadPixelmonData();
   const { requests } = installHeadlessEnvironment((sourcePath) => repo.readServedFile(sourcePath));

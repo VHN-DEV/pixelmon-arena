@@ -1,0 +1,280 @@
+{
+ "town": {
+  "title": "Brackwater Morning",
+  "kind": "theme",
+  "loopStart": 0.25,
+  "loopEnd": 38.65,
+  "seconds": 38.4,
+  "bpm": 100,
+  "key": "C4 major"
+ },
+ "route": {
+  "title": "Reedpath Stroll",
+  "kind": "theme",
+  "loopStart": 0.25,
+  "loopEnd": 29.340917,
+  "seconds": 29.091,
+  "bpm": 132,
+  "key": "G4 major"
+ },
+ "woods": {
+  "title": "Under the Canopy",
+  "kind": "theme",
+  "loopStart": 0.25,
+  "loopEnd": 37.173083,
+  "seconds": 36.923,
+  "bpm": 104,
+  "key": "E4 dorian"
+ },
+ "cave": {
+  "title": "Echoes Below",
+  "kind": "theme",
+  "loopStart": 0.25,
+  "loopEnd": 45.964292,
+  "seconds": 45.714,
+  "bpm": 84,
+  "key": "D4 minor"
+ },
+ "water": {
+  "title": "Brine Channel",
+  "kind": "theme",
+  "loopStart": 0.25,
+  "loopEnd": 34.535708,
+  "seconds": 34.286,
+  "bpm": 112,
+  "key": "F4 major"
+ },
+ "desert": {
+  "title": "Sunscour",
+  "kind": "theme",
+  "loopStart": 0.25,
+  "loopEnd": 35.805563,
+  "seconds": 35.556,
+  "bpm": 108,
+  "key": "A3 phrygian"
+ },
+ "snow": {
+  "title": "Frostmere Lights",
+  "kind": "theme",
+  "loopStart": 0.25,
+  "loopEnd": 43.886354,
+  "seconds": 43.636,
+  "bpm": 88,
+  "key": "E4 major"
+ },
+ "volcano": {
+  "title": "Scorch Ridge",
+  "kind": "theme",
+  "loopStart": 0.25,
+  "loopEnd": 26.916667,
+  "seconds": 26.667,
+  "bpm": 144,
+  "key": "C4 harmonic"
+ },
+ "gym": {
+  "title": "Leader's Court",
+  "kind": "theme",
+  "loopStart": 0.25,
+  "loopEnd": 25.513167,
+  "seconds": 25.263,
+  "bpm": 152,
+  "key": "B3 minor"
+ },
+ "sky": {
+  "title": "The Cloudway",
+  "kind": "theme",
+  "loopStart": 0.25,
+  "loopEnd": 32.25,
+  "seconds": 32,
+  "bpm": 120,
+  "key": "D4 lydian"
+ },
+ "center": {
+  "title": "A Warm Welcome",
+  "kind": "theme",
+  "loopStart": 0.25,
+  "loopEnd": 40.25,
+  "seconds": 40,
+  "bpm": 96,
+  "key": "Bb3 major"
+ },
+ "calm": {
+  "title": "Team Harness",
+  "kind": "theme",
+  "loopStart": 0.25,
+  "loopEnd": 32.25,
+  "seconds": 32,
+  "bpm": 120,
+  "key": "F#3 minor"
+ },
+ "league": {
+  "title": "Crown Spire",
+  "kind": "theme",
+  "loopStart": 0.25,
+  "loopEnd": 32.792375,
+  "seconds": 32.542,
+  "bpm": 118,
+  "key": "Eb4 major"
+ },
+ "heal": {
+  "title": "Center heal",
+  "kind": "jingle",
+  "seconds": 4.545
+ },
+ "catch": {
+  "title": "Gotcha",
+  "kind": "jingle",
+  "seconds": 5.571
+ },
+ "levelup": {
+  "title": "Level up",
+  "kind": "jingle",
+  "seconds": 2.625
+ },
+ "badge": {
+  "title": "Badge",
+  "kind": "jingle",
+  "seconds": 7.5
+ },
+ "item": {
+  "title": "Item get",
+  "kind": "jingle",
+  "seconds": 3.6
+ },
+ "battle_wild": {
+  "title": "Wild Encounter",
+  "kind": "theme",
+  "loopStart": 0.25,
+  "loopEnd": 23.664625,
+  "seconds": 23.415,
+  "bpm": 164,
+  "key": "A3 minor"
+ },
+ "battle_trainer": {
+  "title": "Trainer Battle",
+  "kind": "theme",
+  "loopStart": 0.25,
+  "loopEnd": 23.107146,
+  "seconds": 22.857,
+  "bpm": 168,
+  "key": "E4 harmonic"
+ },
+ "battle_leader": {
+  "title": "Gym Leader",
+  "kind": "theme",
+  "loopStart": 0.25,
+  "loopEnd": 22.575583,
+  "seconds": 22.326,
+  "bpm": 172,
+  "key": "C4 minor"
+ },
+ "town_corriden": {
+  "title": "Corriden, City of Winds",
+  "kind": "theme",
+  "loopStart": 0.25,
+  "loopEnd": 34.535708,
+  "seconds": 34.286,
+  "bpm": 112,
+  "key": "D4 lydian"
+ },
+ "victory": {
+  "title": "Victory!",
+  "kind": "jingle",
+  "seconds": 5.6
+ },
+ "battle_rival": {
+  "title": "Wren!",
+  "kind": "theme",
+  "loopStart": 0.25,
+  "loopEnd": 22.838229,
+  "seconds": 22.588,
+  "bpm": 170,
+  "key": "G4 mixo"
+ },
+ "battle_harness": {
+  "title": "Team Harness",
+  "kind": "theme",
+  "loopStart": 0.25,
+  "loopEnd": 24.25,
+  "seconds": 24,
+  "bpm": 160,
+  "key": "F#3 harmonic"
+ },
+ "town_fenmoor": {
+  "title": "Fenmoor in the Mist",
+  "kind": "theme",
+  "loopStart": 0.25,
+  "loopEnd": 41.989125,
+  "seconds": 41.739,
+  "bpm": 92,
+  "key": "D4 dorian"
+ },
+ "town_saltreach": {
+  "title": "Saltreach Harbour",
+  "kind": "theme",
+  "loopStart": 0.25,
+  "loopEnd": 33.353458,
+  "seconds": 33.103,
+  "bpm": 116,
+  "key": "A3 major"
+ },
+ "marsh": {
+  "title": "The Singing Marsh",
+  "kind": "theme",
+  "loopStart": 0.25,
+  "loopEnd": 38.65,
+  "seconds": 38.4,
+  "bpm": 100,
+  "key": "C4 dorian"
+ },
+ "town_pearlcove": {
+  "title": "Pearlcove Shallows",
+  "kind": "theme",
+  "loopStart": 0.25,
+  "loopEnd": 37.173083,
+  "seconds": 36.923,
+  "bpm": 104,
+  "key": "E4 lydian"
+ },
+ "town_thornwick": {
+  "title": "Thornwick at Noon",
+  "kind": "theme",
+  "loopStart": 0.25,
+  "loopEnd": 38.65,
+  "seconds": 38.4,
+  "bpm": 100,
+  "key": "D4 phrygian"
+ },
+ "town_emberfall": {
+  "title": "Emberfall Hearth",
+  "kind": "theme",
+  "loopStart": 0.25,
+  "loopEnd": 35.805563,
+  "seconds": 35.556,
+  "bpm": 108,
+  "key": "G3 mixo"
+ },
+ "town_ironvale": {
+  "title": "Ironvale Works",
+  "kind": "theme",
+  "loopStart": 0.25,
+  "loopEnd": 32.792375,
+  "seconds": 32.542,
+  "bpm": 118,
+  "key": "B3 dorian"
+ },
+ "town_mistral": {
+  "title": "Mistral Heights",
+  "kind": "theme",
+  "loopStart": 0.25,
+  "loopEnd": 40.25,
+  "seconds": 40,
+  "bpm": 96,
+  "key": "F4 lydian"
+ },
+ "defeat": {
+  "title": "Defeat",
+  "kind": "jingle",
+  "seconds": 8.571
+ }
+}

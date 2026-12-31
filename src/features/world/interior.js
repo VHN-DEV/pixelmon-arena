@@ -303,7 +303,7 @@ import { drawBallSprite } from '../../rendering/ball-sprite.js';
           if (this.healT > 0) return;
           this.healT = HEAL_SECONDS;
           game.healParty();
-          PG.Audio.sfx('heal');
+          PG.Audio.sfx('partyHeal');
           setTimeout(() => UI.toast(PG.t('Your Pokémon are fully healed! We hope to see you again!')), 1500);
           break;
         case 'pc': game.openPC(); break;

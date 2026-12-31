@@ -17,6 +17,7 @@ import { attachEngineText, loadVietnameseFonts } from './pb-text.js';
 import { pickFloor } from './pb-floors.js';
 import { QUALITIES } from './pb-resolution.js';
 import { addShinySheets } from './pb-shiny.js';
+import { loadPbSound, attachBattleSound } from './pb-sound.js';
 
 (function () {
   const TICKS_PER_SECOND = 60;
@@ -104,10 +105,13 @@ import { addShinySheets } from './pb-shiny.js';
       layoutTeams(teams, arena);
       this.growth = new PbGrowth(this);
       this.growth.preload(E, this.fighting);   // (cùng lúc với tải trận, không chờ)
+      const soundLoading = loadPbSound();
       await Promise.all([E.loadRankedAssets([...E.battleKeys(teams), ...formKeys]), E.loadTrainers(teams.map((team) => team.trainer).filter(Boolean)), E.loadArena(arena), loadVietnameseFonts()]);
       const assets = await E.loadRankedAssets([]);
       const b = E.createBattle(assets, (Math.random() * 2 ** 31) >>> 0, teams, arena);
       await addShinySheets(assets, b.teams.flatMap((team) => team.mons));
+      const sound = await soundLoading;
+      this.sound = sound && attachBattleSound(sound, b, opts, this.legendary);
       this.E = E;
       this.b = b;
       attachEffectSize(b);
@@ -122,6 +126,7 @@ import { addShinySheets } from './pb-shiny.js';
       attachEngineText(this.screen.canvas.getContext('2d'));
       this.screen.attach(b, E);
       this.state = 'fight';
+      this.sound?.startMusic();
     }
 
     // Sân của trận: sân có luật nền theo nơi đánh (pb-floors.js) hay sân ảnh hợp chủ đề, như main.js của pixelmon-battle.
@@ -186,6 +191,7 @@ import { addShinySheets } from './pb-shiny.js';
       if (this.screen.isPicking()) { this.tickDebt = 0; return; }
       this.tickDebt += Math.min(frameDt, MAX_CATCH_UP_SECONDS) * TICKS_PER_SECOND;
       for (; this.tickDebt >= 1; this.tickDebt--) this.tick();
+      this.sound?.update();
     }
 
     tick() {
@@ -317,6 +323,7 @@ import { addShinySheets } from './pb-shiny.js';
       this.b.teams[PLAYER_SIDE].mons.forEach((fighter, index) => copyHealth(fighter, this.fighting[index]));
       this.b.teams[FOE_SIDE].mons.forEach((fighter, index) => copyHealth(fighter, this.enemies[index]));
       this.screen.stopControls();
+      this.sound?.stop();
       this.heldItems?.detach();
       globalThis.pixelmonReleasePackedImages?.();
       if (result === 'win') PG.Audio.sfx('victory');

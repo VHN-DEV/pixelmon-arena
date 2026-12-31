@@ -1,8 +1,9 @@
-// Sound effects and chiptune music, all synthesized with Web Audio (no audio files, works offline).
+// Sound effects synthesized with Web Audio (no audio files, works offline). Music, jingles and menu clicks are pixelmon-battle's
+// (src/features/battle/pb/pb-sound.js replaces PG.Audio.music and part of PG.Audio.sfx once its sounds have loaded).
 // Browsers only allow audio after a user gesture, so the context starts on the first key / tap.
 (function () {
   const SAVE_KEY = 'pg-audio';
-  let ac = null, master, musicGain, sfxGain, noiseBuf;
+  let ac = null, master, sfxGain, noiseBuf;
   const settings = { music: 0.35, sfx: 0.6, muted: false };
   try { Object.assign(settings, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')); } catch (e) { /* storage unavailable */ }
 
@@ -14,13 +15,11 @@
     if (!AC) return;
     ac = new AC();
     master = ac.createGain(); master.connect(ac.destination);
-    musicGain = ac.createGain(); musicGain.connect(master);
     sfxGain = ac.createGain(); sfxGain.connect(master);
     noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
     const d = noiseBuf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     applyVolumes();
-    Music.restart();
   }
   ['pointerdown', 'keydown', 'touchstart'].forEach(ev => window.addEventListener(ev, init, { capture: true, passive: true }));
 
@@ -28,7 +27,6 @@
     if (!ac) return;
     const t = ac.currentTime;
     master.gain.setTargetAtTime(settings.muted ? 0 : 1, t, 0.05);
-    musicGain.gain.setTargetAtTime(settings.music, t, 0.05);
     sfxGain.gain.setTargetAtTime(settings.sfx, t, 0.05);
   }
 
@@ -151,76 +149,13 @@
     badge() { this.victory(); arp([84, 88, 91, 96], 0.1, { type: 'triangle', vol: 0.12, at: 1.6 }); },
   };
 
-  // ---------- music ----------
-  // Each track: bpm, chord roots per bar (MIDI), an 8-steps-per-bar melody (MIDI or 0 = rest),
-  // a bass pattern of chord tones, and a drum pattern (k = kick, s = snare, h = hat).
-  const N = (s) => s.split(' ').map(x => x === '.' ? 0 : +x);
-  const TRACKS = {
-    world: { bpm: 118, lead: 'square', leadVol: 0.055, roots: [48, 45, 41, 43],
-      melody: N('72 76 79 76 77 81 79 . 76 79 84 83 81 79 76 . 77 81 84 81 79 76 74 . 76 74 72 74 76 . 72 .'),
-      bass: [0, 7, 12, 7], drums: 'k.h.s.h.k.h.s.hh' },
-    night: { bpm: 84, lead: 'triangle', leadVol: 0.07, roots: [45, 41, 43, 40],
-      melody: N('69 . 72 . 76 . 74 72 . 69 . 72 74 . . . 72 . 76 . 79 . 77 76 . 74 . 72 71 . . .'),
-      bass: [0, 7, 12, 7], drums: '' },
-    town: { bpm: 96, lead: 'triangle', leadVol: 0.08, roots: [53, 50, 46, 48],
-      melody: N('77 . 81 79 77 . 74 . 77 . 81 84 82 . 81 . 79 . 77 74 72 . 74 . 77 76 74 72 77 . . .'),
-      bass: [0, 7, 12, 7], drums: 'k...s...k.k.s...' },
-    battle: { bpm: 152, lead: 'square', leadVol: 0.05, roots: [45, 41, 43, 40],
-      melody: N('69 72 76 81 79 76 72 76 65 69 72 77 76 72 69 72 67 71 74 79 77 74 71 74 68 71 76 80 81 80 76 71'),
-      bass: [0, 12, 0, 12], drums: 'k.hsk.hsk.hskkhs' },
-    gym: { bpm: 164, lead: 'sawtooth', leadVol: 0.04, roots: [50, 46, 48, 45],
-      melody: N('74 . 77 74 81 . 79 77 70 . 74 70 77 . 76 74 72 . 76 72 79 . 77 76 73 76 81 . 85 . 81 .'),
-      bass: [0, 0, 12, 0], drums: 'kkhsk.hskkhsk.ss' },
-    league: { bpm: 170, lead: 'square', leadVol: 0.055, roots: [43, 39, 41, 38],
-      melody: N('79 . 82 86 84 82 79 . 75 . 79 82 80 79 75 . 77 . 81 84 82 81 77 . 74 78 81 86 . 84 . .'),
-      bass: [0, 12, 0, 12], drums: 'k.hsk.hsk.hskkss' },
-  };
-
-  const Music = {
-    track: null, step: 0, nextTime: 0, timer: null,
-    play(name) {
-      if (name === this.track) return;
-      this.track = name;
-      this.step = 0;
-      if (ac) this.nextTime = ac.currentTime + 0.1;
-    },
-    restart() {
-      clearInterval(this.timer);
-      if (!ac) return;
-      this.nextTime = ac.currentTime + 0.1;
-      this.timer = setInterval(() => this.schedule(), 25);
-    },
-    schedule() {
-      const tr = TRACKS[this.track];
-      if (!tr || !ac || settings.muted || settings.music <= 0) { if (ac) this.nextTime = ac.currentTime + 0.05; return; }
-      const stepDur = 60 / tr.bpm / 2; // 8th notes
-      while (this.nextTime < ac.currentTime + 0.15) {
-        this.playStep(tr, this.step, this.nextTime, stepDur);
-        this.step = (this.step + 1) % 32;
-        this.nextTime += stepDur;
-      }
-    },
-    playStep(tr, step, t, sd) {
-      const bar = Math.floor(step / 8), root = tr.roots[bar % tr.roots.length];
-      const at = t - ac.currentTime;
-      const m = tr.melody[step];
-      if (m) tone(midi(m), sd * 1.7, { type: tr.lead, vol: tr.leadVol, at, out: musicGain, attack: 0.01 });
-      if (step % 2 === 0) tone(midi(root + tr.bass[(step / 2) % tr.bass.length] - 12), sd * 1.8, { type: 'triangle', vol: 0.12, at, out: musicGain, attack: 0.01 });
-      if (step % 4 === 0) { // soft chord pad
-        for (const iv of [0, 4, 7]) tone(midi(root + 12 + iv + ((bar % 2 && tr.lead !== 'triangle') ? 0 : 0)), sd * 3.5, { type: 'sine', vol: 0.025, at, out: musicGain, attack: 0.05 });
-      }
-      const d = tr.drums[step % 16];
-      if (d === 'k') tone(150, 0.12, { type: 'sine', vol: 0.3, slide: 45, at, out: musicGain });
-      else if (d === 's') noise(0.12, { filter: 'bandpass', freq: 1800, vol: 0.14, at, out: musicGain });
-      else if (d === 'h') noise(0.04, { filter: 'highpass', freq: 7000, vol: 0.05, at, out: musicGain });
-    },
-  };
-
   PG.Audio = {
-    settings, SFX, Music,
+    settings, SFX,
     sfx(name, ...args) { try { if (ac && !settings.muted && SFX[name]) SFX[name](...args); } catch (e) { /* never let audio break the game */ } },
-    music(name) { Music.play(name); },
-    set(key, value) { settings[key] = value; save(); applyVolumes(); },
-    toggleMute() { settings.muted = !settings.muted; save(); applyVolumes(); return settings.muted; },
+    music() { /* pb-sound.js: area music of pixelmon-battle */ },
+    set(key, value) { settings[key] = value; save(); applyVolumes(); PG.Audio.onSettingsChange?.(); },
+    toggleMute() { settings.muted = !settings.muted; save(); applyVolumes(); PG.Audio.onSettingsChange?.(); return settings.muted; },
+    // âm thanh của engine trận mới theo cùng âm lượng (src/features/battle/pb/pb-sound.js gắn vào)
+    onSettingsChange: null,
   };
 })();
